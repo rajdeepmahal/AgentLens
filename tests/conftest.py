@@ -552,6 +552,7 @@ check_get_contact_email_engagement_aggregate_tool = make_tool_checker("get_conta
 check_get_contact_event_engagement_aggregate_tool = make_tool_checker("get_contact_event_engagement_aggregate")
 check_get_contact_page_views_engagement_aggregate_tool = make_tool_checker("get_contact_page_views_engagement_aggregate")
 check_get_email_activity_aggregate_tool = make_tool_checker("get_email_activity_aggregate")
+check_get_engagement_tool = make_tool_checker("get_engagement")
 check_get_engagement_similarity_tool = make_tool_checker("get_engagement_similarity")
 check_get_engagements_tool = make_tool_checker("get_engagements")
 
