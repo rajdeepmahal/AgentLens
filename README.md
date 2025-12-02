@@ -1,0 +1,735 @@
+# Q-Agent Scenario Testing Framework
+
+A standalone scenario testing framework for validating Q Chatbot conversations using the LangWatch Scenario framework.
+
+## Prerequisites
+
+1. Q Chatbot API must be running (either locally or remotely)
+2. LLM API key for scenario framework (user simulator and judge)
+3. Python 3.11+
+4. Playwright (for automatic token fetching)
+
+## Setup
+
+### Quick Setup (Automated)
+
+Run the setup script to automatically configure the environment:
+
+```bash
+cd q-chatbot-scenario-test
+chmod +x setup.sh
+./setup.sh
+```
+
+This script will:
+- Check Python version (3.11+)
+- Create virtual environment
+- Install all dependencies
+- Install Playwright browsers
+- Create `.env` file from `.env.example`
+
+After running the script, activate the virtual environment and configure your `.env` file:
+
+```bash
+source venv/bin/activate  # On macOS/Linux
+# On Windows: venv\Scripts\activate
+
+# Edit .env with your configuration
+# Note: Q_CHATBOT_AUTH_TOKEN will be automatically fetched before tests run
+```
+
+### Manual Setup
+
+If you prefer to set up manually:
+
+1. **Navigate to the project directory**
+   ```bash
+   cd q-chatbot-scenario-test
+   ```
+   
+2. **Create virtual environment**
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate  # On macOS/Linux
+   # On Windows: venv\Scripts\activate
+   ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+   This will install all required packages including pytest, playwright, and langwatch-scenario.
+
+4. **Install Playwright browsers (for automatic token fetching)**
+   ```bash
+   playwright install chromium
+   # Or use the setup script:
+   chmod +x scripts/setup_token_fetcher.sh
+   ./scripts/setup_token_fetcher.sh
+   ```
+
+5. **Configure environment**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your configuration
+   # Note: Q_CHATBOT_AUTH_TOKEN will be automatically fetched before tests run
+   ```
+
+6. **Verify Q Chatbot is accessible**
+   ```bash
+   # Check if the API is responding
+   curl -X HEAD http://localhost:4000/chats
+   # Or simply check if the base URL is reachable
+   curl http://localhost:4000
+   ```
+
+7. **Test Anthropic API connection**
+   ```bash
+   # Verify your Anthropic API key is working
+   python scripts/test_claude_model.py
+   # Or with virtual environment activated:
+   source venv/bin/activate
+   python scripts/test_claude_model.py
+   ```
+   This script will:
+   - Load your `ANTHROPIC_API_KEY` from `.env`
+   - Test different Claude model formats to find what works
+   - Display the response and connection status
+   - Help diagnose any authentication or connectivity issues
+
+## Running Tests
+
+### Basic Usage
+
+```bash
+# Run all scenario tests
+pytest -v
+
+# Run only integration tests
+pytest -m integration -v
+
+# Run specific test category
+pytest -m financial -v
+pytest -m crm -v
+pytest -m tool_check -v  # Tool call verification tests
+
+# Run with debug mode
+SCENARIO_DEBUG=true pytest -v -s
+
+# Run with caching (deterministic, faster, but no new API calls)
+SCENARIO_CACHE_KEY=test-run-001 pytest -v
+
+# Disable caching globally (ensures fresh API calls, shows usage in Anthropic dashboard)
+# Set SCENARIO_CACHE_KEY= in .env file to disable caching for all scenarios
+
+# Skip integration tests (for fast unit test runs)
+pytest -m "not integration" -v
+```
+
+### Parallel Execution
+
+The framework supports parallel test execution using pytest-xdist for significantly faster test runs:
+
+```bash
+# Run tests in parallel with auto-detected CPU cores
+pytest -v -n auto
+
+# Run tests with specific number of workers (recommended: 4-6)
+pytest -v -n 4
+
+# Run tests in parallel with verbose output
+pytest -v -s -n 6
+
+# Combine with other options
+pytest -m integration -v -n 4         # Run integration tests in parallel
+pytest --dev -v -n auto               # Run against dev environment in parallel
+pytest -m financial -v -n 4 -s        # Run financial tests in parallel with output
+```
+
+**Performance:**
+- Sequential run (11 tests): ~303 seconds
+- Parallel run with 4 workers: ~132 seconds (2.29x faster)
+- Parallel run with 6 workers: Even faster for larger test suites
+
+**Best Practices:**
+- Use `-n 4` to `-n 6` for optimal performance (too many workers can overload the API)
+- Parallel execution is safe - reports are automatically generated correctly
+- All test results are collected and consolidated into a single markdown report
+
+**Note:** Disable LangWatch during parallel runs to prevent multiple browser tabs. Comment out `LANGWATCH_API_KEY` in `.env` before running parallel tests.
+
+### Environment Selection
+
+You can run tests against different environments using command-line flags:
+
+```bash
+# Use dev environment (with verbose output and no capture)
+pytest --dev tests/scenarios/test_earnings_query.py -v -s
+
+# Use stage environment
+pytest --stage tests/scenarios/test_earnings_query.py -v -s
+
+# Use production environment
+pytest --prod tests/scenarios/test_earnings_query.py -v -s
+
+# Use default from .env file (no flag)
+pytest tests/scenarios/test_earnings_query.py -v -s
+
+# Combine with other pytest options
+pytest --dev -v -s -m financial  # Run financial tests against dev environment
+pytest --stage -v -s --tb=short  # Run with short traceback format
+```
+
+**Environment URLs:**
+- `--dev`: `https://connect.dev.q4inc.com/api/ai-partner-api`
+- `--stage`: `https://connect.stage.q4inc.com/api/ai-partner-api`
+- `--prod`: `https://connect.q4inc.com/api/ai-partner-api`
+- **No flag**: Uses `Q_CHATBOT_URL` from `.env` file (default: `http://localhost:4000`)
+
+**Note:** Flags are mutually exclusive. If multiple flags are provided, priority is: `--dev` > `--stage` > `--prod`.
+
+### Q Chatbot Version Selection
+
+You can override the Q Chatbot version using the `--q-chatbot-version` command-line flag:
+sh
+# Use agent-sidecar with memory (default)
+```
+pytest -v --q-chatbot-version=sidecar-v1-memory
+```
+# Use agent-sidecar without memory (stateless)
+```
+pytest -v --q-chatbot-version=sidecar-v1
+```
+# Use legacy backend (no version field in payload)
+```
+pytest -v --q-chatbot-version=legacy
+```
+
+# Combine with environment flags
+pytest --dev -v --q-chatbot-version=sidecar-v1**Version Options:**
+- `sidecar-v1-memory` - Uses agent-sidecar backend with PostgreSQL memory enabled (conversation memory)
+- `sidecar-v1` - Uses agent-sidecar backend with PostgreSQL memory disabled (stateless)
+- `legacy` - Uses legacy platform-ai-ecs backend (no version field in payload)
+
+**Note:** If `--q-chatbot-version` is not provided, the value from `.env` file (`Q_CHATBOT_VERSION`) will be used.
+
+## Automatic Token Fetching
+
+The framework automatically fetches and updates Q4 Platform access tokens before running scenarios. This eliminates the need to manually extract tokens from the browser.
+
+**How it works:**
+- Before each test session, the framework automatically:
+  1. Detects the environment (localhost/dev/stage/production) based on `Q_CHATBOT_URL` or command-line flags
+  2. Logs into Q4 Platform using configured credentials from `.env`
+  3. Extracts the access token from browser localStorage
+  4. Updates the `.env` file with the fresh token
+  5. Runs scenarios with the updated token
+
+**Token is cached per session:**
+- Token is fetched **once** per test session
+- All scenarios in the session reuse the same token
+- No re-authentication needed between scenarios
+
+**Testing token fetcher:**
+```bash
+# Test token fetching manually
+python scripts/test_token_fetcher.py
+```
+
+**Environment Configuration:**
+- **Localhost/Dev**: Uses `Q4_BASE_URL`, `Q4_EMAIL`, `Q4_PASSWORD` from `.env`
+- **Stage**: Uses `Q4_STAGE_BASE_URL`, `Q4_STAGE_EMAIL`, `Q4_STAGE_PASSWORD` from `.env`
+- **Production**: Uses `Q4_PRODUCTION_BASE_URL`, `Q4_PRODUCTION_EMAIL`, `Q4_PRODUCTION_PASSWORD` from `.env`
+
+**Note:** `pytest-playwright` is installed and available for use in your test functions. You can use Playwright fixtures like `page`, `browser`, etc. in individual tests if needed. The token fetcher uses Playwright directly (not pytest fixtures) since it runs at session scope.
+
+## Configuration
+
+All configuration is done via environment variables in `.env` file. See `.env.example` for all available options.
+
+### Key Configuration Options
+
+**Q Chatbot API:**
+- `Q_CHATBOT_URL` - Base URL for Q Chatbot API (can be overridden with `--dev`, `--stage`, `--prod` flags)
+- `Q_CHATBOT_ORG_ID` - Organization ID (UUID format)
+- `Q_CHATBOT_USER_ID` - User ID (UUID format)
+- `Q_CHATBOT_USER_EMAIL` - User email
+- `Q_CHATBOT_AUTH_TOKEN` - Bearer token (automatically fetched, but can be manually set)
+- `Q_CHATBOT_VERSION` - Q Chatbot version (default: `sidecar-v1-memory`)
+
+**Scenario Framework:**
+- `ANTHROPIC_API_KEY` - **Required** - Anthropic API key for Claude models
+- `SCENARIO_CACHE_KEY` - Cache key for deterministic runs (set to empty/None to disable caching)
+- `SCENARIO_DEBUG` - Enable debug mode (`true`/`false`)
+- `SCENARIO_MODEL` - Model to use (default: `claude-3-7-sonnet-20250219`). Format: `claude-{version}-{model}-{date}`
+  - Examples: `claude-3-7-sonnet-20250219`, `claude-3-5-sonnet-20240620`, `claude-3-haiku-20240307`
+
+**Q4 Platform Authentication (for automatic token fetching):**
+- `Q4_BASE_URL` - Base URL for Q4 Platform (dev: `https://connect.dev.q4inc.com`)
+- `Q4_EMAIL` - Email for Q4 Platform login
+- `Q4_PASSWORD` - Password for Q4 Platform login
+- `Q4_STAGE_BASE_URL`, `Q4_STAGE_EMAIL`, `Q4_STAGE_PASSWORD` - Stage environment credentials
+- `Q4_PRODUCTION_BASE_URL`, `Q4_PRODUCTION_EMAIL`, `Q4_PRODUCTION_PASSWORD` - Production credentials
+
+**Test Organization Metadata:**
+- `TEST_ORG_NAME` - Organization name for test scenarios
+- `TEST_SYMBOL` - Stock symbol for test scenarios
+- `TEST_EXCHANGE` - Exchange code for test scenarios
+- `TEST_Q4_SECURITY_ID` - Security ID for test scenarios
+
+**Note:** The `Q_CHATBOT_AUTH_TOKEN` will be automatically updated before tests run, so you don't need to manually set it (though you can if you prefer).
+
+## Tool Call Verification
+
+The framework includes built-in support for verifying that Q-Agent calls the correct tools during scenario execution. This is useful for ensuring your agent uses the appropriate tools to fulfill user requests.
+
+### How It Works
+
+Tool call verification uses custom assertion functions in your scenario scripts to check if specific tools were called:
+
+```python
+import pytest
+import scenario
+from config.settings import settings
+from src.adapters.q_chatbot_adapter import QAgent
+from conftest import check_search_securities, check_get_stock_quote
+
+@pytest.mark.tool_check
+async def test_stock_price_tools():
+    result = await scenario.run(
+        name="Stock Price Tool Check",
+        script=[
+            scenario.user("What is the latest stock price of NVIDIA?"),
+            scenario.agent(),
+            # Verify tools were called
+            check_search_securities,
+            check_get_stock_quote,
+            scenario.succeed(),
+        ],
+        agents=[QAgent(), scenario.UserSimulatorAgent()],
+        max_turns=2,
+    )
+    assert result.success
+```
+
+### Available Pre-defined Tool Checkers
+
+The following tool checkers are available in `conftest.py` and ready to import:
+
+- `check_search_securities` - Verifies security search tool was called
+- `check_get_stock_quote` - Verifies stock quote retrieval tool was called
+- `check_search_contacts` - Verifies contact search tool was called
+- `check_get_transcript` - Verifies transcript retrieval tool was called
+- `check_get_transcripts` - Verifies transcripts (plural) tool was called
+- `check_get_events` - Verifies events retrieval tool was called
+- `check_get_institutional_ownership` - Verifies institutional ownership tool was called
+- `check_get_institutional_ownership_aggregate` - Verifies institutional ownership aggregate tool was called
+- `check_get_event_engagement_aggregate` - Verifies event engagement aggregate tool was called
+- `check_calculator` - Verifies calculator tool was called
+- `check_request_missing_tools` - Verifies missing tools request was made
+
+### Creating Custom Tool Checkers
+
+You can create custom tool checkers using the `make_tool_checker()` factory function:
+
+```python
+from conftest import make_tool_checker
+
+# Create a custom tool checker
+check_my_custom_tool = make_tool_checker("my_custom_tool")
+
+# Use it in your test
+script=[
+    scenario.user("Do something"),
+    scenario.agent(),
+    check_my_custom_tool,  # Verifies "my_custom_tool" was called
+    scenario.succeed(),
+]
+```
+
+### Error Reporting
+
+When a tool check fails, you get a clear error message showing which tools were actually called:
+
+```
+AssertionError: Expected 'search_securities' tool to be called.
+Tools actually called: ['get_stock_quote', 'calculator']
+```
+
+This helps you quickly identify if the agent is using wrong tools or missing required tool calls.
+
+### Best Practices
+
+1. **Place tool checks after agent responses** - Tool checks should come after `scenario.agent()` in your script
+2. **Use with integration tests** - Combine with `@pytest.mark.integration` and `@pytest.mark.tool_check` markers
+3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
+4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
+
+## Test Reports
+
+The framework automatically generates comprehensive markdown reports after each test run.
+
+### Report Structure
+
+Reports are organized in a timestamp-based folder structure:
+
+```
+reports/
+├── 2025-11-27/
+│   ├── test_report_09-30-15.md
+│   ├── test_report_11-45-22.md
+│   └── test_report_15-23-33.md
+└── 2025-11-28/
+    └── test_report_10-12-05.md
+```
+
+**Format:** `reports/YYYY-MM-DD/test_report_HH-MM-SS.md`
+
+### Report Contents
+
+Each report includes:
+
+1. **Summary Section:**
+   - Environment, model, total tests, pass/fail counts, success rate, duration
+
+2. **Test Results Table:**
+   - Quick overview of all tests with status and duration
+
+3. **Detailed Results:**
+   - Full conversation history with Q-Agent responses
+   - Tools called during execution
+   - For **failed tests**:
+     - 🔍 **Failure Analysis** with error summary
+     - Q-Agent response (if captured)
+     - Collapsible full stack trace
+
+4. **Failed Tests Summary:**
+   - List of all failures with brief error descriptions
+
+### Report Features
+
+- **Full Q-Agent responses** preserved with markdown formatting (bullets, headers, bold, etc.)
+- **HTML tables** used to display conversations while preserving formatting
+- **Tool call tracking** shows which tools were used and why
+- **Enhanced failure reporting** helps diagnose issues quickly
+- **Automatic generation** - no manual steps required
+- **Parallel-safe** - reports are correctly generated even during parallel test execution
+
+### Viewing Reports
+
+Reports are automatically created in the `reports/` directory after each test run. Open the markdown file to view:
+
+```bash
+# View latest report (example)
+open reports/2025-11-27/test_report_15-23-33.md
+
+# Or use any markdown viewer
+cat reports/2025-11-27/test_report_15-23-33.md
+```
+
+**Note:** The `reports/` directory is gitignored and will not be committed to version control.
+
+## Anthropic Claude Models
+
+The framework uses Anthropic Claude models via [litellm](https://docs.litellm.ai/). 
+
+### Available Claude Models
+
+- **Claude 3.7 Sonnet** (latest): `claude-3-7-sonnet-20250219` (default)
+- **Claude 3.5 Sonnet**: `claude-3-5-sonnet-20240620`
+- **Claude 3 Sonnet**: `claude-3-sonnet-20240229`
+- **Claude 3 Haiku** (fastest): `claude-3-haiku-20240307`
+
+### Model Format
+
+Use the format: `claude-{version}-{model}-{date}` (without `anthropic/` prefix)
+
+Example:
+```bash
+# In .env file
+ANTHROPIC_API_KEY=sk-ant-api03-...
+SCENARIO_MODEL=claude-3-7-sonnet-20250219
+```
+
+## How It Works
+
+### Scenario Framework Components
+
+1. **QAgent** - Adapter that wraps the Q Chatbot API, making HTTP calls to your Q Chatbot instance
+2. **UserSimulatorAgent** - Simulates user interactions (required even with explicit scripts for framework compatibility)
+3. **JudgeAgent** - Evaluates conversations against criteria, determining if scenarios pass or fail
+
+### Writing Scenario Tests
+
+All scenario tests follow a consistent pattern using **explicit scripts** for deterministic behavior:
+
+```python
+import pytest
+import scenario
+from config.settings import settings
+from src.adapters.q_chatbot_adapter import QAgent
+from conftest import check_search_securities  # Import tool checkers if needed
+
+@pytest.mark.scenario_test
+@pytest.mark.integration
+@pytest.mark.financial  # Use appropriate category marker
+async def test_my_scenario():
+    """
+    Brief description of what this scenario tests
+    """
+    result = await scenario.run(
+        name="Human-Readable Scenario Name",
+        description="Detailed context about the user persona and scenario goals",
+        set_id="unique-scenario-identifier",
+        cache_key=settings.SCENARIO_CACHE_KEY,
+
+        # Explicit script defines the conversation flow
+        script=[
+            scenario.user("User's first message"),
+            scenario.agent(),
+
+            # Optional: Add follow-up questions
+            scenario.user("Follow-up question"),
+            scenario.agent(),
+
+            # Optional: Verify tools were called
+            check_search_securities,
+
+            # Evaluate response quality
+            scenario.judge(),
+
+            # Mark as successful
+            scenario.succeed(),
+        ],
+
+        # Required agents
+        agents=[
+            QAgent(),
+            scenario.UserSimulatorAgent(),  # Required for framework compatibility
+            scenario.JudgeAgent(
+                criteria=[
+                    "Criterion 1: What the agent must accomplish",
+                    "Criterion 2: Additional success criteria",
+                ]
+            ),
+        ],
+
+        max_turns=2,  # Adjust based on conversation length
+    )
+
+    # Assert the scenario passed
+    assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
+```
+
+**Key Points:**
+- Use explicit `script=[]` for deterministic conversations
+- Include both `QAgent()` and `UserSimulatorAgent()` in agents list
+- Place tool checkers after `scenario.agent()` calls
+- Use descriptive scenario names and criteria
+- Set appropriate pytest markers for test categorization
+
+### Test Flow
+
+1. **Setup Phase:**
+   - API availability check (skips tests if API is unreachable)
+   - Token fetching (if needed)
+   - Environment configuration
+
+2. **Scenario Execution (Explicit Script Mode):**
+   - Scenarios use explicit scripts that define the conversation flow
+   - Each `scenario.user("message")` sends a predefined user message
+   - Each `scenario.agent()` triggers QAgent to process and respond
+   - Custom assertions (tool checkers) verify tool usage
+   - `scenario.judge()` evaluates responses against criteria
+   - `scenario.succeed()` marks the scenario as successful
+   - Process follows the script until complete or max_turns reached
+
+3. **Example Script Flow:**
+   ```python
+   script=[
+       # User asks a question
+       scenario.user("What is the latest stock price of NVIDIA?"),
+
+       # QAgent processes and responds (may call tools internally)
+       scenario.agent(),
+
+       # Verify correct tools were called
+       check_search_securities,
+       check_get_stock_quote,
+
+       # Evaluate the response quality
+       scenario.judge(),
+
+       # Mark as successful
+       scenario.succeed(),
+   ]
+   ```
+
+4. **Evaluation:**
+   - JudgeAgent evaluates conversation against defined criteria
+   - JudgeAgent provides reasoning and verdict
+   - Test passes if all criteria are met and no assertions fail
+   - Test fails if criteria are not met, tool checks fail, or errors occur
+
+### Caching Behavior
+
+- **Global caching control**: All scenarios use `SCENARIO_CACHE_KEY` from `.env` file
+- **With caching** (`SCENARIO_CACHE_KEY` set): Faster runs, deterministic, but no new API calls (won't show usage)
+- **Without caching** (`SCENARIO_CACHE_KEY` empty/None): Slower runs, makes actual API calls, shows usage in Anthropic dashboard
+- **Per-test override**: Individual tests can disable caching by setting `cache_key=None` in `scenario.run()`
+
+## Project Structure
+
+```
+q-chatbot-scenario-test/
+├── config/
+│   └── settings.py          # Configuration settings
+├── src/
+│   ├── adapters/
+│   │   └── q_chatbot_adapter.py  # QAgent adapter for Q Chatbot API
+│   └── utils/
+│       └── token_fetcher.py       # Automatic token fetching utility
+├── tests/
+│   ├── conftest.py          # Pytest configuration, fixtures, and tool checkers
+│   └── scenarios/
+│       ├── test_Quarterly_Earnings.py              # Microsoft earnings query scenarios
+│       ├── test_Employee_Information.py            # Employee/contact search scenarios
+│       ├── test_Latest_StockPrice.py               # Stock price query scenarios
+│       ├── test_EventEngagement.py                 # Event engagement data scenarios
+│       └── test_Institutional_OwnershipAggregate.py # Institutional ownership scenarios
+├── scripts/
+│   ├── setup_token_fetcher.sh    # Playwright setup script
+│   ├── test_token_fetcher.py     # Token fetcher test script
+│   └── test_claude_model.py      # Claude API connection test
+├── .env.example              # Environment variables template
+├── pytest.ini               # Pytest configuration
+├── requirements.txt         # Python dependencies
+└── README.md               # This file
+```
+
+## Troubleshooting
+
+### API Not Reachable
+
+If tests are skipped with "Q Chatbot API not reachable":
+- Check that the Q Chatbot API is running
+- Verify the `Q_CHATBOT_URL` in `.env` or use appropriate flag (`--dev`, `--stage`, `--prod`)
+- Check network connectivity
+- For CloudFront-protected endpoints, the framework handles 401/403 as "reachable" (authentication will be handled by the test)
+
+### Token Fetching Issues
+
+If token fetching fails:
+- Verify credentials in `.env` file
+- Check that Playwright browsers are installed: `playwright install chromium`
+- Ensure the Q4 Platform URL is correct for your environment
+- Check browser console logs for errors
+
+### No Anthropic Usage Showing
+
+If you're not seeing usage in your Anthropic dashboard:
+- Ensure `SCENARIO_CACHE_KEY` is empty or not set (caching disabled)
+- Check that `ANTHROPIC_API_KEY` is correctly set in `.env`
+- Verify the key is valid and has sufficient credits
+- Check that the model name format is correct (e.g., `claude-3-7-sonnet-20250219`)
+
+### LangWatch Event Reporter Errors
+
+401 and 500 errors from LangWatch event reporter are automatically filtered out (non-fatal). These don't affect test execution:
+- **401 errors**: Expected when no `LANGWATCH_API_KEY` is set or invalid
+- **500 errors**: Often occur when running multiple scenarios concurrently, causing server overload. These are non-fatal and don't block test execution.
+
+## Best Practices
+
+1. **Use explicit scripts** - Define conversation flow with `script=[scenario.user(...), scenario.agent(), ...]` for deterministic behavior
+2. **Verify tool usage** - Import tool checkers from `conftest.py` to verify Q-Agent calls correct tools
+3. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
+4. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
+5. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
+6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.integration`, `@pytest.mark.tool_check`, etc.) for easy test filtering
+7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
+8. **Review test reports** - Check the `reports/` directory after test runs to analyze Q-Agent responses and diagnose failures
+9. **Keep credentials secure** - Never commit `.env` file to version control
+10. **Test locally first** - Verify scenarios work with localhost before testing against remote environments
+11. **Follow the template** - Use the scenario test template in "Writing Scenario Tests" section for consistency
+
+## CI/CD Integration
+
+### Step-by-Step Setup for Existing CI/CD Pipeline
+
+**Step 1: Configure Secrets/Environment Variables**
+
+Add these secrets to your CI/CD platform:
+```
+OPENAI_API_KEY           # or ANTHROPIC_API_KEY
+Q4_EMAIL                 # Q4 Platform login
+Q4_PASSWORD              # Q4 Platform password
+Q_CHATBOT_ORG_ID         # Organization UUID
+Q_CHATBOT_USER_ID        # User UUID
+Q_CHATBOT_USER_EMAIL     # User email
+TEST_ORG_NAME            # Test organization name
+TEST_SYMBOL              # Test stock symbol
+TEST_EXCHANGE            # Test exchange code
+TEST_Q4_SECURITY_ID      # Test security ID
+```
+
+**Step 2: Install Dependencies**
+
+Add to your pipeline's setup phase:
+```bash
+cd q-chatbot-scenario-test
+pip install -r requirements.txt
+playwright install chromium
+```
+
+**Step 3: Create .env File**
+
+Create `.env` file from your CI/CD secrets:
+```bash
+cat > .env << EOF
+OPENAI_API_KEY=${OPENAI_API_KEY}
+SCENARIO_MODEL=gpt-4o-mini
+SCENARIO_CACHE_KEY=
+Q4_BASE_URL=https://connect.dev.q4inc.com
+Q4_EMAIL=${Q4_EMAIL}
+Q4_PASSWORD=${Q4_PASSWORD}
+Q_CHATBOT_ORG_ID=${Q_CHATBOT_ORG_ID}
+Q_CHATBOT_USER_ID=${Q_CHATBOT_USER_ID}
+Q_CHATBOT_USER_EMAIL=${Q_CHATBOT_USER_EMAIL}
+Q_CHATBOT_VERSION=sidecar-v1-memory
+TEST_ORG_NAME=${TEST_ORG_NAME}
+TEST_SYMBOL=${TEST_SYMBOL}
+TEST_EXCHANGE=${TEST_EXCHANGE}
+TEST_Q4_SECURITY_ID=${TEST_Q4_SECURITY_ID}
+EOF
+```
+
+**Step 4: Run Tests**
+
+Execute scenario tests in your pipeline:
+```bash
+# For dev environment
+pytest tests/scenarios/ -v -n 4 --dev
+
+# For stage environment
+pytest tests/scenarios/ -v -n 4 --stage
+
+# For production environment
+pytest tests/scenarios/ -v -n 4 --prod
+```
+
+**Step 5: Access Reports (Optional)**
+
+- Markdown reports are automatically generated in `reports/YYYY-MM-DD/test_report_HH-MM-SS.md`
+- Optionally upload `reports/` directory as CI artifacts for later review
+
+### CI/CD Requirements
+
+- **Python:** 3.11+
+- **Parallel execution:** Use `-n 4` for 2-3x faster runs
+- **Environment flags:** Use `--dev`, `--stage`, or `--prod` to specify target environment
+- **Reports:** Markdown reports are automatically generated after each run
+
+## License
+
+[Add your license information here]
