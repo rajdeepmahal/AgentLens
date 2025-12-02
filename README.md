@@ -11,12 +11,19 @@ A standalone scenario testing framework for validating Q Chatbot conversations u
 
 ## Setup
 
-### Quick Setup (Automated)
+### Quick Setup (Automated) - Cross-Platform
 
-Run the setup script to automatically configure the environment:
+Run the setup script to automatically configure the environment on **Windows, macOS, or Linux**:
 
 ```bash
-cd q-chatbot-scenario-test
+cd q-agent-scenario-test
+
+# Cross-platform Python setup (recommended)
+python setup.py
+# or
+python3 setup.py
+
+# Alternative: Bash script (macOS/Linux only)
 chmod +x setup.sh
 ./setup.sh
 ```
@@ -31,8 +38,14 @@ This script will:
 After running the script, activate the virtual environment and configure your `.env` file:
 
 ```bash
-source venv/bin/activate  # On macOS/Linux
-# On Windows: venv\Scripts\activate
+# macOS/Linux
+source venv/bin/activate
+
+# Windows CMD
+venv\Scripts\activate.bat
+
+# Windows PowerShell
+venv\Scripts\Activate.ps1
 
 # Edit .env with your configuration
 # Note: Q_CHATBOT_AUTH_TOKEN will be automatically fetched before tests run
