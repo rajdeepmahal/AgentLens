@@ -596,28 +596,35 @@ async def test_my_scenario():
 ```
 q-agent-scenario-test/
 ├── config/
-│   └── settings.py          # Configuration settings
+│   ├── __init__.py
+│   └── settings.py                                  # Configuration settings
 ├── src/
 │   ├── adapters/
-│   │   └── q_chatbot_adapter.py  # QAgent adapter for Q Chatbot API
+│   │   └── q_chatbot_adapter.py                     # QAgent adapter for Q Chatbot API
 │   └── utils/
-│       └── token_fetcher.py       # Automatic token fetching utility
+│       ├── __init__.py
+│       └── token_fetcher.py                         # Automatic token fetching utility
 ├── tests/
-│   ├── conftest.py          # Pytest configuration, fixtures, and tool checkers
+│   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
 │   └── scenarios/
-│       ├── test_Quarterly_Earnings.py              # Microsoft earnings query scenarios
-│       ├── test_Employee_Information.py            # Employee/contact search scenarios
-│       ├── test_Latest_StockPrice.py               # Stock price query scenarios
-│       ├── test_EventEngagement.py                 # Event engagement data scenarios
-│       └── test_Institutional_OwnershipAggregate.py # Institutional ownership scenarios
-├── scripts/
-│   ├── setup_token_fetcher.sh    # Playwright setup script
-│   ├── test_token_fetcher.py     # Token fetcher test script
-│   └── test_claude_model.py      # Claude API connection test
-├── .env.example              # Environment variables template
-├── pytest.ini               # Pytest configuration
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
+│       ├── __init__.py
+│       ├── test_contact_download_engagement_aggregate.py
+│       ├── test_contact_search.py
+│       ├── test_earnings_transcript.py
+│       ├── test_eventengagement_metrics.py
+│       ├── test_fund_ownership_aggregate.py
+│       ├── test_fund_purchasing_power.py
+│       ├── test_fund_search.py
+│       ├── test_institution_contacts.py
+│       ├── test_latest_stockprice.py
+│       ├── test_top_shareholders.py
+│       └── test_web_downloads_aggregate.py
+├── .env.example                                     # Environment variables template
+├── pytest.ini                                       # Pytest configuration
+├── requirements.txt                                 # Python dependencies
+├── setup.py                                         # Cross-platform setup script (recommended)
+├── setup.sh                                         # Bash setup script (macOS/Linux only)
+└── README.md                                        # This file
 ```
 
 ## Troubleshooting
