@@ -57,7 +57,7 @@ If you prefer to set up manually:
 
 1. **Navigate to the project directory**
    ```bash
-   cd q-chatbot-scenario-test
+   cd q-agent-scenario-test
    ```
    
 2. **Create virtual environment**
@@ -594,7 +594,7 @@ async def test_my_scenario():
 ## Project Structure
 
 ```
-q-chatbot-scenario-test/
+q-agent-scenario-test/
 ├── config/
 │   └── settings.py          # Configuration settings
 ├── src/
@@ -690,7 +690,7 @@ TEST_Q4_SECURITY_ID      # Test security ID
 
 Add to your pipeline's setup phase:
 ```bash
-cd q-chatbot-scenario-test
+cd q-agent-scenario-test
 pip install -r requirements.txt
 playwright install chromium
 ```
