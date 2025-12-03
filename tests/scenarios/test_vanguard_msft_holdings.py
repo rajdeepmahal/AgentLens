@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_vanguard_msft_holdings_scenario():
     """
@@ -37,10 +33,8 @@ async def test_vanguard_msft_holdings_scenario():
         script=[
             # User asks for Vanguard's Microsoft holdings as of specific report date
             scenario.user(
-                """
-                What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) "
-                as of September 30, 2025 as a report date?
-                """
+                "What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) "
+                "as of September 30, 2025 as a report date?"
             ),
             scenario.agent(),
             # Verify get_institutional_ownership_aggregate tool was called
@@ -54,8 +48,8 @@ async def test_vanguard_msft_holdings_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                      "QAgent must provide exactly 630,701,488 shares (no approximation)",
-                    ]
+                    "QAgent must provide number of shares as 630,701,488 (exactly this value) as the total held by The Vanguard Group as of September 30, 2025. (Any deviation is a failure.)"
+                ]
             ),
         ],
         max_turns=2,

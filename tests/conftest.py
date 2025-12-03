@@ -540,19 +540,24 @@ def make_tool_checker(tool_name: str):
 # Activity & Engagement Tools
 check_calculator_tool = make_tool_checker("calculator")
 check_create_or_update_activity_tool = make_tool_checker("create_or_update_activity")
+check_create_update_activity_tool = make_tool_checker("create_update_activity")
 check_create_or_update_custom_contact_tool = make_tool_checker("create_or_update_custom_contact")
 check_delete_activity_tool = make_tool_checker("delete_activity")
 check_get_activities_aggregate_tool = make_tool_checker("get_activities_aggregate")
+check_present_activity_details_card_tool = make_tool_checker("present_activity_details_card")
 check_get_contact_tool = make_tool_checker("get_contact")
 check_get_contact_download_engagement_aggregate_tool = make_tool_checker("get_contact_download_engagement_aggregate")
+check_get_contact_email_engagement_tool = make_tool_checker("get_contact_email_engagement")
 check_get_contact_email_engagement_aggregate_tool = make_tool_checker("get_contact_email_engagement_aggregate")
 check_get_contact_event_engagement_aggregate_tool = make_tool_checker("get_contact_event_engagement_aggregate")
 check_get_contact_page_views_engagement_aggregate_tool = make_tool_checker("get_contact_page_views_engagement_aggregate")
 check_get_email_activity_aggregate_tool = make_tool_checker("get_email_activity_aggregate")
+check_get_engagement_tool = make_tool_checker("get_engagement")
 check_get_engagement_similarity_tool = make_tool_checker("get_engagement_similarity")
 check_get_engagements_tool = make_tool_checker("get_engagements")
 
 # Earnings & Workflow Tools
+check_get_earnings_workflow_tool = make_tool_checker("get_earnings_workflow")
 check_get_earnings_workflow_step_states_tool = make_tool_checker("get_earnings_workflow_step_states")
 
 # Event Tools
@@ -572,6 +577,7 @@ check_get_news_headlines_tool = make_tool_checker("get_news_headlines")
 check_get_peers_tool = make_tool_checker("get_peers")
 
 # Search Tools
+check_search_contact_tool = make_tool_checker("search_contact")
 check_search_contacts_tool = make_tool_checker("search_contacts")
 check_search_funds_tool = make_tool_checker("search_funds")
 check_search_institutions_tool = make_tool_checker("search_institutions")
@@ -589,6 +595,7 @@ check_get_web_downloads_aggregate_tool = make_tool_checker("get_web_downloads_ag
 check_get_web_page_views_aggregate_tool = make_tool_checker("get_web_page_views_aggregate")
 
 # Utility Tools
+check_present_choices_to_user_tool = make_tool_checker("present_choices_to_user")
 check_request_missing_tools = make_tool_checker("request_missing_tools")
 
 

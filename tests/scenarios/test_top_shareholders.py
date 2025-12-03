@@ -13,9 +13,6 @@ scenario.configure(
     verbose=True  # Enable framework's built-in verbose output
 )
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
 @pytest.mark.asyncio
 async def test_get_institutional_ownership_aggregate_scenario():
     """
@@ -43,8 +40,8 @@ async def test_get_institutional_ownership_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent returns the top 5 institutional shareholders, ranked strictly by current position size." 
-                    "Each entry must include the report date, shown for all five institutions.",
+                    "QAgent must get the institutional ownership aggregate for a company and rank the data by current position size",
+                    "The date must be present for all 5 displayed institutions"
                 ])
 
         ],
@@ -52,4 +49,3 @@ async def test_get_institutional_ownership_aggregate_scenario():
     )
     
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
-    
