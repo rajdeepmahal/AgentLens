@@ -19,16 +19,16 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_get_institutional_ownership_aggregate_scenario():
     """
-    QAgent can get the institutional ownership aggregate for a company and rank the data
+    Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date
     """
     result = await scenario.run(
-        name="Get Institutional Ownership Aggregate and rank the data",
+        name="Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date",
         description=
         """
         The user is an Investor Relations (IR) analyst who needs a comprehensive, up-to-date overview of their company's institutional shareholder landscape.
         They want to know the top 5 shareholders ranked by current position size with as-of dates.
         """,
-        set_id="q-chatbot-institutional-ownership-aggregate",
+        set_id="q-agent-top-shareholders",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about top shareholders
@@ -43,7 +43,8 @@ async def test_get_institutional_ownership_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent can get the institutional ownership aggregate for a company and rank the data by current position size",
+                    "QAgent returns the top 5 institutional shareholders, ranked strictly by current position size." 
+                    "Each entry must include the report date, shown for all five institutions.",
                 ])
 
         ],

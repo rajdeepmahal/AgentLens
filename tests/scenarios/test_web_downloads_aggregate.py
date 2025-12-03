@@ -1,5 +1,5 @@
 """
-Web downloads aggregate scenario tests for Q Chatbot
+Web downloads aggregate scenario tests for Q Agent
 """
 import pytest
 import scenario
@@ -26,11 +26,11 @@ async def test_web_downloads_aggregate_scenario():
     Test that Q-Agent can retrieve the download engagement data for the past 7 days
     """
     result = await scenario.run(
-        name="Retrieve Download Engagement Data for Past 7 Days",
+        name="Q-Agent can retrieve the download engagement data for the past 7 days",
         description=(
             "The user asks to retrieve the download engagement data for the past 7 days."
         ),
-        set_id="q-chatbot-web-downloads-aggregate",
+        set_id="q-agent-web-downloads-aggregate",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for download engagement data for the past 7 days
