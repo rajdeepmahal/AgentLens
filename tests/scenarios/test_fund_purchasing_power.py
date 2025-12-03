@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_fund_purchasing_power_scenario():
     """
@@ -49,7 +45,7 @@ async def test_fund_purchasing_power_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide the purchasing power of Vanguard Institutional Index Fund.",
+                    "QAgent must provide the purchasing power of Vanguard Institutional Index Fund",
                 ]
             ),
         ],

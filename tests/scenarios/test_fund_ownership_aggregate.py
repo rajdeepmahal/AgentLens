@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_fund_ownership_aggregate_scenario():
     """
@@ -33,10 +29,8 @@ async def test_fund_ownership_aggregate_scenario():
         set_id="q-chatbot-fund-ownership-aggregate",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks for top 20 funds by position size and recent changes
             scenario.user("Show me the top 20 funds by position size and their recent changes"),
             scenario.agent(),
-            # Verify get_fund_ownership_aggregate tool was called
             check_get_fund_ownership_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -46,7 +40,7 @@ async def test_fund_ownership_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide the top 20 funds by position size and their recent changes.",
+                    "QAgent must provide the top 20 funds by position size and their recent changes",
                 ]
             ),
         ],

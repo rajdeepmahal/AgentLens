@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_institutional_contacts_check():
     """
@@ -49,6 +45,9 @@ async def test_institutional_contacts_check():
             scenario.JudgeAgent(
                 criteria=[
                     "QAgent must provide the information on Wellington Management Co. LLP and list two of their contacts.",
+                    "QAgent must compile information on Wellington Management Co. LLP and identify two key contacts.",
+                    "Institution Details (Include any of the following fields): Type, Location, Investment Style, Manager Style, Turnover"
+                    "Contact Details (Include any of the following fields for two individuals): Email, Phone, Role / Title, Bio / Biography"
                 ]
             ),
         ],

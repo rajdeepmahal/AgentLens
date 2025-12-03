@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_contact_download_engagement_aggregate_scenario():
     """
@@ -46,7 +42,7 @@ async def test_contact_download_engagement_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must identify which contacts have the most unique downloads this year.",
+                    "QAgent must identify and show the contacts that have the most unique downloads this year.",
                 ]
             ),
         ],

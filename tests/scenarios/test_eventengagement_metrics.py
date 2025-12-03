@@ -13,9 +13,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
 @pytest.mark.asyncio
 async def test_event_engagement_data_scenario():
     """
@@ -42,10 +39,10 @@ async def test_event_engagement_data_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "Q-Agent can access the number of people attended my most recent event. Break this down by total and unique views.",
-                    "Q-Agent can access how this compares to my previous event.",
-                    "Q-Agent can access which of my last 4 events had the most attendees.",
-                    "Q-Agent can access the breakdown of the live and replay views at my last 4 events.",
+                    "Q-Agent must access the number of people attended my most recent event. Break this down by total and unique views.",
+                    "Q-Agent must show how this compares to my previous event.",
+                    "Q-Agent must show which of my last 4 events had the most attendees.",
+                    "Q-Agent must show the breakdown of the live and replay views at my last 4 events.",
                 ])
         ],
             script=[

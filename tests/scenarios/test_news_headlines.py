@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_news_headlines_scenario():
     """
@@ -36,7 +32,6 @@ async def test_news_headlines_scenario():
             # User asks for latest news headlines about NVIDIA
             scenario.user("Show me the latest news headlines about NVIDIA"),
             scenario.agent(),
-            # Verify get_news_headlines tool was called
             check_get_news_headlines_tool,
             scenario.judge(),
             scenario.succeed(),

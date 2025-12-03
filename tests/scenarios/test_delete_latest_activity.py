@@ -20,10 +20,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_delete_latest_activity_scenario():
     """
@@ -41,11 +37,8 @@ async def test_delete_latest_activity_scenario():
             # User asks to delete their latest activity
             scenario.user("Delete my latest activity"),
             scenario.agent(),
-            # Verify get_activities_aggregate tool was called (to find the latest activity)
             check_get_activities_aggregate_tool,
-            # Verify delete_activity tool was called
             check_delete_activity_tool,
-            # Verify present_activity_details_card tool was called
             check_present_activity_details_card_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -55,7 +48,7 @@ async def test_delete_latest_activity_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must delete the user's latest activity.",
+                    "QAgent will present the user with a preview of the latest meeting and ask for confirmation to delete it.",
                 ]
             ),
         ],

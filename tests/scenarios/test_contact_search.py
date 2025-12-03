@@ -15,9 +15,6 @@ scenario.configure(
     verbose=True  # Enable framework's built-in verbose output
 )
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
 @pytest.mark.asyncio
 async def test_employee_info_abhishek_bhalla_vanguard():
     """
@@ -45,7 +42,7 @@ async def test_employee_info_abhishek_bhalla_vanguard():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "Q-Agent must provide Abhishek Bhalla's position at The Vanguard Group, Inc.",
+                    "Q-Agent must provide Abhishek Bhalla's position at The Vanguard Group, Inc",
                 ]
             ),
         ],

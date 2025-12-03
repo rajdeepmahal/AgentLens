@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_news_details_scenario():
     """
@@ -46,7 +42,7 @@ async def test_news_details_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide details on the most significant news story.",
+                    "QAgent must provide details on the most significant news story",
                 ]
             ),
         ],

@@ -5,7 +5,7 @@ import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_engagement_tool, check_calculator_tool
+from conftest import check_get_engagements_tool, check_calculator_tool
 
 # Configure Scenario
 scenario.configure(
@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_engagement_quarter_comparison_scenario():
     """
@@ -37,9 +33,7 @@ async def test_engagement_quarter_comparison_scenario():
             # User asks for quarter comparison
             scenario.user("How does this quarter's engagement compare to last quarter?"),
             scenario.agent(),
-            # Verify get_engagement tool was called
-            check_get_engagement_tool,
-            # Verify calculator tool was called
+            check_get_engagements_tool,
             check_calculator_tool,
             scenario.judge(),
             scenario.succeed(),

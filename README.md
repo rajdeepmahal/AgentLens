@@ -118,13 +118,11 @@ If you prefer to set up manually:
 # Run all scenario tests
 pytest -v
 
-# Run only integration tests
-pytest -m integration -v
+# Run only smoke tests (quick validation)
+pytest -m smoke -v
 
-# Run specific test category
-pytest -m financial -v
-pytest -m crm -v
-pytest -m tool_check -v  # Tool call verification tests
+# Run full test suite
+pytest -m full -v
 
 # Run with debug mode
 SCENARIO_DEBUG=true pytest -v -s
@@ -134,9 +132,6 @@ SCENARIO_CACHE_KEY=test-run-001 pytest -v
 
 # Disable caching globally (ensures fresh API calls, shows usage in Anthropic dashboard)
 # Set SCENARIO_CACHE_KEY= in .env file to disable caching for all scenarios
-
-# Skip integration tests (for fast unit test runs)
-pytest -m "not integration" -v
 ```
 
 ### Parallel Execution
@@ -154,9 +149,9 @@ pytest -v -n 4
 pytest -v -s -n 6
 
 # Combine with other options
-pytest -m integration -v -n 4         # Run integration tests in parallel
+pytest -m smoke -v -n 4               # Run smoke tests in parallel
 pytest --dev -v -n auto               # Run against dev environment in parallel
-pytest -m financial -v -n 4 -s        # Run financial tests in parallel with output
+pytest -m full -v -n 4 -s             # Run full test suite in parallel with output
 ```
 
 **Performance:**
@@ -189,7 +184,7 @@ pytest --prod tests/scenarios/test_earnings_query.py -v -s
 pytest tests/scenarios/test_earnings_query.py -v -s
 
 # Combine with other pytest options
-pytest --dev -v -s -m financial  # Run financial tests against dev environment
+pytest --dev -v -s -m smoke      # Run smoke tests against dev environment
 pytest --stage -v -s --tb=short  # Run with short traceback format
 ```
 
@@ -307,7 +302,6 @@ from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
 from conftest import check_search_securities, check_get_stock_quote
 
-@pytest.mark.tool_check
 async def test_stock_price_tools():
     result = await scenario.run(
         name="Stock Price Tool Check",
@@ -374,7 +368,7 @@ This helps you quickly identify if the agent is using wrong tools or missing req
 ### Best Practices
 
 1. **Place tool checks after agent responses** - Tool checks should come after `scenario.agent()` in your script
-2. **Use with integration tests** - Combine with `@pytest.mark.integration` and `@pytest.mark.tool_check` markers
+2. **Use markers for filtering** - Add `@pytest.mark.smoke` or `@pytest.mark.full` to tests for easy filtering
 3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
 4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
 
@@ -483,9 +477,9 @@ from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
 from conftest import check_search_securities  # Import tool checkers if needed
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial  # Use appropriate category marker
+# Optional: Add markers for filtering tests
+# @pytest.mark.smoke  # For quick smoke tests
+# @pytest.mark.full   # For full test suite
 async def test_my_scenario():
     """
     Brief description of what this scenario tests
@@ -539,7 +533,7 @@ async def test_my_scenario():
 - Include both `QAgent()` and `UserSimulatorAgent()` in agents list
 - Place tool checkers after `scenario.agent()` calls
 - Use descriptive scenario names and criteria
-- Set appropriate pytest markers for test categorization
+- Optionally add pytest markers (`@pytest.mark.smoke` or `@pytest.mark.full`) for test filtering
 
 ### Test Flow
 
@@ -666,7 +660,7 @@ If you're not seeing usage in your Anthropic dashboard:
 3. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
 4. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
 5. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
-6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.integration`, `@pytest.mark.tool_check`, etc.) for easy test filtering
+6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.smoke`, `@pytest.mark.full`) for easy test filtering
 7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
 8. **Review test reports** - Check the `reports/` directory after test runs to analyze Q-Agent responses and diagnose failures
 9. **Keep credentials secure** - Never commit `.env` file to version control

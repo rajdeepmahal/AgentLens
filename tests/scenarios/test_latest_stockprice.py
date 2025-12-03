@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_latest_stock_price_check():
     """
@@ -33,15 +29,10 @@ async def test_latest_stock_price_check():
         set_id="q-chatbot-latest-closed-stock-price-check",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks a question that requires searching for a security
             scenario.user("What is the latest closed stock price of NVIDIA?"),
-            # Agent should respond (and call search_securities tool internally)
             scenario.agent(),
-            # Custom assertion: verify search_securities was called
             check_search_securities_tool,
-            # Custom assertion: verify get_stock_quote was also called (chained tool calls)
             check_get_stock_quote_tool,
-            # Mark test as successful if we reach here
             scenario.succeed(),
         ],
         agents=[

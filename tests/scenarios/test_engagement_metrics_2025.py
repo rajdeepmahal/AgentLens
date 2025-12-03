@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_engagement_metrics_2025_scenario():
     """
@@ -37,9 +33,7 @@ async def test_engagement_metrics_2025_scenario():
             # User asks for overall engagement metrics for 2025
             scenario.user("Give me overall engagement metrics for 2025 and tell me how many emails were opened"),
             scenario.agent(),
-            # Verify get_engagements tool was called
             check_get_engagements_tool,
-            # Verify get_email_activity_aggregate tool was called
             check_get_email_activity_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),

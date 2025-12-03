@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_schedule_meeting_simple_scenario():
     """
@@ -36,9 +32,7 @@ async def test_schedule_meeting_simple_scenario():
             # User asks to schedule a meeting
             scenario.user("Schedule a meeting with John Smith from Fidelity next Tuesday at 2pm"),
             scenario.agent(),
-            # Verify search_contacts tool was called
             check_search_contacts_tool,
-            # Verify present_choices_to_user tool was called
             check_present_choices_to_user_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -49,6 +43,7 @@ async def test_schedule_meeting_simple_scenario():
             scenario.JudgeAgent(
                 criteria=[
                     "QAgent must handle the request to schedule a meeting with John Smith from Fidelity.",
+                    "QAgent will provide a list of contacts for the user to select from"
                 ]
             ),
         ],

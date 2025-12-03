@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_web_page_views_aggregate_scenario():
     """
@@ -36,7 +32,6 @@ async def test_web_page_views_aggregate_scenario():
             # User asks for total page views for last 30 days
             scenario.user("Show me the total page views on our investor relations website for the last 30 days"),
             scenario.agent(),
-            # Verify get_web_page_views_aggregate tool was called
             check_get_web_page_views_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -46,7 +41,7 @@ async def test_web_page_views_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide the total page views on the investor relations website for the last 30 days.",
+                    "QAgent must provide the count of total page views on the investor relations website for the last 30 days.",
                 ]
             ),
         ],

@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_web_downloads_aggregate_scenario():
     """
@@ -36,7 +32,6 @@ async def test_web_downloads_aggregate_scenario():
             # User asks for download engagement data for the past 7 days
             scenario.user("Retrieve the download engagement data for the past 7 days"),
             scenario.agent(),
-            # Verify get_web_downloads_aggregate tool was called
             check_get_web_downloads_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),

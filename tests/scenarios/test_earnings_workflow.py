@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_earnings_workflow_scenario():
     """
@@ -38,9 +34,7 @@ async def test_earnings_workflow_scenario():
             # User asks for details of their most recent earnings call script
             scenario.user("Show me the details of my most recent earnings call script that I've been working on in Co-Pilot"),
             scenario.agent(),
-            # Verify get_earnings_workflow tool was called
             check_get_earnings_workflow_tool,
-            # Verify get_earnings_workflow_step_states tool was called
             check_get_earnings_workflow_step_states_tool,
             scenario.judge(),
             scenario.succeed(),

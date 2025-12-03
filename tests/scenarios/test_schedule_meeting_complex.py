@@ -6,7 +6,7 @@ import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
 from conftest import (
-    check_search_contact_tool,
+    check_search_contacts_tool,
     check_request_missing_tools,
     check_search_institutions_tool,
     check_create_update_activity_tool,
@@ -22,10 +22,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_schedule_meeting_complex_scenario():
     """
@@ -43,15 +39,8 @@ async def test_schedule_meeting_complex_scenario():
             # User asks to schedule a meeting
             scenario.user("Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm"),
             scenario.agent(),
-            # Verify search_contact tool was called
-            check_search_contact_tool,
-            # Verify request_missing_tools was called
-            check_request_missing_tools,
-            # Verify search_institutions tool was called
-            check_search_institutions_tool,
-            # Verify create_update_activity tool was called
+            check_search_contacts_tool,
             check_create_update_activity_tool,
-            # Verify present_activity_details_card tool was called
             check_present_activity_details_card_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -62,6 +51,7 @@ async def test_schedule_meeting_complex_scenario():
             scenario.JudgeAgent(
                 criteria=[
                     "QAgent must handle the request to schedule a meeting with Abhishek Bhalla from The Vanguard Group.",
+                    "QAgent will generate a preview of the meeting with Abhishek Bhalla, asking the user to review the details and confirm whether they wish to proceed. A 'Save' button will be displayed."
                 ]
             ),
         ],

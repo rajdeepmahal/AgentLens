@@ -19,10 +19,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_contact_email_and_page_views_engagement_scenario():
     """
@@ -40,9 +36,7 @@ async def test_contact_email_and_page_views_engagement_scenario():
             # User asks about contacts who opened emails and viewed pages
             scenario.user("Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month"),
             scenario.agent(),
-            # Verify get_contact_email_engagement tool was called
             check_get_contact_email_engagement_tool,
-            # Verify get_contact_page_views_engagement_aggregate tool was called
             check_get_contact_page_views_engagement_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),
@@ -52,7 +46,7 @@ async def test_contact_email_and_page_views_engagement_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months.",
+                    "QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months",
                 ]
             ),
         ],

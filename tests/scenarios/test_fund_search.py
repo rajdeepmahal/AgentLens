@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_fund_search_scenario():
     """
@@ -46,7 +42,7 @@ async def test_fund_search_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide information about the American Balanced Fund.",
+                    "QAgent must search and provide fund information for the American Balanced Fund.",
                 ]
             ),
         ],

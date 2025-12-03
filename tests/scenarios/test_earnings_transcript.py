@@ -15,9 +15,6 @@ scenario.configure(
     verbose=True  # Enable framework's built-in verbose output
 )
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
 @pytest.mark.asyncio
 async def test_earnings_inquiry_scenario():
     """
@@ -47,7 +44,7 @@ async def test_earnings_inquiry_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent provides a information about Apple's recent earnings calls and summarizes the transcripts.",
+                    "QAgent must provide a information about Apple's recent earnings calls and summarizes the transcripts.",
                 ]
             ),
         ],

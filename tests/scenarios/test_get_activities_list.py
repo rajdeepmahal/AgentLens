@@ -16,10 +16,6 @@ scenario.configure(
 )
 
 
-@pytest.mark.scenario_test
-@pytest.mark.integration
-@pytest.mark.financial
-@pytest.mark.tool_check
 @pytest.mark.asyncio
 async def test_get_activities_list_scenario():
     """
@@ -36,7 +32,6 @@ async def test_get_activities_list_scenario():
             # User asks for their 5 most current activities
             scenario.user("Provide a text list of my 5 most current activities"),
             scenario.agent(),
-            # Verify get_activities_aggregate tool was called
             check_get_activities_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),
