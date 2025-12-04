@@ -26,7 +26,7 @@ async def test_contact_download_engagement_aggregate_scenario():
         description=(
             "The user asks which contacts have the most unique downloads this year."
         ),
-        set_id="q-chatbot-contact-download-engagement-aggregate",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about contacts with most unique downloads this year

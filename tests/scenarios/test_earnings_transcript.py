@@ -27,7 +27,7 @@ async def test_earnings_inquiry_scenario():
         The user is a financial analyst who needs to check the recent earnings calls of Apple
         and summarize the transcripts.
         """,
-        set_id="q-chatbot-financial-earnings",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # Initial question

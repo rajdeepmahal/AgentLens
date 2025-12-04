@@ -27,7 +27,7 @@ async def test_earnings_workflow_scenario():
             "The user asks to see the details of their most recent earnings call script "
             "that they've been working on in Co-Pilot."
         ),
-        set_id="q-chatbot-earnings-workflow",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for details of their most recent earnings call script

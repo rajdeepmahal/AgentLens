@@ -26,7 +26,7 @@ async def test_news_details_scenario():
         description=(
             "The user asks for details on the most significant news story."
         ),
-        set_id="q-chatbot-news-details",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for details on the most significant news story

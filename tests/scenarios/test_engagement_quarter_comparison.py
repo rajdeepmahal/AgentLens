@@ -26,7 +26,7 @@ async def test_engagement_quarter_comparison_scenario():
         description=(
             "The user asks how this quarter's engagement compares to last quarter."
         ),
-        set_id="q-chatbot-engagement-quarter-comparison",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for quarter comparison

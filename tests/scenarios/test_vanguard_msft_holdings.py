@@ -28,7 +28,7 @@ async def test_vanguard_msft_holdings_scenario():
             "The user asks for The Vanguard Group's total holding (in shares) of Microsoft (MSFT) "
             "as of September 30, 2025 as a report date."
         ),
-        set_id="q-chatbot-vanguard-msft-holdings",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for Vanguard's Microsoft holdings as of specific report date

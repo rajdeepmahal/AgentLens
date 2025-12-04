@@ -26,7 +26,7 @@ async def test_news_headlines_scenario():
         description=(
             "The user asks to see the latest news headlines about NVIDIA."
         ),
-        set_id="q-chatbot-news-headlines",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for latest news headlines about NVIDIA

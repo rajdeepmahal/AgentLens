@@ -26,7 +26,7 @@ async def test_fund_search_scenario():
         description=(
             "The user asks for information about the American Balanced Fund."
         ),
-        set_id="q-chatbot-fund-search",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for information about a specific fund

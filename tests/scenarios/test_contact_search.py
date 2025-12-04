@@ -28,7 +28,7 @@ async def test_employee_info_abhishek_bhalla_vanguard():
         at The Vanguard Group, Inc. They are preparing internal records and need to verify employment information for Abhishek Bhalla.
         """,
         cache_key=settings.SCENARIO_CACHE_KEY,  # Use global cache setting from .env
-        set_id="ir-contact-information-vanguard",
+        set_id="q-chatbot-e2e-scenarios",
         script=[
             # User asks about employee information
             scenario.user("Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?"),

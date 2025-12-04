@@ -26,7 +26,7 @@ async def test_engagement_metrics_2025_scenario():
         description=(
             "The user asks for overall engagement metrics for 2025 and wants to know how many emails were opened."
         ),
-        set_id="q-chatbot-engagement-metrics-2025",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for overall engagement metrics for 2025

@@ -26,7 +26,7 @@ async def test_latest_stock_price_check():
         description=(
             "The user asks about the latest closed stock price of NVIDIA."
         ),
-        set_id="q-chatbot-latest-closed-stock-price-check",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             scenario.user("What is the latest closed stock price of NVIDIA?"),

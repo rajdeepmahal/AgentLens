@@ -27,7 +27,7 @@ async def test_peers_scenario():
         description=(
             "The user asks who their peers are."
         ),
-        set_id="q-chatbot-peers",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about their peers

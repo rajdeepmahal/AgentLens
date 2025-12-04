@@ -30,7 +30,7 @@ async def test_contact_email_and_page_views_engagement_scenario():
         description=(
             "The user asks to see which contacts opened their emails and what pages they viewed afterward in the last 6 months."
         ),
-        set_id="q-chatbot-contact-email-page-views-engagement",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about contacts who opened emails and viewed pages

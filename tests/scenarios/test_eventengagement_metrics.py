@@ -32,7 +32,7 @@ async def test_event_engagement_data_scenario():
 
         The scenario is designed to test whether Q-Agent can access the event engagement data without any errors.
         """,
-        set_id="q-chatbot-event-engagement",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         agents=[
             QAgent(),

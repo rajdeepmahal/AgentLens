@@ -26,7 +26,7 @@ async def test_schedule_meeting_simple_scenario():
         description=(
             "The user asks to schedule a meeting with John Smith from Fidelity next Tuesday at 2pm."
         ),
-        set_id="q-chatbot-schedule-meeting-simple",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks to schedule a meeting

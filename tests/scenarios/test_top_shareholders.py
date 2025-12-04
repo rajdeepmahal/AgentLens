@@ -25,7 +25,7 @@ async def test_get_institutional_ownership_aggregate_scenario():
         The user is an Investor Relations (IR) analyst who needs a comprehensive, up-to-date overview of their company's institutional shareholder landscape.
         They want to know the top 5 shareholders ranked by current position size with as-of dates.
         """,
-        set_id="q-agent-top-shareholders",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about top shareholders

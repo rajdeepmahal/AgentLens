@@ -26,7 +26,7 @@ async def test_institutional_contacts_check():
         description=(
             "The user asks about Wellington Management Co. LLP and list at least two of their contacts."
         ),
-        set_id="q-chatbot-institutional-contacts-check",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks a question that requires searching for a security

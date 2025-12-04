@@ -26,7 +26,7 @@ async def test_web_page_views_aggregate_scenario():
         description=(
             "The user asks to see the total page views on their investor relations website for the last 30 days."
         ),
-        set_id="q-chatbot-web-page-views-aggregate",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for total page views for last 30 days

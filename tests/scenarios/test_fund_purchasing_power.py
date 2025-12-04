@@ -26,7 +26,7 @@ async def test_fund_purchasing_power_scenario():
         description=(
             "The user asks about the purchasing power of Vanguard Institutional Index Fund."
         ),
-        set_id="q-chatbot-fund-purchasing-power",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks about purchasing power of a specific fund

@@ -33,7 +33,7 @@ async def test_schedule_meeting_complex_scenario():
         description=(
             "The user asks to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm."
         ),
-        set_id="q-chatbot-schedule-meeting-complex",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks to schedule a meeting

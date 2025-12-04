@@ -30,7 +30,7 @@ async def test_delete_latest_activity_scenario():
         description=(
             "The user asks to delete their latest activity."
         ),
-        set_id="q-chatbot-delete-latest-activity",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks to delete their latest activity

@@ -26,7 +26,7 @@ async def test_fund_ownership_aggregate_scenario():
         description=(
             "The user asks for the top 20 funds by position size and their recent changes."
         ),
-        set_id="q-chatbot-fund-ownership-aggregate",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             scenario.user("Show me the top 20 funds by position size and their recent changes"),

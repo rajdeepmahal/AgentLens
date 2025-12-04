@@ -26,7 +26,7 @@ async def test_web_downloads_aggregate_scenario():
         description=(
             "The user asks to retrieve the download engagement data for the past 7 days."
         ),
-        set_id="q-agent-web-downloads-aggregate",
+        set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks for download engagement data for the past 7 days
