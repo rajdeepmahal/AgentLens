@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_schedule_meeting_simple_scenario():
     """
-    Test that Q-Agent can schedule a meeting with John Smith from Fidelity next Tuesday at 2pm
+    Q-Agent can schedule a meeting with John Smith from Fidelity next Tuesday at 2pm
     """
     result = await scenario.run(
         name="Schedule Meeting with John Smith from Fidelity",

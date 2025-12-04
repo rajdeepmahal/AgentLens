@@ -19,8 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_engagement_quarter_comparison_scenario():
     """
-    Test that Q-Agent can compare this quarter's engagement to last quarter
-    This requires both get_engagement and calculator tools
+    Q-Agent can compare this quarter's engagement to last quarter
     """
     result = await scenario.run(
         name="Engagement Quarter Comparison",

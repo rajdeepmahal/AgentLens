@@ -19,8 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_fund_purchasing_power_scenario():
     """
-    Test that Q-Agent can get the purchasing power of Vanguard Institutional Index Fund
-    This requires both search_funds and get_institution_or_fund_purchasing_power tools
+    Q-Agent can get the purchasing power of Vanguard Institutional Index Fund
     """
     result = await scenario.run(
         name="Vanguard Institutional Index Fund Purchasing Power",
@@ -33,9 +32,7 @@ async def test_fund_purchasing_power_scenario():
             # User asks about purchasing power of a specific fund
             scenario.user("What's the purchasing power of Vanguard Institutional Index Fund?"),
             scenario.agent(),
-            # Verify search_funds tool was called first (to identify the fund)
             check_search_funds_tool,
-            # Verify get_institution_or_fund_purchasing_power tool was called
             check_get_institution_or_fund_purchasing_power_tool,
             scenario.judge(),
             scenario.succeed(),

@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_contact_download_engagement_aggregate_scenario():
     """
-    Test that Q-Agent can identify which contacts have the most unique downloads this year
+    Q-Agent can identify which contacts have the most unique downloads this year
     """
     result = await scenario.run(
         name="Contacts with Most Unique Downloads This Year",

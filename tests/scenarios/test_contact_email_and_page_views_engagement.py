@@ -22,7 +22,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_contact_email_and_page_views_engagement_scenario():
     """
-    Test that Q-Agent can show which contacts opened emails and what pages they viewed afterward in the last 6 months
+    Q-Agent can show which contacts opened emails and what pages they viewed afterward in the last 6 months
     This requires both get_contact_email_engagement and get_contact_page_views_engagement_aggregate tools
     """
     result = await scenario.run(

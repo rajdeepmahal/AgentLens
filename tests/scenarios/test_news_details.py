@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_news_details_scenario():
     """
-    Test that Q-Agent can provide details on the most significant news story
+    Q-Agent can provide details on the most significant news story
     """
     result = await scenario.run(
         name="Details on Most Significant News Story",

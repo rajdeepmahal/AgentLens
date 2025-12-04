@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_news_headlines_scenario():
     """
-    Test that Q-Agent can retrieve the latest news headlines about NVIDIA
+    Q-Agent can retrieve the latest news headlines about NVIDIA
     """
     result = await scenario.run(
         name="Latest News Headlines about NVIDIA",

@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_web_page_views_aggregate_scenario():
     """
-    Test that Q-Agent can retrieve total page views on investor relations website for the last 30 days
+    Q-Agent can retrieve total page views on investor relations website for the last 30 days
     """
     result = await scenario.run(
         name="Total Page Views for Last 30 Days",

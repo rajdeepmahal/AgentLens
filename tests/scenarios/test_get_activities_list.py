@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_get_activities_list_scenario():
     """
-    Test that Q-Agent can provide a text list of the user's 5 most current activities
+    Q-Agent can provide a text list of the user's 5 most current activities
     """
     result = await scenario.run(
         name="Get 5 Most Current Activities",

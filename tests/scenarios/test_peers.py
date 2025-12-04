@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_peers_scenario():
     """
-    Test that Q-Agent can retrieve peer companies information
+    Q-Agent can retrieve peer companies information
     This requires both get_peers and get_securities tools
     """
     result = await scenario.run(

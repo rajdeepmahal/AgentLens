@@ -19,8 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_earnings_workflow_scenario():
     """
-    Test that Q-Agent can retrieve details of the most recent earnings call script
-    that the user has been working on in Co-Pilot
+    Q-Agent can retrieve details of the most recent earnings call script that the user has been working on in Co-Pilot
     """
     result = await scenario.run(
         name="Most Recent Earnings Call Script Details",

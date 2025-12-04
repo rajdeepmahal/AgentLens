@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_latest_stock_price_check():
     """
-    Test that Q-Agent correctly calls the get_stock_quote tool when checking the latest closed stock price of NVIDIA.
+    Q-Agent correctly calls the get_stock_quote tool when checking the latest closed stock price of NVIDIA.
     """
     result = await scenario.run(
         name="Latest Closed NVIDIA Stock Price Check",

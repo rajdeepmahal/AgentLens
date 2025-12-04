@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_web_downloads_aggregate_scenario():
     """
-    Test that Q-Agent can retrieve the download engagement data for the past 7 days
+    Q-Agent can retrieve the download engagement data for the past 7 days
     """
     result = await scenario.run(
         name="Q-Agent can retrieve the download engagement data for the past 7 days",

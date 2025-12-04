@@ -18,7 +18,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_employee_info_abhishek_bhalla_vanguard():
     """
-    User asks about Abhishek Bhalla's employment status and position at The Vanguard Group, Inc.
+    Q-Agent can search for and provide information about Abhishek Bhalla's employment status and position at The Vanguard Group, Inc.
     """
     result = await scenario.run(
         name="Contact Information - Abhishek Bhalla at Vanguard",

@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_fund_ownership_aggregate_scenario():
     """
-    Test that Q-Agent can get the top 20 funds by position size and their recent changes
+    Q-Agent can get the top 20 funds by position size and their recent changes
     """
     result = await scenario.run(
         name="Top 20 Funds by Position Size and Recent Changes",

@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_institutional_contacts_check():
     """
-    Test that Q-Agent can provide information about Wellington Management Co. LLP and list at least two of their contacts.
+    Q-Agent can provide information about Wellington Management Co. LLP and list at least two of their contacts.
     """
     result = await scenario.run(
         name="Institutional Contacts Check",

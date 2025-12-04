@@ -23,8 +23,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_delete_latest_activity_scenario():
     """
-    Test that Q-Agent can delete the user's latest activity
-    This requires get_activities_aggregate, delete_activity, and present_activity_details_card tools
+    Q-Agent can delete the user's latest activity
     """
     result = await scenario.run(
         name="Delete Latest Activity",

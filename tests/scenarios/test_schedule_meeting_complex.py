@@ -25,7 +25,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_schedule_meeting_complex_scenario():
     """
-    Test that Q-Agent can schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
+    Q-Agent can schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
     This requires multiple tools: search_contact, request_missing_tools, search_institutions, create_update_activity, present_activity_details_card
     """
     result = await scenario.run(

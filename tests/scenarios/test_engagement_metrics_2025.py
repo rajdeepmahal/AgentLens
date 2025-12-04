@@ -19,8 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_engagement_metrics_2025_scenario():
     """
-    Test that Q-Agent can provide overall engagement metrics for 2025 and tell how many emails were opened
-    This requires both get_engagements and get_email_activity_aggregate tools
+    Q-Agent can provide overall engagement metrics for 2025 and tell how many emails were opened
     """
     result = await scenario.run(
         name="Overall Engagement Metrics for 2025",

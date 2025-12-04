@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_vanguard_msft_holdings_scenario():
     """
-    Test that Q-Agent can retrieve Vanguard Group's total holding of Microsoft (MSFT)
+    Q-Agent can retrieve Vanguard Group's total holding of Microsoft (MSFT)
     as of a specific report date (September 30, 2025)
     """
     result = await scenario.run(

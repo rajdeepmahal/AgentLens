@@ -18,7 +18,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_earnings_inquiry_scenario():
     """
-    User asks about Apple's recent earnings calls and summarize the transcripts
+    Q-Agent can search for and provide information about Apple's recent earnings calls and summarize the transcripts
     """
     result = await scenario.run(
         name="Apple Recent Earnings Calls Inquiry",

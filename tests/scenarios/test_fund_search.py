@@ -19,7 +19,7 @@ scenario.configure(
 @pytest.mark.asyncio
 async def test_fund_search_scenario():
     """
-    Test that Q-Agent can find information about the American Balanced Fund
+    Q-Agent can find information about the American Balanced Fund
     """
     result = await scenario.run(
         name="American Balanced Fund Information Search",
