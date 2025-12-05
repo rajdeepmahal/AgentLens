@@ -533,10 +533,6 @@ def make_tool_checker(tool_name: str):
     return check_tool
 
 
-# Pre-defined common tool checkers
-# These are ready to import and use in any test file
-# Organized alphabetically for easy reference
-
 # Activity & Engagement Tools
 check_calculator_tool = make_tool_checker("calculator")
 check_create_or_update_activity_tool = make_tool_checker("create_or_update_activity")
