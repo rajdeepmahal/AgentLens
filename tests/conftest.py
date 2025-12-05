@@ -277,19 +277,6 @@ async def page(browser):  # type: ignore
         await context.close()
 
 
-# Alias fixtures for backward compatibility with existing code
-@pytest_asyncio.fixture(scope="session")
-async def q4_browser(browser):
-    """Alias for browser fixture for backward compatibility"""
-    yield browser
-
-
-@pytest_asyncio.fixture(scope="session")
-async def q4_page(page):
-    """Alias for page fixture for backward compatibility"""
-    yield page
-
-
 async def q4_login(page, email: str, password: str, base_url: str):
     """
     Reusable login helper function for Q4 Platform.
@@ -339,43 +326,6 @@ async def q4_login(page, email: str, password: str, base_url: str):
     # Wait for navigation/redirect after login
     await page.wait_for_load_state("networkidle", timeout=30000)
     logger.info("Login completed")
-
-
-@pytest.fixture
-def login(page):
-    """
-    Login fixture for use in tests.
-    Uses the session-scoped page fixture from pytest-playwright.
-    
-    Usage in tests:
-        async def test_something(login):
-            await login(email="user@example.com", password="pass")
-    """
-    if not page:
-        pytest.skip("Playwright not available")
-    
-    async def _login(email: str, password: str, base_url: str = None):
-        """
-        Login helper function
-        
-        Args:
-            email: User email
-            password: User password
-            base_url: Optional Q4 Platform base URL (defaults from .env)
-        """
-        if base_url is None:
-            # Get base URL from environment
-            q_chatbot_url = os.getenv("Q_CHATBOT_URL", "")
-            if "dev" in q_chatbot_url or "localhost" in q_chatbot_url:
-                base_url = os.getenv("Q4_BASE_URL", "https://connect.dev.q4inc.com")
-            elif "stage" in q_chatbot_url:
-                base_url = os.getenv("Q4_STAGE_BASE_URL", "https://connect.stage.q4inc.com")
-            else:
-                base_url = os.getenv("Q4_PRODUCTION_BASE_URL", "https://connect.q4inc.com")
-        
-        await q4_login(page, email, password, base_url)
-    
-    return _login
 
 
 # Session-scoped token cache - fetched once and reused across all scenarios
