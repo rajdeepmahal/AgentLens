@@ -32,7 +32,6 @@ async def test_contact_download_engagement_aggregate_scenario():
             # User asks about contacts with most unique downloads this year
             scenario.user("Which contacts have the most unique downloads this year?"),
             scenario.agent(),
-            # Verify get_contact_download_engagement_aggregate tool was called
             check_get_contact_download_engagement_aggregate_tool,
             scenario.judge(),
             scenario.succeed(),
