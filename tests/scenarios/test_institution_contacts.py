@@ -1,6 +1,6 @@
+import logging
 import pytest
 import scenario
-import logging
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
 from conftest import check_search_institutions_tool, check_get_institutional_contacts_tool, check_search_contacts_tool
