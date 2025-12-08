@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_news_headlines_scenario():
     """
     Q-Agent can retrieve the latest news headlines about NVIDIA

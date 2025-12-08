@@ -41,6 +41,12 @@ class Settings:
     # Valid values: "sidecar-v1" (no memory), "sidecar-v1-memory" (with memory), or None/empty (legacy)
     _version = os.getenv("Q_CHATBOT_VERSION", "sidecar-v1-memory")
     Q_CHATBOT_VERSION = None if not _version or (isinstance(_version, str) and _version.strip() == "") else _version.strip()
+
+    # Q Chatbot Streaming (optional)
+    # Set to "true" or "false" to enable/disable streaming responses
+    # Default: False (non-streaming responses)
+    _stream = os.getenv("Q_CHATBOT_STREAM", "false")
+    Q_CHATBOT_STREAM = _stream.lower() in ['true', '1', 'yes'] if isinstance(_stream, str) else bool(_stream)
     
     @classmethod
     def validate(cls) -> None:

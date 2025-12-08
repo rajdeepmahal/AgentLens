@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_fund_purchasing_power_scenario():
     """
     Q-Agent can get the purchasing power of Vanguard Institutional Index Fund

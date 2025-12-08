@@ -21,6 +21,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_delete_latest_activity_scenario():
     """
     Q-Agent can delete the user's latest activity

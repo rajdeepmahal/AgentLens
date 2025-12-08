@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_earnings_workflow_scenario():
     """
     Q-Agent can retrieve details of the most recent earnings call script that the user has been working on in Co-Pilot

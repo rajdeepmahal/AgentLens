@@ -16,6 +16,8 @@ scenario.configure(
 )
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_earnings_inquiry_scenario():
     """
     Q-Agent can search for and provide information about Apple's recent earnings calls and summarize the transcripts

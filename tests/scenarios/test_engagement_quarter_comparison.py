@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_engagement_quarter_comparison_scenario():
     """
     Q-Agent can compare this quarter's engagement to last quarter

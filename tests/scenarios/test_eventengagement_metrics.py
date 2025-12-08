@@ -14,6 +14,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_event_engagement_data_scenario():
     """
     Q-Agent can access the event engagement data

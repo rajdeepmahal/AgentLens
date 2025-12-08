@@ -113,6 +113,18 @@ def pytest_addoption(parser):
         default=False,
         help="Use production environment (https://connect.q4inc.com/api/ai-partner-api)"
     )
+    parser.addoption(
+        "--q-version",
+        action="store",
+        default=None,
+        help="Q Chatbot version (sidecar-v1-memory, sidecar-v1, legacy, or None for default from .env)"
+    )
+    parser.addoption(
+        "--stream",
+        action="store",
+        default=None,
+        help="Enable streaming responses (true/false, default from .env or False)"
+    )
 
 
 # Filter out 401 errors from LangWatch event reporter (non-fatal, expected when no API key)
@@ -151,8 +163,30 @@ def pytest_configure(config):
     
     # Update settings after setting environment variable
     # settings is already imported at the top, just update the attribute
-    settings.Q_CHATBOT_URL = os.getenv("Q_CHATBOT_URL", settings.Q_CHATBOT_URL)    
-    
+    settings.Q_CHATBOT_URL = os.getenv("Q_CHATBOT_URL", settings.Q_CHATBOT_URL)
+
+    # Handle --q-version flag
+    q_version = config.getoption("--q-version")
+    if q_version is not None:
+        if q_version.lower() == "legacy":
+            # Legacy backend: set version to empty string (no version field in payload)
+            os.environ["Q_CHATBOT_VERSION"] = ""
+            settings.Q_CHATBOT_VERSION = None
+            logger.info("Using Q Chatbot version: legacy (no version field in payload)")
+        else:
+            # Sidecar backend: set version to sidecar-v1 or sidecar-v1-memory
+            os.environ["Q_CHATBOT_VERSION"] = q_version
+            settings.Q_CHATBOT_VERSION = q_version
+            logger.info(f"Using Q Chatbot version: {q_version}")
+
+    # Handle --stream flag
+    stream = config.getoption("--stream")
+    if stream is not None:
+        stream_bool = stream.lower() in ['true', '1', 'yes']
+        os.environ["Q_CHATBOT_STREAM"] = str(stream_bool)
+        settings.Q_CHATBOT_STREAM = stream_bool
+        logger.info(f"Using stream mode: {stream_bool}")
+
     # Ensure ANTHROPIC_API_KEY is set in environment for Scenario framework
     # Scenario uses litellm which reads API keys directly from os.environ
     if settings.ANTHROPIC_API_KEY and not os.getenv("ANTHROPIC_API_KEY"):

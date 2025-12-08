@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_news_details_scenario():
     """
     Q-Agent can provide details on the most significant news story

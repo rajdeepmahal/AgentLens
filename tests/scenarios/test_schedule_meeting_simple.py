@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_schedule_meeting_simple_scenario():
     """
     Q-Agent can schedule a meeting with John Smith from Fidelity next Tuesday at 2pm

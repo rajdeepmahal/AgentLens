@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_web_downloads_aggregate_scenario():
     """
     Q-Agent can retrieve the download engagement data for the past 7 days

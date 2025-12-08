@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_fund_search_scenario():
     """
     Q-Agent can find information about the American Balanced Fund

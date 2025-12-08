@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_get_activities_list_scenario():
     """
     Q-Agent can provide a text list of the user's 5 most current activities

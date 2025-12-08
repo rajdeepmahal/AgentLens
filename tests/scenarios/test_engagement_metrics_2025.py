@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_engagement_metrics_2025_scenario():
     """
     Q-Agent can provide overall engagement metrics for 2025 and tell how many emails were opened

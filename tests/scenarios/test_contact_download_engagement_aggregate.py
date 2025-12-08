@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_contact_download_engagement_aggregate_scenario():
     """
     Q-Agent can identify which contacts have the most unique downloads this year
@@ -33,9 +34,10 @@ async def test_contact_download_engagement_aggregate_scenario():
             scenario.user("Which contacts have the most unique downloads this year?"),
             scenario.agent(),
             check_get_contact_download_engagement_aggregate_tool,
-            scenario.judge(),
-            scenario.succeed(),
+            scenario.judge(), # External LLM to judge the result
+            scenario.succeed(), # If the result is correct, the scenario passes
         ],
+        # Required agents for the scenario to run
         agents=[
             QAgent(),
             scenario.UserSimulatorAgent(),

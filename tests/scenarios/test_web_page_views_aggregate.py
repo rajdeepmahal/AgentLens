@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_web_page_views_aggregate_scenario():
     """
     Q-Agent can retrieve total page views on investor relations website for the last 30 days

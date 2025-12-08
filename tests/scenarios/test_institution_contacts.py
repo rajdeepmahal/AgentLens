@@ -17,6 +17,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
 async def test_institutional_contacts_check():
     """
     Q-Agent can provide information about Wellington Management Co. LLP and list at least two of their contacts.

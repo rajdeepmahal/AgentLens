@@ -118,8 +118,8 @@ If you prefer to set up manually:
 # Run all scenario tests
 pytest -v
 
-# Run only smoke tests (quick validation)
-pytest -m smoke -v
+# Run only critical tests (quick validation)
+pytest -m critical -v
 
 # Run full test suite
 pytest -m full -v
@@ -149,7 +149,7 @@ pytest -v -n 4
 pytest -v -s -n 6
 
 # Combine with other options
-pytest -m smoke -v -n 4               # Run smoke tests in parallel
+pytest -m critical -v -n 4            # Run critical tests in parallel
 pytest --dev -v -n auto               # Run against dev environment in parallel
 pytest -m full -v -n 4 -s             # Run full test suite in parallel with output
 ```
@@ -168,58 +168,43 @@ pytest -m full -v -n 4 -s             # Run full test suite in parallel with out
 
 ### Environment Selection
 
-You can run tests against different environments using command-line flags:
-
 ```bash
-# Use dev environment (with verbose output and no capture)
-pytest --dev tests/scenarios/test_earnings_query.py -v -s
+# Use dev environment
+pytest --dev -v -s tests/scenarios/test_earnings_query.py
 
 # Use stage environment
-pytest --stage tests/scenarios/test_earnings_query.py -v -s
+pytest --stage -v -s tests/scenarios/test_earnings_query.py
 
 # Use production environment
-pytest --prod tests/scenarios/test_earnings_query.py -v -s
+pytest --prod -v -s tests/scenarios/test_earnings_query.py
 
-# Use default from .env file (no flag)
-pytest tests/scenarios/test_earnings_query.py -v -s
+# Use default from .env file
+pytest -v -s tests/scenarios/test_earnings_query.py
 
-# Combine with other pytest options
-pytest --dev -v -s -m smoke      # Run smoke tests against dev environment
-pytest --stage -v -s --tb=short  # Run with short traceback format
+# Combine environment with version and stream flags
+pytest --dev -v -s --q-version=legacy --stream=false tests/scenarios/test_earnings_transcript.py
+pytest --stage -v -s --q-version=sidecar-v1 --stream=true tests/scenarios/test_earnings_transcript.py
+pytest --prod -v -s --q-version=sidecar-v1 --stream=true tests/scenarios/test_earnings_transcript.py
 ```
 
-**Environment URLs:**
-- `--dev`: `https://connect.dev.q4inc.com/api/ai-partner-api`
-- `--stage`: `https://connect.stage.q4inc.com/api/ai-partner-api`
-- `--prod`: `https://connect.q4inc.com/api/ai-partner-api`
-- **No flag**: Uses `Q_CHATBOT_URL` from `.env` file (default: `http://localhost:4000`)
+### Q Chatbot Version and Streaming Configuration
 
-**Note:** Flags are mutually exclusive. If multiple flags are provided, priority is: `--dev` > `--stage` > `--prod`.
+```bash
+# Legacy backend with no streaming
+pytest --dev -v -s -m critical --q-version=legacy --stream=false
 
-### Q Chatbot Version Selection
+# Legacy backend with streaming
+pytest --dev -v -s -m critical --q-version=legacy --stream=true
 
-You can override the Q Chatbot version using the `--q-chatbot-version` command-line flag:
-sh
-# Use agent-sidecar with memory (default)
-```
-pytest -v --q-chatbot-version=sidecar-v1-memory
-```
-# Use agent-sidecar without memory (stateless)
-```
-pytest -v --q-chatbot-version=sidecar-v1
-```
-# Use legacy backend (no version field in payload)
-```
-pytest -v --q-chatbot-version=legacy
-```
+# Sidecar-v1 backend with streaming
+pytest --dev -v -s -m critical --q-version=sidecar-v1 --stream=true
 
-# Combine with environment flags
-pytest --dev -v --q-chatbot-version=sidecar-v1**Version Options:**
-- `sidecar-v1-memory` - Uses agent-sidecar backend with PostgreSQL memory enabled (conversation memory)
-- `sidecar-v1` - Uses agent-sidecar backend with PostgreSQL memory disabled (stateless)
-- `legacy` - Uses legacy platform-ai-ecs backend (no version field in payload)
+# Sidecar-v1 backend with no streaming
+pytest --dev -v -s -m critical --q-version=sidecar-v1 --stream=false
 
-**Note:** If `--q-chatbot-version` is not provided, the value from `.env` file (`Q_CHATBOT_VERSION`) will be used.
+# Default (uses .env configuration)
+pytest --dev -v -s -m critical
+```
 
 ## Automatic Token Fetching
 
@@ -263,7 +248,8 @@ All configuration is done via environment variables in `.env` file. See `.env.ex
 - `Q_CHATBOT_USER_ID` - User ID (UUID format)
 - `Q_CHATBOT_USER_EMAIL` - User email
 - `Q_CHATBOT_AUTH_TOKEN` - Bearer token (automatically fetched, but can be manually set)
-- `Q_CHATBOT_VERSION` - Q Chatbot version (default: `sidecar-v1-memory`)
+- `Q_CHATBOT_VERSION` - Q Chatbot version (default: `sidecar-v1-memory`, can be overridden with `--q-version` flag)
+- `Q_CHATBOT_STREAM` - Enable streaming responses (default: `false`, can be overridden with `--stream` flag)
 
 **Scenario Framework:**
 - `ANTHROPIC_API_KEY` - **Required** - Anthropic API key for Claude models
@@ -368,7 +354,7 @@ This helps you quickly identify if the agent is using wrong tools or missing req
 ### Best Practices
 
 1. **Place tool checks after agent responses** - Tool checks should come after `scenario.agent()` in your script
-2. **Use markers for filtering** - Add `@pytest.mark.smoke` or `@pytest.mark.full` to tests for easy filtering
+2. **Use markers for filtering** - Add `@pytest.mark.critical` or `@pytest.mark.full` to tests for easy filtering
 3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
 4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
 
@@ -478,8 +464,8 @@ from src.adapters.q_chatbot_adapter import QAgent
 from conftest import check_search_securities  # Import tool checkers if needed
 
 # Optional: Add markers for filtering tests
-# @pytest.mark.smoke  # For quick smoke tests
-# @pytest.mark.full   # For full test suite
+# @pytest.mark.critical  # For critical tests (quick validation)
+# @pytest.mark.full      # For full test suite
 async def test_my_scenario():
     """
     Brief description of what this scenario tests
@@ -533,7 +519,7 @@ async def test_my_scenario():
 - Include both `QAgent()` and `UserSimulatorAgent()` in agents list
 - Place tool checkers after `scenario.agent()` calls
 - Use descriptive scenario names and criteria
-- Optionally add pytest markers (`@pytest.mark.smoke` or `@pytest.mark.full`) for test filtering
+- Optionally add pytest markers (`@pytest.mark.critical` or `@pytest.mark.full`) for test filtering
 
 ### Test Flow
 
@@ -660,7 +646,7 @@ If you're not seeing usage in your Anthropic dashboard:
 3. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
 4. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
 5. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
-6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.smoke`, `@pytest.mark.full`) for easy test filtering
+6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.critical`, `@pytest.mark.full`) for easy test filtering
 7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
 8. **Review test reports** - Check the `reports/` directory after test runs to analyze Q-Agent responses and diagnose failures
 9. **Keep credentials secure** - Never commit `.env` file to version control
@@ -711,6 +697,7 @@ Q_CHATBOT_ORG_ID=${Q_CHATBOT_ORG_ID}
 Q_CHATBOT_USER_ID=${Q_CHATBOT_USER_ID}
 Q_CHATBOT_USER_EMAIL=${Q_CHATBOT_USER_EMAIL}
 Q_CHATBOT_VERSION=sidecar-v1-memory
+Q_CHATBOT_STREAM=false
 TEST_ORG_NAME=${TEST_ORG_NAME}
 TEST_SYMBOL=${TEST_SYMBOL}
 TEST_EXCHANGE=${TEST_EXCHANGE}
@@ -723,13 +710,13 @@ EOF
 Execute scenario tests in your pipeline:
 ```bash
 # For dev environment
-pytest tests/scenarios/ -v -n 4 --dev
+pytest --dev -v -n 4 tests/scenarios/
 
 # For stage environment
-pytest tests/scenarios/ -v -n 4 --stage
+pytest --stage -v -n 4 tests/scenarios/
 
 # For production environment
-pytest tests/scenarios/ -v -n 4 --prod
+pytest --prod -v -n 4 tests/scenarios/
 ```
 
 **Step 5: Access Reports (Optional)**

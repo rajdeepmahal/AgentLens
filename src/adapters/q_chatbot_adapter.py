@@ -30,6 +30,7 @@ class QAgent(scenario.AgentAdapter):
         chat_id: Optional[str] = None,
         user_metadata: Optional[Dict[str, Any]] = None,
         thinking_steps: bool = True,
+        stream: Optional[bool] = None,
     ):
         self.base_url = base_url or settings.Q_CHATBOT_URL
         self.organization_id = organization_id or settings.Q_CHATBOT_ORG_ID
@@ -39,7 +40,7 @@ class QAgent(scenario.AgentAdapter):
         # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
         # Use explicit check to allow None values
         self.version = version if version is not None else settings.Q_CHATBOT_VERSION
-        
+
         # Validate version if provided
         if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory"]:
             logger.warning(
@@ -48,6 +49,8 @@ class QAgent(scenario.AgentAdapter):
             )
         self.chat_id = chat_id or str(uuid.uuid4())
         self.thinking_steps = thinking_steps
+        # Stream can be True or False (default from settings)
+        self.stream = stream if stream is not None else settings.Q_CHATBOT_STREAM
         self.organization_metadata = organization_metadata or {
             "organizationName": settings.TEST_ORG_NAME,
             "q4SecurityId": settings.TEST_Q4_SECURITY_ID,
@@ -159,7 +162,7 @@ class QAgent(scenario.AgentAdapter):
             "thinkingSteps": self.thinking_steps,
             "organizationMetadata": self.organization_metadata,
             "userMetadata": self.user_metadata,
-            "stream": False  # Set to False for non-streaming responses
+            "stream": self.stream
         }
         
         # Add version field if specified (optional - enables agent-sidecar backend)
@@ -216,7 +219,7 @@ class QAgent(scenario.AgentAdapter):
             "thinkingSteps": self.thinking_steps,
             "organizationMetadata": self.organization_metadata,
             "userMetadata": self.user_metadata,
-            "stream": False  # Set to False for non-streaming responses
+            "stream": self.stream
         }
         
         # Add version field if specified (optional - enables agent-sidecar backend)

@@ -17,6 +17,8 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
+@pytest.mark.full
 async def test_fund_ownership_aggregate_scenario():
     """
     Q-Agent can get the top 20 funds by position size and their recent changes

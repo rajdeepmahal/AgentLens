@@ -23,6 +23,7 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.full
 async def test_schedule_meeting_complex_scenario():
     """
     Q-Agent can schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
