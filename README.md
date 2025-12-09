@@ -251,15 +251,26 @@ All configuration is done via environment variables in `.env` file. See `.env.ex
 - `Q_CHATBOT_VERSION` - Q Chatbot version (default: `sidecar-v1-memory`, can be overridden with `--q-version` flag)
 - `Q_CHATBOT_STREAM` - Enable streaming responses (default: `false`, can be overridden with `--stream` flag)
 
-**Scenario Framework:**
-- `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` - **Required** - API key for LLM provider
-  - Use `ANTHROPIC_API_KEY` for Claude models
-  - Use `OPENAI_API_KEY` for GPT models
+**Scenario Framework (LLM Provider):**
+
+At least one API key is required. The framework uses [litellm](https://github.com/BerriAI/litellm) which supports multiple LLM providers:
+
+- `ANTHROPIC_API_KEY` - Anthropic Claude models
+- `OPENAI_API_KEY` - OpenAI GPT models
+- `GOOGLE_API_KEY` or `GEMINI_API_KEY` - Google Gemini models
+
+**Other Settings:**
 - `SCENARIO_CACHE_KEY` - Cache key for deterministic runs (set to empty/None to disable caching)
 - `SCENARIO_DEBUG` - Enable debug mode (`true`/`false`)
 - `SCENARIO_MODEL` - Model to use (automatically selects API key based on model name)
-  - **Claude models:** `claude-3-7-sonnet-20250219`, `claude-sonnet-4-5`, `claude-3-5-sonnet-20240620`, `claude-3-haiku-20240307`
-  - **OpenAI models:** `gpt-4o-mini`, `gpt-4`, `gpt-4-turbo`, `gpt-3.5-turbo`
+
+**Supported Model Examples:**
+
+| Provider | Model Examples | API Key Required |
+|----------|----------------|------------------|
+| **Anthropic** | `claude-sonnet-4-5`, `claude-3-7-sonnet-20250219`, `claude-3-5-sonnet-20240620`, `claude-3-haiku-20240307` | `ANTHROPIC_API_KEY` |
+| **OpenAI** | `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo`, `gpt-4`, `gpt-3.5-turbo` | `OPENAI_API_KEY` |
+| **Google Gemini** | `gemini-1.5-pro`, `gemini-1.5-flash`, `gemini-pro` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
 
 **Q4 Platform Authentication (for automatic token fetching):**
 - `Q4_BASE_URL` - Base URL for Q4 Platform (dev: `https://connect.dev.q4inc.com`)
@@ -275,6 +286,37 @@ All configuration is done via environment variables in `.env` file. See `.env.ex
 - `TEST_Q4_SECURITY_ID` - Security ID for test scenarios
 
 **Note:** The `Q_CHATBOT_AUTH_TOKEN` will be automatically updated before tests run, so you don't need to manually set it (though you can if you prefer).
+
+---
+
+## Switching LLM Providers
+
+The framework supports multiple LLM providers through litellm. Simply update your `.env` file with the appropriate API key and model:
+
+### Example: Using OpenAI GPT-4
+
+```bash
+OPENAI_API_KEY=sk-proj-your-key-here
+SCENARIO_MODEL=gpt-4o-mini
+```
+
+### Example: Using Anthropic Claude
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-your-key-here
+SCENARIO_MODEL=claude-sonnet-4-5
+```
+
+### Example: Using Google Gemini
+
+```bash
+GOOGLE_API_KEY=your-google-api-key
+SCENARIO_MODEL=gemini-1.5-pro
+```
+
+**The framework automatically detects which API to use based on the model name pattern.**
+
+---
 
 ## Tool Call Verification
 

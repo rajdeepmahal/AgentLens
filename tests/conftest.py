@@ -189,10 +189,18 @@ def pytest_configure(config):
 
     # Ensure API keys are set in environment for Scenario framework
     # Scenario uses litellm which reads API keys directly from os.environ
-    if settings.ANTHROPIC_API_KEY and not os.getenv("ANTHROPIC_API_KEY"):
-        os.environ["ANTHROPIC_API_KEY"] = settings.ANTHROPIC_API_KEY
-    if settings.OPENAI_API_KEY and not os.getenv("OPENAI_API_KEY"):
-        os.environ["OPENAI_API_KEY"] = settings.OPENAI_API_KEY
+    # Set all provider API keys if they exist in settings
+    api_key_settings = [
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GEMINI_API_KEY",
+    ]
+
+    for key_name in api_key_settings:
+        key_value = getattr(settings, key_name, None)
+        if key_value and not os.getenv(key_name):
+            os.environ[key_name] = key_value
     
     # Apply the filter to both root logger and the specific event_reporter logger
     root_logger = logging.getLogger()
