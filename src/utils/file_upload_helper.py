@@ -1,0 +1,128 @@
+"""
+File upload helper utilities for UI-based testing
+Provides reusable functions for file upload operations with Playwright
+"""
+
+import time
+import datetime
+from pathlib import Path
+from typing import Optional, Dict, Any
+from playwright.async_api import Page
+from src.utils.timeout_config import FileUploadTimeoutConfig
+
+
+class FileUploadHelper:
+    """Helper class for file upload operations in Playwright tests"""
+    
+    def __init__(self, page: Page, screenshots_dir: Path):
+        """
+        Initialize file upload helper
+        
+        Args:
+            page: Playwright page object
+            screenshots_dir: Directory for saving screenshots
+        """
+        self.page = page
+        self.screenshots_dir = screenshots_dir
+        self.timeouts = FileUploadTimeoutConfig()
+    
+    async def upload_file(self, file_path: str) -> bool:
+        """
+        Upload a file through the UI
+        
+        Args:
+            file_path: Absolute path to file to upload
+            
+        Returns:
+            bool: True if upload initiated successfully, False otherwise
+        """
+        try:
+            # Look for file upload button/input
+            # This selector needs to match the Q-Agent UI structure
+            file_input = self.page.locator('input[type="file"]')
+            
+            # Set the file
+            await file_input.set_input_files(file_path)
+            
+            print(f"File uploaded: {Path(file_path).name}")
+            return True
+        except Exception as e:
+            print(f"Error uploading file: {e}")
+            return False
+    
+    async def wait_for_parsing_completion(self) -> Dict[str, Any]:
+        """
+        Wait for file parsing to complete with appropriate timeout
+        
+        Returns:
+            dict: {
+                'success': bool,
+                'duration': float (seconds),
+                'error': Optional[str]
+            }
+        """
+        start_time = time.time()
+        
+        try:
+            # Wait for parsing indicators to appear/disappear
+            # This might be a spinner, progress bar, or status message
+            # Adjust selectors based on actual Q-Agent UI
+            
+            # Example: Wait for "Processing document..." to disappear
+            parsing_indicator = self.page.locator('text=/Processing|Parsing|Loading/')
+            
+            # Wait up to FILE_PARSING_SAFETY_SEC for parsing to complete
+            await parsing_indicator.wait_for(
+                state='hidden',
+                timeout=self.timeouts.FILE_PARSING_SAFETY_SEC * 1000
+            )
+            
+            duration = time.time() - start_time
+            print(f"File parsing completed in {duration:.2f}s")
+            return {
+                'success': True,
+                'duration': duration,
+                'error': None
+            }
+            
+        except Exception as e:
+            duration = time.time() - start_time
+            error_msg = f"Parsing timeout after {duration:.2f}s: {str(e)}"
+            print(error_msg)
+            return {
+                'success': False,
+                'duration': duration,
+                'error': error_msg
+            }
+    
+    async def capture_screenshot(self, test_name: str, error_type: str = 'failure') -> Optional[str]:
+        """
+        Capture screenshot for debugging
+        
+        Args:
+            test_name: Name of the test for screenshot filename
+            error_type: Type of error (e.g., 'parsing_failure', 'upload_failure')
+            
+        Returns:
+            str: Path to screenshot file, or None if failed
+        """
+        try:
+            # Create date-based directory
+            today = datetime.datetime.now().strftime('%Y-%m-%d')
+            date_dir = self.screenshots_dir / 'fileupload' / today
+            date_dir.mkdir(parents=True, exist_ok=True)
+            
+            # Generate screenshot filename
+            timestamp = datetime.datetime.now().strftime('%H%M%S')
+            safe_name = test_name.replace(' ', '_').replace('/', '_')[:50]
+            screenshot_name = f"{error_type}_{safe_name}_{timestamp}.png"
+            screenshot_path = date_dir / screenshot_name
+            
+            # Capture screenshot
+            await self.page.screenshot(path=str(screenshot_path))
+            print(f"Screenshot saved: {screenshot_path}")
+            
+            return str(screenshot_path)
+        except Exception as e:
+            print(f"Failed to capture screenshot: {e}")
+            return None

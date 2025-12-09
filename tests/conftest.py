@@ -918,3 +918,73 @@ def _generate_markdown_report(results: List[Dict[str, Any]]):
     print(f"\n{'='*60}")
     print(f"📄 Markdown report generated: {report_file}")
     print(f"{'='*60}\n")
+
+# ==============================================================================
+# File Upload Test Fixtures (function-scoped for test isolation)
+# ==============================================================================
+
+
+@pytest_asyncio.fixture(scope="function")
+async def fileupload_browser():
+    """
+    Function-scoped browser for file upload UI tests.
+    Creates a fresh browser instance for each test to ensure isolation from
+    session-scoped browser used for token fetching.
+    """
+    if not PLAYWRIGHT_AVAILABLE:
+        yield None
+        return
+
+    async with async_playwright() as p:
+        browser_instance = await p.chromium.launch(headless=True)
+        try:
+            yield browser_instance
+        finally:
+            await browser_instance.close()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def fileupload_page(fileupload_browser):
+    """
+    Function-scoped page for file upload tests.
+    Creates a fresh page with login for each test to ensure complete isolation.
+    """
+    if not fileupload_browser:
+        yield None
+        return
+
+    context = await fileupload_browser.new_context()
+    page_instance = await context.new_page()
+
+    # Log in to Q4 Platform
+    base_url = settings.Q_CHATBOT_URL.replace("/api/ai-partner-api", "")
+    await q4_login(page_instance, settings.Q_CHATBOT_USER_EMAIL, os.getenv("password1"), base_url)
+
+    try:
+        yield page_instance
+    finally:
+        await context.close()
+
+
+@pytest.fixture(scope="session")
+def testdata_dir():
+    """Path to testdata directory containing test files"""
+    return Path(__file__).parent.parent / 'testdata'
+
+
+@pytest.fixture(scope="session")
+def transcripts_dir(testdata_dir):
+    """Path to transcripts directory containing PDF files"""
+    return testdata_dir / 'transcripts'
+
+
+@pytest.fixture(scope="session")
+def nvidia_transcript_path(transcripts_dir):
+    """Path to NVIDIA earnings call transcript PDF for testing"""
+    return transcripts_dir / 'Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf'
+
+
+@pytest.fixture(scope="session")
+def screenshots_dir():
+    """Path to screenshots directory for file upload test screenshots"""
+    return Path(__file__).parent.parent / 'screenshots'
