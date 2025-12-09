@@ -18,9 +18,11 @@ class Settings:
     Q_CHATBOT_AUTH_TOKEN = os.getenv("Q_CHATBOT_AUTH_TOKEN", "test-token")
     
     # Scenario Framework Configuration
-    # Uses Anthropic Claude models via litellm
+    # Uses Anthropic Claude models or OpenAI models via litellm
     # Model format: claude-{version}-{model}-{date} (e.g., "claude-3-7-sonnet-20250219")
+    # Or OpenAI format: gpt-{version} (e.g., "gpt-4o-mini", "gpt-4")
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     
     # Set to None to disable caching, or provide a cache key for deterministic runs
     # Empty string or None = disabled
@@ -51,8 +53,8 @@ class Settings:
     @classmethod
     def validate(cls) -> None:
         """Validate required settings"""
-        if not cls.ANTHROPIC_API_KEY:
-            raise ValueError("ANTHROPIC_API_KEY is required")
+        if not cls.ANTHROPIC_API_KEY and not cls.OPENAI_API_KEY:
+            raise ValueError("Either ANTHROPIC_API_KEY or OPENAI_API_KEY is required")
         if not cls.Q_CHATBOT_URL:
             raise ValueError("Q_CHATBOT_URL is required")
 

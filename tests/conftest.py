@@ -187,10 +187,12 @@ def pytest_configure(config):
         settings.Q_CHATBOT_STREAM = stream_bool
         logger.info(f"Using stream mode: {stream_bool}")
 
-    # Ensure ANTHROPIC_API_KEY is set in environment for Scenario framework
+    # Ensure API keys are set in environment for Scenario framework
     # Scenario uses litellm which reads API keys directly from os.environ
     if settings.ANTHROPIC_API_KEY and not os.getenv("ANTHROPIC_API_KEY"):
         os.environ["ANTHROPIC_API_KEY"] = settings.ANTHROPIC_API_KEY
+    if settings.OPENAI_API_KEY and not os.getenv("OPENAI_API_KEY"):
+        os.environ["OPENAI_API_KEY"] = settings.OPENAI_API_KEY
     
     # Apply the filter to both root logger and the specific event_reporter logger
     root_logger = logging.getLogger()

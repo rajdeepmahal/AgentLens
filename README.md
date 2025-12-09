@@ -252,11 +252,14 @@ All configuration is done via environment variables in `.env` file. See `.env.ex
 - `Q_CHATBOT_STREAM` - Enable streaming responses (default: `false`, can be overridden with `--stream` flag)
 
 **Scenario Framework:**
-- `ANTHROPIC_API_KEY` - **Required** - Anthropic API key for Claude models
+- `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` - **Required** - API key for LLM provider
+  - Use `ANTHROPIC_API_KEY` for Claude models
+  - Use `OPENAI_API_KEY` for GPT models
 - `SCENARIO_CACHE_KEY` - Cache key for deterministic runs (set to empty/None to disable caching)
 - `SCENARIO_DEBUG` - Enable debug mode (`true`/`false`)
-- `SCENARIO_MODEL` - Model to use (default: `claude-3-7-sonnet-20250219`). Format: `claude-{version}-{model}-{date}`
-  - Examples: `claude-3-7-sonnet-20250219`, `claude-3-5-sonnet-20240620`, `claude-3-haiku-20240307`
+- `SCENARIO_MODEL` - Model to use (automatically selects API key based on model name)
+  - **Claude models:** `claude-3-7-sonnet-20250219`, `claude-sonnet-4-5`, `claude-3-5-sonnet-20240620`, `claude-3-haiku-20240307`
+  - **OpenAI models:** `gpt-4o-mini`, `gpt-4`, `gpt-4-turbo`, `gpt-3.5-turbo`
 
 **Q4 Platform Authentication (for automatic token fetching):**
 - `Q4_BASE_URL` - Base URL for Q4 Platform (dev: `https://connect.dev.q4inc.com`)
