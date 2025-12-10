@@ -44,28 +44,24 @@ class FileUploadHelper:
             bool: True if upload initiated successfully, False otherwise
         """
         try:
-            # Step 1: Click "Add agent" to open menu
+            # Step 1: Click "Add agent" (auto-waits for element to be actionable)
             print("Step 1: Clicking 'Add agent'...")
             await self.page.get_by_label('Add agent').click()
-            await self.page.wait_for_timeout(1000)  # Wait for menu to appear
 
-            # Step 2: Click "Create with Q" menuitem
+            # Step 2: Click "Create with Q" menuitem (auto-waits)
             print("Step 2: Clicking 'Create with Q'...")
             await self.page.get_by_role('menuitem', name='Create with Q').click()
-            await self.page.wait_for_timeout(1000)  # Wait for Q-Agent to load
 
-            # Step 3: Click "attach files" button to open dialog
+            # Step 3: Click "attach files" button (auto-waits)
             print("Step 3: Clicking 'attach files' button...")
             await self.page.get_by_role('button', name='attach files').click()
-            await self.page.wait_for_timeout(500)  # Wait for dialog
 
-            # Step 4: Click "Upload" button to open file picker
+            # Step 4: Click "Upload" button and handle file chooser (auto-waits for button to be enabled)
             print("Step 4: Clicking 'Upload' button...")
-            # Use a file chooser handler to intercept the file dialog
             async with self.page.expect_file_chooser() as fc_info:
                 await self.page.get_by_role('button', name='Upload').click()
 
-            # Step 5: Set the file in the file chooser
+            # Step 5: Select the file in the file chooser
             print(f"Step 5: Selecting file: {Path(file_path).name}")
             file_chooser = await fc_info.value
             await file_chooser.set_files(file_path)
