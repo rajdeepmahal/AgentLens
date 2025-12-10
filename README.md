@@ -1,4 +1,4 @@
-# Q-Agent Scenario Testing Framework
+# Q-Agent Testing Framework
 
 A standalone scenario testing framework for validating Q Chatbot conversations using the LangWatch Scenario framework.
 
@@ -16,8 +16,6 @@ A standalone scenario testing framework for validating Q Chatbot conversations u
 Run the setup script to automatically configure the environment on **Windows, macOS, or Linux**:
 
 ```bash
-cd q-agent-scenario-test
-
 # Cross-platform Python setup (recommended)
 python setup.py
 # or
@@ -55,12 +53,7 @@ venv\Scripts\Activate.ps1
 
 If you prefer to set up manually:
 
-1. **Navigate to the project directory**
-   ```bash
-   cd q-agent-scenario-test
-   ```
-   
-2. **Create virtual environment**
+1. **Create virtual environment**
    ```bash
    python3 -m venv venv
    source venv/bin/activate  # On macOS/Linux
@@ -76,9 +69,6 @@ If you prefer to set up manually:
 4. **Install Playwright browsers (for automatic token fetching)**
    ```bash
    playwright install chromium
-   # Or use the setup script:
-   chmod +x scripts/setup_token_fetcher.sh
-   ./scripts/setup_token_fetcher.sh
    ```
 
 5. **Configure environment**
@@ -96,19 +86,12 @@ If you prefer to set up manually:
    curl http://localhost:4000
    ```
 
-7. **Test Anthropic API connection**
+7. **Verify environment configuration**
    ```bash
-   # Verify your Anthropic API key is working
-   python scripts/test_claude_model.py
-   # Or with virtual environment activated:
-   source venv/bin/activate
-   python scripts/test_claude_model.py
+   # Ensure your .env file is properly configured with required values
+   # Check that ANTHROPIC_API_KEY or OPENAI_API_KEY is set
+   cat .env | grep API_KEY
    ```
-   This script will:
-   - Load your `ANTHROPIC_API_KEY` from `.env`
-   - Test different Claude model formats to find what works
-   - Display the response and connection status
-   - Help diagnose any authentication or connectivity issues
 
 ## Running Tests
 
@@ -286,10 +269,7 @@ The framework automatically fetches and updates Q4 Platform access tokens before
 - No re-authentication needed between scenarios
 
 **Testing token fetcher:**
-```bash
-# Test token fetching manually
-python scripts/test_token_fetcher.py
-```
+The token fetcher runs automatically before test sessions and does not require manual testing.
 
 **Environment Configuration:**
 - **Localhost/Dev**: Uses `Q4_BASE_URL`, `Q4_EMAIL`, `Q4_PASSWORD` from `.env`
@@ -489,7 +469,6 @@ pytest tests/ui/ --show-browser -v --dev
 
 # Run specific test
 pytest tests/ui/test_file_upload.py::test_upload_and_analyze_file -v --dev
-pytest tests/ui/test_create_agent.py -v --dev
 ```
 
 ### Environment Selection
@@ -721,7 +700,7 @@ async def test_my_scenario():
 ## Project Structure
 
 ```
-q-agent-scenario-test/
+Q-Agent-Test-Framework/
 ├── config/
 │   ├── __init__.py
 │   └── settings.py                                  # Configuration settings
@@ -740,21 +719,33 @@ q-agent-scenario-test/
 │   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
 │   ├── ui/                                          # UI tests (Playwright-based)
 │   │   ├── __init__.py
-│   │   ├── test_create_agent.py                    # Agent creation UI tests
 │   │   └── test_file_upload.py                     # File upload UI tests
 │   └── langwatch-scenario/                          # Scenario framework tests (API-based)
 │       ├── __init__.py
 │       ├── test_contact_download_engagement_aggregate.py
+│       ├── test_contact_email_and_page_views_engagement.py
 │       ├── test_contact_search.py
+│       ├── test_delete_latest_activity.py
 │       ├── test_earnings_transcript.py
+│       ├── test_earnings_workflow.py
+│       ├── test_engagement_metrics_2025.py
+│       ├── test_engagement_quarter_comparison.py
 │       ├── test_eventengagement_metrics.py
 │       ├── test_fund_ownership_aggregate.py
 │       ├── test_fund_purchasing_power.py
 │       ├── test_fund_search.py
+│       ├── test_get_activities_list.py
 │       ├── test_institution_contacts.py
 │       ├── test_latest_stockprice.py
+│       ├── test_news_details.py
+│       ├── test_news_headlines.py
+│       ├── test_peers.py
+│       ├── test_schedule_meeting_complex.py
+│       ├── test_schedule_meeting_simple.py
 │       ├── test_top_shareholders.py
-│       └── test_web_downloads_aggregate.py
+│       ├── test_vanguard_msft_holdings.py
+│       ├── test_web_downloads_aggregate.py
+│       └── test_web_page_views_aggregate.py
 ├── .env.example                                     # Environment variables template
 ├── pytest.ini                                       # Pytest configuration
 ├── requirements.txt                                 # Python dependencies
@@ -832,7 +823,6 @@ TEST_Q4_SECURITY_ID      # Test security ID
 
 Add to your pipeline's setup phase:
 ```bash
-cd q-agent-scenario-test
 pip install -r requirements.txt
 playwright install chromium
 ```
