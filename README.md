@@ -747,14 +747,6 @@ Q-Agent-Test-Framework/
 
 ## Troubleshooting
 
-### API Not Reachable
-
-If tests are skipped with "Q Chatbot API not reachable":
-- Check that the Q Chatbot API is running
-- Verify the `Q_CHATBOT_URL` in `.env` or use appropriate flag (`--dev`, `--stage`, `--prod`)
-- Check network connectivity
-- For CloudFront-protected endpoints, the framework handles 401/403 as "reachable" (authentication will be handled by the test)
-
 ### Token Fetching Issues
 
 If token fetching fails:
@@ -762,14 +754,6 @@ If token fetching fails:
 - Check that Playwright browsers are installed: `playwright install chromium`
 - Ensure the Q4 Platform URL is correct for your environment
 - Check browser console logs for errors
-
-### No Anthropic Usage Showing
-
-If you're not seeing usage in your Anthropic dashboard:
-- Ensure `SCENARIO_CACHE_KEY` is empty or not set (caching disabled)
-- Check that `ANTHROPIC_API_KEY` is correctly set in `.env`
-- Verify the key is valid and has sufficient credits
-- Check that the model name format is correct (e.g., `claude-3-7-sonnet-20250219`)
 
 ### LangWatch Event Reporter Errors
 
@@ -843,23 +827,143 @@ EOF
 
 **Step 4: Run Tests**
 
-Execute scenario tests in your pipeline:
+Execute tests in your pipeline with various options:
+
+**Quick Validation (Critical Tests Only)**
 ```bash
-# For dev environment
-pytest --dev -v -n 4 tests/langwatch-scenario/
+# Run only critical scenario tests (fastest)
+pytest -m critical --dev -v -n 4
 
-# For stage environment
-pytest --stage -v -n 4 tests/langwatch-scenario/
+# Critical tests for specific environment
+pytest -m critical --stage -v -n 4
+pytest -m critical --prod -v -n 4
 
-# For production environment
-pytest --prod -v -n 4 tests/langwatch-scenario/
+# With Q version and streaming options
+pytest -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
+```
+
+**Full Test Suite**
+```bash
+# Run all scenario tests (comprehensive)
+pytest -m full --dev -v -n 4
+
+# Full tests for specific environment
+pytest -m full --stage -v -n 4
+pytest -m full --prod -v -n 4
+
+# With Q version and streaming options
+pytest -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+```
+
+**Scenario Tests (API-based)**
+```bash
+# Run all scenario tests by path
+pytest tests/langwatch-scenario/ --dev -v -n 4
+
+# With specific Q version and streaming
+pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=legacy --stream=false
+
+# Run specific scenario test
+pytest tests/langwatch-scenario/test_latest_stockprice.py --dev -v
+```
+
+**UI Tests (Browser-based)**
+```bash
+# Run all UI tests
+pytest -m ui --dev -v
+
+# Or by path
+pytest tests/ui/ --dev -v
+
+# Specific UI test
+pytest tests/ui/test_file_upload.py --dev -v
+```
+
+**Combined Test Strategies**
+```bash
+# Run both critical UI and scenario tests
+pytest -m critical --dev -v -n 4
+
+# Run full suite (all UI + all scenarios)
+pytest -m full --dev -v -n 4
+
+# Sequential run (no parallelization)
+pytest --dev -v tests/langwatch-scenario/
+
+# Maximum parallelization
+pytest --dev -v -n auto tests/langwatch-scenario/
+```
+
+**Environment-Specific Examples**
+```bash
+# Dev environment with legacy Q version
+pytest --dev -v -n 4 --q-version=legacy --stream=false
+
+# Stage environment with sidecar-v1
+pytest --stage -v -n 4 --q-version=sidecar-v1 --stream=true
+
+# Production environment (critical tests only)
+pytest -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### CI/CD Requirements
 
 - **Python:** 3.11+
-- **Parallel execution:** Use `-n 4` for 2-3x faster runs
-- **Environment flags:** Use `--dev`, `--stage`, or `--prod` to specify target environment
+- **Playwright:** Required for UI tests and token fetching
+
+### Available CLI Options
+
+**Environment Selection:**
+- `--dev` - Development environment
+- `--stage` - Staging environment
+- `--prod` - Production environment
+- (defaults to `.env` configuration if no flag provided)
+
+**Test Markers:**
+- `-m critical` - Run critical/priority tests only (quick validation)
+- `-m full` - Run full test suite (comprehensive coverage)
+- `-m ui` - Run UI tests only (browser-based)
+- (no marker runs all tests)
+
+**Q Chatbot Configuration:**
+- `--q-version=legacy` - Use legacy backend
+- `--q-version=sidecar-v1` - Use sidecar-v1 backend
+- `--stream=true` - Enable streaming responses
+- `--stream=false` - Disable streaming responses
+- (defaults to `.env` settings if not specified)
+
+**Parallel Execution:**
+- `-n 4` - Run with 4 workers (recommended for 2-3x speedup)
+- `-n 6` - Run with 6 workers (faster for large suites)
+- `-n auto` - Auto-detect CPU cores
+- (omit for sequential execution)
+
+**Output Options:**
+- `-v` - Verbose output (recommended)
+- `-s` - Show print statements and live output
+- `--show-browser` - Show browser window (UI tests only, for debugging)
+
+**Recommended CI/CD Configurations:**
+
+1. **Pull Request Validation** (fast feedback):
+   ```bash
+   pytest -m critical --dev -v -n 4 --q-version=sidecar-v1
+   ```
+
+2. **Nightly Builds** (comprehensive):
+   ```bash
+   pytest -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+   ```
+
+3. **Pre-Production Validation**:
+   ```bash
+   pytest -m critical --stage -v -n 4 --q-version=sidecar-v1
+   ```
+
+4. **Production Smoke Tests**:
+   ```bash
+   pytest -m critical --prod -v --q-version=sidecar-v1
+   ```
 
 ## License
 
