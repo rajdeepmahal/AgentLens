@@ -112,23 +112,82 @@ If you prefer to set up manually:
 
 ## Running Tests
 
+### Test Commands Reference
+
+Below are the key test commands for different scenarios. Note that `--q-version` and `--stream` flags only affect scenario tests (API-based), not file upload tests (UI-based).
+
+#### 1. Run All Critical Tests (FileUpload + Scenarios)
+```bash
+# Sequential
+pytest -m critical --dev -v
+
+# Parallel (faster)
+pytest -m critical --dev -v -n 4
+
+# With scenario-specific options (ignored by file upload tests)
+pytest -m critical --dev -v --q-version=sidecar-v1 --stream=false
+pytest -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+```
+
+#### 2. Run All Full Tests (FileUpload + Scenarios)
+```bash
+# Sequential
+pytest -m full --dev -v
+
+# Parallel (faster)
+pytest -m full --dev -v -n 4
+
+# With scenario-specific options
+pytest -m full --dev -v --q-version=sidecar-v1 --stream=false
+```
+
+#### 3. Run Only Scenario Tests with Critical Marker
+```bash
+# Sequential
+pytest tests/scenarios/ -m critical --dev -v --q-version=sidecar-v1 --stream=false
+
+# Parallel
+pytest tests/scenarios/ -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+```
+
+#### 4. Run Only File Upload Tests
+```bash
+# Basic (no --q-version or --stream needed)
+pytest -m fileupload --dev -v
+
+# Or by path
+pytest tests/fileupload/ --dev -v
+
+# With browser visible (debugging)
+pytest -m fileupload --dev -v --show-browser
+```
+
+#### 5. Run All Scenario Tests (Full Suite)
+```bash
+# Sequential
+pytest tests/scenarios/ --dev -v --q-version=sidecar-v1 --stream=false
+
+# Parallel
+pytest tests/scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+```
+
 ### Basic Usage
 
 ```bash
-# Run all scenario tests
-pytest -v
+# Run all tests (scenarios + file upload)
+pytest -v --dev
 
 # Run only critical tests (quick validation)
-pytest -m critical -v
+pytest -m critical -v --dev
 
 # Run full test suite
-pytest -m full -v
+pytest -m full -v --dev
 
 # Run with debug mode
-SCENARIO_DEBUG=true pytest -v -s
+SCENARIO_DEBUG=true pytest -v -s --dev
 
 # Run with caching (deterministic, faster, but no new API calls)
-SCENARIO_CACHE_KEY=test-run-001 pytest -v
+SCENARIO_CACHE_KEY=test-run-001 pytest -v --dev
 
 # Disable caching globally (ensures fresh API calls, shows usage in Anthropic dashboard)
 # Set SCENARIO_CACHE_KEY= in .env file to disable caching for all scenarios
@@ -403,69 +462,107 @@ This helps you quickly identify if the agent is using wrong tools or missing req
 3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
 4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
 
-## Test Reports
+## File Upload Testing
 
-The framework automatically generates comprehensive markdown reports after each test run.
+UI-based file upload testing using Playwright to validate Q-Agent's document processing capabilities.
 
-### Report Structure
+### Overview
 
-Reports are organized in a timestamp-based folder structure:
+File upload tests validate that:
+1. Files can be uploaded through the Q-Agent UI
+2. File parsing completes successfully without errors
+3. AI can access and analyze uploaded file content
+4. Response times are reasonable
 
-```
-reports/
-├── 2025-11-27/
-│   ├── test_report_09-30-15.md
-│   ├── test_report_11-45-22.md
-│   └── test_report_15-23-33.md
-└── 2025-11-28/
-    └── test_report_10-12-05.md
-```
-
-**Format:** `reports/YYYY-MM-DD/test_report_HH-MM-SS.md`
-
-### Report Contents
-
-Each report includes:
-
-1. **Summary Section:**
-   - Environment, model, total tests, pass/fail counts, success rate, duration
-
-2. **Test Results Table:**
-   - Quick overview of all tests with status and duration
-
-3. **Detailed Results:**
-   - Full conversation history with Q-Agent responses
-   - Tools called during execution
-   - For **failed tests**:
-     - 🔍 **Failure Analysis** with error summary
-     - Q-Agent response (if captured)
-     - Collapsible full stack trace
-
-4. **Failed Tests Summary:**
-   - List of all failures with brief error descriptions
-
-### Report Features
-
-- **Full Q-Agent responses** preserved with markdown formatting (bullets, headers, bold, etc.)
-- **HTML tables** used to display conversations while preserving formatting
-- **Tool call tracking** shows which tools were used and why
-- **Enhanced failure reporting** helps diagnose issues quickly
-- **Automatic generation** - no manual steps required
-- **Parallel-safe** - reports are correctly generated even during parallel test execution
-
-### Viewing Reports
-
-Reports are automatically created in the `reports/` directory after each test run. Open the markdown file to view:
+### Running File Upload Tests
 
 ```bash
-# View latest report (example)
-open reports/2025-11-27/test_report_15-23-33.md
+# Run all file upload tests
+pytest tests/fileupload/ -v --dev
 
-# Or use any markdown viewer
-cat reports/2025-11-27/test_report_15-23-33.md
+# Run with browser visible (for debugging)
+pytest tests/fileupload/ --show-browser -v --dev
+
+# Run specific test
+pytest tests/fileupload/test_file_upload_ui.py::test_upload_and_analyze_file -v --dev
 ```
 
-**Note:** The `reports/` directory is gitignored and will not be committed to version control.
+### Environment Selection
+
+```bash
+# Dev environment
+pytest tests/fileupload/ --dev -v
+
+# Stage environment
+pytest tests/fileupload/ --stage -v
+
+# Production environment
+pytest tests/fileupload/ --prod -v
+```
+
+### Test Data
+
+- Located in `/testdata/transcripts/`
+- Test transcript PDF (203KB) for file upload validation
+
+### Timeouts
+
+- **File upload**: ~5-10 seconds
+- **File parsing**: Dynamically detected (max 90 seconds)
+- **AI response**: ~30-60 seconds (max 4 minutes)
+- **Total**: ~1-2 minutes per test
+
+### Test Isolation
+
+File upload tests use **function-scoped** browser fixtures to ensure:
+- Fresh browser instance for each test
+- Complete isolation from scenario tests
+- No session conflicts
+
+Scenario tests use **session-scoped** fixtures for token fetching and API testing.
+
+### Troubleshooting
+
+**File Upload Fails:**
+- Check file path in `testdata/transcripts/`
+- Verify file exists and is readable
+- Check UI selectors match current Q-Agent interface
+- Look for `input[type="file"]` element in browser
+
+**Parsing Times Out:**
+- Increase `PARSING_WAIT_SECONDS` in `src/utils/timeout_config.py`
+- Check network connectivity
+- Verify file is not corrupted
+
+**No AI Response:**
+- Check authentication token is valid
+- Verify Q-Agent API is running
+- Check logs for API errors >= 400
+
+**Screenshots Not Saving:**
+- Verify `screenshots/fileupload/` directory exists
+- Screenshots saved to: `screenshots/fileupload/YYYY-MM-DD/`
+
+### Implementation Details
+
+**UI Selectors:**
+- File input: `input[type="file"]`
+- Send button: `data-testid="send-button"`
+
+**Screenshot Organization:**
+```
+screenshots/
+└── fileupload/
+    └── YYYY-MM-DD/
+        ├── parsing_failure_file_parsing_143022.png
+        ├── upload_failure_file_upload_143125.png
+        └── query_failure_file_analysis_143230.png
+```
+
+**Error Types:**
+- `upload_failure` - File upload UI interaction failed
+- `parsing_failure` - File parsing timed out or failed
+- `query_failure` - Prompt sending or response failed
 
 ## Anthropic Claude Models
 
@@ -628,10 +725,17 @@ q-agent-scenario-test/
 │   │   └── q_chatbot_adapter.py                     # QAgent adapter for Q Chatbot API
 │   └── utils/
 │       ├── __init__.py
+│       ├── file_upload_helper.py                    # File upload helper for UI testing
+│       ├── timeout_config.py                        # Timeout configuration for file upload
 │       └── token_fetcher.py                         # Automatic token fetching utility
+├── testdata/
+│   └── transcripts/                                 # Test transcript PDFs for file upload
 ├── tests/
 │   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
-│   └── scenarios/
+│   ├── fileupload/                                  # File upload UI tests
+│   │   ├── __init__.py
+│   │   └── test_file_upload_ui.py                  # Main file upload test suite
+│   └── scenarios/                                   # Scenario framework tests
 │       ├── __init__.py
 │       ├── test_contact_download_engagement_aggregate.py
 │       ├── test_contact_search.py
@@ -693,10 +797,9 @@ If you're not seeing usage in your Anthropic dashboard:
 5. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
 6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.critical`, `@pytest.mark.full`) for easy test filtering
 7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
-8. **Review test reports** - Check the `reports/` directory after test runs to analyze Q-Agent responses and diagnose failures
-9. **Keep credentials secure** - Never commit `.env` file to version control
-10. **Test locally first** - Verify scenarios work with localhost before testing against remote environments
-11. **Follow the template** - Use the scenario test template in "Writing Scenario Tests" section for consistency
+8. **Keep credentials secure** - Never commit `.env` file to version control
+9. **Test locally first** - Verify scenarios work with localhost before testing against remote environments
+10. **Follow the template** - Use the scenario test template in "Writing Scenario Tests" section for consistency
 
 ## CI/CD Integration
 
@@ -764,17 +867,11 @@ pytest --stage -v -n 4 tests/scenarios/
 pytest --prod -v -n 4 tests/scenarios/
 ```
 
-**Step 5: Access Reports (Optional)**
-
-- Markdown reports are automatically generated in `reports/YYYY-MM-DD/test_report_HH-MM-SS.md`
-- Optionally upload `reports/` directory as CI artifacts for later review
-
 ### CI/CD Requirements
 
 - **Python:** 3.11+
 - **Parallel execution:** Use `-n 4` for 2-3x faster runs
 - **Environment flags:** Use `--dev`, `--stage`, or `--prod` to specify target environment
-- **Reports:** Markdown reports are automatically generated after each run
 
 ## License
 

@@ -10,14 +10,18 @@ from typing import Optional, Dict, Any
 from playwright.async_api import Page
 from src.utils.timeout_config import FileUploadTimeoutConfig
 
+# Constants
+PARSING_WAIT_SECONDS = 90  # Fixed wait time for file parsing
+MIN_RESPONSE_LENGTH = 100  # Minimum expected response length for validation
+
 
 class FileUploadHelper:
     """Helper class for file upload operations in Playwright tests"""
-    
+
     def __init__(self, page: Page, screenshots_dir: Path):
         """
         Initialize file upload helper
-        
+
         Args:
             page: Playwright page object
             screenshots_dir: Directory for saving screenshots
@@ -25,6 +29,30 @@ class FileUploadHelper:
         self.page = page
         self.screenshots_dir = screenshots_dir
         self.timeouts = FileUploadTimeoutConfig()
+
+    @staticmethod
+    def _create_result(success: bool, duration: float, response: Optional[str] = None,
+                       error: Optional[str] = None, error_type: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Create standardized result dictionary
+
+        Args:
+            success: Whether operation succeeded
+            duration: Duration in seconds
+            response: Response text (optional)
+            error: Error message (optional)
+            error_type: Error type classification (optional)
+
+        Returns:
+            Standardized result dictionary
+        """
+        return {
+            'success': success,
+            'duration': duration,
+            'response': response,
+            'error': error,
+            'error_type': error_type
+        }
     
     async def upload_file(self, file_path: str) -> bool:
         """
@@ -56,12 +84,13 @@ class FileUploadHelper:
             print("Step 3: Clicking 'attach files' button...")
             await self.page.get_by_role('button', name='attach files').click()
 
-            # Step 4: Find the file input element (should be available after clicking "attach files")
-            print("Step 4: Looking for file input element...")
-            file_input = self.page.locator('input[type="file"]')
+            # Step 4: Click "Upload" button (auto-waits)
+            print("Step 4: Clicking 'Upload' button...")
+            await self.page.get_by_role('button', name='Upload').click()
 
-            # Step 5: Set the file directly on the input element
+            # Step 5: Find the file input element and set the file
             print(f"Step 5: Setting file: {Path(file_path).name}")
+            file_input = self.page.locator('input[type="file"]')
             await file_input.set_input_files(file_path)
 
             print(f"✓ File uploaded: {Path(file_path).name}")
@@ -74,112 +103,187 @@ class FileUploadHelper:
     
     async def wait_for_parsing_completion(self) -> Dict[str, Any]:
         """
-        Wait for file parsing to complete with appropriate timeout
-
-        Returns:
-            dict: {
-                'success': bool,
-                'duration': float (seconds),
-                'error': Optional[str]
-            }
+        Wait for file parsing to complete by monitoring send button state.
+        Parsing is complete when send button becomes enabled.
+        Maximum wait time: PARSING_WAIT_SECONDS (90 seconds)
         """
         start_time = time.time()
 
         try:
-            # Wait for parsing indicators to appear/disappear
-            # This might be a spinner, progress bar, or status message
-            # Adjust selectors based on actual Q-Agent UI
-
-            # Example: Wait for "Processing document..." to disappear
-            parsing_indicator = self.page.locator('text=/Processing|Parsing|Loading/')
-
-            # Wait up to FILE_PARSING_SAFETY_SEC for parsing to complete
-            await parsing_indicator.wait_for(
-                state='hidden',
-                timeout=self.timeouts.FILE_PARSING_SAFETY_SEC * 1000
-            )
-
-            duration = time.time() - start_time
-            print(f"File parsing completed in {duration:.2f}s")
-            return {
-                'success': True,
-                'duration': duration,
-                'error': None
-            }
-
-        except Exception as e:
-            duration = time.time() - start_time
-            error_msg = f"Parsing timeout after {duration:.2f}s: {str(e)}"
-            print(error_msg)
-            return {
-                'success': False,
-                'duration': duration,
-                'error': error_msg
-            }
-
-    async def send_message(self) -> bool:
-        """
-        Click the Send button to send the message (after file upload)
-
-        Returns:
-            bool: True if send button clicked successfully, False otherwise
-        """
-        try:
-            print("Clicking Send button...")
+            print(f"Waiting for file parsing to complete (max {PARSING_WAIT_SECONDS}s)...")
             send_button = self.page.get_by_test_id('send-button')
-            await send_button.click()
-            print("✓ Send button clicked")
-            return True
-        except Exception as e:
-            print(f"Error clicking Send button: {e}")
-            import traceback
-            traceback.print_exc()
-            return False
 
-    async def wait_for_response(self) -> Dict[str, Any]:
+            # Poll send button until it's enabled or timeout
+            max_attempts = PARSING_WAIT_SECONDS * 2  # Check every 0.5 seconds
+            for attempt in range(max_attempts):
+                if await send_button.is_enabled():
+                    duration = time.time() - start_time
+                    print(f"✓ File parsing completed in {duration:.2f}s")
+                    return self._create_result(success=True, duration=duration)
+                await self.page.wait_for_timeout(500)  # Wait 0.5 seconds between checks
+
+            # Timeout reached
+            duration = time.time() - start_time
+            error_msg = f"File parsing timed out after {duration:.2f}s"
+            print(error_msg)
+            return self._create_result(success=False, duration=duration, error=error_msg)
+
+        except Exception as e:
+            duration = time.time() - start_time
+            error_msg = f"Error during parsing wait after {duration:.2f}s: {str(e)}"
+            print(error_msg)
+            return self._create_result(success=False, duration=duration, error=error_msg)
+
+    async def send_prompt_and_wait_for_response(
+        self,
+        prompt: str,
+        chat_url: str,
+        max_retries: int = 2
+    ) -> Dict[str, Any]:
         """
-        Wait for AI response after sending message
+        Send a prompt and wait for AI response (adapted from old repo pattern)
+
+        Includes retry logic for 500 errors and API response interception.
+
+        Args:
+            prompt: The prompt to send
+            chat_url: Chat API endpoint URL for response interception
+            max_retries: Maximum number of retries for server errors (default: 2)
 
         Returns:
             dict: {
-                'success': bool,
-                'response': Optional[str],
+                'response': Optional[str] (AI response text if successful),
+                'error': Optional[str] (error message if failed),
                 'duration': float (seconds),
-                'error': Optional[str]
+                'error_type': Optional[str] (error classification),
+                'success': bool
             }
         """
-        start_time = time.time()
+        chat_input = self.page.get_by_role('textbox', name='Ask me anything')
+        send_button = self.page.get_by_test_id('send-button')
 
-        try:
-            print("Waiting for AI response...")
-            # Wait for response to appear (adjust selector based on actual UI)
-            # This is a placeholder - needs to be updated with actual response selector
-            # For now, just wait a bit for the response to stream in
-            await self.page.wait_for_timeout(5000)  # Wait 5 seconds for response to start
+        for attempt in range(max_retries + 1):
+            final_response = None
+            error_message = None
+            error_type = None
+            start_time = time.time()
 
-            duration = time.time() - start_time
-            print(f"Response received in {duration:.2f}s")
+            if attempt > 0:
+                print(f"  Retry attempt {attempt}/{max_retries} for prompt...")
+                await self.page.wait_for_timeout(self.timeouts.RETRY_DELAY_SEC * 1000)
 
-            # TODO: Extract actual response text from UI
-            # response_text = await self.page.locator('[data-testid="ai-message"]').last.text_content()
+            # Fill and send the prompt
+            try:
+                print(f"Typing prompt: {prompt[:50]}...")
+                await chat_input.fill(prompt)
+                print("Clicking Send button...")
+                await send_button.click()
+            except Exception as e:
+                return self._create_result(
+                    success=False,
+                    duration=time.time() - start_time,
+                    error=f"Failed to send prompt: {str(e)}",
+                    error_type="SEND_ERROR"
+                )
 
-            return {
-                'success': True,
-                'response': "Response placeholder - needs UI selector",
-                'duration': duration,
-                'error': None
-            }
+            # Check for immediate failure
+            try:
+                message_failed = self.page.get_by_text('Message failed to send', exact=False)
+                is_visible = await message_failed.is_visible(timeout=self.timeouts.MESSAGE_FAILED_CHECK_MS)
+                if is_visible:
+                    return self._create_result(
+                        success=False,
+                        duration=time.time() - start_time,
+                        error="Message failed to send",
+                        error_type="MESSAGE_FAILED"
+                    )
+            except Exception:
+                pass  # Message didn't fail immediately, continue
 
-        except Exception as e:
-            duration = time.time() - start_time
-            error_msg = f"Response timeout after {duration:.2f}s: {str(e)}"
-            print(error_msg)
-            return {
-                'success': False,
-                'response': None,
-                'duration': duration,
-                'error': error_msg
-            }
+            # Wait for API response
+            try:
+                print("Waiting for AI response...")
+                async with self.page.expect_response(
+                    lambda response: chat_url in response.url,
+                    timeout=self.timeouts.CHAT_RESPONSE_MS
+                ) as response_info:
+                    response = await response_info.value
+
+                    # Check HTTP status codes
+                    if response.status >= 500:
+                        error_message = f"HTTP {response.status} Server Error: {response.status_text}"
+                        error_type = "SERVER_ERROR"
+                        if attempt < max_retries:
+                            print(f"  Server error detected, will retry...")
+                            continue
+                        break
+                    elif response.status >= 400:
+                        error_message = f"HTTP {response.status} Client Error: {response.status_text}"
+                        error_type = "CLIENT_ERROR"
+                        break
+
+                    # Parse response JSON
+                    try:
+                        response_data = await response.json()
+
+                        if not response_data.get('success', False):
+                            error_message = response_data.get('error', 'API returned unsuccessful response')
+                            error_type = "API_ERROR"
+                            break
+
+                        messages = response_data.get('data', {}).get('messages', [])
+
+                        if not isinstance(messages, list) or len(messages) == 0:
+                            error_message = "No messages in response"
+                            error_type = "NO_MESSAGES"
+                            break
+
+                        # Extract AI messages
+                        ai_messages = [msg for msg in messages if msg.get('role') == 'ai']
+
+                        if len(ai_messages) == 0:
+                            error_message = "No AI messages in response"
+                            error_type = "NO_AI_MESSAGES"
+                            break
+
+                        # Get last AI message content
+                        last_ai_message = ai_messages[-1]
+                        if 'content' in last_ai_message and last_ai_message['content']:
+                            final_response = last_ai_message['content']
+                            break
+                        else:
+                            error_message = "AI message has no content"
+                            error_type = "EMPTY_CONTENT"
+                            break
+
+                    except Exception as parse_error:
+                        error_message = f"Error parsing response: {str(parse_error)}"
+                        error_type = "PARSE_ERROR"
+                        break
+
+            except Exception as timeout_error:
+                error_message = f"Timeout waiting for response: {str(timeout_error)}"
+                error_type = "TIMEOUT"
+                break
+
+            # If we got a successful response, break out of retry loop
+            if final_response:
+                break
+
+        duration = time.time() - start_time
+
+        if final_response:
+            print(f"✓ Response received in {duration:.2f}s")
+        else:
+            print(f"✗ Failed to get response: {error_message}")
+
+        return self._create_result(
+            success=final_response is not None,
+            duration=duration,
+            response=final_response,
+            error=error_message,
+            error_type=error_type
+        )
     
     async def capture_screenshot(self, test_name: str, error_type: str = 'failure') -> Optional[str]:
         """

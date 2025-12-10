@@ -35,9 +35,7 @@ async def test_peers_scenario():
             # User asks about their peers
             scenario.user("Who are my peers?"),
             scenario.agent(),
-            # Verify get_peers tool was called
             check_get_peers_tool,
-            # Verify get_securities tool was called
             check_get_securities_tool,
             scenario.judge(),
             scenario.succeed(),

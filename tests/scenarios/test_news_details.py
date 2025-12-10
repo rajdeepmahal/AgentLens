@@ -33,7 +33,6 @@ async def test_news_details_scenario():
             # User asks for details on the most significant news story
             scenario.user("Can you give me details on the most significant news story?"),
             scenario.agent(),
-            # Verify get_news_details tool was called
             check_get_news_details_tool,
             scenario.judge(),
             scenario.succeed(),

@@ -36,7 +36,7 @@ async def test_employee_info_abhishek_bhalla_vanguard():
             scenario.user("Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?"),
             scenario.agent(),
             scenario.judge(),
-            check_search_contacts_tool,  # Custom assertion to verify search_contacts tool was called
+            check_search_contacts_tool, 
             scenario.succeed(),
         ],
         agents=[

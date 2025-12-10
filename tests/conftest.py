@@ -23,8 +23,10 @@ import asyncio
 import logging
 import os
 import json
+from pathlib import Path
 from config.settings import settings
 from src.utils.token_fetcher import Q4TokenFetcher
+from src.utils.login_helper import q4_platform_login
 
 logger = logging.getLogger(__name__)
 
@@ -330,52 +332,15 @@ async def page(browser):  # type: ignore
 async def q4_login(page, email: str, password: str, base_url: str):
     """
     Reusable login helper function for Q4 Platform.
-    Can be used with any Playwright page object.
-    
+    Wrapper around shared login_helper.q4_platform_login().
+
     Args:
         page: Playwright Page object
         email: User email
         password: User password
         base_url: Q4 Platform base URL
     """
-    logger.info(f"Logging into Q4 Platform at {base_url}...")
-    
-    # Navigate to Q4 Platform
-    await page.goto(base_url, wait_until="networkidle", timeout=30000)
-    
-    # Wait for and fill login form using more specific selectors
-    logger.info("Looking for login form...")
-    
-    # Use get_by_placeholder for more reliable element selection
-    try:
-        # Try the more specific selector first
-        email_input = page.get_by_placeholder("Email address")
-        if await email_input.count() > 0:
-            await email_input.fill(email)
-            logger.info("Filled email field")
-            await page.get_by_role("button", name="Next").click()
-            await page.get_by_placeholder("Password").fill(password)
-            logger.info("Filled password field")
-            await page.get_by_role("button", name="Log in").click()
-        else:
-            # Fallback to generic selectors
-            email_selector = 'input[type="email"], input[name="email"], input[id*="email"], input[placeholder*="email" i]'
-            password_selector = 'input[type="password"], input[name="password"], input[id*="password"]'
-            submit_selector = 'button[type="submit"], button:has-text("Sign in"), button:has-text("Log in"), input[type="submit"]'
-            
-            await page.wait_for_selector(email_selector, timeout=10000)
-            await page.fill(email_selector, email)
-            logger.info("Filled email field")
-            await page.fill(password_selector, password)
-            logger.info("Filled password field")
-            await page.click(submit_selector)
-    except Exception as e:
-        logger.error(f"Error during login: {str(e)}")
-        raise
-    
-    # Wait for navigation/redirect after login
-    await page.wait_for_load_state("networkidle", timeout=30000)
-    logger.info("Login completed")
+    await q4_platform_login(page, email, password, base_url, wait_for_peer_news=False)
 
 
 # Session-scoped token cache - fetched once and reused across all scenarios
@@ -533,395 +498,42 @@ def make_tool_checker(tool_name: str):
     return check_tool
 
 
-# Activity & Engagement Tools
-check_calculator_tool = make_tool_checker("calculator")
-check_create_or_update_activity_tool = make_tool_checker("create_or_update_activity")
-check_create_update_activity_tool = make_tool_checker("create_update_activity")
-check_create_or_update_custom_contact_tool = make_tool_checker("create_or_update_custom_contact")
-check_delete_activity_tool = make_tool_checker("delete_activity")
-check_get_activities_aggregate_tool = make_tool_checker("get_activities_aggregate")
-check_present_activity_details_card_tool = make_tool_checker("present_activity_details_card")
-check_get_contact_tool = make_tool_checker("get_contact")
-check_get_contact_download_engagement_aggregate_tool = make_tool_checker("get_contact_download_engagement_aggregate")
-check_get_contact_email_engagement_tool = make_tool_checker("get_contact_email_engagement")
-check_get_contact_email_engagement_aggregate_tool = make_tool_checker("get_contact_email_engagement_aggregate")
-check_get_contact_event_engagement_aggregate_tool = make_tool_checker("get_contact_event_engagement_aggregate")
-check_get_contact_page_views_engagement_aggregate_tool = make_tool_checker("get_contact_page_views_engagement_aggregate")
-check_get_email_activity_aggregate_tool = make_tool_checker("get_email_activity_aggregate")
-check_get_engagement_tool = make_tool_checker("get_engagement")
-check_get_engagement_similarity_tool = make_tool_checker("get_engagement_similarity")
-check_get_engagements_tool = make_tool_checker("get_engagements")
+# All supported tool names for dynamic checker generation
+_TOOL_NAMES = [
+    # Activity & Engagement Tools
+    "calculator", "create_or_update_activity", "create_update_activity",
+    "create_or_update_custom_contact", "delete_activity", "get_activities_aggregate",
+    "present_activity_details_card", "get_contact", "get_contact_download_engagement_aggregate",
+    "get_contact_email_engagement", "get_contact_email_engagement_aggregate",
+    "get_contact_event_engagement_aggregate", "get_contact_page_views_engagement_aggregate",
+    "get_email_activity_aggregate", "get_engagement", "get_engagement_similarity", "get_engagements",
+    # Earnings & Workflow Tools
+    "get_earnings_workflow", "get_earnings_workflow_step_states",
+    # Event Tools
+    "get_event_engagement_aggregate", "get_events",
+    # Fund & Ownership Tools
+    "get_fund_ownership_aggregate", "get_institutional_contacts", "get_institutional_ownership",
+    "get_institutional_ownership_aggregate", "get_institution_or_fund_purchasing_power",
+    # News & Research Tools
+    "get_news_details", "get_news_headlines", "get_peers",
+    # Search Tools
+    "search_contact", "search_contacts", "search_funds", "search_institutions", "search_securities",
+    # Securities & Stock Tools
+    "get_securities", "get_stock_quote",
+    # Transcript Tools
+    "get_transcript",
+    # Web Analytics Tools
+    "get_web_downloads_aggregate", "get_web_page_views_aggregate",
+    # Utility Tools
+    "present_choices_to_user", "request_missing_tools",
+]
+
+# Dynamically generate all tool checker functions and add to module globals
+# This creates check_<tool_name>_tool for each tool in _TOOL_NAMES
+for _tool_name in _TOOL_NAMES:
+    _checker_name = f"check_{_tool_name}_tool"
+    globals()[_checker_name] = make_tool_checker(_tool_name)
 
-# Earnings & Workflow Tools
-check_get_earnings_workflow_tool = make_tool_checker("get_earnings_workflow")
-check_get_earnings_workflow_step_states_tool = make_tool_checker("get_earnings_workflow_step_states")
-
-# Event Tools
-check_get_event_engagement_aggregate_tool = make_tool_checker("get_event_engagement_aggregate")
-check_get_events_tool = make_tool_checker("get_events")
-
-# Fund & Ownership Tools
-check_get_fund_ownership_aggregate_tool = make_tool_checker("get_fund_ownership_aggregate")
-check_get_institutional_contacts_tool = make_tool_checker("get_institutional_contacts")
-check_get_institutional_ownership_tool = make_tool_checker("get_institutional_ownership")
-check_get_institutional_ownership_aggregate_tool = make_tool_checker("get_institutional_ownership_aggregate")
-check_get_institution_or_fund_purchasing_power_tool = make_tool_checker("get_institution_or_fund_purchasing_power")
-
-# News & Research Tools
-check_get_news_details_tool = make_tool_checker("get_news_details")
-check_get_news_headlines_tool = make_tool_checker("get_news_headlines")
-check_get_peers_tool = make_tool_checker("get_peers")
-
-# Search Tools
-check_search_contact_tool = make_tool_checker("search_contact")
-check_search_contacts_tool = make_tool_checker("search_contacts")
-check_search_funds_tool = make_tool_checker("search_funds")
-check_search_institutions_tool = make_tool_checker("search_institutions")
-check_search_securities_tool = make_tool_checker("search_securities")
-
-# Securities & Stock Tools
-check_get_securities_tool = make_tool_checker("get_securities")
-check_get_stock_quote_tool = make_tool_checker("get_stock_quote")
-
-# Transcript Tools
-check_get_transcript_tool = make_tool_checker("get_transcript")
-
-# Web Analytics Tools
-check_get_web_downloads_aggregate_tool = make_tool_checker("get_web_downloads_aggregate")
-check_get_web_page_views_aggregate_tool = make_tool_checker("get_web_page_views_aggregate")
-
-# Utility Tools
-check_present_choices_to_user_tool = make_tool_checker("present_choices_to_user")
-check_request_missing_tools = make_tool_checker("request_missing_tools")
-
-
-# ==============================================================================
-# Markdown Reporter for Scenario Tests
-# ==============================================================================
-
-from datetime import datetime
-from pathlib import Path
-from typing import List, Dict, Any
-
-@pytest.fixture(scope="function", autouse=True)
-def capture_scenario_result(request):
-    """
-    Fixture to automatically capture scenario.run() result for reporting.
-
-    Parallel-safe: Extracts serializable data from ScenarioResult.
-    This allows data to survive worker->main communication in pytest-xdist.
-    """
-
-    # Monkey-patch scenario.run to auto-capture results
-    import scenario
-    original_run = scenario.run
-
-    async def patched_run(*args, **kwargs):
-        result = await original_run(*args, **kwargs)
-        # Extract serializable data from ScenarioResult
-        # (can't serialize entire ScenarioResult for pytest-xdist)
-        serializable_result = {
-            "messages": result.messages if hasattr(result, "messages") else [],
-            "success": result.success if hasattr(result, "success") else None,
-        }
-        # Store on node object (survives worker->main sync)
-        request.node._scenario_result = serializable_result
-        return result
-
-    # Apply patch
-    scenario.run = patched_run
-
-    yield
-
-    # Restore original
-    scenario.run = original_run
-
-
-@pytest.hookimpl(tryfirst=True, hookwrapper=True)
-def pytest_runtest_makereport(item, call):
-    """
-    Capture test results for markdown reporting.
-
-    Parallel-safe: Stores data on both item and report objects.
-    """
-    outcome = yield
-    report = outcome.get_result()
-
-    # Only capture test result, not setup/teardown
-    if report.when == "call":
-        # Extract scenario data if available
-        test_data = {
-            "name": item.name,
-            "nodeid": item.nodeid,
-            "outcome": report.outcome,
-            "duration": report.duration,
-            "longrepr": str(report.longrepr) if report.longrepr else None,
-        }
-
-        # Try to get scenario result if available (stored on node by fixture)
-        if hasattr(item, "_scenario_result"):
-            test_data["scenario_result"] = item._scenario_result
-
-        # Store on both item and report (for pytest-xdist compatibility)
-        item._test_result = test_data
-        report._test_result = test_data
-
-
-def pytest_terminal_summary(terminalreporter, exitstatus, config):
-    """
-    Generate markdown report after all tests complete.
-
-    Parallel-safe: Runs in main process after all workers complete.
-    Uses terminalreporter.stats to collect results from all workers.
-    """
-    # Only generate report in main process (not in workers)
-    if hasattr(config, 'workerinput'):
-        # We're in a worker process, skip report generation
-        return
-
-    # Collect all test results from passed and failed tests
-    test_results = []
-
-    # Get all test reports (passed + failed)
-    for status in ['passed', 'failed']:
-        if status in terminalreporter.stats:
-            for test_report in terminalreporter.stats[status]:
-                # Only process 'call' phase (not setup/teardown)
-                if test_report.when == 'call' and hasattr(test_report, "_test_result"):
-                    test_results.append(test_report._test_result)
-
-    # Generate report if we have results
-    if test_results:
-        _generate_markdown_report(test_results)
-
-
-def _parse_scenario_messages(messages: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Parse scenario messages to extract conversation turns and tool calls"""
-    import json
-
-    turns = []
-    tools_used = []
-
-    for msg in messages:
-        role = msg.get("role", "")
-        content = msg.get("content", "")
-
-        if role in ["user", "assistant"]:
-            # Extract tool calls if present
-            tool_names = []
-            if "tool_calls" in msg and msg["tool_calls"]:
-                for tool_call in msg["tool_calls"]:
-                    if isinstance(tool_call, dict) and "function" in tool_call:
-                        tool_name = tool_call["function"].get("name", "")
-                        tool_args = tool_call["function"].get("arguments", "")
-                        if tool_name:
-                            tool_names.append(tool_name)
-                            tools_used.append({
-                                "name": tool_name,
-                                "arguments": tool_args,
-                                "id": tool_call.get("id", "")
-                            })
-
-            turns.append({
-                "role": role,
-                "content": content,
-                "tools": tool_names
-            })
-
-    return {
-        "turns": turns,
-        "tools_used": tools_used
-    }
-
-
-def _generate_markdown_report(results: List[Dict[str, Any]]):
-    """Generate hybrid markdown report with summary table and detailed sections"""
-
-    # Create timestamp-based folder structure
-    # Format: reports/YYYY-MM-DD/test_report_HH-MM-SS.md
-    now = datetime.now()
-    date_folder = now.strftime("%Y-%m-%d")
-    time_str = now.strftime("%H-%M-%S")
-    timestamp = now.strftime("%Y-%m-%d %H:%M:%S")
-
-    # Create date-based directory
-    reports_dir = Path("reports") / date_folder
-    reports_dir.mkdir(parents=True, exist_ok=True)
-
-    # Create timestamped report file
-    report_file = reports_dir / f"test_report_{time_str}.md"
-
-    # Calculate summary stats
-    total = len(results)
-    passed = sum(1 for r in results if r["outcome"] == "passed")
-    failed = sum(1 for r in results if r["outcome"] == "failed")
-    total_duration = sum(r["duration"] for r in results)
-    success_rate = (passed / total * 100) if total > 0 else 0
-
-    # Generate report content
-    content = f"""# Q-Agent Scenario Test Report
-**Generated:** {timestamp}
-**Environment:** {settings.Q_CHATBOT_URL}
-**Model:** {settings.SCENARIO_MODEL}
-**Total Tests:** {total} | **Passed:** {passed} ✅ | **Failed:** {failed} ❌ | **Success Rate:** {success_rate:.1f}% | **Duration:** {total_duration:.2f}s
-
----
-
-## 🧪 Test Results
-
-| # | Test Name | Status | Duration | Result |
-|---|-----------|--------|----------|--------|
-"""
-
-    # Add summary table rows
-    for idx, result in enumerate(results, 1):
-        test_name = result["name"].replace("test_", "").replace("_", " ").title()
-        status = "✅" if result["outcome"] == "passed" else "❌"
-        duration = f"{result['duration']:.2f}s"
-        outcome = "Passed" if result["outcome"] == "passed" else "Failed"
-
-        content += f"| {idx} | {test_name} | {status} | {duration} | {outcome} |\n"
-
-    content += "\n---\n\n## 📝 Detailed Results\n\n"
-
-    # Add detailed sections (expandable)
-    for idx, result in enumerate(results, 1):
-        test_name = result["name"].replace("test_", "").replace("_", " ").title()
-        status = "✅ PASSED" if result["outcome"] == "passed" else "❌ FAILED"
-        duration = f"{result['duration']:.2f}s"
-
-        content += f"""<details>
-<summary><b>{idx}. {test_name}</b> {status} ({duration})</summary>
-
-### Test Information
-- **Test Function:** `{result['name']}`
-- **File:** `{result['nodeid'].split('::')[0]}`
-- **Duration:** {duration}
-- **Status:** {status}
-
-"""
-        if result.get("scenario_result"):
-            scenario_result = result["scenario_result"]
-            # scenario_result is now a dict with "messages" key (for pytest-xdist compatibility)
-            messages = scenario_result.get("messages", []) if isinstance(scenario_result, dict) else scenario_result.messages
-            conversation_data = _parse_scenario_messages(messages)
-
-            if conversation_data["turns"]:
-                content += "### Conversation\n\n"
-                content += "<table>\n"
-                content += "<tr>\n<th>Turn</th>\n<th>Role</th>\n<th>Message</th>\n</tr>\n\n"
-
-                for turn_num, turn in enumerate(conversation_data["turns"], 1):
-                    # Map role to display name (assistant -> Q-Agent)
-                    role = "Q-Agent" if turn["role"] == "assistant" else turn["role"].title()
-                    # Preserve full message with all markdown formatting
-                    message = turn["content"]
-
-                    content += "<tr>\n"
-                    content += f"<td>{turn_num}</td>\n"
-                    content += f"<td>{role}</td>\n"
-                    content += f"<td>\n\n{message}\n\n</td>\n"
-                    content += "</tr>\n\n"
-
-                content += "</table>\n\n"
-
-            # Add tools summary
-            if conversation_data["tools_used"]:
-                content += "### Tools Called\n"
-                for tool in conversation_data["tools_used"]:
-                    args_preview = ""
-                    if tool.get("arguments"):
-                        try:
-                            import json
-                            args_dict = json.loads(tool["arguments"]) if isinstance(tool["arguments"], str) else tool["arguments"]
-                            # Get first few keys
-                            keys = list(args_dict.keys())[:2]
-                            args_preview = f" - {', '.join([f'{k}: {args_dict[k]}' for k in keys])}"
-                        except:
-                            pass
-                    content += f"- `{tool['name']}`{args_preview}\n"
-                content += "\n"
-
-        # Add failure details if failed
-        if result["outcome"] == "failed" and result["longrepr"]:
-            # Parse failure details for better readability
-            longrepr = result['longrepr']
-
-            # Extract key information
-            error_summary = ""
-            captured_output = ""
-            stack_trace = longrepr
-
-            # Try to extract the assertion error
-            if "AssertionError:" in longrepr:
-                error_lines = longrepr.split("AssertionError:")
-                if len(error_lines) > 1:
-                    error_summary = error_lines[1].split("\n")[0].strip()
-
-            # Extract captured stdout (Q-Agent responses)
-            if "Captured stdout call" in longrepr:
-                parts = longrepr.split("Captured stdout call")
-                if len(parts) > 1:
-                    captured_output = parts[1].split("---")[0].strip()
-
-            # Build enhanced failure details
-            content += "### 🔍 Failure Analysis\n\n"
-
-            if error_summary:
-                content += f"**Error:** {error_summary}\n\n"
-
-            if captured_output:
-                content += "**Q-Agent Response:**\n```\n"
-                content += captured_output[:500]  # Limit to 500 chars
-                if len(captured_output) > 500:
-                    content += "\n... (truncated)"
-                content += "\n```\n\n"
-
-            # Add expandable full stack trace
-            content += "<details>\n"
-            content += "<summary>📋 Full Stack Trace (click to expand)</summary>\n\n"
-            content += "```\n"
-            content += longrepr
-            content += "\n```\n"
-            content += "</details>\n\n"
-
-        content += "</details>\n\n"
-
-    # Add failed tests section
-    failed_tests = [r for r in results if r["outcome"] == "failed"]
-    if failed_tests:
-        content += "---\n\n## ⚠️ Failed Tests Summary\n\n"
-        for result in failed_tests:
-            test_name = result["name"].replace("test_", "").replace("_", " ").title()
-
-            # Extract brief error message
-            error_msg = "Unknown error"
-            if result.get("longrepr"):
-                longrepr = result["longrepr"]
-                if "AssertionError:" in longrepr:
-                    error_lines = longrepr.split("AssertionError:")
-                    if len(error_lines) > 1:
-                        error_msg = error_lines[1].split("\n")[0].strip()[:100]
-                elif "Error communicating with Q Chatbot:" in longrepr:
-                    # Extract API error
-                    parts = longrepr.split("Error communicating with Q Chatbot:")
-                    if len(parts) > 1:
-                        error_msg = "API Error: " + parts[1].split("\n")[0].strip()[:80]
-
-            content += f"- **{test_name}**\n"
-            content += f"  - _{error_msg}_\n"
-    else:
-        content += "---\n\n## ⚠️ Failed Tests\n_None - all tests passed!_ 🎉\n\n"
-
-    content += "\n---\n\n_Report generated by Q-Agent Scenario Test Framework_\n"
-
-    # Write report
-    with open(report_file, "w") as f:
-        f.write(content)
-
-    print(f"\n{'='*60}")
-    print(f"📄 Markdown report generated: {report_file}")
-    print(f"{'='*60}\n")
 
 # ==============================================================================
 # File Upload Test Fixtures (function-scoped for test isolation)
@@ -994,8 +606,8 @@ def transcripts_dir(testdata_dir):
 
 
 @pytest.fixture(scope="session")
-def nvidia_transcript_path(transcripts_dir):
-    """Path to NVIDIA earnings call transcript PDF for testing"""
+def test_transcript_path(transcripts_dir):
+    """Path to test transcript PDF file for file upload testing"""
     return transcripts_dir / 'Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf'
 
 
@@ -1003,3 +615,9 @@ def nvidia_transcript_path(transcripts_dir):
 def screenshots_dir():
     """Path to screenshots directory for file upload test screenshots"""
     return Path(__file__).parent.parent / 'screenshots'
+
+
+@pytest.fixture(scope="session")
+def chat_url():
+    """Chat API endpoint URL for response interception"""
+    return '/api/ai-partner-api/chats'

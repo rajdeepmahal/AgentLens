@@ -38,7 +38,6 @@ async def test_vanguard_msft_holdings_scenario():
                 "as of September 30, 2025 as a report date?"
             ),
             scenario.agent(),
-            # Verify get_institutional_ownership_aggregate tool was called
             check_search_securities_tool,
             check_get_institutional_ownership_aggregate_tool,
             scenario.judge(),

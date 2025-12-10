@@ -34,7 +34,6 @@ async def test_fund_search_scenario():
             # User asks for information about a specific fund
             scenario.user("Can you find information about the American Balanced Fund?"),
             scenario.agent(),
-            # Verify search_funds tool was called
             check_search_funds_tool,
             scenario.judge(),
             scenario.succeed(),

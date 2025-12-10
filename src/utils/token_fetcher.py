@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 # Try to import Playwright, fall back gracefully if not available
 try:
     from playwright.async_api import async_playwright, Browser, Page, expect  # type: ignore
+    from src.utils.login_helper import q4_platform_login
     PLAYWRIGHT_AVAILABLE = True
 except ImportError:
     PLAYWRIGHT_AVAILABLE = False
@@ -143,59 +144,9 @@ class Q4TokenFetcher:
             else:
                 logger.info(f"Using provided Playwright page to fetch token from {base_url}...")
             
-            # Navigate to Q4 Platform
-            logger.info(f"Navigating to {base_url}...")
-            await page.goto(base_url, wait_until="networkidle", timeout=30000)
-            
-            # Wait for and fill login form using the same approach as the login fixture
-            logger.info("Looking for login form...")
-            
-            # Use get_by_placeholder for more reliable element selection (same as login fixture)
-            try:
-                # Try the more specific selector first (matching login fixture)
-                email_input = page.get_by_placeholder("Email address")
-                if await email_input.count() > 0:
-                    await email_input.fill(email)
-                    logger.info("Filled email field")
-                    await page.get_by_role("button", name="Next").click()
-                    await page.get_by_placeholder("Password").fill(password)
-                    logger.info("Filled password field")
-                    await page.get_by_role("button", name="Log in").click()
-                else:
-                    # Fallback to generic selectors
-                    email_selector = 'input[type="email"], input[name="email"], input[id*="email"], input[placeholder*="email" i]'
-                    password_selector = 'input[type="password"], input[name="password"], input[id*="password"]'
-                    submit_selector = 'button[type="submit"], button:has-text("Sign in"), button:has-text("Log in"), input[type="submit"]'
-                    
-                    await page.wait_for_selector(email_selector, timeout=10000)
-                    await page.fill(email_selector, email)
-                    logger.info("Filled email field")
-                    await page.fill(password_selector, password)
-                    logger.info("Filled password field")
-                    await page.click(submit_selector)
-            except Exception as e:
-                logger.error(f"Error during login: {str(e)}")
-                raise
-            
-            # Wait for navigation/redirect after login
-            await page.wait_for_load_state("networkidle", timeout=30000)
+            # Use shared login helper (with peer news verification for token fetching)
+            await q4_platform_login(page, email, password, base_url, wait_for_peer_news=True)
             logger.info("Login completed, waiting for page to load...")
-            
-            # Assert that login was successful by waiting for "Peer news" button to be visible
-            # This ensures the page has fully loaded and we're logged in
-            expect_timeout = 30000  # 30 seconds timeout
-            logger.info("Waiting for 'Peer news' button to confirm successful login...")
-            try:
-                peer_news_button = page.get_by_role('button', name='Peer news')
-                await expect(peer_news_button).to_be_visible(timeout=expect_timeout)
-                logger.info("✅ Login confirmed: 'Peer news' button is visible")
-            except Exception as e:
-                logger.error(f"Failed to find 'Peer news' button after login: {str(e)}")
-                logger.error("Login may not have completed successfully. Check credentials and network.")
-                raise RuntimeError(
-                    f"Login verification failed: 'Peer news' button not found. "
-                    f"This indicates the login may not have completed successfully. Error: {str(e)}"
-                ) from e
             
             # Wait a bit more for localStorage to be populated
             await page.wait_for_timeout(2000)

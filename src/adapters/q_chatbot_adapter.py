@@ -61,7 +61,80 @@ class QAgent(scenario.AgentAdapter):
         self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}
         self.client = httpx.AsyncClient(timeout=120.0)  # Longer timeout for API calls
         self.message_history: List[Dict[str, Any]] = []
-    
+
+    def _build_headers(self) -> Dict[str, str]:
+        """
+        Build HTTP headers for API requests.
+        Centralizes header construction to avoid duplication.
+        """
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/plain, */*",
+        }
+
+        # Use Bearer token if auth_token is provided
+        if self.auth_token and self.auth_token.startswith("Bearer "):
+            headers["Authorization"] = self.auth_token
+        elif self.auth_token:
+            headers["Authorization"] = f"Bearer {self.auth_token}"
+
+        # Add Q4 headers (may be required even with Bearer token)
+        if self.organization_id:
+            headers["x-q4-organization"] = self.organization_id
+        if self.user_id:
+            headers["x-q4-user"] = self.user_id
+        if self.user_email:
+            headers["x-q4-email"] = self.user_email
+
+        return headers
+
+    def _generate_message_id(self, message: str) -> str:
+        """
+        Generate message ID in the format: THREAD#<chat_id>#MESSAGE#$<content>
+        """
+        return f"THREAD#{self.chat_id}#MESSAGE#${message}"
+
+    def _build_user_message(self, message: str) -> Dict[str, Any]:
+        """
+        Build a user message object for API requests.
+        """
+        return {
+            "id": self._generate_message_id(message),
+            "content": message,
+            "files": [],
+            "role": "user",
+            "toolCalls": [],
+            "type": "text",
+            "metadata": {
+                "origin": "chat"
+            }
+        }
+
+    def _build_base_payload(self, message: str, include_chat_id: bool = False) -> Dict[str, Any]:
+        """
+        Build base payload for API requests.
+
+        Args:
+            message: User message content
+            include_chat_id: Whether to include 'id' field (True for create, False for add)
+        """
+        payload = {
+            "messages": [self._build_user_message(message)],
+            "thinkingSteps": self.thinking_steps,
+            "organizationMetadata": self.organization_metadata,
+            "userMetadata": self.user_metadata,
+            "stream": self.stream
+        }
+
+        if include_chat_id:
+            payload["id"] = self.chat_id
+
+        # Add version field if specified (enables agent-sidecar backend)
+        if self.version:
+            payload["version"] = self.version
+
+        return payload
+
     async def call(self, input: scenario.AgentInput) -> scenario.AgentReturnTypes:
         """
         Call the Q Chatbot API with the user's message
@@ -122,54 +195,9 @@ class QAgent(scenario.AgentAdapter):
         Create a new chat conversation
         """
         url = f"{self.base_url}/chats"
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/plain, */*",
-        }
-        
-        # Use Bearer token if auth_token is provided, otherwise use header-based auth
-        if self.auth_token and self.auth_token.startswith("Bearer "):
-            headers["Authorization"] = self.auth_token
-        elif self.auth_token:
-            headers["Authorization"] = f"Bearer {self.auth_token}"
-        
-        # Add Q4 headers (these may be required even with Bearer token)
-        if self.organization_id:
-            headers["x-q4-organization"] = self.organization_id
-        if self.user_id:
-            headers["x-q4-user"] = self.user_id
-        if self.user_email:
-            headers["x-q4-email"] = self.user_email
-        
-        # Generate message ID in the format: THREAD#<chat_id>#MESSAGE#$<content>
-        message_id = f"THREAD#{self.chat_id}#MESSAGE#${message}"
-        
-        payload = {
-            "id": self.chat_id,
-            "messages": [
-                {
-                    "id": message_id,
-                    "content": message,
-                    "files": [],
-                    "role": "user",
-                    "toolCalls": [],
-                    "type": "text",
-                    "metadata": {
-                        "origin": "chat"
-                    }
-                }
-            ],
-            "thinkingSteps": self.thinking_steps,
-            "organizationMetadata": self.organization_metadata,
-            "userMetadata": self.user_metadata,
-            "stream": self.stream
-        }
-        
-        # Add version field if specified (optional - enables agent-sidecar backend)
-        # If version is None or empty, payload won't include version (uses legacy platform-ai-ecs backend)
-        if self.version:
-            payload["version"] = self.version
-        
+        headers = self._build_headers()
+        payload = self._build_base_payload(message, include_chat_id=True)
+
         logger.debug(f"Creating chat with payload: {payload}")
         response = await self.client.post(url, headers=headers, json=payload)
         response.raise_for_status()
@@ -180,53 +208,9 @@ class QAgent(scenario.AgentAdapter):
         Add a message to an existing chat
         """
         url = f"{self.base_url}/chats/{self.chat_id}/messages"
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/plain, */*",
-        }
-        
-        # Use Bearer token if auth_token is provided, otherwise use header-based auth
-        if self.auth_token and self.auth_token.startswith("Bearer "):
-            headers["Authorization"] = self.auth_token
-        elif self.auth_token:
-            headers["Authorization"] = f"Bearer {self.auth_token}"
-        
-        # Add Q4 headers (these may be required even with Bearer token)
-        if self.organization_id:
-            headers["x-q4-organization"] = self.organization_id
-        if self.user_id:
-            headers["x-q4-user"] = self.user_id
-        if self.user_email:
-            headers["x-q4-email"] = self.user_email
-        
-        # Generate message ID in the format: THREAD#<chat_id>#MESSAGE#$<content>
-        message_id = f"THREAD#{self.chat_id}#MESSAGE#${message}"
-        
-        payload = {
-            "messages": [
-                {
-                    "id": message_id,
-                    "content": message,
-                    "files": [],
-                    "role": "user",
-                    "toolCalls": [],
-                    "type": "text",
-                    "metadata": {
-                        "origin": "chat"
-                    }
-                }
-            ],
-            "thinkingSteps": self.thinking_steps,
-            "organizationMetadata": self.organization_metadata,
-            "userMetadata": self.user_metadata,
-            "stream": self.stream
-        }
-        
-        # Add version field if specified (optional - enables agent-sidecar backend)
-        # If version is None or empty, payload won't include version (uses legacy platform-ai-ecs backend)
-        if self.version:
-            payload["version"] = self.version
-        
+        headers = self._build_headers()
+        payload = self._build_base_payload(message, include_chat_id=False)
+
         logger.debug(f"Adding message to chat {self.chat_id}")
         response = await self.client.post(url, headers=headers, json=payload)
         response.raise_for_status()

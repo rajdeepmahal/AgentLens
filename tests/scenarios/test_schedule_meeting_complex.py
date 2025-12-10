@@ -7,8 +7,6 @@ from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
 from conftest import (
     check_search_contacts_tool,
-    check_request_missing_tools,
-    check_search_institutions_tool,
     check_create_update_activity_tool,
     check_present_activity_details_card_tool
 )
