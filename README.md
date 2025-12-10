@@ -1,10 +1,10 @@
 # Q-Agent Testing Framework
 
-A standalone scenario testing framework for validating Q Chatbot conversations using the LangWatch Scenario framework.
+A comprehensive testing framework designed to evaluate the quality, reliability, and accuracy of Q Agent prompt responses and mission-critical interaction flows. This framework supports E2E testing for robust validation of AI-powered agent behaviors, enabling teams to systematically measure performance across key paths and edge cases.
 
 ## Prerequisites
 
-1. Q Chatbot API must be running (either locally or remotely)
+1. Q Agent API must be running (either locally or remotely)
 2. LLM API key for scenario framework (user simulator and judge)
 3. Python 3.11+
 4. Playwright (for automatic token fetching)
@@ -199,17 +199,8 @@ pytest --dev -v -n auto               # Run against dev environment in parallel
 pytest -m full -v -n 4 -s             # Run full test suite in parallel with output
 ```
 
-**Performance:**
-- Sequential run (11 tests): ~303 seconds
-- Parallel run with 4 workers: ~132 seconds (2.29x faster)
-- Parallel run with 6 workers: Even faster for larger test suites
-
 **Best Practices:**
 - Use `-n 4` to `-n 6` for optimal performance (too many workers can overload the API)
-- Parallel execution is safe - reports are automatically generated correctly
-- All test results are collected and consolidated into a single markdown report
-
-**Note:** Disable LangWatch during parallel runs to prevent multiple browser tabs. Comment out `LANGWATCH_API_KEY` in `.env` before running parallel tests.
 
 ### Environment Selection
 
