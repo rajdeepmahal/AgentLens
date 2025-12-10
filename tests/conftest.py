@@ -125,6 +125,12 @@ def pytest_addoption(parser):
         default=None,
         help="Enable streaming responses (true/false, default from .env or False)"
     )
+    parser.addoption(
+        "--show-browser",
+        action="store_true",
+        default=False,
+        help="Show browser window during file upload tests (non-headless mode)"
+    )
 
 
 # Filter out 401 errors from LangWatch event reporter (non-fatal, expected when no API key)
@@ -795,7 +801,7 @@ def _generate_markdown_report(results: List[Dict[str, Any]]):
 
 """
 
-        # Add conversation data if available
+        # Add conversation data if availab
         if result.get("scenario_result"):
             scenario_result = result["scenario_result"]
             # scenario_result is now a dict with "messages" key (for pytest-xdist compatibility)
@@ -925,18 +931,23 @@ def _generate_markdown_report(results: List[Dict[str, Any]]):
 
 
 @pytest_asyncio.fixture(scope="function")
-async def fileupload_browser():
+async def fileupload_browser(request):
     """
     Function-scoped browser for file upload UI tests.
     Creates a fresh browser instance for each test to ensure isolation from
     session-scoped browser used for token fetching.
+    Respects --show-browser flag for headed mode.
     """
     if not PLAYWRIGHT_AVAILABLE:
         yield None
         return
 
+    # Check if --show-browser flag is set
+    show_browser = request.config.getoption("--show-browser")
+    headless_mode = not show_browser
+
     async with async_playwright() as p:
-        browser_instance = await p.chromium.launch(headless=True)
+        browser_instance = await p.chromium.launch(headless=headless_mode)
         try:
             yield browser_instance
         finally:
@@ -958,7 +969,13 @@ async def fileupload_page(fileupload_browser):
 
     # Log in to Q4 Platform
     base_url = settings.Q_CHATBOT_URL.replace("/api/ai-partner-api", "")
-    await q4_login(page_instance, settings.Q_CHATBOT_USER_EMAIL, os.getenv("password1"), base_url)
+    # Get password from environment (Q4_DEV_PASSWORD, Q4_PASSWORD, etc.)
+    password = os.getenv("Q4_DEV_PASSWORD") or os.getenv("Q4_PASSWORD")
+    if not password:
+        raise ValueError(
+            "Password not found in environment. Set Q4_DEV_PASSWORD or Q4_PASSWORD in .env file"
+        )
+    await q4_login(page_instance, settings.Q_CHATBOT_USER_EMAIL, password, base_url)
 
     try:
         yield page_instance

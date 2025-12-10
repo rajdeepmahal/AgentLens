@@ -29,25 +29,53 @@ class FileUploadHelper:
     async def upload_file(self, file_path: str) -> bool:
         """
         Upload a file through the UI
-        
+
+        Steps:
+        1. Click "Add agent" to open the agent creation menu
+        2. Click "Create with Q" to select Q-Agent
+        3. Click "attach files" button to open file dialog
+        4. Click "Upload" button to open file picker
+        5. Select the file using set_input_files()
+
         Args:
             file_path: Absolute path to file to upload
-            
+
         Returns:
             bool: True if upload initiated successfully, False otherwise
         """
         try:
-            # Look for file upload button/input
-            # This selector needs to match the Q-Agent UI structure
-            file_input = self.page.locator('input[type="file"]')
-            
-            # Set the file
-            await file_input.set_input_files(file_path)
-            
-            print(f"File uploaded: {Path(file_path).name}")
+            # Step 1: Click "Add agent" to open menu
+            print("Step 1: Clicking 'Add agent'...")
+            await self.page.get_by_label('Add agent').click()
+            await self.page.wait_for_timeout(1000)  # Wait for menu to appear
+
+            # Step 2: Click "Create with Q" menuitem
+            print("Step 2: Clicking 'Create with Q'...")
+            await self.page.get_by_role('menuitem', name='Create with Q').click()
+            await self.page.wait_for_timeout(1000)  # Wait for Q-Agent to load
+
+            # Step 3: Click "attach files" button to open dialog
+            print("Step 3: Clicking 'attach files' button...")
+            await self.page.get_by_role('button', name='attach files').click()
+            await self.page.wait_for_timeout(500)  # Wait for dialog
+
+            # Step 4: Click "Upload" button to open file picker
+            print("Step 4: Clicking 'Upload' button...")
+            # Use a file chooser handler to intercept the file dialog
+            async with self.page.expect_file_chooser() as fc_info:
+                await self.page.get_by_role('button', name='Upload').click()
+
+            # Step 5: Set the file in the file chooser
+            print(f"Step 5: Selecting file: {Path(file_path).name}")
+            file_chooser = await fc_info.value
+            await file_chooser.set_files(file_path)
+
+            print(f"✓ File uploaded: {Path(file_path).name}")
             return True
         except Exception as e:
             print(f"Error uploading file: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     async def wait_for_parsing_completion(self) -> Dict[str, Any]:
