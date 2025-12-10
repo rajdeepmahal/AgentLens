@@ -67,7 +67,7 @@ async def test_upload_nvidia_transcript_basic(
     # Wait for parsing with timeout
     print("Waiting for file parsing...")
     parsing_result = await helper.wait_for_parsing_completion()
-    
+
     if not parsing_result['success']:
         # Capture screenshot on failure
         await helper.capture_screenshot(
@@ -75,8 +75,21 @@ async def test_upload_nvidia_transcript_basic(
             error_type='parsing_failure'
         )
         pytest.fail(f"File parsing failed: {parsing_result['error']}")
-    
+
     print(f"✓ File parsed successfully in {parsing_result['duration']:.2f}s")
+
+    # Click Send button to send the message
+    print("Sending message...")
+    send_success = await helper.send_message()
+
+    if not send_success:
+        await helper.capture_screenshot(
+            test_name='nvidia_transcript_send',
+            error_type='send_failure'
+        )
+        pytest.fail("Failed to click Send button")
+
+    print(f"✓ Message sent successfully")
     print(f"{'='*70}\n")
 
 

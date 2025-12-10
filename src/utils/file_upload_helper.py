@@ -75,7 +75,7 @@ class FileUploadHelper:
     async def wait_for_parsing_completion(self) -> Dict[str, Any]:
         """
         Wait for file parsing to complete with appropriate timeout
-        
+
         Returns:
             dict: {
                 'success': bool,
@@ -84,21 +84,21 @@ class FileUploadHelper:
             }
         """
         start_time = time.time()
-        
+
         try:
             # Wait for parsing indicators to appear/disappear
             # This might be a spinner, progress bar, or status message
             # Adjust selectors based on actual Q-Agent UI
-            
+
             # Example: Wait for "Processing document..." to disappear
             parsing_indicator = self.page.locator('text=/Processing|Parsing|Loading/')
-            
+
             # Wait up to FILE_PARSING_SAFETY_SEC for parsing to complete
             await parsing_indicator.wait_for(
                 state='hidden',
                 timeout=self.timeouts.FILE_PARSING_SAFETY_SEC * 1000
             )
-            
+
             duration = time.time() - start_time
             print(f"File parsing completed in {duration:.2f}s")
             return {
@@ -106,13 +106,77 @@ class FileUploadHelper:
                 'duration': duration,
                 'error': None
             }
-            
+
         except Exception as e:
             duration = time.time() - start_time
             error_msg = f"Parsing timeout after {duration:.2f}s: {str(e)}"
             print(error_msg)
             return {
                 'success': False,
+                'duration': duration,
+                'error': error_msg
+            }
+
+    async def send_message(self) -> bool:
+        """
+        Click the Send button to send the message (after file upload)
+
+        Returns:
+            bool: True if send button clicked successfully, False otherwise
+        """
+        try:
+            print("Clicking Send button...")
+            send_button = self.page.get_by_test_id('send-button')
+            await send_button.click()
+            print("✓ Send button clicked")
+            return True
+        except Exception as e:
+            print(f"Error clicking Send button: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+
+    async def wait_for_response(self) -> Dict[str, Any]:
+        """
+        Wait for AI response after sending message
+
+        Returns:
+            dict: {
+                'success': bool,
+                'response': Optional[str],
+                'duration': float (seconds),
+                'error': Optional[str]
+            }
+        """
+        start_time = time.time()
+
+        try:
+            print("Waiting for AI response...")
+            # Wait for response to appear (adjust selector based on actual UI)
+            # This is a placeholder - needs to be updated with actual response selector
+            # For now, just wait a bit for the response to stream in
+            await self.page.wait_for_timeout(5000)  # Wait 5 seconds for response to start
+
+            duration = time.time() - start_time
+            print(f"Response received in {duration:.2f}s")
+
+            # TODO: Extract actual response text from UI
+            # response_text = await self.page.locator('[data-testid="ai-message"]').last.text_content()
+
+            return {
+                'success': True,
+                'response': "Response placeholder - needs UI selector",
+                'duration': duration,
+                'error': None
+            }
+
+        except Exception as e:
+            duration = time.time() - start_time
+            error_msg = f"Response timeout after {duration:.2f}s: {str(e)}"
+            print(error_msg)
+            return {
+                'success': False,
+                'response': None,
                 'duration': duration,
                 'error': error_msg
             }

@@ -800,8 +800,6 @@ def _generate_markdown_report(results: List[Dict[str, Any]]):
 - **Status:** {status}
 
 """
-
-        # Add conversation data if availab
         if result.get("scenario_result"):
             scenario_result = result["scenario_result"]
             # scenario_result is now a dict with "messages" key (for pytest-xdist compatibility)
