@@ -56,15 +56,13 @@ class FileUploadHelper:
             print("Step 3: Clicking 'attach files' button...")
             await self.page.get_by_role('button', name='attach files').click()
 
-            # Step 4: Click "Upload" button and handle file chooser (auto-waits for button to be enabled)
-            print("Step 4: Clicking 'Upload' button...")
-            async with self.page.expect_file_chooser() as fc_info:
-                await self.page.get_by_role('button', name='Upload').click()
+            # Step 4: Find the file input element (should be available after clicking "attach files")
+            print("Step 4: Looking for file input element...")
+            file_input = self.page.locator('input[type="file"]')
 
-            # Step 5: Select the file in the file chooser
-            print(f"Step 5: Selecting file: {Path(file_path).name}")
-            file_chooser = await fc_info.value
-            await file_chooser.set_files(file_path)
+            # Step 5: Set the file directly on the input element
+            print(f"Step 5: Setting file: {Path(file_path).name}")
+            await file_input.set_input_files(file_path)
 
             print(f"✓ File uploaded: {Path(file_path).name}")
             return True
