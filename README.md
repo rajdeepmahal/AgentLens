@@ -114,9 +114,9 @@ If you prefer to set up manually:
 
 ### Test Commands Reference
 
-Below are the key test commands for different scenarios. Note that `--q-version` and `--stream` flags only affect scenario tests (API-based), not file upload tests (UI-based).
+Below are the key test commands for different scenarios. Note that `--q-version` and `--stream` flags only affect scenario tests (API-based), not UI tests (browser-based).
 
-#### 1. Run All Critical Tests (FileUpload + Scenarios)
+#### 1. Run All Critical Tests (UI + Scenarios)
 ```bash
 # Sequential
 pytest -m critical --dev -v
@@ -124,12 +124,12 @@ pytest -m critical --dev -v
 # Parallel (faster)
 pytest -m critical --dev -v -n 4
 
-# With scenario-specific options (ignored by file upload tests)
+# With scenario-specific options (ignored by UI tests)
 pytest -m critical --dev -v --q-version=sidecar-v1 --stream=false
 pytest -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
-#### 2. Run All Full Tests (FileUpload + Scenarios)
+#### 2. Run All Full Tests (UI + Scenarios)
 ```bash
 # Sequential
 pytest -m full --dev -v
@@ -144,31 +144,34 @@ pytest -m full --dev -v --q-version=sidecar-v1 --stream=false
 #### 3. Run Only Scenario Tests with Critical Marker
 ```bash
 # Sequential
-pytest tests/scenarios/ -m critical --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/ -m critical --dev -v --q-version=sidecar-v1 --stream=false
 
 # Parallel
-pytest tests/scenarios/ -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/ -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
-#### 4. Run Only File Upload Tests
+#### 4. Run Only UI Tests
 ```bash
-# Basic (no --q-version or --stream needed)
-pytest -m fileupload --dev -v
+# All UI tests
+pytest -m ui --dev -v
 
 # Or by path
-pytest tests/fileupload/ --dev -v
+pytest tests/ui/ --dev -v
 
 # With browser visible (debugging)
-pytest -m fileupload --dev -v --show-browser
+pytest -m ui --dev -v --show-browser
+
+# Specific UI test
+pytest tests/ui/test_file_upload.py --dev -v
 ```
 
 #### 5. Run All Scenario Tests (Full Suite)
 ```bash
 # Sequential
-pytest tests/scenarios/ --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/ --dev -v --q-version=sidecar-v1 --stream=false
 
 # Parallel
-pytest tests/scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### Basic Usage
@@ -229,21 +232,21 @@ pytest -m full -v -n 4 -s             # Run full test suite in parallel with out
 
 ```bash
 # Use dev environment
-pytest --dev -v -s tests/scenarios/test_earnings_query.py
+pytest --dev -v -s tests/langwatch-scenario/test_earnings_workflow.py
 
 # Use stage environment
-pytest --stage -v -s tests/scenarios/test_earnings_query.py
+pytest --stage -v -s tests/langwatch-scenario/test_earnings_workflow.py
 
 # Use production environment
-pytest --prod -v -s tests/scenarios/test_earnings_query.py
+pytest --prod -v -s tests/langwatch-scenario/test_earnings_workflow.py
 
 # Use default from .env file
-pytest -v -s tests/scenarios/test_earnings_query.py
+pytest -v -s tests/langwatch-scenario/test_earnings_workflow.py
 
 # Combine environment with version and stream flags
-pytest --dev -v -s --q-version=legacy --stream=false tests/scenarios/test_earnings_transcript.py
-pytest --stage -v -s --q-version=sidecar-v1 --stream=true tests/scenarios/test_earnings_transcript.py
-pytest --prod -v -s --q-version=sidecar-v1 --stream=true tests/scenarios/test_earnings_transcript.py
+pytest --dev -v -s --q-version=legacy --stream=false tests/langwatch-scenario/test_earnings_transcript.py
+pytest --stage -v -s --q-version=sidecar-v1 --stream=true tests/langwatch-scenario/test_earnings_transcript.py
+pytest --prod -v -s --q-version=sidecar-v1 --stream=true tests/langwatch-scenario/test_earnings_transcript.py
 ```
 
 ### Q Chatbot Version and Streaming Configuration
@@ -462,48 +465,50 @@ This helps you quickly identify if the agent is using wrong tools or missing req
 3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
 4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
 
-## File Upload Testing
+## UI Testing
 
-UI-based file upload testing using Playwright to validate Q-Agent's document processing capabilities.
+Playwright-based UI testing to validate Q-Agent's browser interface and user interactions.
 
 ### Overview
 
-File upload tests validate that:
+UI tests validate that:
 1. Files can be uploaded through the Q-Agent UI
 2. File parsing completes successfully without errors
 3. AI can access and analyze uploaded file content
-4. Response times are reasonable
+4. Agent creation and configuration works correctly
+5. Response times are reasonable
 
-### Running File Upload Tests
+### Running UI Tests
 
 ```bash
-# Run all file upload tests
-pytest tests/fileupload/ -v --dev
+# Run all UI tests
+pytest tests/ui/ -v --dev
 
 # Run with browser visible (for debugging)
-pytest tests/fileupload/ --show-browser -v --dev
+pytest tests/ui/ --show-browser -v --dev
 
 # Run specific test
-pytest tests/fileupload/test_file_upload_ui.py::test_upload_and_analyze_file -v --dev
+pytest tests/ui/test_file_upload.py::test_upload_and_analyze_file -v --dev
+pytest tests/ui/test_create_agent.py -v --dev
 ```
 
 ### Environment Selection
 
 ```bash
 # Dev environment
-pytest tests/fileupload/ --dev -v
+pytest tests/ui/ --dev -v
 
 # Stage environment
-pytest tests/fileupload/ --stage -v
+pytest tests/ui/ --stage -v
 
 # Production environment
-pytest tests/fileupload/ --prod -v
+pytest tests/ui/ --prod -v
 ```
 
 ### Test Data
 
 - Located in `/testdata/transcripts/`
-- Test transcript PDF (203KB) for file upload validation
+- Test transcript PDF for file upload validation
 
 ### Timeouts
 
@@ -514,7 +519,7 @@ pytest tests/fileupload/ --prod -v
 
 ### Test Isolation
 
-File upload tests use **function-scoped** browser fixtures to ensure:
+UI tests use **function-scoped** browser fixtures to ensure:
 - Fresh browser instance for each test
 - Complete isolation from scenario tests
 - No session conflicts
@@ -726,16 +731,18 @@ q-agent-scenario-test/
 │   └── utils/
 │       ├── __init__.py
 │       ├── file_upload_helper.py                    # File upload helper for UI testing
+│       ├── login_helper.py                          # Shared Q4 Platform login logic
 │       ├── timeout_config.py                        # Timeout configuration for file upload
 │       └── token_fetcher.py                         # Automatic token fetching utility
 ├── testdata/
 │   └── transcripts/                                 # Test transcript PDFs for file upload
 ├── tests/
 │   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
-│   ├── fileupload/                                  # File upload UI tests
+│   ├── ui/                                          # UI tests (Playwright-based)
 │   │   ├── __init__.py
-│   │   └── test_file_upload_ui.py                  # Main file upload test suite
-│   └── scenarios/                                   # Scenario framework tests
+│   │   ├── test_create_agent.py                    # Agent creation UI tests
+│   │   └── test_file_upload.py                     # File upload UI tests
+│   └── langwatch-scenario/                          # Scenario framework tests (API-based)
 │       ├── __init__.py
 │       ├── test_contact_download_engagement_aggregate.py
 │       ├── test_contact_search.py
@@ -858,13 +865,13 @@ EOF
 Execute scenario tests in your pipeline:
 ```bash
 # For dev environment
-pytest --dev -v -n 4 tests/scenarios/
+pytest --dev -v -n 4 tests/langwatch-scenario/
 
 # For stage environment
-pytest --stage -v -n 4 tests/scenarios/
+pytest --stage -v -n 4 tests/langwatch-scenario/
 
 # For production environment
-pytest --prod -v -n 4 tests/scenarios/
+pytest --prod -v -n 4 tests/langwatch-scenario/
 ```
 
 ### CI/CD Requirements

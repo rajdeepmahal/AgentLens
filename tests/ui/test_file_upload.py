@@ -3,13 +3,6 @@ UI-Based File Upload Testing
 
 Tests file upload functionality through Q-Agent UI using Playwright.
 Validates that files can be uploaded and analyzed by AI.
-
-Usage:
-    # Run file upload test
-    pytest tests/fileupload/test_file_upload_ui.py -v --dev
-
-    # Show browser (non-headless mode)
-    pytest tests/fileupload/test_file_upload_ui.py --dev --show-browser -v
 """
 
 import pytest
@@ -35,7 +28,7 @@ async def assert_step_success(result: dict, error_msg: str, helper: FileUploadHe
 
 
 @pytest.mark.asyncio
-@pytest.mark.fileupload
+@pytest.mark.ui
 @pytest.mark.critical
 @pytest.mark.full
 async def test_upload_and_analyze_file(

@@ -1,5 +1,5 @@
 """
-Pytest configuration and fixtures for Q Chatbot Scenario Tests
+Pytest configuration and fixtures for Q Agent Tests
 
 Token Management:
 -----------------
