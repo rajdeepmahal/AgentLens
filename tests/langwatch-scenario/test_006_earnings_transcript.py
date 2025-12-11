@@ -1,27 +1,21 @@
-"""
-Financial query scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_events_tool, check_get_transcript_tool, check_search_securities_tool
+from src.utils.tool_checker import check_get_events_tool, check_get_transcript_tool, check_search_securities_tool
 
 # Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
-    cache_key=settings.SCENARIO_CACHE_KEY,  # None to disable caching
+    cache_key=settings.SCENARIO_CACHE_KEY,
     debug=settings.SCENARIO_DEBUG,
-    verbose=True  # Enable framework's built-in verbose output
+    verbose=True
 )
 
 @pytest.mark.asyncio
 @pytest.mark.critical
 @pytest.mark.full
 async def test_earnings_inquiry_scenario():
-    """
-    Q-Agent can search for and provide information about Apple's recent earnings calls and summarize the transcripts
-    """
     result = await scenario.run(
         name="Apple Recent Earnings Calls Inquiry",
         description=
@@ -32,7 +26,6 @@ async def test_earnings_inquiry_scenario():
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # Initial question
             scenario.user("Find Apple's recent earnings calls and summarize the transcripts"),
             scenario.agent(),
             check_search_securities_tool,
@@ -47,6 +40,7 @@ async def test_earnings_inquiry_scenario():
             scenario.JudgeAgent(
                 criteria=[
                     "QAgent must provide a information about Apple's recent earnings calls and summarizes the transcripts.",
+                    "QAgent must not say that the earnings calls are not available"
                 ]
             ),
         ],

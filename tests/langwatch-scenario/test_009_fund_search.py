@@ -1,17 +1,9 @@
-"""
-Delete latest activity scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import (
-    check_get_activities_aggregate_tool,
-    check_delete_activity_tool,
-    check_present_activity_details_card_tool
-)
+from src.utils.tool_checker import check_search_funds_tool
 
-# Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
     cache_key=settings.SCENARIO_CACHE_KEY,
@@ -21,25 +13,21 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
 @pytest.mark.full
-async def test_delete_latest_activity_scenario():
-    """
-    Q-Agent can delete the user's latest activity
-    """
+async def test_fund_search_scenario():
     result = await scenario.run(
-        name="Delete Latest Activity",
+        name="American Balanced Fund Information Search",
         description=(
-            "The user asks to delete their latest activity."
+            "The user asks for information about the American Balanced Fund."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks to delete their latest activity
-            scenario.user("Delete my latest activity"),
+            # User asks for information about a specific fund
+            scenario.user("Can you find information about the American Balanced Fund?"),
             scenario.agent(),
-            check_get_activities_aggregate_tool,
-            check_delete_activity_tool,
-            check_present_activity_details_card_tool,
+            check_search_funds_tool,
             scenario.judge(),
             scenario.succeed(),
         ],
@@ -48,12 +36,11 @@ async def test_delete_latest_activity_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent will present the user with a preview of the latest meeting and ask for confirmation to delete it.",
+                    "QAgent must search and provide fund information for the American Balanced Fund.",
                 ]
             ),
         ],
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

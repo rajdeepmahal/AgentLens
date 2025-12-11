@@ -1,11 +1,8 @@
-"""
-Schedule meeting simple scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_contacts_tool, check_present_choices_to_user_tool
+from src.utils.tool_checker import check_search_contacts_tool, check_present_choices_to_user_tool
 
 # Configure Scenario
 scenario.configure(
@@ -19,19 +16,16 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.full
 async def test_schedule_meeting_simple_scenario():
-    """
-    Q-Agent can schedule a meeting with John Smith from Fidelity next Tuesday at 2pm
-    """
     result = await scenario.run(
-        name="Schedule Meeting with John Smith from Fidelity",
+        name="Schedule Meeting with John Black from Fidelity",
         description=(
-            "The user asks to schedule a meeting with John Smith from Fidelity next Tuesday at 2pm."
+            "The user asks to schedule a meeting with John Black from Fidelity next Tuesday at 2pm."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
             # User asks to schedule a meeting
-            scenario.user("Schedule a meeting with John Smith from Fidelity next Tuesday at 2pm"),
+            scenario.user("Schedule a meeting with John Black from Fidelity next Tuesday at 2pm"),
             scenario.agent(),
             check_search_contacts_tool,
             check_present_choices_to_user_tool,
@@ -43,7 +37,7 @@ async def test_schedule_meeting_simple_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must handle the request to schedule a meeting with John Smith from Fidelity.",
+                    "QAgent must handle the request to schedule a meeting with John Black from Fidelity.",
                     "QAgent will provide a list of contacts for the user to select from"
                 ]
             ),
@@ -51,5 +45,4 @@ async def test_schedule_meeting_simple_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

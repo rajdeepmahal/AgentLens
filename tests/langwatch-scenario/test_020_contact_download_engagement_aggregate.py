@@ -1,11 +1,8 @@
-"""
-Contact download engagement aggregate scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_contact_download_engagement_aggregate_tool
+from src.utils.tool_checker import check_get_contact_download_engagement_aggregate_tool
 
 # Configure Scenario
 scenario.configure(
@@ -19,9 +16,6 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.full
 async def test_contact_download_engagement_aggregate_scenario():
-    """
-    Q-Agent can identify which contacts have the most unique downloads this year
-    """
     result = await scenario.run(
         name="Contacts with Most Unique Downloads This Year",
         description=(
@@ -30,14 +24,12 @@ async def test_contact_download_engagement_aggregate_scenario():
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks about contacts with most unique downloads this year
             scenario.user("Which contacts have the most unique downloads this year?"),
             scenario.agent(),
             check_get_contact_download_engagement_aggregate_tool,
-            scenario.judge(), # External LLM to judge the result
-            scenario.succeed(), # If the result is correct, the scenario passes
+            scenario.judge(),
+            scenario.succeed(),
         ],
-        # Required agents for the scenario to run
         agents=[
             QAgent(),
             scenario.UserSimulatorAgent(),
@@ -50,5 +42,4 @@ async def test_contact_download_engagement_aggregate_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

@@ -1,17 +1,13 @@
-"""
-Schedule meeting complex scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import (
+from src.utils.tool_checker import (
     check_search_contacts_tool,
     check_create_update_activity_tool,
     check_present_activity_details_card_tool
 )
 
-# Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
     cache_key=settings.SCENARIO_CACHE_KEY,
@@ -23,10 +19,6 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.full
 async def test_schedule_meeting_complex_scenario():
-    """
-    Q-Agent can schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
-    This requires multiple tools: search_contact, request_missing_tools, search_institutions, create_update_activity, present_activity_details_card
-    """
     result = await scenario.run(
         name="Schedule Meeting with Abhishek Bhalla from The Vanguard Group",
         description=(
@@ -35,7 +27,6 @@ async def test_schedule_meeting_complex_scenario():
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks to schedule a meeting
             scenario.user("Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm"),
             scenario.agent(),
             check_search_contacts_tool,
@@ -57,5 +48,4 @@ async def test_schedule_meeting_complex_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

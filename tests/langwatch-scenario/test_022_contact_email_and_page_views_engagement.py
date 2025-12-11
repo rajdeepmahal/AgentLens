@@ -5,7 +5,7 @@ import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import (
+from src.utils.tool_checker import (
     check_get_contact_email_engagement_tool,
     check_get_contact_page_views_engagement_aggregate_tool
 )
@@ -22,10 +22,6 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.full
 async def test_contact_email_and_page_views_engagement_scenario():
-    """
-    Q-Agent can show which contacts opened emails and what pages they viewed afterward in the last 6 months
-    This requires both get_contact_email_engagement and get_contact_page_views_engagement_aggregate tools
-    """
     result = await scenario.run(
         name="Contact Email and Page Views Engagement",
         description=(
@@ -54,5 +50,4 @@ async def test_contact_email_and_page_views_engagement_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

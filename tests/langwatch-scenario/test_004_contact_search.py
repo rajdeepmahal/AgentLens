@@ -1,27 +1,20 @@
-"""
-Employee information query scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_contacts_tool
+from src.utils.tool_checker import check_search_contacts_tool
 
-# Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
-    cache_key=settings.SCENARIO_CACHE_KEY,  # None to disable caching
+    cache_key=settings.SCENARIO_CACHE_KEY,
     debug=settings.SCENARIO_DEBUG,
-    verbose=True  # Enable framework's built-in verbose output
+    verbose=True
 )
 
 @pytest.mark.asyncio
 @pytest.mark.critical
 @pytest.mark.full
 async def test_employee_info_abhishek_bhalla_vanguard():
-    """
-    Q-Agent can search for and provide information about Abhishek Bhalla's employment status and position at The Vanguard Group, Inc.
-    """
     result = await scenario.run(
         name="Contact Information - Abhishek Bhalla at Vanguard",
         description=
@@ -29,14 +22,13 @@ async def test_employee_info_abhishek_bhalla_vanguard():
         User is an institutional investor relations analyst at a large asset management firm, performing due diligence on executive and employee rosters
         at The Vanguard Group, Inc. They are preparing internal records and need to verify employment information for Abhishek Bhalla.
         """,
-        cache_key=settings.SCENARIO_CACHE_KEY,  # Use global cache setting from .env
+        cache_key=settings.SCENARIO_CACHE_KEY,
         set_id="q-chatbot-e2e-scenarios",
         script=[
-            # User asks about employee information
             scenario.user("Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?"),
             scenario.agent(),
+            check_search_contacts_tool,
             scenario.judge(),
-            check_search_contacts_tool, 
             scenario.succeed(),
         ],
         agents=[

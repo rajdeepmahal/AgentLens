@@ -1,11 +1,8 @@
-"""
-Fund ownership aggregate scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_fund_ownership_aggregate_tool
+from src.utils.tool_checker import check_get_news_details_tool
 
 # Configure Scenario
 scenario.configure(
@@ -17,23 +14,19 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
-@pytest.mark.critical
 @pytest.mark.full
-async def test_fund_ownership_aggregate_scenario():
-    """
-    Q-Agent can get the top 20 funds by position size and their recent changes
-    """
+async def test_news_details_scenario():
     result = await scenario.run(
-        name="Top 20 Funds by Position Size and Recent Changes",
+        name="Details on Most Significant News Story",
         description=(
-            "The user asks for the top 20 funds by position size and their recent changes."
+            "The user asks for details on the most significant news story."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            scenario.user("Show me the top 20 funds by position size and their recent changes"),
+            scenario.user("Can you give me details on the most significant news story?"),
             scenario.agent(),
-            check_get_fund_ownership_aggregate_tool,
+            check_get_news_details_tool,
             scenario.judge(),
             scenario.succeed(),
         ],
@@ -42,12 +35,11 @@ async def test_fund_ownership_aggregate_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide the top 20 funds by position size and their recent changes",
+                    "QAgent must provide details on the most significant news story",
                 ]
             ),
         ],
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

@@ -1,13 +1,9 @@
-"""
-Fund search scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_funds_tool
+from src.utils.tool_checker import check_search_funds_tool, check_get_institution_or_fund_purchasing_power_tool
 
-# Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
     cache_key=settings.SCENARIO_CACHE_KEY,
@@ -17,24 +13,21 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
-@pytest.mark.critical
 @pytest.mark.full
-async def test_fund_search_scenario():
-    """
-    Q-Agent can find information about the American Balanced Fund
-    """
+async def test_fund_purchasing_power_scenario():
     result = await scenario.run(
-        name="American Balanced Fund Information Search",
+        name="Vanguard Institutional Index Fund Purchasing Power",
         description=(
-            "The user asks for information about the American Balanced Fund."
+            "The user asks about the purchasing power of Vanguard Institutional Index Fund."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks for information about a specific fund
-            scenario.user("Can you find information about the American Balanced Fund?"),
+            # User asks about purchasing power of a specific fund
+            scenario.user("What's the purchasing power of Vanguard Institutional Index Fund?"),
             scenario.agent(),
             check_search_funds_tool,
+            check_get_institution_or_fund_purchasing_power_tool,
             scenario.judge(),
             scenario.succeed(),
         ],
@@ -43,12 +36,11 @@ async def test_fund_search_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must search and provide fund information for the American Balanced Fund.",
+                    "QAgent must provide the purchasing power of Vanguard Institutional Index Fund",
                 ]
             ),
         ],
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

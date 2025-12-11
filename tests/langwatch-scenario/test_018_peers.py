@@ -1,11 +1,8 @@
-"""
-Fund purchasing power scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_funds_tool, check_get_institution_or_fund_purchasing_power_tool
+from src.utils.tool_checker import check_get_peers_tool, check_get_securities_tool
 
 # Configure Scenario
 scenario.configure(
@@ -17,24 +14,21 @@ scenario.configure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.critical
 @pytest.mark.full
-async def test_fund_purchasing_power_scenario():
-    """
-    Q-Agent can get the purchasing power of Vanguard Institutional Index Fund
-    """
+async def test_peers_scenario():
     result = await scenario.run(
-        name="Vanguard Institutional Index Fund Purchasing Power",
+        name="Get Peer Companies",
         description=(
-            "The user asks about the purchasing power of Vanguard Institutional Index Fund."
+            "The user asks who their peers are."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks about purchasing power of a specific fund
-            scenario.user("What's the purchasing power of Vanguard Institutional Index Fund?"),
+            scenario.user("Who are my peers?"),
             scenario.agent(),
-            check_search_funds_tool,
-            check_get_institution_or_fund_purchasing_power_tool,
+            check_get_peers_tool,
+            check_get_securities_tool,
             scenario.judge(),
             scenario.succeed(),
         ],
@@ -43,12 +37,11 @@ async def test_fund_purchasing_power_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide the purchasing power of Vanguard Institutional Index Fund",
+                    "QAgent must provide information about the user's peer companies",
                 ]
             ),
         ],
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

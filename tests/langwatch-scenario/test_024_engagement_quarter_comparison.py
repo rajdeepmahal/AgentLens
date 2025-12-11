@@ -1,11 +1,11 @@
 """
-Peers scenario tests for Q Chatbot
+Engagement quarter comparison scenario tests for Q Chatbot
 """
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_peers_tool, check_get_securities_tool
+from src.utils.tool_checker import check_get_engagements_tool, check_calculator_tool
 
 # Configure Scenario
 scenario.configure(
@@ -19,24 +19,19 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.critical
 @pytest.mark.full
-async def test_peers_scenario():
-    """
-    Q-Agent can retrieve peer companies information
-    This requires both get_peers and get_securities tools
-    """
+async def test_engagement_quarter_comparison_scenario():
     result = await scenario.run(
-        name="Get Peer Companies",
+        name="Engagement Quarter Comparison",
         description=(
-            "The user asks who their peers are."
+            "The user asks how this quarter's engagement compares to last quarter."
         ),
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks about their peers
-            scenario.user("Who are my peers?"),
+            scenario.user("How does this quarter's engagement compare to last quarter?"),
             scenario.agent(),
-            check_get_peers_tool,
-            check_get_securities_tool,
+            check_get_engagements_tool,
+            check_calculator_tool,
             scenario.judge(),
             scenario.succeed(),
         ],
@@ -45,12 +40,11 @@ async def test_peers_scenario():
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=[
-                    "QAgent must provide information about the user's peer companies",
+                    "QAgent must compare this quarter's engagement to last quarter.",
                 ]
             ),
         ],
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

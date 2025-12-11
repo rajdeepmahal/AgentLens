@@ -1,13 +1,9 @@
-"""
-Earnings workflow scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_get_earnings_workflow_tool, check_get_earnings_workflow_step_states_tool
+from src.utils.tool_checker import check_get_earnings_workflow_tool, check_get_earnings_workflow_step_states_tool
 
-# Configure Scenario
 scenario.configure(
     default_model=settings.SCENARIO_MODEL,
     cache_key=settings.SCENARIO_CACHE_KEY,
@@ -20,9 +16,6 @@ scenario.configure(
 @pytest.mark.critical
 @pytest.mark.full
 async def test_earnings_workflow_scenario():
-    """
-    Q-Agent can retrieve details of the most recent earnings call script that the user has been working on in Co-Pilot
-    """
     result = await scenario.run(
         name="Most Recent Earnings Call Script Details",
         description=(
@@ -52,5 +45,4 @@ async def test_earnings_workflow_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"

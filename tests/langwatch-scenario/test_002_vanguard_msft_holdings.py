@@ -1,11 +1,8 @@
-"""
-Vanguard Microsoft holdings scenario tests for Q Chatbot
-"""
 import pytest
 import scenario
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_securities_tool, check_get_institutional_ownership_aggregate_tool
+from src.utils.tool_checker import check_search_securities_tool, check_get_institutional_ownership_aggregate_tool
 
 # Configure Scenario
 scenario.configure(
@@ -19,10 +16,6 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.full
 async def test_vanguard_msft_holdings_scenario():
-    """
-    Q-Agent can retrieve Vanguard Group's total holding of Microsoft (MSFT)
-    as of a specific report date (September 30, 2025)
-    """
     result = await scenario.run(
         name="Vanguard Group Microsoft Holdings Query",
         description=(
@@ -32,7 +25,6 @@ async def test_vanguard_msft_holdings_scenario():
         set_id="q-chatbot-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=[
-            # User asks for Vanguard's Microsoft holdings as of specific report date
             scenario.user(
                 "What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) "
                 "as of September 30, 2025 as a report date?"
@@ -55,5 +47,4 @@ async def test_vanguard_msft_holdings_scenario():
         max_turns=2,
     )
 
-    # Assert the scenario passed
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
