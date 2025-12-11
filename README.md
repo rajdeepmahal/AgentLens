@@ -436,6 +436,140 @@ This helps you quickly identify if the agent is using wrong tools or missing req
 3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
 4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
 
+## TestRail Integration
+
+The framework includes a custom pytest plugin that automatically generates TestRail-compatible JSON reports for seamless integration with TestRail test management.
+
+### How It Works
+
+The `pytest_reporter` plugin automatically:
+1. Extracts TestRail case IDs from test function names
+2. Maps pytest test outcomes to TestRail status IDs
+3. Generates JSON reports in the format expected by `stratus-testrail-reporter` GitHub Action
+4. Handles multiple test results in a single test run
+
+### Configuration
+
+**Step 1: Add TestRail configuration to `.env` file**
+
+```bash
+# TestRail Configuration
+TESTRAIL_PROJECT_ID=27
+TESTRAIL_SUITE_ID=64258
+```
+
+**Step 2: Add TestRail case IDs to test function names**
+
+Include a 7-9 digit TestRail case ID in your test function name:
+
+```python
+@pytest.mark.asyncio
+@pytest.mark.critical
+async def test_get_institutional_ownership_aggregate_scenario_21398569():
+    result = await scenario.run(
+        name="Q-Agent can get top 5 shareholders",
+        # ... rest of test
+    )
+    assert result.success
+```
+
+The plugin will extract `21398569` as the TestRail case ID.
+
+### Generated Reports
+
+After running tests, a JSON report is automatically generated:
+
+**Filename format:** `testrail-{project_id}-{suite_id}-report.json`
+
+**Example:** `testrail-27-64258-report.json`
+
+**Report structure:**
+```json
+[
+  {
+    "case_id": 21398569,
+    "status_id": 1,
+    "comment": "passed"
+  },
+  {
+    "case_id": 21398570,
+    "status_id": 5,
+    "comment": "AssertionError: Expected 'search_contacts' tool to be called..."
+  }
+]
+```
+
+### Status ID Mapping
+
+| Pytest Outcome | TestRail Status | Status ID |
+|---------------|-----------------|-----------|
+| `passed` | Pass | 1 |
+| `failed` | Failed | 5 |
+| `skipped` | Blocked | 2 |
+| `error` | Failed | 5 |
+
+### Error Messages
+
+Failed test error messages are automatically:
+- Captured from test failures
+- Truncated to 500 characters (TestRail limit)
+- Included in the `comment` field
+
+### CI/CD Integration
+
+The generated JSON report can be uploaded to TestRail using the `stratus-testrail-reporter` GitHub Action:
+
+```yaml
+- name: Run Tests
+  run: pytest tests/langwatch-scenario/ --dev -v -n 4
+
+- name: Upload Results to TestRail
+  uses: q4mobile/stratus-testrail-reporter@v1
+  with:
+    testrail-url: ${{ secrets.TESTRAIL_URL }}
+    testrail-username: ${{ secrets.TESTRAIL_USERNAME }}
+    testrail-api-key: ${{ secrets.TESTRAIL_API_KEY }}
+    project-id: ${{ secrets.TESTRAIL_PROJECT_ID }}
+    suite-id: ${{ secrets.TESTRAIL_SUITE_ID }}
+    report-file: testrail-27-64258-report.json
+```
+
+### Example Test Run
+
+```bash
+# Run tests with TestRail case IDs
+pytest tests/langwatch-scenario/test_001_top_shareholders.py -v
+
+# Output shows:
+# ✅ TestRail Report Generated: testrail-27-64258-report.json
+# 📊 Total test cases: 1
+# 📁 File location: /path/to/testrail-27-64258-report.json
+```
+
+### Important Notes
+
+- **Case ID Format**: Must be 7-9 digits (e.g., `21398569`, not `C21398569`)
+- **Location in Name**: Can appear anywhere in the test function name
+- **Automatic Detection**: Plugin automatically detects and registers via `conftest.py`
+- **Silent Operation**: Minimal output unless errors occur
+- **Report Persistence**: JSON files are gitignored (see `.gitignore`)
+
+### Troubleshooting
+
+**No JSON file generated:**
+- Verify `TESTRAIL_PROJECT_ID` and `TESTRAIL_SUITE_ID` are set in `.env`
+- Check that test function names include 7-9 digit case IDs
+- Ensure at least one test with a case ID was executed
+
+**Case IDs not detected:**
+- Case ID must be exactly 7-9 digits
+- Case ID can be anywhere in the test function name
+- Use format: `test_my_scenario_21398569()` or `test_21398569_my_scenario()`
+
+**Multiple reports generated:**
+- Each test run overwrites the previous report for the same project/suite
+- Different project/suite combinations create separate report files
+
 ## UI Testing
 
 Playwright-based UI testing to validate Q-Agent's browser interface and user interactions.
@@ -703,9 +837,11 @@ Q-Agent-Test-Framework/
 │       ├── file_upload_helper.py                    # File upload helper for UI testing
 │       ├── login_helper.py                          # Shared Q4 Platform login logic
 │       ├── timeout_config.py                        # Timeout configuration for file upload
-│       └── token_fetcher.py                         # Automatic token fetching utility
+│       ├── token_fetcher.py                         # Automatic token fetching utility
+│       └── tool_checker.py                          # Tool call verification helpers
 ├── testdata/
 │   └── transcripts/                                 # Test transcript PDFs for file upload
+├── pytest_reporter.py                               # TestRail reporter plugin
 ├── tests/
 │   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
 │   ├── ui/                                          # UI tests (Playwright-based)
@@ -792,6 +928,13 @@ TEST_ORG_NAME            # Test organization name
 TEST_SYMBOL              # Test stock symbol
 TEST_EXCHANGE            # Test exchange code
 TEST_Q4_SECURITY_ID      # Test security ID
+
+# TestRail Integration (optional)
+TESTRAIL_PROJECT_ID      # TestRail project ID
+TESTRAIL_SUITE_ID        # TestRail suite ID
+TESTRAIL_URL             # TestRail instance URL
+TESTRAIL_USERNAME        # TestRail username
+TESTRAIL_API_KEY         # TestRail API key
 ```
 
 **Step 2: Install Dependencies**
@@ -822,6 +965,8 @@ TEST_ORG_NAME=${TEST_ORG_NAME}
 TEST_SYMBOL=${TEST_SYMBOL}
 TEST_EXCHANGE=${TEST_EXCHANGE}
 TEST_Q4_SECURITY_ID=${TEST_Q4_SECURITY_ID}
+TESTRAIL_PROJECT_ID=${TESTRAIL_PROJECT_ID}
+TESTRAIL_SUITE_ID=${TESTRAIL_SUITE_ID}
 EOF
 ```
 
