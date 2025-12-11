@@ -15,7 +15,7 @@ scenario.configure(
 @pytest.mark.asyncio
 @pytest.mark.critical
 @pytest.mark.full
-async def test_get_institutional_ownership_aggregate_scenario():
+async def test_get_institutional_ownership_aggregate_scenario_21398569():
     result = await scenario.run(
         name="Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date",
         description=

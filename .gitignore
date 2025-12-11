@@ -55,5 +55,9 @@ dmypy.json
 
 /src/adapters/q_chatbot_adapter.py.backup
 
+# TestRail reports
+testrail-*-*-report.json
+testrail-report.json
+
 
 

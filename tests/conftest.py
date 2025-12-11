@@ -16,7 +16,12 @@ The token flow:
 4. All QAgent instances automatically use the cached token from settings
 5. All scenarios reuse the same token without re-fetching
 """
+
+# Register pytest_reporter plugin (for TestRail reporting)
+pytest_plugins = ["pytest_reporter"]
+
 import pytest
+import sys
 import pytest_asyncio
 import httpx
 import asyncio

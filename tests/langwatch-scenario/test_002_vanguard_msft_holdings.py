@@ -15,7 +15,7 @@ scenario.configure(
 
 @pytest.mark.asyncio
 @pytest.mark.full
-async def test_vanguard_msft_holdings_scenario():
+async def test_vanguard_msft_holdings_scenario_21398568():
     result = await scenario.run(
         name="Vanguard Group Microsoft Holdings Query",
         description=(
