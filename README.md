@@ -95,45 +95,100 @@ If you prefer to set up manually:
 
 ## Running Tests
 
+### Parametrized Scenario Testing
+
+The framework uses a **parametrized testing approach** where all scenario definitions are stored in a YAML file (`tests/langwatch-scenario/scenarios.yaml`) and executed through a single parametrized test function. This approach:
+
+- **Reduces code duplication**: 24 scenarios in 1 test file instead of 24 separate files
+- **Centralizes configuration**: All scenario data in one YAML file
+- **Simplifies maintenance**: Add/modify scenarios by editing YAML, no code changes needed
+- **Supports all pytest features**: Markers, parallel execution, filtering, etc.
+
+### Quick Start
+
+```bash
+# Run all scenarios
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v
+
+# Run with markers (critical/full)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
+
+# Run in parallel (faster)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
+
+# Run a single scenario by keyword
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --dev -v
+
+# Run by TestRail ID
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" --dev -v
+```
+
+### Running Single Scenarios
+
+There are multiple ways to run a single scenario:
+
+#### Option 1: Using `-k` with a unique keyword (EASIEST)
+```bash
+# Match by unique word from scenario name
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --dev -v -s
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "shareholders" --dev -v -s
+
+# Match by TestRail ID
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" --dev -v -s
+```
+
+#### Option 2: Using `-k` with multiple keywords (AND logic)
+```bash
+# Combine multiple keywords with 'and'
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "Stock and Price and Check" --dev -v -s
+```
+
+#### Option 3: Using exact test path
+```bash
+# Use exact test ID with quotes
+pytest "tests/langwatch-scenario/test_scenarios_parametrized.py::test_scenario[21398569]" --dev -v -s
+pytest "tests/langwatch-scenario/test_scenarios_parametrized.py::test_scenario[Latest Closed NVIDIA Stock Price Check]" --dev -v -s
+```
+
+#### Finding Available Scenarios
+```bash
+# List all available scenarios
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --collect-only -q
+
+# Filter to find specific scenarios
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --collect-only -q
+```
+
 ### Test Commands Reference
 
 Below are the key test commands for different scenarios. Note that `--q-version` and `--stream` flags only affect scenario tests (API-based), not UI tests (browser-based).
 
-#### 1. Run All Critical Tests (UI + Scenarios)
+#### 1. Run All Critical Tests
 ```bash
 # Sequential
-pytest -m critical --dev -v
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
 
-# Parallel (faster)
-pytest -m critical --dev -v -n 4
-
-# With scenario-specific options (ignored by UI tests)
-pytest -m critical --dev -v --q-version=sidecar-v1 --stream=false
-pytest -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
-```
-
-#### 2. Run All Full Tests (UI + Scenarios)
-```bash
-# Sequential
-pytest -m full --dev -v
-
-# Parallel (faster)
-pytest -m full --dev -v -n 4
+# Parallel (faster - recommended)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
 
 # With scenario-specific options
-pytest -m full --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
-#### 3. Run Only Scenario Tests with Critical Marker
+#### 2. Run All Full Tests
 ```bash
 # Sequential
-pytest tests/langwatch-scenario/ -m critical --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v
 
-# Parallel
-pytest tests/langwatch-scenario/ -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+# Parallel (faster - recommended)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4
+
+# With scenario-specific options
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v --q-version=sidecar-v1 --stream=false
 ```
 
-#### 4. Run Only UI Tests
+#### 3. Run Only UI Tests
 ```bash
 # All UI tests
 pytest -m ui --dev -v
@@ -148,32 +203,32 @@ pytest -m ui --dev -v --show-browser
 pytest tests/ui/test_file_upload.py --dev -v
 ```
 
-#### 5. Run All Scenario Tests (Full Suite)
+#### 4. Run All Scenario Tests (Full Suite)
 ```bash
 # Sequential
-pytest tests/langwatch-scenario/ --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v --q-version=sidecar-v1 --stream=false
 
-# Parallel
-pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+# Parallel (recommended)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### Basic Usage
 
 ```bash
-# Run all tests (scenarios + file upload)
-pytest -v --dev
+# Run all scenario tests
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v --dev
 
 # Run only critical tests (quick validation)
-pytest -m critical -v --dev
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical -v --dev
 
 # Run full test suite
-pytest -m full -v --dev
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full -v --dev
 
 # Run with debug mode
-SCENARIO_DEBUG=true pytest -v -s --dev
+SCENARIO_DEBUG=true pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s --dev
 
 # Run with caching (deterministic, faster, but no new API calls)
-SCENARIO_CACHE_KEY=test-run-001 pytest -v --dev
+SCENARIO_CACHE_KEY=test-run-001 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v --dev
 
 # Disable caching globally (ensures fresh API calls, shows usage in Anthropic dashboard)
 # Set SCENARIO_CACHE_KEY= in .env file to disable caching for all scenarios
@@ -185,61 +240,62 @@ The framework supports parallel test execution using pytest-xdist for significan
 
 ```bash
 # Run tests in parallel with auto-detected CPU cores
-pytest -v -n auto
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -n auto
 
 # Run tests with specific number of workers (recommended: 4-6)
-pytest -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -n 4
 
 # Run tests in parallel with verbose output
-pytest -v -s -n 6
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s -n 6
 
 # Combine with other options
-pytest -m critical -v -n 4            # Run critical tests in parallel
-pytest --dev -v -n auto               # Run against dev environment in parallel
-pytest -m full -v -n 4 -s             # Run full test suite in parallel with output
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical -v -n 4            # Run critical tests in parallel
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n auto               # Run against dev environment in parallel
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full -v -n 4 -s             # Run full test suite in parallel with output
 ```
 
 **Best Practices:**
 - Use `-n 4` to `-n 6` for optimal performance (too many workers can overload the API)
+- The parametrized approach makes parallel execution more efficient as each scenario is independent
 
 ### Environment Selection
 
 ```bash
 # Use dev environment
-pytest --dev -v -s tests/langwatch-scenario/test_earnings_workflow.py
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s
 
 # Use stage environment
-pytest --stage -v -s tests/langwatch-scenario/test_earnings_workflow.py
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -s
 
 # Use production environment
-pytest --prod -v -s tests/langwatch-scenario/test_earnings_workflow.py
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --prod -v -s
 
 # Use default from .env file
-pytest -v -s tests/langwatch-scenario/test_earnings_workflow.py
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s
 
 # Combine environment with version and stream flags
-pytest --dev -v -s --q-version=legacy --stream=false tests/langwatch-scenario/test_earnings_transcript.py
-pytest --stage -v -s --q-version=sidecar-v1 --stream=true tests/langwatch-scenario/test_earnings_transcript.py
-pytest --prod -v -s --q-version=sidecar-v1 --stream=true tests/langwatch-scenario/test_earnings_transcript.py
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -s --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --prod -v -s --q-version=sidecar-v1 --stream=true
 ```
 
 ### Q Chatbot Version and Streaming Configuration
 
 ```bash
 # Legacy backend with no streaming
-pytest --dev -v -s -m critical --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=legacy --stream=false
 
 # Legacy backend with streaming
-pytest --dev -v -s -m critical --q-version=legacy --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=legacy --stream=true
 
 # Sidecar-v1 backend with streaming
-pytest --dev -v -s -m critical --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=true
 
 # Sidecar-v1 backend with no streaming
-pytest --dev -v -s -m critical --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=false
 
 # Default (uses .env configuration)
-pytest --dev -v -s -m critical
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical
 ```
 
 ## Automatic Token Fetching
@@ -318,6 +374,10 @@ At least one API key is required. The framework uses [litellm](https://github.co
 - `TEST_EXCHANGE` - Exchange code for test scenarios
 - `TEST_Q4_SECURITY_ID` - Security ID for test scenarios
 
+**TestRail Integration:**
+- `TESTRAIL_PROJECT_ID` - TestRail project ID (e.g., `27`)
+- `TESTRAIL_SUITE_ID` - TestRail suite ID (e.g., `64258`)
+
 **Note:** The `Q_CHATBOT_AUTH_TOKEN` will be automatically updated before tests run, so you don't need to manually set it (though you can if you prefer).
 
 ---
@@ -351,99 +411,153 @@ SCENARIO_MODEL=gemini-1.5-pro
 
 ---
 
-## Tool Call Verification
+## Scenario Configuration (YAML-based)
 
-The framework includes built-in support for verifying that Q-Agent calls the correct tools during scenario execution. This is useful for ensuring your agent uses the appropriate tools to fulfill user requests.
+### Overview
 
-### How It Works
+All test scenarios are defined in `tests/langwatch-scenario/scenarios.yaml`. This centralized configuration approach makes it easy to:
+- Add new scenarios without writing Python code
+- Modify existing scenarios quickly
+- Maintain consistent scenario structure
+- Apply markers and TestRail IDs consistently
 
-Tool call verification uses custom assertion functions in your scenario scripts to check if specific tools were called:
+### Scenario Structure
 
-```python
-import pytest
-import scenario
-from config.settings import settings
-from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_securities, check_get_stock_quote
+Each scenario in the YAML file includes:
 
-async def test_stock_price_tools():
-    result = await scenario.run(
-        name="Stock Price Tool Check",
-        script=[
-            scenario.user("What is the latest stock price of NVIDIA?"),
-            scenario.agent(),
-            # Verify tools were called
-            check_search_securities,
-            check_get_stock_quote,
-            scenario.succeed(),
-        ],
-        agents=[QAgent(), scenario.UserSimulatorAgent()],
-        max_turns=2,
-    )
-    assert result.success
+```yaml
+- testrail_id: 21398569                    # Optional: TestRail case ID for reporting
+  name: "Scenario Name"                    # Required: Human-readable scenario name
+  description: |                           # Required: Detailed scenario context
+    User persona and scenario goals...
+  markers:                                 # Optional: Pytest markers for filtering
+    - critical
+    - full
+  user_query: "User's question"           # Required: The user's prompt
+  tool_checkers:                           # Optional: List of tool checker functions to verify
+    - check_search_securities_tool
+    - check_get_stock_quote_tool
+  judge_criteria:                          # Required: Success criteria for evaluation
+    - "Criterion 1: What agent must accomplish"
+    - "Criterion 2: Additional success criteria"
+  max_turns: 2                             # Optional: Maximum conversation turns (default: 2)
 ```
 
-### Available Pre-defined Tool Checkers
+### Adding New Scenarios
 
-The following tool checkers are available in `conftest.py` and ready to import:
+To add a new scenario:
 
-- `check_search_securities` - Verifies security search tool was called
-- `check_get_stock_quote` - Verifies stock quote retrieval tool was called
-- `check_search_contacts` - Verifies contact search tool was called
-- `check_get_transcript` - Verifies transcript retrieval tool was called
-- `check_get_transcripts` - Verifies transcripts (plural) tool was called
-- `check_get_events` - Verifies events retrieval tool was called
-- `check_get_institutional_ownership` - Verifies institutional ownership tool was called
-- `check_get_institutional_ownership_aggregate` - Verifies institutional ownership aggregate tool was called
-- `check_get_event_engagement_aggregate` - Verifies event engagement aggregate tool was called
-- `check_calculator` - Verifies calculator tool was called
-- `check_request_missing_tools` - Verifies missing tools request was made
+1. **Open** `tests/langwatch-scenario/scenarios.yaml`
+2. **Add** a new scenario following the structure above
+3. **Run** the test to verify it works
 
-### Creating Custom Tool Checkers
-
-You can create custom tool checkers using the `make_tool_checker()` factory function:
-
-```python
-from conftest import make_tool_checker
-
-# Create a custom tool checker
-check_my_custom_tool = make_tool_checker("my_custom_tool")
-
-# Use it in your test
-script=[
-    scenario.user("Do something"),
-    scenario.agent(),
-    check_my_custom_tool,  # Verifies "my_custom_tool" was called
-    scenario.succeed(),
-]
+Example:
+```yaml
+- name: "Latest Tesla Stock Price"
+  description: |
+    User wants to know the current stock price of Tesla (TSLA).
+  markers:
+    - critical
+  user_query: "What is the latest stock price of Tesla?"
+  tool_checkers:
+    - check_search_securities_tool
+    - check_get_stock_quote_tool
+  judge_criteria:
+    - "QAgent must provide the latest stock price of Tesla"
+  max_turns: 2
 ```
 
-### Error Reporting
+**No Python code changes needed!** The parametrized test automatically picks up new scenarios.
 
-When a tool check fails, you get a clear error message showing which tools were actually called:
+### Available Tool Checkers
 
+Tool checkers verify that Q-Agent calls the correct tools. Available checkers in `src/utils/tool_checker.py`:
+
+- `check_search_securities_tool` - Verifies security search
+- `check_get_stock_quote_tool` - Verifies stock quote retrieval
+- `check_search_contacts_tool` - Verifies contact search
+- `check_search_institutions_tool` - Verifies institution search
+- `check_get_institutional_contacts_tool` - Verifies institutional contact retrieval
+- `check_get_transcript_tool` - Verifies transcript retrieval
+- `check_get_events_tool` - Verifies events retrieval
+- `check_get_institutional_ownership_aggregate_tool` - Verifies institutional ownership
+- `check_get_event_engagement_aggregate_tool` - Verifies event engagement data
+- `check_calculator_tool` - Verifies calculator usage
+- `check_get_fund_ownership_aggregate_tool` - Verifies fund ownership data
+- `check_search_funds_tool` - Verifies fund search
+- `check_get_institution_or_fund_purchasing_power_tool` - Verifies purchasing power data
+- `check_get_earnings_workflow_tool` - Verifies earnings workflow access
+- `check_get_earnings_workflow_step_states_tool` - Verifies earnings workflow states
+- `check_present_choices_to_user_tool` - Verifies choice presentation
+- `check_create_update_activity_tool` - Verifies activity creation/update
+- `check_present_activity_details_card_tool` - Verifies activity details display
+- `check_get_activities_aggregate_tool` - Verifies activities retrieval
+- `check_delete_activity_tool` - Verifies activity deletion
+- `check_get_news_headlines_tool` - Verifies news headlines retrieval
+- `check_get_news_details_tool` - Verifies news details retrieval
+- `check_get_peers_tool` - Verifies peer companies retrieval
+- `check_get_securities_tool` - Verifies securities retrieval
+- `check_get_web_downloads_aggregate_tool` - Verifies download engagement data
+- `check_get_contact_download_engagement_aggregate_tool` - Verifies contact download data
+- `check_get_web_page_views_aggregate_tool` - Verifies page views data
+- `check_get_contact_email_engagement_tool` - Verifies email engagement data
+- `check_get_contact_page_views_engagement_aggregate_tool` - Verifies contact page views
+- `check_get_engagements_tool` - Verifies overall engagement metrics
+- `check_get_email_activity_aggregate_tool` - Verifies email activity data
+
+### Markers
+
+Markers are used to filter and organize tests. Add markers to `pytest.ini` and then use them in scenarios.
+
+**Registering New Markers:**
+
+Edit `pytest.ini`:
+```ini
+markers =
+    critical: Critical tests for basic functionality (quick validation)
+    full: Full test suite including all scenarios
+    ui: UI tests (Playwright-based browser automation tests)
+    smoke: Smoke tests (your new marker)
+    regression: Regression test suite
 ```
-AssertionError: Expected 'search_securities' tool to be called.
-Tools actually called: ['get_stock_quote', 'calculator']
+
+**Using Markers in Scenarios:**
+
+```yaml
+- name: "My Scenario"
+  markers:
+    - critical
+    - smoke
+  # ... rest of scenario
 ```
 
-This helps you quickly identify if the agent is using wrong tools or missing required tool calls.
+**Running Tests by Marker:**
 
-### Best Practices
+```bash
+# Run critical tests only
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
 
-1. **Place tool checks after agent responses** - Tool checks should come after `scenario.agent()` in your script
-2. **Use markers for filtering** - Add `@pytest.mark.critical` or `@pytest.mark.full` to tests for easy filtering
-3. **Import from conftest** - Always use centralized tool checkers from conftest.py to avoid code duplication
-4. **Test tool combinations** - Verify multiple tools are called when scenarios require chained tool usage
+# Run full test suite
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v
+
+# Run custom marker
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m smoke --dev -v
+
+# Combine markers (OR logic)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m "critical or smoke" --dev -v
+
+# Exclude markers (NOT logic)
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m "critical and not ui" --dev -v
+```
 
 ## TestRail Integration
 
 The framework includes a custom pytest plugin that automatically generates TestRail-compatible JSON reports for seamless integration with TestRail test management.
 
-### How It Works
+### How It Works with Parametrized Tests
 
 The `pytest_reporter` plugin automatically:
-1. Extracts TestRail case IDs from test function names
+1. Extracts TestRail case IDs from parametrized test IDs
 2. Maps pytest test outcomes to TestRail status IDs
 3. Generates JSON reports in the format expected by `stratus-testrail-reporter` GitHub Action
 4. Handles multiple test results in a single test run
@@ -458,22 +572,19 @@ TESTRAIL_PROJECT_ID=27
 TESTRAIL_SUITE_ID=64258
 ```
 
-**Step 2: Add TestRail case IDs to test function names**
+**Step 2: Add TestRail case IDs to scenarios**
 
-Include a 7-9 digit TestRail case ID in your test function name:
+Include the TestRail case ID in your scenario definition in `scenarios.yaml`:
 
-```python
-@pytest.mark.asyncio
-@pytest.mark.critical
-async def test_get_institutional_ownership_aggregate_scenario_21398569():
-    result = await scenario.run(
-        name="Q-Agent can get top 5 shareholders",
-        # ... rest of test
-    )
-    assert result.success
+```yaml
+- testrail_id: 21398569
+  name: "Q-Agent can get top 5 shareholders"
+  description: |
+    The user is an IR analyst who needs shareholder data...
+  # ... rest of scenario
 ```
 
-The plugin will extract `21398569` as the TestRail case ID.
+The plugin will automatically extract `21398569` from the parametrized test ID `test_scenario[21398569]`.
 
 ### Generated Reports
 
@@ -494,7 +605,7 @@ After running tests, a JSON report is automatically generated:
   {
     "case_id": 21398570,
     "status_id": 5,
-    "comment": "AssertionError: Expected 'search_contacts' tool to be called..."
+    "comment": "AssertionError: Scenario failed. Reasoning: ..."
   }
 ]
 ```
@@ -521,7 +632,7 @@ The generated JSON report can be uploaded to TestRail using the `stratus-testrai
 
 ```yaml
 - name: Run Tests
-  run: pytest tests/langwatch-scenario/ --dev -v -n 4
+  run: pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4
 
 - name: Upload Results to TestRail
   uses: q4mobile/stratus-testrail-reporter@v1
@@ -538,7 +649,7 @@ The generated JSON report can be uploaded to TestRail using the `stratus-testrai
 
 ```bash
 # Run tests with TestRail case IDs
-pytest tests/langwatch-scenario/test_001_top_shareholders.py -v
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" -v
 
 # Output shows:
 # ✅ TestRail Report Generated: testrail-27-64258-report.json
@@ -548,8 +659,8 @@ pytest tests/langwatch-scenario/test_001_top_shareholders.py -v
 
 ### Important Notes
 
-- **Case ID Format**: Must be 7-9 digits (e.g., `21398569`, not `C21398569`)
-- **Location in Name**: Can appear anywhere in the test function name
+- **Case ID Format**: Must be 7-9 digits in scenarios.yaml (e.g., `21398569`)
+- **Optional Field**: If `testrail_id` is not specified, the scenario name is used as the test ID
 - **Automatic Detection**: Plugin automatically detects and registers via `conftest.py`
 - **Silent Operation**: Minimal output unless errors occur
 - **Report Persistence**: JSON files are gitignored (see `.gitignore`)
@@ -558,13 +669,12 @@ pytest tests/langwatch-scenario/test_001_top_shareholders.py -v
 
 **No JSON file generated:**
 - Verify `TESTRAIL_PROJECT_ID` and `TESTRAIL_SUITE_ID` are set in `.env`
-- Check that test function names include 7-9 digit case IDs
+- Check that scenarios include TestRail IDs in `scenarios.yaml`
 - Ensure at least one test with a case ID was executed
 
 **Case IDs not detected:**
-- Case ID must be exactly 7-9 digits
-- Case ID can be anywhere in the test function name
-- Use format: `test_my_scenario_21398569()` or `test_21398569_my_scenario()`
+- Case ID must be exactly 7-9 digits in the `testrail_id` field
+- Verify the YAML syntax is correct
 
 **Multiple reports generated:**
 - Each test run overwrites the previous report for the same project/suite
@@ -675,7 +785,7 @@ screenshots/
 
 ## Anthropic Claude Models
 
-The framework uses Anthropic Claude models via [litellm](https://docs.litellm.ai/). 
+The framework uses Anthropic Claude models via [litellm](https://docs.litellm.ai/).
 
 ### Available Claude Models
 
@@ -703,74 +813,15 @@ SCENARIO_MODEL=claude-3-7-sonnet-20250219
 2. **UserSimulatorAgent** - Simulates user interactions (required even with explicit scripts for framework compatibility)
 3. **JudgeAgent** - Evaluates conversations against criteria, determining if scenarios pass or fail
 
-### Writing Scenario Tests
+### Parametrized Test Implementation
 
-All scenario tests follow a consistent pattern using **explicit scripts** for deterministic behavior:
+The framework uses a **parametrized testing approach** where:
 
-```python
-import pytest
-import scenario
-from config.settings import settings
-from src.adapters.q_chatbot_adapter import QAgent
-from conftest import check_search_securities  # Import tool checkers if needed
-
-# Optional: Add markers for filtering tests
-# @pytest.mark.critical  # For critical tests (quick validation)
-# @pytest.mark.full      # For full test suite
-async def test_my_scenario():
-    """
-    Brief description of what this scenario tests
-    """
-    result = await scenario.run(
-        name="Human-Readable Scenario Name",
-        description="Detailed context about the user persona and scenario goals",
-        set_id="unique-scenario-identifier",
-        cache_key=settings.SCENARIO_CACHE_KEY,
-
-        # Explicit script defines the conversation flow
-        script=[
-            scenario.user("User's first message"),
-            scenario.agent(),
-
-            # Optional: Add follow-up questions
-            scenario.user("Follow-up question"),
-            scenario.agent(),
-
-            # Optional: Verify tools were called
-            check_search_securities,
-
-            # Evaluate response quality
-            scenario.judge(),
-
-            # Mark as successful
-            scenario.succeed(),
-        ],
-
-        # Required agents
-        agents=[
-            QAgent(),
-            scenario.UserSimulatorAgent(),  # Required for framework compatibility
-            scenario.JudgeAgent(
-                criteria=[
-                    "Criterion 1: What the agent must accomplish",
-                    "Criterion 2: Additional success criteria",
-                ]
-            ),
-        ],
-
-        max_turns=2,  # Adjust based on conversation length
-    )
-
-    # Assert the scenario passed
-    assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
-```
-
-**Key Points:**
-- Use explicit `script=[]` for deterministic conversations
-- Include both `QAgent()` and `UserSimulatorAgent()` in agents list
-- Place tool checkers after `scenario.agent()` calls
-- Use descriptive scenario names and criteria
-- Optionally add pytest markers (`@pytest.mark.critical` or `@pytest.mark.full`) for test filtering
+1. **Scenario Definitions** are stored in `tests/langwatch-scenario/scenarios.yaml`
+2. **Test Execution** happens in `tests/langwatch-scenario/test_scenarios_parametrized.py`
+3. **Dynamic Loading** - Scenarios are loaded from YAML at test collection time
+4. **Marker Application** - Pytest markers are applied from YAML using `pytest.param()`
+5. **Tool Verification** - Tool checkers are dynamically added to scripts based on YAML config
 
 ### Test Flow
 
@@ -778,39 +829,46 @@ async def test_my_scenario():
    - API availability check (skips tests if API is unreachable)
    - Token fetching (if needed)
    - Environment configuration
+   - YAML scenario loading
 
 2. **Scenario Execution (Explicit Script Mode):**
-   - Scenarios use explicit scripts that define the conversation flow
-   - Each `scenario.user("message")` sends a predefined user message
+   - Test function loads scenario definition from YAML
+   - Script is built dynamically from scenario configuration
+   - Each `scenario.user("message")` sends the user query from YAML
    - Each `scenario.agent()` triggers QAgent to process and respond
-   - Custom assertions (tool checkers) verify tool usage
-   - `scenario.judge()` evaluates responses against criteria
+   - Tool checkers from YAML verify tool usage
+   - `scenario.judge()` evaluates responses against criteria from YAML
    - `scenario.succeed()` marks the scenario as successful
    - Process follows the script until complete or max_turns reached
 
-3. **Example Script Flow:**
+3. **Example YAML to Script Flow:**
+   ```yaml
+   # In scenarios.yaml
+   - name: "Stock Price Check"
+     user_query: "What is the latest stock price of NVIDIA?"
+     tool_checkers:
+       - check_search_securities_tool
+       - check_get_stock_quote_tool
+     judge_criteria:
+       - "QAgent must provide the latest stock price"
+     max_turns: 2
+   ```
+
+   Becomes:
    ```python
+   # Dynamically generated script
    script=[
-       # User asks a question
        scenario.user("What is the latest stock price of NVIDIA?"),
-
-       # QAgent processes and responds (may call tools internally)
        scenario.agent(),
-
-       # Verify correct tools were called
-       check_search_securities,
-       check_get_stock_quote,
-
-       # Evaluate the response quality
+       check_search_securities_tool,
+       check_get_stock_quote_tool,
        scenario.judge(),
-
-       # Mark as successful
        scenario.succeed(),
    ]
    ```
 
 4. **Evaluation:**
-   - JudgeAgent evaluates conversation against defined criteria
+   - JudgeAgent evaluates conversation against criteria from YAML
    - JudgeAgent provides reasoning and verdict
    - Test passes if all criteria are met and no assertions fail
    - Test fails if criteria are not met, tool checks fail, or errors occur
@@ -843,36 +901,14 @@ Q-Agent-Test-Framework/
 │   └── transcripts/                                 # Test transcript PDFs for file upload
 ├── pytest_reporter.py                               # TestRail reporter plugin
 ├── tests/
-│   ├── conftest.py                                  # Pytest configuration, fixtures, and tool checkers
+│   ├── conftest.py                                  # Pytest configuration and fixtures
 │   ├── ui/                                          # UI tests (Playwright-based)
 │   │   ├── __init__.py
 │   │   └── test_file_upload.py                     # File upload UI tests
 │   └── langwatch-scenario/                          # Scenario framework tests (API-based)
 │       ├── __init__.py
-│       ├── test_contact_download_engagement_aggregate.py
-│       ├── test_contact_email_and_page_views_engagement.py
-│       ├── test_contact_search.py
-│       ├── test_delete_latest_activity.py
-│       ├── test_earnings_transcript.py
-│       ├── test_earnings_workflow.py
-│       ├── test_engagement_metrics_2025.py
-│       ├── test_engagement_quarter_comparison.py
-│       ├── test_eventengagement_metrics.py
-│       ├── test_fund_ownership_aggregate.py
-│       ├── test_fund_purchasing_power.py
-│       ├── test_fund_search.py
-│       ├── test_get_activities_list.py
-│       ├── test_institution_contacts.py
-│       ├── test_latest_stockprice.py
-│       ├── test_news_details.py
-│       ├── test_news_headlines.py
-│       ├── test_peers.py
-│       ├── test_schedule_meeting_complex.py
-│       ├── test_schedule_meeting_simple.py
-│       ├── test_top_shareholders.py
-│       ├── test_vanguard_msft_holdings.py
-│       ├── test_web_downloads_aggregate.py
-│       └── test_web_page_views_aggregate.py
+│       ├── scenarios.yaml                          # All scenario definitions (YAML config)
+│       └── test_scenarios_parametrized.py          # Parametrized test implementation
 ├── .env.example                                     # Environment variables template
 ├── pytest.ini                                       # Pytest configuration
 ├── requirements.txt                                 # Python dependencies
@@ -897,18 +933,26 @@ If token fetching fails:
 - **401 errors**: Expected when no `LANGWATCH_API_KEY` is set or invalid
 - **500 errors**: Often occur when running multiple scenarios concurrently, causing server overload. These are non-fatal and don't block test execution.
 
+### YAML Syntax Errors
+
+If scenarios fail to load:
+- Verify YAML syntax is correct (use a YAML validator)
+- Check indentation (YAML uses spaces, not tabs)
+- Ensure all required fields are present (name, description, user_query, judge_criteria)
+- Verify tool checker names match functions in `src/utils/tool_checker.py`
+
 ## Best Practices
 
-1. **Use explicit scripts** - Define conversation flow with `script=[scenario.user(...), scenario.agent(), ...]` for deterministic behavior
-2. **Verify tool usage** - Import tool checkers from `conftest.py` to verify Q-Agent calls correct tools
-3. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
-4. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
-5. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
-6. **Mark tests appropriately** - Use pytest markers (`@pytest.mark.critical`, `@pytest.mark.full`) for easy test filtering
+1. **Use YAML for scenario configuration** - Keep all scenario data in `scenarios.yaml` for easy maintenance
+2. **Apply markers appropriately** - Use `critical` for essential tests, `full` for comprehensive coverage
+3. **Verify tool usage** - Add tool checkers to ensure Q-Agent calls correct tools
+4. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
+5. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
+6. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
 7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
 8. **Keep credentials secure** - Never commit `.env` file to version control
 9. **Test locally first** - Verify scenarios work with localhost before testing against remote environments
-10. **Follow the template** - Use the scenario test template in "Writing Scenario Tests" section for consistency
+10. **Use descriptive scenario names** - Make it easy to identify scenarios with clear, concise names
 
 ## CI/CD Integration
 
@@ -977,39 +1021,36 @@ Execute tests in your pipeline with various options:
 **Quick Validation (Critical Tests Only)**
 ```bash
 # Run only critical scenario tests (fastest)
-pytest -m critical --dev -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
 
 # Critical tests for specific environment
-pytest -m critical --stage -v -n 4
-pytest -m critical --prod -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --stage -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v -n 4
 
 # With Q version and streaming options
-pytest -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
 ```
 
 **Full Test Suite**
 ```bash
 # Run all scenario tests (comprehensive)
-pytest -m full --dev -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4
 
 # Full tests for specific environment
-pytest -m full --stage -v -n 4
-pytest -m full --prod -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --stage -v -n 4
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --prod -v -n 4
 
 # With Q version and streaming options
-pytest -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
-**Scenario Tests (API-based)**
+**All Scenarios (No Marker Filter)**
 ```bash
-# Run all scenario tests by path
-pytest tests/langwatch-scenario/ --dev -v -n 4
+# Run all scenarios
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4
 
 # With specific Q version and streaming
-pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=legacy --stream=false
-
-# Run specific scenario test
-pytest tests/langwatch-scenario/test_latest_stockprice.py --dev -v
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=legacy --stream=false
 ```
 
 **UI Tests (Browser-based)**
@@ -1024,31 +1065,16 @@ pytest tests/ui/ --dev -v
 pytest tests/ui/test_file_upload.py --dev -v
 ```
 
-**Combined Test Strategies**
-```bash
-# Run both critical UI and scenario tests
-pytest -m critical --dev -v -n 4
-
-# Run full suite (all UI + all scenarios)
-pytest -m full --dev -v -n 4
-
-# Sequential run (no parallelization)
-pytest --dev -v tests/langwatch-scenario/
-
-# Maximum parallelization
-pytest --dev -v -n auto tests/langwatch-scenario/
-```
-
 **Environment-Specific Examples**
 ```bash
 # Dev environment with legacy Q version
-pytest --dev -v -n 4 --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=legacy --stream=false
 
 # Stage environment with sidecar-v1
-pytest --stage -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -n 4 --q-version=sidecar-v1 --stream=true
 
 # Production environment (critical tests only)
-pytest -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### CI/CD Requirements
@@ -1092,22 +1118,22 @@ pytest -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
 
 1. **Pull Request Validation** (fast feedback):
    ```bash
-   pytest -m critical --dev -v -n 4 --q-version=sidecar-v1
+   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1
    ```
 
 2. **Nightly Builds** (comprehensive):
    ```bash
-   pytest -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
    ```
 
 3. **Pre-Production Validation**:
    ```bash
-   pytest -m critical --stage -v -n 4 --q-version=sidecar-v1
+   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --stage -v -n 4 --q-version=sidecar-v1
    ```
 
 4. **Production Smoke Tests**:
    ```bash
-   pytest -m critical --prod -v --q-version=sidecar-v1
+   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v --q-version=sidecar-v1
    ```
 
 ## License
