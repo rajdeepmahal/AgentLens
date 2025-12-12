@@ -32,6 +32,29 @@ with open(SCENARIOS_FILE, "r") as f:
     SCENARIOS = yaml.safe_load(f)
 
 
+def build_parametrize_args():
+    """
+    Build parametrize arguments with markers applied.
+
+    Returns:
+        List of pytest.param objects with markers applied
+    """
+    params = []
+    for scenario_def in SCENARIOS:
+        # Build list of marker objects
+        markers = [getattr(pytest.mark, m) for m in scenario_def.get("markers", [])]
+
+        # Create pytest.param with marks
+        param = pytest.param(
+            scenario_def,
+            marks=markers,
+            id=str(scenario_def.get("testrail_id", scenario_def["name"][:50]))
+        )
+        params.append(param)
+
+    return params
+
+
 def build_script(scenario_def: dict) -> list:
     """
     Build scenario script from scenario definition.
@@ -84,8 +107,7 @@ def apply_markers(scenario_def: dict):
 
 @pytest.mark.parametrize(
     "scenario_def",
-    SCENARIOS,
-    ids=lambda s: str(s.get("testrail_id", s["name"][:50]))  # Use TestRail ID or truncated name
+    build_parametrize_args()
 )
 @pytest.mark.asyncio
 async def test_scenario(scenario_def):
@@ -99,9 +121,6 @@ async def test_scenario(scenario_def):
     Args:
         scenario_def: Dictionary containing scenario configuration from YAML
     """
-    # Apply markers dynamically based on scenario definition
-    for marker_name in scenario_def.get("markers", []):
-        pytest.mark.__getattr__(marker_name)
 
     # Build the script from scenario definition
     script = build_script(scenario_def)
