@@ -9,6 +9,9 @@ httpx>=0.25.0
 # Environment management
 python-dotenv>=1.0.0
 
+# YAML parsing for scenario definitions
+PyYAML>=6.0.0
+
 # Optional: For better test reporting
 pytest-html>=3.2.0
 pytest-cov>=4.1.0
