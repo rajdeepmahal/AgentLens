@@ -16,14 +16,10 @@ A comprehensive testing framework designed to evaluate the quality, reliability,
 Run the setup script to automatically configure the environment on **Windows, macOS, or Linux**:
 
 ```bash
-# Cross-platform Python setup (recommended)
+# Cross-platform Python setup
 python setup.py
 # or
 python3 setup.py
-
-# Alternative: Bash script (macOS/Linux only)
-chmod +x setup.sh
-./setup.sh
 ```
 
 This script will:
