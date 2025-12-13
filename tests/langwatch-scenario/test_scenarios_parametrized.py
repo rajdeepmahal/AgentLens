@@ -59,16 +59,27 @@ def build_script(scenario_def: dict) -> list:
     """
     Build scenario script from scenario definition.
 
+    Supports both single-turn (user_query) and multi-turn (user_queries) scenarios.
+
     Args:
         scenario_def: Dictionary containing scenario configuration
 
     Returns:
         List of scenario script steps
     """
-    script = [
-        scenario.user(scenario_def["user_query"]),
-        scenario.agent(),
-    ]
+    script = []
+
+    # Handle multi-turn conversations
+    if "user_queries" in scenario_def:
+        for query in scenario_def["user_queries"]:
+            script.append(scenario.user(query))
+            script.append(scenario.agent())
+    # Handle single-turn conversations (backward compatibility)
+    elif "user_query" in scenario_def:
+        script.append(scenario.user(scenario_def["user_query"]))
+        script.append(scenario.agent())
+    else:
+        raise ValueError("Scenario must have either 'user_query' or 'user_queries'")
 
     # Add tool checkers dynamically
     for tool_checker_name in scenario_def.get("tool_checkers", []):

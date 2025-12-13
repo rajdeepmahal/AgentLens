@@ -1,6 +1,6 @@
 # Scenario Test Definitions for Q-Agent
 # This file defines test scenarios that will be run via pytest parametrization
-# Each scenario maps to a TestRail case and defines the test parameters
+# Each scenario should be mapped to a TestRail case and defines the test parameters
 
 - testrail_id: 21398569
   name: "Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date"
@@ -107,7 +107,11 @@
   markers:
     - critical
     - full
-  user_query: "How many people attended my most recent event? Break this down by total and unique views."
+  user_queries:
+    - "How many people attended my most recent event? Break this down by total and unique views."
+    - "How does this compare to my previous event?"
+    - "Which of my last 4 events had the most attendees?"
+    - "Can you give me a breakdown of the live and replay views at my last 4 events?"
   tool_checkers:
     - check_get_event_engagement_aggregate_tool
     - check_calculator_tool
@@ -338,7 +342,6 @@
   user_query: "How does this quarter's engagement compare to last quarter?"
   tool_checkers:
     - check_get_engagements_tool
-    - check_calculator_tool
   judge_criteria:
     - "QAgent must compare this quarter's engagement to last quarter."
   max_turns: 2

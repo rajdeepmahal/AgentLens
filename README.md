@@ -947,7 +947,6 @@ If scenarios fail to load:
 2. **Apply markers appropriately** - Use `critical` for essential tests, `full` for comprehensive coverage
 3. **Verify tool usage** - Add tool checkers to ensure Q-Agent calls correct tools
 4. **Use caching for development** - Set `SCENARIO_CACHE_KEY` for faster iteration and consistent results
-5. **Disable caching for production testing** - Clear `SCENARIO_CACHE_KEY` to ensure real API calls and usage tracking
 6. **Use environment flags** - Use `--dev`, `--stage`, `--prod` flags instead of editing `.env` repeatedly
 7. **Use parallel execution for large test suites** - Run with `pytest -v -n 4` for 2-3x faster execution
 8. **Keep credentials secure** - Never commit `.env` file to version control
@@ -963,8 +962,6 @@ If scenarios fail to load:
 Add these secrets to your CI/CD platform:
 ```
 OPENAI_API_KEY           # or ANTHROPIC_API_KEY
-Q4_EMAIL                 # Q4 Platform login
-Q4_PASSWORD              # Q4 Platform password
 Q_CHATBOT_ORG_ID         # Organization UUID
 Q_CHATBOT_USER_ID        # User UUID
 Q_CHATBOT_USER_EMAIL     # User email
@@ -976,9 +973,6 @@ TEST_Q4_SECURITY_ID      # Test security ID
 # TestRail Integration (optional)
 TESTRAIL_PROJECT_ID      # TestRail project ID
 TESTRAIL_SUITE_ID        # TestRail suite ID
-TESTRAIL_URL             # TestRail instance URL
-TESTRAIL_USERNAME        # TestRail username
-TESTRAIL_API_KEY         # TestRail API key
 ```
 
 **Step 2: Install Dependencies**
@@ -1023,10 +1017,6 @@ Execute tests in your pipeline with various options:
 # Run only critical scenario tests (fastest)
 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
 
-# Critical tests for specific environment
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --stage -v -n 4
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v -n 4
-
 # With Q version and streaming options
 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
 ```
@@ -1035,10 +1025,6 @@ pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev
 ```bash
 # Run all scenario tests (comprehensive)
 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4
-
-# Full tests for specific environment
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --stage -v -n 4
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --prod -v -n 4
 
 # With Q version and streaming options
 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
@@ -1077,11 +1063,6 @@ pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -n 4 -
 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
-### CI/CD Requirements
-
-- **Python:** 3.11+
-- **Playwright:** Required for UI tests and token fetching
-
 ### Available CLI Options
 
 **Environment Selection:**
@@ -1113,29 +1094,7 @@ pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --pro
 - `-v` - Verbose output (recommended)
 - `-s` - Show print statements and live output
 - `--show-browser` - Show browser window (UI tests only, for debugging)
-
-**Recommended CI/CD Configurations:**
-
-1. **Pull Request Validation** (fast feedback):
-   ```bash
-   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1
    ```
-
-2. **Nightly Builds** (comprehensive):
-   ```bash
-   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
-   ```
-
-3. **Pre-Production Validation**:
-   ```bash
-   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --stage -v -n 4 --q-version=sidecar-v1
-   ```
-
-4. **Production Smoke Tests**:
-   ```bash
-   pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v --q-version=sidecar-v1
-   ```
-
 ## License
 
 [Add your license information here]
