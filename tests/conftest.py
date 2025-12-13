@@ -348,107 +348,54 @@ async def q4_login(page, email: str, password: str, base_url: str):
     await q4_platform_login(page, email, password, base_url, wait_for_peer_news=False)
 
 
-# Session-scoped token cache - fetched once and reused across all scenarios
-_session_token_cache = None
-
-
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def q4_auth_token(page):
     """
     Session-scoped fixture that fetches Q4 Platform access token ONCE per test session.
-    This token is cached and reused across ALL scenarios in the test run.
-    
-    IMPORTANT: This fixture will FAIL if token cannot be fetched. It does NOT fall back
-    to existing tokens from .env file. This ensures tests always use fresh, valid tokens.
-    
+
+    Pytest automatically caches session-scoped fixtures, so this runs only once
+    and the token is reused across ALL scenarios in the test run.
+
     The token is:
     1. Fetched once at the start of the test session
-    2. Stored in session cache
+    2. Automatically cached by pytest (no manual caching needed)
     3. Updated in settings for use by QAgent adapter
     4. Reused by all scenarios without re-fetching
-    
+
     Returns:
         str: The access token (raises exception if fetch failed)
     """
-    global _session_token_cache
-    import time
-    
-    # If token already cached from a previous fixture run, reuse it
-    if _session_token_cache is not None:
-        # Only log, don't print (to reduce noise)
-        logger.info("Reusing cached Q4 Platform access token from session")
-        return _session_token_cache
-    
-    start_time = time.time()
-    # Only print if explicitly enabled via environment variable
-    show_token_messages = os.getenv("SHOW_TOKEN_MESSAGES", "false").lower() == "true"
-    
-    if show_token_messages:
-        print(f"\n{'='*70}")
-        print(f"🔑 TOKEN STATUS: Fetching NEW token via browser automation...")
-        print(f"⏱️  This may take 10-30 seconds...")
-        print(f"{'='*70}\n")
-    
+    logger.info("Fetching Q4 Platform access token (once per test session)...")
+
+    fetcher = Q4TokenFetcher()
     try:
-        logger.info("Fetching Q4 Platform access token (once per test session)...")
-        fetcher = Q4TokenFetcher()
-        try:
-            # Pass the session-scoped page fixture to token fetcher
-            # If page is None, token fetcher will create its own browser
-            if page is None:
-                logger.warning("Page fixture is None, token fetcher will create its own browser instance")
-            token = await fetcher.fetch_and_update_token(page=page)
-            elapsed = time.time() - start_time
-            
-            if token:
-                if show_token_messages:
-                    # Print token (masked for security - show first 20 and last 10 chars)
-                    token_preview = f"{token[:20]}...{token[-10:]}" if len(token) > 30 else token
-                    print(f"\n{'='*70}")
-                    print(f"✅ TOKEN STATUS: Successfully fetched NEW token!")
-                    print(f"⏱️  Time taken: {elapsed:.2f}s")
-                    print(f"💾 Token cached for entire test session")
-                    print(f"📝 Token length: {len(token)} characters")
-                    print(f"🔑 Token (preview): {token_preview}")
-                    print(f"🔑 Token (full): {token}")
-                    print(f"{'='*70}\n")
-                else:
-                    # Just log, don't print
-                    logger.info(f"Successfully fetched and cached Q4 Platform access token (took {elapsed:.2f}s)")
-                # Cache the token for reuse across all scenarios
-                _session_token_cache = token
-                # Update settings so QAgent adapter uses the fresh token
-                from config.settings import settings
-                settings.Q_CHATBOT_AUTH_TOKEN = token
-                return token
-            else:
-                elapsed = time.time() - start_time
-                # Always show errors
-                print(f"\n{'='*70}")
-                print(f"❌ TOKEN STATUS: FAILED to fetch token!")
-                print(f"⏱️  Time taken: {elapsed:.2f}s")
-                print(f"❌ Token extraction failed - check login process")
-                print(f"{'='*70}\n")
-                raise RuntimeError(
-                    "Failed to fetch Q4 Platform access token. "
-                    "Token extraction from localStorage failed. "
-                    "Please check that login credentials are correct and the login process completed successfully."
-                )
-        finally:
-            await fetcher.close()
+        # Pass the session-scoped page fixture to token fetcher
+        # If page is None, token fetcher will create its own browser
+        if page is None:
+            logger.warning("Page fixture is None, token fetcher will create its own browser instance")
+
+        token = await fetcher.fetch_and_update_token(page=page)
+
+        if not token:
+            raise RuntimeError(
+                "Failed to fetch Q4 Platform access token. "
+                "Token extraction from localStorage failed. "
+                "Please check that login credentials are correct and the login process completed successfully."
+            )
+
+        # Update settings so QAgent adapter uses the fresh token
+        settings.Q_CHATBOT_AUTH_TOKEN = token
+        logger.info(f"Successfully fetched Q4 Platform access token ({len(token)} chars)")
+        return token
+
     except Exception as e:
-        elapsed = time.time() - start_time
-        # Always show errors
-        print(f"\n{'='*70}")
-        print(f"❌ TOKEN STATUS: ERROR during token fetch!")
-        print(f"⏱️  Time taken: {elapsed:.2f}s")
-        print(f"❌ Error: {str(e)}")
-        print(f"{'='*70}\n")
         logger.error(f"Error fetching token: {str(e)}", exc_info=True)
         raise RuntimeError(
             f"Failed to fetch Q4 Platform access token: {str(e)}. "
             "Tests cannot proceed without a valid token."
         ) from e
+    finally:
+        await fetcher.close()
 
 
 # ==============================================================================

@@ -56,26 +56,6 @@ class Settings:
     # Default: False (non-streaming responses)
     _stream = os.getenv("Q_CHATBOT_STREAM", "false")
     Q_CHATBOT_STREAM = _stream.lower() in ['true', '1', 'yes'] if isinstance(_stream, str) else bool(_stream)
-    
-    @classmethod
-    def validate(cls) -> None:
-        """Validate required settings"""
-        # Check if at least one LLM API key is provided
-        api_keys = [
-            cls.ANTHROPIC_API_KEY,
-            cls.OPENAI_API_KEY,
-            cls.GOOGLE_API_KEY,
-            cls.GEMINI_API_KEY,
-        ]
-        if not any(api_keys):
-            raise ValueError(
-                "At least one LLM API key is required. Supported providers:\n"
-                "  - ANTHROPIC_API_KEY (Claude)\n"
-                "  - OPENAI_API_KEY (GPT)\n"
-                "  - GOOGLE_API_KEY or GEMINI_API_KEY (Gemini)"
-            )
-        if not cls.Q_CHATBOT_URL:
-            raise ValueError("Q_CHATBOT_URL is required")
 
 
 settings = Settings()

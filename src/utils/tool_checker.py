@@ -53,8 +53,7 @@ def make_tool_checker(tool_name: str):
 # All supported tool names for dynamic checker generation
 _TOOL_NAMES = [
     # Activity & Engagement Tools
-    "calculator", 
-    "create_or_update_activity", 
+    "calculator",
     "create_update_activity",
     "create_or_update_custom_contact", 
     "delete_activity", 
