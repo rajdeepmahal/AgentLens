@@ -159,6 +159,47 @@ class LangWatch401Filter(logging.Filter):
         return True
 
 
+def pytest_sessionstart(session):
+    """Validate critical configuration before tests run"""
+    errors = []
+    warnings = []
+
+    # Check API keys (at least one required)
+    if not any([settings.ANTHROPIC_API_KEY, settings.OPENAI_API_KEY, settings.GOOGLE_API_KEY, settings.GEMINI_API_KEY]):
+        errors.append("❌ No LLM API key found (need ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY)")
+
+    # Check Q Chatbot config for test/default values
+    if "test-" in settings.Q_CHATBOT_ORG_ID:
+        warnings.append(f"⚠️  Using test/default ORG_ID: {settings.Q_CHATBOT_ORG_ID}")
+
+    if "test-" in settings.Q_CHATBOT_USER_ID:
+        warnings.append(f"⚠️  Using test/default USER_ID: {settings.Q_CHATBOT_USER_ID}")
+
+    if "test" in settings.Q_CHATBOT_USER_EMAIL.lower():
+        warnings.append(f"⚠️  Using test/default USER_EMAIL: {settings.Q_CHATBOT_USER_EMAIL}")
+
+    # Print errors (blocking issues)
+    if errors:
+        print("\n" + "="*70)
+        print("❌ CONFIGURATION ERRORS")
+        print("="*70)
+        for err in errors:
+            print(err)
+        print("="*70)
+        print("\n💡 Fix these errors in your .env file before running tests.\n")
+        pytest.exit("Configuration validation failed. See errors above.", returncode=1)
+
+    # Print warnings (non-blocking issues)
+    if warnings:
+        print("\n" + "="*70)
+        print("⚠️  CONFIGURATION WARNINGS")
+        print("="*70)
+        for warn in warnings:
+            print(warn)
+        print("="*70)
+        print("\n💡 These warnings won't stop tests, but you may want to check your .env file.\n")
+
+
 # Configure logging filter early - use pytest_configure hook to ensure it's set up before tests run
 def pytest_configure(config):
     """Configure logging filters and environment settings before tests run"""
