@@ -32,15 +32,112 @@ with open(SCENARIOS_FILE, "r") as f:
     SCENARIOS = yaml.safe_load(f)
 
 
+def validate_scenario_def(scenario_def: dict, index: int) -> None:
+    """
+    Validate scenario definition has required fields.
+
+    Raises ValueError with detailed message if validation fails.
+
+    Args:
+        scenario_def: Dictionary containing scenario configuration
+        index: Zero-based index of the scenario in scenarios.yaml
+    """
+    # Check for required fields
+    required_fields = ["name", "description", "judge_criteria"]
+    missing = [f for f in required_fields if f not in scenario_def]
+
+    if missing:
+        raise ValueError(
+            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+            f"Missing required fields: {missing}\n"
+            f"Scenario name: {scenario_def.get('name', 'UNNAMED')}\n"
+            f"\n📋 Required fields: {required_fields}"
+        )
+
+    # Validate name is non-empty
+    if not scenario_def["name"] or not scenario_def["name"].strip():
+        raise ValueError(
+            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+            f"Field 'name' cannot be empty"
+        )
+
+    # Validate description is non-empty
+    if not scenario_def["description"] or not scenario_def["description"].strip():
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'description' cannot be empty"
+        )
+
+    # Validate judge_criteria is a non-empty list
+    if not isinstance(scenario_def["judge_criteria"], list):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'judge_criteria' must be a list, got {type(scenario_def['judge_criteria']).__name__}"
+        )
+
+    if not scenario_def["judge_criteria"]:
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'judge_criteria' cannot be empty (must have at least 1 criterion)"
+        )
+
+    # Validate has user_query or user_queries
+    if "user_query" not in scenario_def and "user_queries" not in scenario_def:
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Must have either 'user_query' or 'user_queries' field"
+        )
+
+    # If user_queries is present, validate it's a non-empty list
+    if "user_queries" in scenario_def:
+        if not isinstance(scenario_def["user_queries"], list):
+            raise ValueError(
+                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+                f"Field 'user_queries' must be a list, got {type(scenario_def['user_queries']).__name__}"
+            )
+        if not scenario_def["user_queries"]:
+            raise ValueError(
+                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+                f"Field 'user_queries' cannot be empty (must have at least 1 query)"
+            )
+
+    # If user_query is present, validate it's non-empty
+    if "user_query" in scenario_def:
+        if not scenario_def["user_query"] or not scenario_def["user_query"].strip():
+            raise ValueError(
+                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+                f"Field 'user_query' cannot be empty"
+            )
+
+    # Validate tool_checkers (if present) is a list
+    if "tool_checkers" in scenario_def and not isinstance(scenario_def["tool_checkers"], list):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'tool_checkers' must be a list, got {type(scenario_def['tool_checkers']).__name__}"
+        )
+
+    # Validate markers (if present) is a list
+    if "markers" in scenario_def and not isinstance(scenario_def["markers"], list):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'markers' must be a list, got {type(scenario_def['markers']).__name__}"
+        )
+
+
 def build_parametrize_args():
     """
     Build parametrize arguments with markers applied.
 
     Returns:
         List of pytest.param objects with markers applied
+
+    Raises:
+        ValueError: If any scenario definition is invalid
     """
     params = []
-    for scenario_def in SCENARIOS:
+    for i, scenario_def in enumerate(SCENARIOS):
+        # Validate scenario definition
+        validate_scenario_def(scenario_def, i)
         # Build list of marker objects
         markers = [getattr(pytest.mark, m) for m in scenario_def.get("markers", [])]
 
