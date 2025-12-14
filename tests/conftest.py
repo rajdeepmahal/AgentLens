@@ -168,14 +168,20 @@ def pytest_sessionstart(session):
     if not any([settings.ANTHROPIC_API_KEY, settings.OPENAI_API_KEY, settings.GOOGLE_API_KEY, settings.GEMINI_API_KEY]):
         errors.append("❌ No LLM API key found (need ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY)")
 
-    # Check Q Chatbot config for test/default values
-    if "test-" in settings.Q_CHATBOT_ORG_ID:
+    # Check Q Chatbot config for empty or test/default values
+    if not settings.Q_CHATBOT_ORG_ID or not settings.Q_CHATBOT_ORG_ID.strip():
+        errors.append("❌ Q_CHATBOT_ORG_ID is empty or not set")
+    elif "test-" in settings.Q_CHATBOT_ORG_ID:
         warnings.append(f"⚠️  Using test/default ORG_ID: {settings.Q_CHATBOT_ORG_ID}")
 
-    if "test-" in settings.Q_CHATBOT_USER_ID:
+    if not settings.Q_CHATBOT_USER_ID or not settings.Q_CHATBOT_USER_ID.strip():
+        errors.append("❌ Q_CHATBOT_USER_ID is empty or not set")
+    elif "test-" in settings.Q_CHATBOT_USER_ID:
         warnings.append(f"⚠️  Using test/default USER_ID: {settings.Q_CHATBOT_USER_ID}")
 
-    if "test" in settings.Q_CHATBOT_USER_EMAIL.lower():
+    if not settings.Q_CHATBOT_USER_EMAIL or not settings.Q_CHATBOT_USER_EMAIL.strip():
+        errors.append("❌ Q_CHATBOT_USER_EMAIL is empty or not set")
+    elif "test" in settings.Q_CHATBOT_USER_EMAIL.lower():
         warnings.append(f"⚠️  Using test/default USER_EMAIL: {settings.Q_CHATBOT_USER_EMAIL}")
 
     # Print errors (blocking issues)
