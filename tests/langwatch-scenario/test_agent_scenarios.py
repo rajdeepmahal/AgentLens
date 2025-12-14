@@ -193,26 +193,6 @@ def build_script(scenario_def: dict) -> list:
     return script
 
 
-def apply_markers(scenario_def: dict):
-    """
-    Apply pytest markers based on scenario definition.
-
-    Args:
-        scenario_def: Dictionary containing scenario configuration with 'markers' key
-
-    Returns:
-        Pytest marker decorator
-    """
-    markers = scenario_def.get("markers", [])
-
-    # Build marker chain
-    marker_decorator = pytest.mark.asyncio
-    for marker_name in markers:
-        marker_decorator = getattr(pytest.mark, marker_name)(marker_decorator)
-
-    return marker_decorator
-
-
 @pytest.mark.parametrize(
     "scenario_def",
     build_parametrize_args()
