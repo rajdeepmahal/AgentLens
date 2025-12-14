@@ -21,7 +21,6 @@ The token flow:
 pytest_plugins = ["pytest_reporter"]
 
 import pytest
-import sys
 import pytest_asyncio
 import httpx
 import asyncio
@@ -272,12 +271,10 @@ def pytest_configure(config):
 
 # Try to import Playwright for session-scoped browser
 try:
-    from playwright.async_api import async_playwright, Browser, Page  # type: ignore
+    from playwright.async_api import async_playwright  # type: ignore
     PLAYWRIGHT_AVAILABLE = True
 except ImportError:
     PLAYWRIGHT_AVAILABLE = False
-    Browser = None  # type: ignore
-    Page = None  # type: ignore
 
 
 @pytest.fixture(scope="session", autouse=True)
