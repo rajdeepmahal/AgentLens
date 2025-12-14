@@ -59,7 +59,7 @@ class FileUploadHelper:
         Upload a file through the UI
 
         Steps:
-        1. Click "Add agent" to open the agent creation menu
+        1. Click "+ Add IRO Agent" button to open the agent creation menu
         2. Click "Create with Q" to select Q-Agent
         3. Click "attach files" button to open file dialog
         4. Click "Upload" button to open file picker
@@ -72,9 +72,9 @@ class FileUploadHelper:
             bool: True if upload initiated successfully, False otherwise
         """
         try:
-            # Step 1: Click "Add agent" (auto-waits for element to be actionable)
-            print("Step 1: Clicking 'Add agent'...")
-            await self.page.get_by_label('Add agent').click()
+            # Step 1: Click "+ Add IRO Agent" button (auto-waits for element to be actionable)
+            print("Step 1: Clicking '+ Add IRO Agent'...")
+            await self.page.get_by_role('button', name='Add IRO Agent').click()
 
             # Step 2: Click "Create with Q" menuitem (auto-waits)
             print("Step 2: Clicking 'Create with Q'...")
