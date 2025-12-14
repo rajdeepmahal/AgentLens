@@ -114,8 +114,10 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"   TESTRAIL_PROJECT_ID={project_id}, TESTRAIL_SUITE_ID={suite_id}")
         return
 
+    # Get project root directory (where pytest_reporter.py is located)
+    project_root = Path(__file__).parent.absolute()
     report_file = f"testrail-{project_id}-{suite_id}-report.json"
-    report_path = Path(report_file)
+    report_path = project_root / report_file
 
     try:
         with open(report_path, 'w') as f:

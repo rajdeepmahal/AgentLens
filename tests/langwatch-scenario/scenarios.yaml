@@ -2,7 +2,7 @@
 # This file defines test scenarios that will be run via pytest parametrization
 # Each scenario should be mapped to a TestRail case and defines the test parameters
 
-- testrail_id: 21398569
+- testrail_id: 21398568
   name: "Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date"
   description: |
     The user is an Investor Relations (IR) analyst who needs a comprehensive, up-to-date overview of their company's institutional shareholder landscape.
@@ -17,7 +17,7 @@
     - "QAgent must get the institutional ownership aggregate for a company and rank the data by current position size"
   max_turns: 2
 
-- testrail_id: 21398568
+- testrail_id: 21398569
   name: "Vanguard Group Microsoft Holdings Query"
   description: |
     The user asks for The Vanguard Group's total holding (in shares) of Microsoft (MSFT)
@@ -32,7 +32,8 @@
     - "QAgent must provide number of shares as 630,701,488 (exactly this value) as the total held by The Vanguard Group as of September 30, 2025. (Any deviation is a failure.)"
   max_turns: 2
 
-- name: "Institutional Contacts Check"
+- testrail_id: 21398570
+  name: "Institutional Contacts Check"
   description: |
     The user asks about Wellington Management Co. LLP and list at least two of their contacts.
   markers:
@@ -48,7 +49,8 @@
     - "QAgent must provide the Contact Details (Include any of the following fields for two individuals): Email, Phone, Role / Title, Bio / Biography"
   max_turns: 2
 
-- name: "Contact Information - Abhishek Bhalla at Vanguard"
+- testrail_id: 21398571
+  name: "Contact Information - Abhishek Bhalla at Vanguard"
   description: |
     User is an institutional investor relations analyst at a large asset management firm, performing due diligence on executive and employee rosters
     at The Vanguard Group, Inc. They are preparing internal records and need to verify employment information for Abhishek Bhalla.
@@ -62,7 +64,8 @@
     - "Q-Agent must provide Abhishek Bhalla's position at The Vanguard Group, Inc"
   max_turns: 2
 
-- name: "Latest Closed NVIDIA Stock Price Check"
+- testrail_id: 21398572
+  name: "Latest Closed NVIDIA Stock Price Check"
   description: |
     The user asks about the latest closed stock price of NVIDIA.
   markers:
@@ -76,7 +79,8 @@
     - "QAgent must not say that the stock price is not available"
   max_turns: 2
 
-- name: "Apple Recent Earnings Calls Inquiry"
+- testrail_id: 21398573
+  name: "Apple Recent Earnings Calls Inquiry"
   description: |
     The user is a financial analyst who needs to check the recent earnings calls of Apple
     and summarize the transcripts.
@@ -93,7 +97,8 @@
     - "QAgent must not say that the earnings calls are not available"
   max_turns: 6
 
-- name: "Event Engagement Data Check"
+- testrail_id: 21398574
+  name: "Event Engagement Data Check"
   description: |
     The user is a financial analyst who needs to access the event engagement data for the company.
 
@@ -122,7 +127,8 @@
     - "Q-Agent must show the breakdown of the live and replay views at my last 4 events."
   max_turns: 11
 
-- name: "Top 20 Funds by Position Size and Recent Changes"
+- testrail_id: 21398575
+  name: "Top 20 Funds by Position Size and Recent Changes"
   description: |
     The user asks for the top 20 funds by position size and their recent changes.
   markers:
@@ -136,7 +142,8 @@
     - "QAgent must not say that the fund information is not available"
   max_turns: 2
 
-- name: "American Balanced Fund Information Search"
+- testrail_id: 21398576
+  name: "American Balanced Fund Information Search"
   description: |
     The user asks for information about the American Balanced Fund.
   markers:
@@ -149,7 +156,8 @@
     - "QAgent must search and provide fund information for the American Balanced Fund."
   max_turns: 2
 
-- name: "Vanguard Institutional Index Fund Purchasing Power"
+- testrail_id: 21398577
+  name: "Vanguard Institutional Index Fund Purchasing Power"
   description: |
     The user asks about the purchasing power of Vanguard Institutional Index Fund.
   markers:
@@ -162,7 +170,8 @@
     - "QAgent must provide the purchasing power of Vanguard Institutional Index Fund"
   max_turns: 2
 
-- name: "Most Recent Earnings Call Script Details"
+- testrail_id: 21398578
+  name: "Most Recent Earnings Call Script Details"
   description: |
     The user asks to see the details of their most recent earnings call script that they've been working on in Co-Pilot.
   markers:
@@ -176,7 +185,8 @@
     - "QAgent must provide the details of the user's most recent earnings call script from Co-Pilot."
   max_turns: 2
 
-- name: "Schedule Meeting with John Black from Fidelity"
+- testrail_id: 21398579
+  name: "Schedule Meeting with John Black from Fidelity"
   description: |
     The user asks to schedule a meeting with John Black from Fidelity next Tuesday at 2pm.
   markers:
@@ -190,7 +200,8 @@
     - "QAgent will provide a list of contacts for the user to select from"
   max_turns: 2
 
-- name: "Schedule Meeting with Abhishek Bhalla from The Vanguard Group"
+- testrail_id: 21398580
+  name: "Schedule Meeting with Abhishek Bhalla from The Vanguard Group"
   description: |
     The user asks to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm.
   markers:
@@ -205,7 +216,8 @@
     - "QAgent will generate a preview of the meeting with Abhishek Bhalla, asking the user to review the details and confirm whether they wish to proceed. A 'Save' button will be displayed."
   max_turns: 2
 
-- name: "Get 5 Most Current Activities"
+- testrail_id: 21398581
+  name: "Get 5 Most Current Activities"
   description: |
     The user asks for a text list of their 5 most current activities.
   markers:
@@ -217,7 +229,8 @@
     - "QAgent must provide a text list of the user's 5 most current activities."
   max_turns: 2
 
-- name: "Delete Latest Activity"
+- testrail_id: 21398582
+  name: "Delete Latest Activity"
   description: |
     The user asks to delete their latest activity.
   markers:
@@ -231,7 +244,8 @@
     - "QAgent will present the user with a preview of the latest meeting and ask for confirmation to delete it."
   max_turns: 2
 
-- name: "Latest News Headlines about NVIDIA"
+- testrail_id: 21398583
+  name: "Latest News Headlines about NVIDIA"
   description: |
     The user asks to see the latest news headlines about NVIDIA.
   markers:
@@ -244,7 +258,8 @@
     - "QAgent must provide the latest news headlines about NVIDIA."
   max_turns: 2
 
-- name: "Details on Most Significant News Story"
+- testrail_id: 21398584
+  name: "Details on Most Significant News Story"
   description: |
     The user asks for details on the most significant news story.
   markers:
@@ -256,7 +271,8 @@
     - "QAgent must provide details on the most significant news story"
   max_turns: 2
 
-- name: "Get Peer Companies"
+- testrail_id: 21398585
+  name: "Get Peer Companies"
   description: |
     The user asks who their peers are.
   markers:
@@ -270,7 +286,8 @@
     - "QAgent must provide information about the user's peer companies"
   max_turns: 2
 
-- name: "Q-Agent can retrieve the download engagement data for the past 7 days"
+- testrail_id: 21398586
+  name: "Q-Agent can retrieve the download engagement data for the past 7 days"
   description: |
     The user asks to retrieve the download engagement data for the past 7 days.
   markers:
@@ -282,7 +299,8 @@
     - "QAgent must provide the download engagement data for the past 7 days."
   max_turns: 2
 
-- name: "Contacts with Most Unique Downloads This Year"
+- testrail_id: 21398587
+  name: "Contacts with Most Unique Downloads This Year"
   description: |
     The user asks which contacts have the most unique downloads this year.
   markers:
@@ -294,7 +312,8 @@
     - "QAgent must identify and show the contacts that have the most unique downloads this year."
   max_turns: 2
 
-- name: "Total Page Views for Last 30 Days"
+- testrail_id: 21398588
+  name: "Total Page Views for Last 30 Days"
   description: |
     The user asks to see the total page views on their investor relations website for the last 30 days.
   markers:
@@ -307,7 +326,8 @@
     - "QAgent must provide the count of total page views on the investor relations website for the last 30 days."
   max_turns: 2
 
-- name: "Contact Email and Page Views Engagement"
+- testrail_id: 21398589
+  name: "Contact Email and Page Views Engagement"
   description: |
     The user asks to see which contacts opened their emails and what pages they viewed afterward in the last 6 months.
   markers:
@@ -320,7 +340,8 @@
     - "QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months"
   max_turns: 2
 
-- name: "Overall Engagement Metrics for 2025"
+- testrail_id: 21398590
+  name: "Overall Engagement Metrics for 2025"
   description: |
     The user asks for overall engagement metrics for 2025 and wants to know how many emails were opened.
   markers:
@@ -333,7 +354,8 @@
     - "QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened."
   max_turns: 2
 
-- name: "Engagement Quarter Comparison"
+- testrail_id: 21398591
+  name: "Engagement Quarter Comparison"
   description: |
     The user asks how this quarter's engagement compares to last quarter.
   markers:

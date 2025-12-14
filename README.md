@@ -104,19 +104,19 @@ The framework uses a **parametrized testing approach** where all scenario defini
 
 ```bash
 # Run all scenarios
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v
 
 # Run with markers (critical/full)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v
 
 # Run in parallel (faster)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v -n 4
 
 # Run a single scenario by keyword
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "NVIDIA" --dev -v
 
 # Run by TestRail ID
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "21398569" --dev -v
 ```
 
 ### Running Single Scenarios
@@ -126,33 +126,33 @@ There are multiple ways to run a single scenario:
 #### Option 1: Using `-k` with a unique keyword (EASIEST)
 ```bash
 # Match by unique word from scenario name
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --dev -v -s
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "shareholders" --dev -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "NVIDIA" --dev -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "shareholders" --dev -v -s
 
 # Match by TestRail ID
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" --dev -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "21398569" --dev -v -s
 ```
 
 #### Option 2: Using `-k` with multiple keywords (AND logic)
 ```bash
 # Combine multiple keywords with 'and'
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "Stock and Price and Check" --dev -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "Stock and Price and Check" --dev -v -s
 ```
 
 #### Option 3: Using exact test path
 ```bash
 # Use exact test ID with quotes
-pytest "tests/langwatch-scenario/test_scenarios_parametrized.py::test_scenario[21398569]" --dev -v -s
-pytest "tests/langwatch-scenario/test_scenarios_parametrized.py::test_scenario[Latest Closed NVIDIA Stock Price Check]" --dev -v -s
+pytest "tests/langwatch-scenario/test_agent_scenarios.py::test_scenario[21398569]" --dev -v -s
+pytest "tests/langwatch-scenario/test_agent_scenarios.py::test_scenario[Latest Closed NVIDIA Stock Price Check]" --dev -v -s
 ```
 
 #### Finding Available Scenarios
 ```bash
 # List all available scenarios
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --collect-only -q
+pytest tests/langwatch-scenario/test_agent_scenarios.py --collect-only -q
 
 # Filter to find specific scenarios
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "NVIDIA" --collect-only -q
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "NVIDIA" --collect-only -q
 ```
 
 ### Test Commands Reference
@@ -162,26 +162,26 @@ Below are the key test commands for different scenarios. Note that `--q-version`
 #### 1. Run All Critical Tests
 ```bash
 # Sequential
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v
 
 # Parallel (faster - recommended)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v -n 4
 
 # With scenario-specific options
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v --q-version=sidecar-v1 --stream=false
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 #### 2. Run All Full Tests
 ```bash
 # Sequential
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v
 
 # Parallel (faster - recommended)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v -n 4
 
 # With scenario-specific options
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v --q-version=sidecar-v1 --stream=false
 ```
 
 #### 3. Run Only UI Tests
@@ -202,29 +202,29 @@ pytest tests/ui/test_file_upload.py --dev -v
 #### 4. Run All Scenario Tests (Full Suite)
 ```bash
 # Sequential
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v --q-version=sidecar-v1 --stream=false
 
 # Parallel (recommended)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### Basic Usage
 
 ```bash
 # Run all scenario tests
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v --dev
+pytest tests/langwatch-scenario/test_agent_scenarios.py -v --dev
 
 # Run only critical tests (quick validation)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical -v --dev
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical -v --dev
 
 # Run full test suite
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full -v --dev
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full -v --dev
 
 # Run with debug mode
-SCENARIO_DEBUG=true pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s --dev
+SCENARIO_DEBUG=true pytest tests/langwatch-scenario/test_agent_scenarios.py -v -s --dev
 
 # Run with caching (deterministic, faster, but no new API calls)
-SCENARIO_CACHE_KEY=test-run-001 pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v --dev
+SCENARIO_CACHE_KEY=test-run-001 pytest tests/langwatch-scenario/test_agent_scenarios.py -v --dev
 
 # Disable caching globally (ensures fresh API calls, shows usage in Anthropic dashboard)
 # Set SCENARIO_CACHE_KEY= in .env file to disable caching for all scenarios
@@ -236,18 +236,18 @@ The framework supports parallel test execution using pytest-xdist for significan
 
 ```bash
 # Run tests in parallel with auto-detected CPU cores
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -n auto
+pytest tests/langwatch-scenario/test_agent_scenarios.py -v -n auto
 
 # Run tests with specific number of workers (recommended: 4-6)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -v -n 4
 
 # Run tests in parallel with verbose output
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s -n 6
+pytest tests/langwatch-scenario/test_agent_scenarios.py -v -s -n 6
 
 # Combine with other options
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical -v -n 4            # Run critical tests in parallel
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n auto               # Run against dev environment in parallel
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full -v -n 4 -s             # Run full test suite in parallel with output
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical -v -n 4            # Run critical tests in parallel
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n auto               # Run against dev environment in parallel
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full -v -n 4 -s             # Run full test suite in parallel with output
 ```
 
 **Best Practices:**
@@ -258,40 +258,40 @@ pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full -v -n 4 -
 
 ```bash
 # Use dev environment
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s
 
 # Use stage environment
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py --stage -v -s
 
 # Use production environment
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --prod -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py --prod -v -s
 
 # Use default from .env file
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -v -s
+pytest tests/langwatch-scenario/test_agent_scenarios.py -v -s
 
 # Combine environment with version and stream flags
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s --q-version=legacy --stream=false
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -s --q-version=sidecar-v1 --stream=true
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --prod -v -s --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --stage -v -s --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --prod -v -s --q-version=sidecar-v1 --stream=true
 ```
 
 ### Q Chatbot Version and Streaming Configuration
 
 ```bash
 # Legacy backend with no streaming
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s -m critical --q-version=legacy --stream=false
 
 # Legacy backend with streaming
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=legacy --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s -m critical --q-version=legacy --stream=true
 
 # Sidecar-v1 backend with streaming
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=true
 
 # Sidecar-v1 backend with no streaming
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s -m critical --q-version=sidecar-v1 --stream=false
 
 # Default (uses .env configuration)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -s -m critical
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -s -m critical
 ```
 
 ## Automatic Token Fetching
@@ -531,19 +531,19 @@ markers =
 
 ```bash
 # Run critical tests only
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v
 
 # Run full test suite
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v
 
 # Run custom marker
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m smoke --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m smoke --dev -v
 
 # Combine markers (OR logic)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m "critical or smoke" --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m "critical or smoke" --dev -v
 
 # Exclude markers (NOT logic)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m "critical and not ui" --dev -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m "critical and not ui" --dev -v
 ```
 
 ## TestRail Integration
@@ -628,7 +628,7 @@ The generated JSON report can be uploaded to TestRail using the `stratus-testrai
 
 ```yaml
 - name: Run Tests
-  run: pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4
+  run: pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n 4
 
 - name: Upload Results to TestRail
   uses: q4mobile/stratus-testrail-reporter@v1
@@ -645,7 +645,7 @@ The generated JSON report can be uploaded to TestRail using the `stratus-testrai
 
 ```bash
 # Run tests with TestRail case IDs
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -k "21398569" -v
+pytest tests/langwatch-scenario/test_agent_scenarios.py -k "21398569" -v
 
 # Output shows:
 # ✅ TestRail Report Generated: testrail-27-64258-report.json
@@ -814,7 +814,7 @@ SCENARIO_MODEL=claude-3-7-sonnet-20250219
 The framework uses a **parametrized testing approach** where:
 
 1. **Scenario Definitions** are stored in `tests/langwatch-scenario/scenarios.yaml`
-2. **Test Execution** happens in `tests/langwatch-scenario/test_scenarios_parametrized.py`
+2. **Test Execution** happens in `tests/langwatch-scenario/test_agent_scenarios.py`
 3. **Dynamic Loading** - Scenarios are loaded from YAML at test collection time
 4. **Marker Application** - Pytest markers are applied from YAML using `pytest.param()`
 5. **Tool Verification** - Tool checkers are dynamically added to scripts based on YAML config
@@ -904,7 +904,7 @@ Q-Agent-Test-Framework/
 │   └── langwatch-scenario/                          # Scenario framework tests (API-based)
 │       ├── __init__.py
 │       ├── scenarios.yaml                          # All scenario definitions (YAML config)
-│       └── test_scenarios_parametrized.py          # Parametrized test implementation
+│       └── test_agent_scenarios.py          # Parametrized test implementation
 ├── .env.example                                     # Environment variables template
 ├── pytest.ini                                       # Pytest configuration
 ├── requirements.txt                                 # Python dependencies
@@ -1011,28 +1011,28 @@ Execute tests in your pipeline with various options:
 **Quick Validation (Critical Tests Only)**
 ```bash
 # Run only critical scenario tests (fastest)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v -n 4
 
 # With Q version and streaming options
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --dev -v -n 4 --q-version=sidecar-v1 --stream=false
 ```
 
 **Full Test Suite**
 ```bash
 # Run all scenario tests (comprehensive)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v -n 4
 
 # With Q version and streaming options
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m full --dev -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 **All Scenarios (No Marker Filter)**
 ```bash
 # Run all scenarios
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n 4
 
 # With specific Q version and streaming
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n 4 --q-version=legacy --stream=false
 ```
 
 **UI Tests (Browser-based)**
@@ -1050,13 +1050,13 @@ pytest tests/ui/test_file_upload.py --dev -v
 **Environment-Specific Examples**
 ```bash
 # Dev environment with legacy Q version
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --dev -v -n 4 --q-version=legacy --stream=false
+pytest tests/langwatch-scenario/test_agent_scenarios.py --dev -v -n 4 --q-version=legacy --stream=false
 
 # Stage environment with sidecar-v1
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py --stage -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py --stage -v -n 4 --q-version=sidecar-v1 --stream=true
 
 # Production environment (critical tests only)
-pytest tests/langwatch-scenario/test_scenarios_parametrized.py -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenario/test_agent_scenarios.py -m critical --prod -v -n 4 --q-version=sidecar-v1 --stream=true
 ```
 
 ### Available CLI Options
