@@ -38,6 +38,7 @@
     The user asks about Wellington Management Co. LLP and list at least two of their contacts.
   markers:
     - critical
+    - full
   user_query: "Provide information on Wellington Management Co. LLP and list two of their contacts?"
   tool_checkers:
     - check_search_institutions_tool
