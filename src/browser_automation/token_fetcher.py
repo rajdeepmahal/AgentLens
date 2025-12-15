@@ -10,13 +10,13 @@ import logging
 from typing import Optional, Dict, Any
 from pathlib import Path
 from dotenv import load_dotenv
+from .login import q4_platform_login
 
 logger = logging.getLogger(__name__)
 
 # Try to import Playwright, fall back gracefully if not available
 try:
-    from playwright.async_api import async_playwright, Browser, Page, expect  # type: ignore
-    from src.utils.login_helper import q4_platform_login
+    from playwright.sync_api import sync_playwright, Browser as SyncBrowser, Page as SyncPage
     PLAYWRIGHT_AVAILABLE = True
 except ImportError:
     PLAYWRIGHT_AVAILABLE = False
@@ -43,7 +43,7 @@ class Q4TokenFetcher:
             raise FileNotFoundError(f".env file not found at {self.env_file}")
         
         load_dotenv(self.env_file)
-        self.client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+        self.client = httpx.Client(timeout=30.0, follow_redirects=True)
     
     def _get_environment_config(self, environment: str) -> Optional[Dict[str, str]]:
         """
@@ -99,7 +99,7 @@ class Q4TokenFetcher:
         else:
             return "production"
     
-    async def fetch_token_via_browser(self, environment: str, page=None) -> Optional[str]:
+    def fetch_token_via_browser(self, environment: str, page=None) -> Optional[str]:
         """
         Fetch access token by automating browser login and extracting from localStorage
         
@@ -131,30 +131,30 @@ class Q4TokenFetcher:
         
         # Use provided page fixture or create our own
         use_provided_page = page is not None
+        playwright_context = None
         browser = None
         context = None
         
         try:
             if not use_provided_page:
-                logger.info(f"Starting browser automation to fetch auth  from {base_url}...")
-                async with async_playwright() as p:
-                    browser = await p.chromium.launch(headless=True)
-                    context = await browser.new_context()
-                    page = await context.new_page()
+                logger.info(f"Starting browser automation to fetch token from {base_url}...")
+                playwright_context = sync_playwright().start()
+                browser = playwright_context.chromium.launch(headless=True)
+                context = browser.new_context()
+                page = context.new_page()
             else:
                 logger.info(f"Using provided Playwright page to fetch token from {base_url}...")
             
-            # Use shared login helper (with peer news verification for token fetching)
-            await q4_platform_login(page, email, password, base_url, wait_for_peer_news=True)
-            logger.info("Login completed, waiting for page to load...")
+            # Perform login using shared login function
+            q4_platform_login(page, email, password, base_url)
+            logger.info("Login completed, waiting for localStorage...")
             
             # Wait a bit more for localStorage to be populated
-            await page.wait_for_timeout(2000)
+            page.wait_for_timeout(2000)
             
             # Extract token from localStorage
-            # The token is stored in localStorage with key pattern: oidc.user:*
             logger.info("Extracting access token from localStorage...")
-            result = await page.evaluate("""
+            result = page.evaluate("""
                 () => {
                     const keys = Object.keys(localStorage);
                     console.log('All localStorage keys:', keys);
@@ -203,10 +203,15 @@ class Q4TokenFetcher:
             return None
         finally:
             # Only close browser if we created it
-            if not use_provided_page and browser:
-                await browser.close()
+            if not use_provided_page:
+                if context:
+                    context.close()
+                if browser:
+                    browser.close()
+                if playwright_context:
+                    playwright_context.stop()
     
-    async def fetch_token_via_oidc(self, environment: str, page=None) -> Optional[str]:
+    def fetch_token_via_oidc(self, environment: str, page=None) -> Optional[str]:
         """
         Fetch access token using browser automation (wrapper method)
         
@@ -221,7 +226,7 @@ class Q4TokenFetcher:
             Access token string or None if failed
         """
         # Use browser-based method (the primary and only method)
-        return await self.fetch_token_via_browser(environment, page=page)
+        return self.fetch_token_via_browser(environment, page=page)
     
     
     def update_env_file(self, token: str) -> bool:
@@ -262,7 +267,7 @@ class Q4TokenFetcher:
             logger.error(f"Error updating .env file: {str(e)}", exc_info=True)
             return False
     
-    async def fetch_and_update_token(self, page=None) -> Optional[str]:
+    def fetch_and_update_token(self, page=None) -> Optional[str]:
         """
         Main method: Fetch token and update .env file
         
@@ -275,7 +280,7 @@ class Q4TokenFetcher:
         environment = self._detect_environment()
         logger.info(f"Detected environment: {environment}")
         
-        token = await self.fetch_token_via_oidc(environment, page=page)
+        token = self.fetch_token_via_oidc(environment, page=page)
         
         if token:
             # Update .env file with new token
@@ -290,9 +295,9 @@ class Q4TokenFetcher:
             logger.error("Failed to fetch token. No fallback - tests will fail.")
             return None
     
-    async def close(self):
+    def close(self):
         """Clean up resources"""
-        await self.client.aclose()
+        self.client.close()
 
 
 async def fetch_q4_token() -> Optional[str]:

@@ -14,7 +14,7 @@ import yaml
 from pathlib import Path
 from config.settings import settings
 from src.adapters.q_chatbot_adapter import QAgent
-import src.utils.tool_checker as tool_checker
+import src.test_helpers.tool_checker as tool_checker
 
 
 # Configure Scenario framework once

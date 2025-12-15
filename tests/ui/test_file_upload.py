@@ -3,14 +3,15 @@ UI-Based File Upload Testing
 
 Tests file upload functionality through Q-Agent UI using Playwright.
 Validates that files can be uploaded and analyzed by AI.
+Uses sync Playwright for simpler, more reliable UI testing.
 """
 
 import pytest
-from src.utils.file_upload_helper import FileUploadHelper, MIN_RESPONSE_LENGTH
+from src.browser_automation.file_upload import FileUploadHelper, MIN_RESPONSE_LENGTH
 
 
-async def assert_step_success(result: dict, error_msg: str, helper: FileUploadHelper,
-                               test_name: str, error_type: str):
+def assert_step_success(result: dict, error_msg: str, helper: FileUploadHelper,
+                        test_name: str, error_type: str):
     """
     Assert that a step succeeded, capture screenshot and fail test if not
 
@@ -22,17 +23,16 @@ async def assert_step_success(result: dict, error_msg: str, helper: FileUploadHe
         error_type: Type of error for screenshot naming
     """
     if not result.get('success', False):
-        await helper.capture_screenshot(test_name, error_type)
+        helper.capture_screenshot(test_name, error_type)
         error = result.get('error', 'Unknown error')
         pytest.fail(f"{error_msg}: {error}")
 
 
-@pytest.mark.asyncio
 @pytest.mark.ui
 @pytest.mark.critical
 @pytest.mark.full
-async def test_upload_and_analyze_file(
-    fileupload_page,
+def test_upload_and_analyze_file_21398600(
+    sync_page,
     test_transcript_path,
     screenshots_dir,
     chat_url
@@ -47,8 +47,7 @@ async def test_upload_and_analyze_file(
     4. Verify AI responds with analysis
     5. Take screenshot on any failure
     """
-    page = fileupload_page
-    helper = FileUploadHelper(page, screenshots_dir)
+    helper = FileUploadHelper(sync_page, screenshots_dir)
 
     # Verify test file exists
     assert test_transcript_path.exists(), f"Test file not found: {test_transcript_path}"
@@ -61,10 +60,10 @@ async def test_upload_and_analyze_file(
 
     # Upload file
     print("Uploading file...")
-    upload_success = await helper.upload_file(str(test_transcript_path))
+    upload_success = helper.upload_file(str(test_transcript_path))
 
     if not upload_success:
-        await helper.capture_screenshot(
+        helper.capture_screenshot(
             test_name='file_upload',
             error_type='upload_failure'
         )
@@ -72,8 +71,8 @@ async def test_upload_and_analyze_file(
 
     # Wait for parsing
     print("Waiting for file parsing...")
-    parsing_result = await helper.wait_for_parsing_completion()
-    await assert_step_success(
+    parsing_result = helper.wait_for_parsing_completion()
+    assert_step_success(
         parsing_result,
         "File parsing failed",
         helper,
@@ -86,11 +85,11 @@ async def test_upload_and_analyze_file(
     prompt = "Analyze this file"
     print(f"\nSending prompt: {prompt}")
 
-    response_result = await helper.send_prompt_and_wait_for_response(
+    response_result = helper.send_prompt_and_wait_for_response(
         prompt=prompt,
         chat_url=chat_url
     )
-    await assert_step_success(
+    assert_step_success(
         response_result,
         "Analysis failed",
         helper,
