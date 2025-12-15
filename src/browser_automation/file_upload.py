@@ -1,14 +1,15 @@
 """
 File upload helper utilities for UI-based testing
 Provides reusable functions for file upload operations with Playwright
+Uses sync Playwright API for simpler, more reliable UI testing
 """
 
 import time
 import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any
-from playwright.async_api import Page
-from src.utils.timeout_config import FileUploadTimeoutConfig
+from playwright.sync_api import Page, expect
+from src.test_helpers.timeouts import FileUploadTimeoutConfig
 
 # Constants
 PARSING_WAIT_SECONDS = 90  # Fixed wait time for file parsing
@@ -54,7 +55,7 @@ class FileUploadHelper:
             'error_type': error_type
         }
     
-    async def upload_file(self, file_path: str) -> bool:
+    def upload_file(self, file_path: str) -> bool:
         """
         Upload a file through the UI
 
@@ -74,24 +75,32 @@ class FileUploadHelper:
         try:
             # Step 1: Click "+ Add IRO Agent" button (auto-waits for element to be actionable)
             print("Step 1: Clicking '+ Add IRO Agent'...")
-            await self.page.get_by_role('button', name='Add IRO Agent').click()
-
-            # Step 2: Click "Create with Q" menuitem (auto-waits)
-            print("Step 2: Clicking 'Create with Q'...")
-            await self.page.get_by_role('menuitem', name='Create with Q').click()
-
+            self.page.get_by_label('Add agent').click()
+            
+            # Step 2: Wait for menu to appear, then click "Create with Q" menuitem
+            print("Step 2: Waiting for menu and clicking 'Create with Q'...")
+            create_q_menu = self.page.get_by_role('menuitem', name='Create with Q')
+            expect(create_q_menu).to_be_visible(timeout=10000)
+            create_q_menu.click()
+            
+            # Step 2.5: Verify chat interface opened successfully
+            print("Step 2.5: Waiting for chat interface to load...")
+            chat_input = self.page.get_by_role('textbox', name='Ask me anything')
+            expect(chat_input).to_be_visible(timeout=10000)
+            
             # Step 3: Click "attach files" button (auto-waits)
             print("Step 3: Clicking 'attach files' button...")
-            await self.page.get_by_role('button', name='attach files').click()
+            expect(self.page.get_by_role('button', name='attach files')).to_be_visible(timeout=10000)
+            self.page.get_by_role('button', name='attach files').click()
 
             # Step 4: Click "Upload" button (auto-waits)
             print("Step 4: Clicking 'Upload' button...")
-            await self.page.get_by_role('button', name='Upload').click()
+            self.page.get_by_role('button', name='Upload').click()
 
             # Step 5: Find the file input element and set the file
             print(f"Step 5: Setting file: {Path(file_path).name}")
             file_input = self.page.locator('input[type="file"]')
-            await file_input.set_input_files(file_path)
+            file_input.set_input_files(file_path)
 
             print(f"✓ File uploaded: {Path(file_path).name}")
             return True
@@ -101,7 +110,7 @@ class FileUploadHelper:
             traceback.print_exc()
             return False
     
-    async def wait_for_parsing_completion(self) -> Dict[str, Any]:
+    def wait_for_parsing_completion(self) -> Dict[str, Any]:
         """
         Wait for file parsing to complete by monitoring send button state.
         Parsing is complete when send button becomes enabled.
@@ -116,11 +125,11 @@ class FileUploadHelper:
             # Poll send button until it's enabled or timeout
             max_attempts = PARSING_WAIT_SECONDS * 2  # Check every 0.5 seconds
             for attempt in range(max_attempts):
-                if await send_button.is_enabled():
+                if send_button.is_enabled():
                     duration = time.time() - start_time
                     print(f"✓ File parsing completed in {duration:.2f}s")
                     return self._create_result(success=True, duration=duration)
-                await self.page.wait_for_timeout(500)  # Wait 0.5 seconds between checks
+                self.page.wait_for_timeout(500)  # Wait 0.5 seconds between checks
 
             # Timeout reached
             duration = time.time() - start_time
@@ -134,7 +143,7 @@ class FileUploadHelper:
             print(error_msg)
             return self._create_result(success=False, duration=duration, error=error_msg)
 
-    async def send_prompt_and_wait_for_response(
+    def send_prompt_and_wait_for_response(
         self,
         prompt: str,
         chat_url: str,
@@ -170,14 +179,14 @@ class FileUploadHelper:
 
             if attempt > 0:
                 print(f"  Retry attempt {attempt}/{max_retries} for prompt...")
-                await self.page.wait_for_timeout(self.timeouts.RETRY_DELAY_SEC * 1000)
+                self.page.wait_for_timeout(self.timeouts.RETRY_DELAY_SEC * 1000)
 
             # Fill and send the prompt
             try:
                 print(f"Typing prompt: {prompt[:50]}...")
-                await chat_input.fill(prompt)
+                chat_input.fill(prompt)
                 print("Clicking Send button...")
-                await send_button.click()
+                send_button.click()
             except Exception as e:
                 return self._create_result(
                     success=False,
@@ -189,7 +198,7 @@ class FileUploadHelper:
             # Check for immediate failure
             try:
                 message_failed = self.page.get_by_text('Message failed to send', exact=False)
-                is_visible = await message_failed.is_visible(timeout=self.timeouts.MESSAGE_FAILED_CHECK_MS)
+                is_visible = message_failed.is_visible(timeout=self.timeouts.MESSAGE_FAILED_CHECK_MS)
                 if is_visible:
                     return self._create_result(
                         success=False,
@@ -203,11 +212,11 @@ class FileUploadHelper:
             # Wait for API response
             try:
                 print("Waiting for AI response...")
-                async with self.page.expect_response(
+                with self.page.expect_response(
                     lambda response: chat_url in response.url,
                     timeout=self.timeouts.CHAT_RESPONSE_MS
                 ) as response_info:
-                    response = await response_info.value
+                    response = response_info.value
 
                     # Check HTTP status codes
                     if response.status >= 500:
@@ -224,7 +233,7 @@ class FileUploadHelper:
 
                     # Parse response JSON
                     try:
-                        response_data = await response.json()
+                        response_data = response.json()
 
                         if not response_data.get('success', False):
                             error_message = response_data.get('error', 'API returned unsuccessful response')
@@ -285,7 +294,7 @@ class FileUploadHelper:
             error_type=error_type
         )
     
-    async def capture_screenshot(self, test_name: str, error_type: str = 'failure') -> Optional[str]:
+    def capture_screenshot(self, test_name: str, error_type: str = 'failure') -> Optional[str]:
         """
         Capture screenshot for debugging
         
@@ -309,7 +318,7 @@ class FileUploadHelper:
             screenshot_path = date_dir / screenshot_name
             
             # Capture screenshot
-            await self.page.screenshot(path=str(screenshot_path))
+            self.page.screenshot(path=str(screenshot_path))
             print(f"Screenshot saved: {screenshot_path}")
             
             return str(screenshot_path)
