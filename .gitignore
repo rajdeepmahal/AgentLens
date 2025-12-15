@@ -37,6 +37,11 @@ htmlcov/
 reports/
 .deepeval/
 
+# Duplicate test framework directories (should be in src/test_framework/)
+tests/fixtures/
+tests/hooks/
+tests/patches/
+
 # Logs
 *.log
 *.log.*
