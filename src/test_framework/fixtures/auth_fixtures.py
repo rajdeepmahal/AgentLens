@@ -84,6 +84,4 @@ def q4_auth_token(request):
     except Exception as e:
         logger.error(f"Error fetching token: {str(e)}", exc_info=True)
         raise RuntimeError(f"Failed to fetch Q4 Platform access token: {str(e)}") from e
-    finally:
-        fetcher.close()
 
