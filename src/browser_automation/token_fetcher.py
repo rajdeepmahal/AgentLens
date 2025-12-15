@@ -231,4 +231,3 @@ class Q4TokenFetcher:
         else:
             logger.error("Failed to fetch token. Tests will fail.")
             return None
-
