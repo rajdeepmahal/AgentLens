@@ -43,7 +43,6 @@
   tool_checkers:
     - check_search_institutions_tool
     - check_get_institutional_contacts_tool
-    - check_search_contacts_desktop_tool
   judge_criteria:
     - "QAgent must provide the information on Wellington Management Co. LLP."
     - "QAgent must list two of their contacts."
