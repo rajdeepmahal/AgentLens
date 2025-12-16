@@ -211,11 +211,27 @@ def print_next_steps(venv_paths):
     print("  1. Activate the virtual environment (see command above)")
     print("  2. Edit .env file with your configuration:")
     if not Path(".env").exists():
-        print(f"     {Colors.YELLOW}cp .env.example .env{Colors.NC}  # or copy on Windows")
+        if platform.system() == "Windows":
+            print(f"     {Colors.YELLOW}copy .env.example .env{Colors.NC}")
+        else:
+            print(f"     {Colors.YELLOW}cp .env.example .env{Colors.NC}")
     print(f"     {Colors.YELLOW}# Edit .env with your settings{Colors.NC}")
     print("  3. Run tests:")
-    print(f"     {Colors.YELLOW}pytest -v{Colors.NC}")
-    print(f"     {Colors.YELLOW}pytest --dev tests/scenarios/test_earnings_transcript.py -v -s{Colors.NC}")
+    
+    if platform.system() == "Windows":
+        print(f"     {Colors.GREEN}Using run.bat script (recommended):{Colors.NC}")
+        print(f"     {Colors.YELLOW}run.bat critical-dev{Colors.NC}     # Run critical tests in dev")
+        print(f"     {Colors.YELLOW}run.bat full-stage{Colors.NC}      # Run full suite in stage")
+        print(f"     {Colors.YELLOW}run.bat ui{Colors.NC}               # Run UI tests in dev")
+    else:
+        print(f"     {Colors.GREEN}Using run.sh script (recommended):{Colors.NC}")
+        print(f"     {Colors.YELLOW}./run.sh critical-dev{Colors.NC}     # Run critical tests in dev")
+        print(f"     {Colors.YELLOW}./run.sh full-stage{Colors.NC}      # Run full suite in stage")
+        print(f"     {Colors.YELLOW}./run.sh ui{Colors.NC}               # Run UI tests in dev")
+    
+    print(f"     {Colors.GREEN}Or using pytest directly:{Colors.NC}")
+    print(f"     {Colors.YELLOW}pytest tests/langwatch-scenarios/ --dev -v{Colors.NC}")
+    print(f"     {Colors.YELLOW}pytest -m critical --dev -v{Colors.NC}")
     print()
 
 
