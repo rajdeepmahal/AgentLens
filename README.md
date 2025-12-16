@@ -265,7 +265,7 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 1. Edit `tests/langwatch-scenarios/scenarios.yaml`
 2. Add new scenario following the structure above
-3. Run: `pytest tests/langwatch-scenarios/ -k "YourScenarioName" --dev -v`
+3. Run: `pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
 
 No Python code changes needed!
 
