@@ -19,6 +19,22 @@ venv\Scripts\activate     # Windows
 
 ### 2. Run Tests
 
+**Using Simple Test Runner Scripts (Recommended):**
+
+```bash
+# macOS/Linux
+./run.sh critical-dev     # Run critical tests in dev
+./run.sh full-stage       # Run full suite in stage
+./run.sh ui-dev           # Run UI tests in dev
+
+# Windows
+run.bat critical-dev      # Run critical tests in dev
+run.bat full-stage        # Run full suite in stage
+run.bat ui-dev            # Run UI tests in dev
+```
+
+**Or using pytest directly:**
+
 ```bash
 # Run all tests
 pytest tests/ --dev -v
@@ -161,6 +177,46 @@ SCENARIO_CACHE_KEY=  # Empty = no caching (fresh API calls)
 ```
 
 ## Test Commands
+
+### Simple Test Runner Scripts (Recommended)
+
+The easiest way to run tests is using the provided scripts:
+
+**macOS/Linux:**
+```bash
+./run.sh critical-dev     # Critical tests in dev
+./run.sh critical-stage   # Critical tests in stage
+./run.sh critical-prod    # Critical tests in production
+./run.sh full-dev         # Full suite in dev
+./run.sh full-stage       # Full suite in stage
+./run.sh full-prod        # Full suite in production
+./run.sh ui-dev           # UI tests in dev
+./run.sh ui-stage         # UI tests in stage
+./run.sh ui-prod          # UI tests in production
+```
+
+**Windows:**
+```cmd
+run.bat critical-dev      # Critical tests in dev
+run.bat critical-stage    # Critical tests in stage
+run.bat critical-prod     # Critical tests in production
+run.bat full-dev          # Full suite in dev
+run.bat full-stage        # Full suite in stage
+run.bat full-prod         # Full suite in production
+run.bat ui-dev            # UI tests in dev
+run.bat ui-stage          # UI tests in stage
+run.bat ui-prod           # UI tests in production
+```
+
+**Benefits:**
+- ✅ Automatically activates virtual environment
+- ✅ No need to remember pytest flags
+- ✅ Consistent commands across platforms
+- ✅ Environment-specific commands built-in
+
+### Direct Pytest Commands
+
+For advanced usage or custom test runs, use pytest directly:
 
 ### Scenario Tests (API-based)
 
@@ -534,7 +590,13 @@ For detailed information, see:
 
 **Quick Reference:**
 ```bash
-# Most common commands
+# Using test runner scripts (recommended)
+./run.sh critical-dev     # macOS/Linux - Critical tests in dev
+run.bat critical-dev      # Windows - Critical tests in dev
+./run.sh full-stage       # macOS/Linux - Full suite in stage
+./run.sh ui-dev           # macOS/Linux - UI tests in dev
+
+# Or using pytest directly
 pytest tests/ --dev -v -n 4                              # All tests in parallel
 pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4  # Critical scenarios
 pytest tests/ui/ --dev -v --show-browser                 # UI tests with browser visible
