@@ -50,6 +50,12 @@ async def test_scenario(scenario_def):
     """
 
     # Build the script from scenario definition
+    # Note: build_script() dynamically adds the following to the script:
+    #   1. User query/queries
+    #   2. Agent response(s)
+    #   3. Tool checkers (from scenario_def["tool_checkers"]) ← Validates correct tools were called
+    #   4. Judge evaluation (from scenario_def["judge_criteria"]) ← Validates response quality
+    #   5. Success marker
     script = build_script(scenario_def)
 
     # Run the scenario

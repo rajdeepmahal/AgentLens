@@ -21,7 +21,7 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
         index: Zero-based index of the scenario in scenarios.yaml
     """
     # Check for required fields
-    required_fields = ["name", "description", "judge_criteria"]
+    required_fields = ["testrail_id", "name", "description", "markers", "tool_checkers", "judge_criteria", "max_turns"]
     missing = [f for f in required_fields if f not in scenario_def]
 
     if missing:
@@ -29,7 +29,21 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
             f"Missing required fields: {missing}\n"
             f"Scenario name: {scenario_def.get('name', 'UNNAMED')}\n"
-            f"\n📋 Required fields: {required_fields}"
+            f"\n📋 Required fields: {required_fields}\n"
+            f"Note: Also requires either 'user_query' or 'user_queries' (validated separately)"
+        )
+
+    # Validate testrail_id is a positive integer
+    if not isinstance(scenario_def["testrail_id"], int):
+        raise ValueError(
+            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+            f"Field 'testrail_id' must be an integer, got {type(scenario_def['testrail_id']).__name__}"
+        )
+    
+    if scenario_def["testrail_id"] < 1:
+        raise ValueError(
+            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+            f"Field 'testrail_id' must be a positive integer, got {scenario_def['testrail_id']}"
         )
 
     # Validate name is non-empty
@@ -87,18 +101,43 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
                 f"Field 'user_query' cannot be empty"
             )
 
-    # Validate tool_checkers (if present) is a list
-    if "tool_checkers" in scenario_def and not isinstance(scenario_def["tool_checkers"], list):
+    # Validate tool_checkers is a non-empty list
+    if not isinstance(scenario_def["tool_checkers"], list):
         raise ValueError(
             f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
             f"Field 'tool_checkers' must be a list, got {type(scenario_def['tool_checkers']).__name__}"
         )
+    
+    if not scenario_def["tool_checkers"]:
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'tool_checkers' cannot be empty (must have at least 1 tool checker)"
+        )
 
-    # Validate markers (if present) is a list
-    if "markers" in scenario_def and not isinstance(scenario_def["markers"], list):
+    # Validate markers is a non-empty list
+    if not isinstance(scenario_def["markers"], list):
         raise ValueError(
             f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
             f"Field 'markers' must be a list, got {type(scenario_def['markers']).__name__}"
+        )
+    
+    if not scenario_def["markers"]:
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'markers' cannot be empty (must have at least 1 marker)"
+        )
+    
+    # Validate max_turns is a positive integer
+    if not isinstance(scenario_def["max_turns"], int):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'max_turns' must be an integer, got {type(scenario_def['max_turns']).__name__}"
+        )
+    
+    if scenario_def["max_turns"] < 1:
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'max_turns' must be at least 1, got {scenario_def['max_turns']}"
         )
 
 

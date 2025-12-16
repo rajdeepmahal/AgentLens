@@ -35,15 +35,58 @@ def make_tool_checker(tool_name: str):
 
         if not has_tool:
             # Extract all tool calls for debugging
+            # Following the Scenario framework's recommended approach:
+            # https://scenario.langwatch.ai/testing-guides/tool-calling
             all_tools = []
+            
+            # Iterate through ALL messages to capture all tool calls (supports multi-turn scenarios)
             for msg in state.messages:
-                if hasattr(msg, 'tool_calls') and msg.tool_calls:
-                    all_tools.extend([tc.function.name for tc in msg.tool_calls])
+                tool_calls = None
+                
+                # Try to get tool_calls from message
+                if hasattr(msg, 'tool_calls'):
+                    tool_calls = msg.tool_calls
+                elif isinstance(msg, dict):
+                    tool_calls = msg.get('tool_calls') or msg.get('toolCalls')
+                
+                if tool_calls:
+                    for tc in tool_calls:
+                        tool_name_extracted = None
+                        
+                        # Extract tool name using Scenario's structure: tc.function.name
+                        if hasattr(tc, 'function'):
+                            func = tc.function
+                            if hasattr(func, 'name'):
+                                tool_name_extracted = func.name
+                            elif isinstance(func, dict):
+                                tool_name_extracted = func.get('name')
+                        # Fallback to dict structure
+                        elif isinstance(tc, dict):
+                            func = tc.get('function', {})
+                            if isinstance(func, dict):
+                                tool_name_extracted = func.get('name')
+                            elif hasattr(func, 'name'):
+                                tool_name_extracted = func.name
+                        
+                        if tool_name_extracted:
+                            all_tools.append(tool_name_extracted)
 
-            assert False, (
-                f"Expected '{tool_name}' tool to be called.\n"
-                f"Tools actually called: {all_tools or 'None'}"
-            )
+            # Format the error message
+            if all_tools:
+                # Remove duplicates while preserving order
+                unique_tools = list(dict.fromkeys(all_tools))
+                tools_str = ', '.join([f"'{tool}'" for tool in unique_tools])
+                error_msg = (
+                    f"Expected '{tool_name}' tool to be called.\n"
+                    f"Tools actually called: [{tools_str}]"
+                )
+            else:
+                error_msg = (
+                    f"Expected '{tool_name}' tool to be called.\n"
+                    f"Tools actually called: None (no tools were called in this scenario)"
+                )
+
+            assert False, error_msg
 
     # Set a readable name for better error messages
     check_tool.__name__ = f"check_{tool_name}_tool"
@@ -88,6 +131,7 @@ _TOOL_NAMES = [
     # Search Tools
     "search_contact", 
     "search_contacts", 
+    "search_contacts_desktop",
     "search_funds", 
     "search_institutions", 
     "search_securities",
