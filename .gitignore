@@ -42,6 +42,10 @@ tests/fixtures/
 tests/hooks/
 tests/patches/
 
+# Duplicate scenario test directories (should be tests/langwatch-scenarios/)
+tests/api-scenarios/
+tests/langwatch-scenario/
+
 # Logs
 *.log
 *.log.*
