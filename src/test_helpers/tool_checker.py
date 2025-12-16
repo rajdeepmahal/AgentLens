@@ -94,58 +94,113 @@ def make_tool_checker(tool_name: str):
 
 
 # All supported tool names for dynamic checker generation
+# Organized by category matching QAgent tool structure
 _TOOL_NAMES = [
-    # Activity & Engagement Tools
-    "calculator",
-    "create_update_activity",
-    "create_or_update_custom_contact", 
-    "delete_activity", 
-    "get_activities_aggregate",
-    "present_activity_details_card", 
-    "get_contact", 
-    "get_contact_download_engagement_aggregate",
-    "get_contact_email_engagement", 
-    "get_contact_email_engagement_aggregate",
-    "get_contact_event_engagement_aggregate", 
-    "get_contact_page_views_engagement_aggregate",
-    "get_email_activity_aggregate", 
-    "get_engagement", 
-    "get_engagement_similarity", 
-    "get_engagements",
-    # Earnings & Workflow Tools
-    "get_earnings_workflow", 
-    "get_earnings_workflow_step_states",
-    # Event Tools
-    "get_event_engagement_aggregate", 
-    "get_events",
-    # Fund & Ownership Tools
-    "get_fund_ownership_aggregate", 
-    "get_institutional_contacts", 
-    "get_institutional_ownership",
-    "get_institutional_ownership_aggregate", 
-    "get_institution_or_fund_purchasing_power",
-    # News & Research Tools
-    "get_news_details", 
-    "get_news_headlines", 
-    "get_peers",
-    # Search Tools
-    "search_contact", 
-    "search_contacts", 
+    # ========================================================================
+    # Chat Presentation Tools (5 tools)
+    # ========================================================================
+    "present_activity_details_card",
+    "present_canvas",
+    "present_choices_to_user",
+    "present_contact_details_card",
+    "present_widget_builder",
+    
+    # ========================================================================
+    # Dashboard Presentation Tools (6 tools)
+    # ========================================================================
+    "present_calendar",
+    "present_chart",
+    "present_commentary",
+    "present_data_table",
+    "present_kpis",
+    "present_picture",
+    
+    # ========================================================================
+    # Standard Tools - Activities & Interactions
+    # ========================================================================
+    "get_activities",
+    "get_activities_aggregate",  # desktop activities
+    "get_platform_activities_aggregate",  # platform activities/interactions
+    "create_update_activity",  # desktop activity
+    "create_update_platform_activity",  # platform activity/interactions
+    "delete_activity",
+    
+    # ========================================================================
+    # Standard Tools - Contacts
+    # ========================================================================
+    "get_contacts_desktop",
+    "get_contacts_platform",
+    "create_update_contact_desktop",
+    "create_update_contact_platform",
     "search_contacts_desktop",
-    "search_funds", 
-    "search_institutions", 
-    "search_securities",
-    # Securities & Stock Tools
-    "get_securities", 
-    "get_stock_quote",
-    # Transcript Tools
-    "get_transcript",
-    # Web Analytics Tools
-    "get_web_downloads_aggregate", 
+    "search_contacts_platform",
+    
+    # ========================================================================
+    # Standard Tools - Engagements
+    # ========================================================================
+    "get_engagements",
+    "get_engagement_similarity",
+    "get_contact_email_engagement",
+    "get_contact_download_engagement_aggregate",
+    "get_contact_event_engagement_aggregate",
+    "get_contact_page_views_engagement_aggregate",
+    "get_email_activity_aggregate",
+    "get_event_engagement_aggregate",
+    "get_web_downloads_aggregate",
     "get_web_page_views_aggregate",
-    # Utility Tools
-    "present_choices_to_user", 
-    "request_missing_tools",
+    
+    # ========================================================================
+    # Standard Tools - Events
+    # ========================================================================
+    "get_events",
+    
+    # ========================================================================
+    # Standard Tools - Earnings
+    # ========================================================================
+    "get_earnings_workflow",
+    "get_earnings_workflow_step_states",
+    
+    # ========================================================================
+    # Standard Tools - Ownership
+    # ========================================================================
+    "get_fund_ownership_aggregate",
+    "get_institutional_ownership_aggregate",
+    "get_institution_or_fund_purchasing_power",
+    
+    # ========================================================================
+    # Standard Tools - Institutions & Funds
+    # ========================================================================
+    "get_institutions",
+    "get_institutional_contacts",
+    "create_update_institution",
+    "search_institutions",
+    "search_funds",
+    
+    # ========================================================================
+    # Standard Tools - Market Data
+    # ========================================================================
+    "get_stock_quote",
+    "get_securities",
+    "get_transcript",
+    "get_peers",
+    "search_securities",
+    
+    # ========================================================================
+    # Standard Tools - News
+    # ========================================================================
+    "get_news_details",
+    "get_news_headlines",
+    
+    # ========================================================================
+    # System Tools
+    # ========================================================================
+    "calculator",  # Performs math operations with variable substitution and array functions
+    "request_missing_tools",  # Requests additional tools when needed
+    
+    # ========================================================================
+    # Widget Refresh Extract Tools
+    # ========================================================================
+    "tool_call_refresh",  # Used for widget refresh extraction
 ]
 
 # Dynamically generate all tool checker functions and add to module globals
