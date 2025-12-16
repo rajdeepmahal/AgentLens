@@ -59,34 +59,47 @@ pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ## Project Structure
 
 ```
-src/
-├── browser_automation/          # Browser automation utilities
-│   ├── login.py                # Single source of truth for Q4 Platform login
-│   ├── file_upload.py          # File upload UI interactions
-│   └── token_fetcher.py        # Q4 Platform token extraction
-├── test_helpers/               # Test utilities
-│   ├── tool_checker.py         # Tool call verification helpers
-│   └── timeouts.py             # Timeout configurations
-├── test_framework/             # Pytest framework components
-│   ├── fixtures/               # Pytest fixtures (auth, browser, data)
-│   ├── hooks/                  # Pytest hooks and logging filters
-│   └── patches/                # Runtime patches (JudgeAgent)
-└── adapters/                   # Q Agent API adapter
-
-tests/
-├── conftest.py                 # Pytest configuration (imports test framework)
-├── langwatch-scenarios/        # API-based scenario tests using LangWatch framework
-│   ├── scenarios.yaml          # All scenario definitions
-│   └── test_agent_scenarios.py # Parametrized scenario tests
-└── ui/                         # Browser-based UI tests
-    └── test_file_upload.py     # File upload automation tests
-
-config/
-└── settings.py                 # Configuration settings
-
-testdata/
-└── transcripts/                # Test files for upload tests
+Q-Agent-Test-Framework/
+├── run.sh                      # Test runner script (macOS/Linux)
+├── run.bat                     # Test runner script (Windows)
+├── setup.py                    # Automated setup script (cross-platform)
+├── pytest.ini                  # Pytest configuration
+├── pytest_reporter.py          # TestRail report generator
+├── requirements.txt             # Python dependencies
+├── .env.example                # Environment variables template
+│
+├── src/
+│   ├── browser_automation/      # Browser automation utilities
+│   │   ├── login.py            # Single source of truth for Q4 Platform login
+│   │   ├── file_upload.py      # File upload UI interactions
+│   │   └── token_fetcher.py    # Q4 Platform token extraction
+│   ├── test_helpers/           # Test utilities
+│   │   ├── tool_checker.py     # Tool call verification helpers
+│   │   ├── scenario_loader.py  # YAML scenario loader and validator
+│   │   └── timeouts.py         # Timeout configurations
+│   ├── test_framework/         # Pytest framework components
+│   │   ├── fixtures/           # Pytest fixtures (auth, browser, data)
+│   │   ├── hooks/              # Pytest hooks and logging filters
+│   │   └── patches/             # Runtime patches (JudgeAgent)
+│   └── adapters/               # Q Agent API adapter
+│       └── q_agent_adapter.py  # QAgent API integration
+│
+├── tests/
+│   ├── conftest.py             # Pytest configuration (imports test framework)
+│   ├── langwatch-scenarios/    # API-based scenario tests using LangWatch framework
+│   │   ├── scenarios.yaml      # All scenario definitions (24+ scenarios)
+│   │   └── test_agent_scenarios.py # Parametrized scenario tests
+│   └── ui/                     # Browser-based UI tests
+│       └── test_file_upload.py # File upload automation tests
+│
+├── config/
+│   └── settings.py             # Configuration settings
+│
+└── testdata/
+    └── transcripts/             # Test files for upload tests
 ```
+
+**Note:** The directories `tests/fixtures/`, `tests/hooks/`, and `tests/patches/` are legacy duplicates (ignored by git). All test framework code is in `src/test_framework/`.
 
 ## Architecture Highlights
 
@@ -300,28 +313,35 @@ pytest tests/langwatch-scenarios/ --dev -v -n 4
 All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 ```yaml
-- testrail_id: 21398569              # Optional: TestRail case ID
+- testrail_id: 21398569              # Required: TestRail case ID (positive integer)
   name: "Scenario Name"              # Required: Scenario name
   description: |                     # Required: Context
     User persona and goals...
-  markers:                           # Optional: Pytest markers
+  markers:                           # Required: Pytest markers (non-empty list)
     - critical
     - full
-  user_query: "User's question"     # Required: User prompt
-  tool_checkers:                     # Optional: Tool verification
+  user_query: "User's question"     # Required: User prompt (or use user_queries for multi-turn)
+  tool_checkers:                     # Required: Tool verification (non-empty list)
     - check_search_securities_tool
     - check_get_stock_quote_tool
-  judge_criteria:                    # Required: Success criteria
+  judge_criteria:                    # Required: Success criteria (non-empty list)
     - "Criterion 1: What agent must accomplish"
     - "Criterion 2: Additional requirements"
-  max_turns: 2                       # Optional: Max conversation turns
+  max_turns: 2                       # Required: Max conversation turns (positive integer)
 ```
 
 ### Adding New Scenarios
 
 1. Edit `tests/langwatch-scenarios/scenarios.yaml`
 2. Add new scenario following the structure above
-3. Run: `pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
+3. **All fields are required** - ensure you include:
+   - `testrail_id`, `name`, `description`
+   - `markers` (at least one marker)
+   - `tool_checkers` (at least one tool checker)
+   - `judge_criteria` (at least one criterion)
+   - `max_turns` (≥ 1)
+   - Either `user_query` OR `user_queries`
+4. Run: `pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
 
 No Python code changes needed!
 
@@ -499,7 +519,15 @@ pytest tests/ui/ --dev -v
 **Solutions:**
 - Use YAML validator
 - Check indentation (spaces, not tabs)
-- Verify all required fields are present
+- Verify all required fields are present:
+  - `testrail_id` (positive integer)
+  - `name` (non-empty string)
+  - `description` (non-empty string)
+  - `markers` (non-empty list)
+  - `tool_checkers` (non-empty list)
+  - `judge_criteria` (non-empty list)
+  - `max_turns` (positive integer ≥ 1)
+  - Either `user_query` (string) OR `user_queries` (non-empty list)
 - Test with single scenario first
 
 ### LangWatch 401/500 Errors
