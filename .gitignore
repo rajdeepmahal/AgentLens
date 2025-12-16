@@ -36,6 +36,7 @@ htmlcov/
 .scenario/
 reports/
 .deepeval/
+screenshots/
 
 # Duplicate test framework directories (should be in src/test_framework/)
 tests/fixtures/
