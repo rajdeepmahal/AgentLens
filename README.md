@@ -24,13 +24,13 @@ venv\Scripts\activate     # Windows
 pytest tests/ --dev -v
 
 # Run only scenario tests (API-based)
-pytest tests/langwatch-scenario/ --dev -v -n 4
+pytest tests/langwatch-scenarios/ --dev -v -n 4
 
 # Run only UI tests (browser-based)
 pytest tests/ui/ --dev -v
 
 # Run critical tests only (quick validation)
-pytest tests/langwatch-scenario/ -m critical --dev -v -n 4
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ```
 
 ## Prerequisites
@@ -59,7 +59,7 @@ src/
 
 tests/
 ├── conftest.py                 # Pytest configuration (imports test framework)
-├── langwatch-scenario/         # API-based scenario tests
+├── langwatch-scenarios/        # API-based scenario tests using LangWatch framework
 │   ├── scenarios.yaml          # All scenario definitions
 │   └── test_agent_scenarios.py # Parametrized scenario tests
 └── ui/                         # Browser-based UI tests
@@ -166,23 +166,23 @@ SCENARIO_CACHE_KEY=  # Empty = no caching (fresh API calls)
 
 ```bash
 # All scenarios
-pytest tests/langwatch-scenario/ --dev -v
+pytest tests/langwatch-scenarios/ --dev -v
 
 # Critical tests only (quick validation)
-pytest tests/langwatch-scenario/ -m critical --dev -v -n 4
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 # Full test suite
-pytest tests/langwatch-scenario/ -m full --dev -v -n 4
+pytest tests/langwatch-scenarios/ -m full --dev -v -n 4
 
 # Specific scenario by keyword
-pytest tests/langwatch-scenario/ -k "NVIDIA" --dev -v
+pytest tests/langwatch-scenarios/ -k "NVIDIA" --dev -v
 
 # Specific scenario by TestRail ID
-pytest tests/langwatch-scenario/ -k "21398569" --dev -v
+pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
 # With Q version and streaming options
-pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
-pytest tests/langwatch-scenario/ --dev -v -n 4 --q-version=legacy --stream=false
+pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=legacy --stream=false
 ```
 
 ### UI Tests (Browser-based)
@@ -215,10 +215,10 @@ pytest tests/ --prod -v
 
 ```bash
 # Auto-detect CPU cores
-pytest tests/langwatch-scenario/ --dev -v -n auto
+pytest tests/langwatch-scenarios/ --dev -v -n auto
 
 # Specific number of workers (recommended: 4-6)
-pytest tests/langwatch-scenario/ --dev -v -n 4
+pytest tests/langwatch-scenarios/ --dev -v -n 4
 ```
 
 ## CLI Options Reference
@@ -241,7 +241,7 @@ pytest tests/langwatch-scenario/ --dev -v -n 4
 
 ## Scenario Configuration (YAML)
 
-All scenarios are defined in `tests/langwatch-scenario/scenarios.yaml`:
+All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 ```yaml
 - testrail_id: 21398569              # Optional: TestRail case ID
@@ -263,9 +263,9 @@ All scenarios are defined in `tests/langwatch-scenario/scenarios.yaml`:
 
 ### Adding New Scenarios
 
-1. Edit `tests/langwatch-scenario/scenarios.yaml`
+1. Edit `tests/langwatch-scenarios/scenarios.yaml`
 2. Add new scenario following the structure above
-3. Run: `pytest tests/langwatch-scenario/ -k "YourScenarioName" --dev -v`
+3. Run: `pytest tests/langwatch-scenarios/ -k "YourScenarioName" --dev -v`
 
 No Python code changes needed!
 
@@ -302,7 +302,7 @@ The framework automatically fetches Q4 Platform access tokens before running sce
 
 **1. API Tests Only (Scenario Tests)**
 ```bash
-pytest tests/langwatch-scenario/ --dev -v
+pytest tests/langwatch-scenarios/ --dev -v
 ```
 - Fetches token once via browser automation
 - All scenario tests use the cached token
@@ -409,7 +409,7 @@ Q_AGENT_ORG_ID=${Q_AGENT_ORG_ID}
 EOF
 
 # Run tests
-pytest tests/langwatch-scenario/ -m critical --dev -v -n 4
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 pytest tests/ui/ --dev -v
 
 # Upload to TestRail (optional)
@@ -528,7 +528,7 @@ pytest tests/ui/ --dev -v
 
 For detailed information, see:
 - `.env.example` - All configuration options
-- `tests/langwatch-scenario/scenarios.yaml` - Scenario definitions and examples
+- `tests/langwatch-scenarios/scenarios.yaml` - Scenario definitions and examples
 
 ---
 
@@ -536,6 +536,6 @@ For detailed information, see:
 ```bash
 # Most common commands
 pytest tests/ --dev -v -n 4                              # All tests in parallel
-pytest tests/langwatch-scenario/ -m critical --dev -v -n 4  # Critical scenarios
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4  # Critical scenarios
 pytest tests/ui/ --dev -v --show-browser                 # UI tests with browser visible
 ```
