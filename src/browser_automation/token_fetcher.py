@@ -52,14 +52,14 @@ class Q4TokenFetcher:
         Raises:
             ValueError: If required credentials are missing
         """
-        # Detect environment from Q_CHATBOT_URL
-        q_chatbot_url = os.getenv("Q_CHATBOT_URL", "")
+        # Detect environment from Q_AGENT_URL (or Q_CHATBOT_URL for backward compatibility)
+        q_agent_url = os.getenv("Q_AGENT_URL", os.getenv("Q_CHATBOT_URL", ""))
         
-        if "localhost" in q_chatbot_url or "127.0.0.1" in q_chatbot_url:
+        if "localhost" in q_agent_url or "127.0.0.1" in q_agent_url:
             env = "localhost"
-        elif "dev" in q_chatbot_url:
+        elif "dev" in q_agent_url:
             env = "dev"
-        elif "stage" in q_chatbot_url or "staging" in q_chatbot_url:
+        elif "stage" in q_agent_url or "staging" in q_agent_url:
             env = "stage"
         else:
             env = "production"
@@ -76,13 +76,13 @@ class Q4TokenFetcher:
             base_url = base_url or os.getenv("Q4_BASE_URL", "https://connect.dev.q4inc.com")
             password = password or os.getenv("Q4_PASSWORD")
         
-        # Email: use Q_CHATBOT_USER_EMAIL as single source of truth
-        email = os.getenv("Q_CHATBOT_USER_EMAIL")
+        # Email: use Q_AGENT_USER_EMAIL as single source of truth (or Q_CHATBOT_USER_EMAIL for backward compatibility)
+        email = os.getenv("Q_AGENT_USER_EMAIL", os.getenv("Q_CHATBOT_USER_EMAIL"))
         
         if not base_url or not email or not password:
             raise ValueError(
                 f"Missing credentials for {env} environment. "
-                f"Required: Q4_{env_prefix}_BASE_URL, Q_CHATBOT_USER_EMAIL, Q4_{env_prefix}_PASSWORD"
+                f"Required: Q4_{env_prefix}_BASE_URL, Q_AGENT_USER_EMAIL (or Q_CHATBOT_USER_EMAIL), Q4_{env_prefix}_PASSWORD"
             )
         
         return base_url, email, password
@@ -179,7 +179,7 @@ class Q4TokenFetcher:
     
     def update_env_file(self, token: str) -> bool:
         """
-        Update the Q_CHATBOT_AUTH_TOKEN in .env file
+        Update the Q_AGENT_AUTH_TOKEN in .env file (and Q_CHATBOT_AUTH_TOKEN for backward compatibility)
         
         Args:
             token: Access token to write
@@ -190,14 +190,27 @@ class Q4TokenFetcher:
         try:
             env_content = self.env_file.read_text()
             
-            # Update or add Q_CHATBOT_AUTH_TOKEN
-            pattern = r'^Q_CHATBOT_AUTH_TOKEN=.*$'
-            replacement = f'Q_CHATBOT_AUTH_TOKEN={token}'
+            # Update or add Q_AGENT_AUTH_TOKEN (preferred)
+            pattern_agent = r'^Q_AGENT_AUTH_TOKEN=.*$'
+            replacement_agent = f'Q_AGENT_AUTH_TOKEN={token}'
             
-            if re.search(pattern, env_content, re.MULTILINE):
-                updated_content = re.sub(pattern, replacement, env_content, flags=re.MULTILINE)
+            # Also update Q_CHATBOT_AUTH_TOKEN for backward compatibility
+            pattern_chatbot = r'^Q_CHATBOT_AUTH_TOKEN=.*$'
+            replacement_chatbot = f'Q_CHATBOT_AUTH_TOKEN={token}'
+            
+            updated = False
+            if re.search(pattern_agent, env_content, re.MULTILINE):
+                env_content = re.sub(pattern_agent, replacement_agent, env_content, flags=re.MULTILINE)
+                updated = True
+            if re.search(pattern_chatbot, env_content, re.MULTILINE):
+                env_content = re.sub(pattern_chatbot, replacement_chatbot, env_content, flags=re.MULTILINE)
+                updated = True
+            
+            if not updated:
+                # Add both if neither exists
+                updated_content = env_content.rstrip() + f'\nQ_AGENT_AUTH_TOKEN={token}\nQ_CHATBOT_AUTH_TOKEN={token}\n'
             else:
-                updated_content = env_content.rstrip() + f'\nQ_CHATBOT_AUTH_TOKEN={token}\n'
+                updated_content = env_content
             
             self.env_file.write_text(updated_content)
             logger.info(f"Updated {self.env_file} with new access token")

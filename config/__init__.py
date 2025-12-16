@@ -1,3 +1,3 @@
 """
-Configuration package for Q Chatbot Scenario Tests
+Configuration package for QAgent Scenario Tests
 """

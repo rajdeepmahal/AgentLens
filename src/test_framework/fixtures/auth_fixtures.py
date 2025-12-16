@@ -14,26 +14,26 @@ logger = logging.getLogger(__name__)
 @pytest.fixture(scope="session", autouse=True)
 def verify_api_availability():
     """
-    Verify Q Chatbot API is available before running tests.
+    Verify QAgent API is available before running tests.
     Skips tests if API is not reachable.
     """
     async def _check_availability():
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
-                chats_url = f"{settings.Q_CHATBOT_URL}/chats"
+                chats_url = f"{settings.Q_AGENT_URL}/chats"
                 try:
                     response = await client.head(chats_url, follow_redirects=True)
                     if response.status_code >= 500:
-                        pytest.skip(f"Q Chatbot API returned error (status: {response.status_code})")
+                        pytest.skip(f"QAgent API returned error (status: {response.status_code})")
                 except httpx.HTTPStatusError as e:
                     if e.response.status_code >= 500:
-                        pytest.skip(f"Q Chatbot API returned error (status: {e.response.status_code})")
+                        pytest.skip(f"QAgent API returned error (status: {e.response.status_code})")
             except httpx.ConnectError:
-                pytest.skip(f"Q Chatbot API not reachable at {settings.Q_CHATBOT_URL}")
+                pytest.skip(f"QAgent API not reachable at {settings.Q_AGENT_URL}")
             except httpx.TimeoutException:
-                pytest.skip(f"Q Chatbot API connection timeout at {settings.Q_CHATBOT_URL}")
+                pytest.skip(f"QAgent API connection timeout at {settings.Q_AGENT_URL}")
             except Exception as e:
-                pytest.skip(f"Q Chatbot API not reachable: {str(e)}")
+                pytest.skip(f"QAgent API not reachable: {str(e)}")
     
     try:
         loop = asyncio.get_event_loop()
@@ -77,7 +77,8 @@ def q4_auth_token(request):
         if not token:
             raise RuntimeError("Failed to fetch Q4 Platform access token")
 
-        settings.Q_CHATBOT_AUTH_TOKEN = token
+        settings.Q_AGENT_AUTH_TOKEN = token
+        settings.Q_CHATBOT_AUTH_TOKEN = token  # Backward compatibility
         logger.info(f"Successfully fetched token ({len(token)} chars)")
         return token
 

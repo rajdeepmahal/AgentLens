@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 
 class QAgent(scenario.AgentAdapter):
     """
-    Q Agent adapter that wraps the Q Chatbot API endpoint
-    This adapter makes HTTP calls to the Q Chatbot running in a separate workspace
+    Q Agent adapter that wraps the QAgent API endpoint
+    This adapter makes HTTP calls to the QAgent running in a separate workspace
     """
     
     def __init__(
@@ -32,14 +32,14 @@ class QAgent(scenario.AgentAdapter):
         thinking_steps: bool = True,
         stream: Optional[bool] = None,
     ):
-        self.base_url = base_url or settings.Q_CHATBOT_URL
-        self.organization_id = organization_id or settings.Q_CHATBOT_ORG_ID
-        self.user_id = user_id or settings.Q_CHATBOT_USER_ID
-        self.user_email = user_email or settings.Q_CHATBOT_USER_EMAIL
-        self.auth_token = auth_token or settings.Q_CHATBOT_AUTH_TOKEN
+        self.base_url = base_url or settings.Q_AGENT_URL
+        self.organization_id = organization_id or settings.Q_AGENT_ORG_ID
+        self.user_id = user_id or settings.Q_AGENT_USER_ID
+        self.user_email = user_email or settings.Q_AGENT_USER_EMAIL
+        self.auth_token = auth_token or settings.Q_AGENT_AUTH_TOKEN
         # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
         # Use explicit check to allow None values
-        self.version = version if version is not None else settings.Q_CHATBOT_VERSION
+        self.version = version if version is not None else settings.Q_AGENT_VERSION
 
         # Validate version if provided
         if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory"]:
@@ -50,7 +50,7 @@ class QAgent(scenario.AgentAdapter):
         self.chat_id = chat_id or str(uuid.uuid4())
         self.thinking_steps = thinking_steps
         # Stream can be True or False (default from settings)
-        self.stream = stream if stream is not None else settings.Q_CHATBOT_STREAM
+        self.stream = stream if stream is not None else settings.Q_AGENT_STREAM
         self.organization_metadata = organization_metadata or {
             "organizationName": settings.TEST_ORG_NAME,
             "q4SecurityId": settings.TEST_Q4_SECURITY_ID,
@@ -137,13 +137,13 @@ class QAgent(scenario.AgentAdapter):
 
     async def call(self, input: scenario.AgentInput) -> scenario.AgentReturnTypes:
         """
-        Call the Q Chatbot API with the user's message
+        Call the QAgent API with the user's message
         """
         try:
             # Get the last user message from the conversation
             last_user_message = input.last_new_user_message_str()
             
-            logger.info(f"Sending message to Q Chatbot: {last_user_message[:100]}...")
+            logger.info(f"Sending message to QAgent: {last_user_message[:100]}...")
             
             # Determine if this is a new chat or continuation
             is_new_chat = len(self.message_history) == 0
@@ -174,7 +174,7 @@ class QAgent(scenario.AgentAdapter):
                 "content": ai_content
             })
 
-            logger.info(f"Received response from Q Chatbot: {ai_content[:100]}...")
+            logger.info(f"Received response from QAgent: {ai_content[:100]}...")
 
             # Return message dict or list (with tool_calls and tool responses if present)
             # This ensures JudgeAgent sees a valid conversation format
@@ -184,7 +184,7 @@ class QAgent(scenario.AgentAdapter):
         except httpx.HTTPStatusError as e:
             error_msg = f"HTTP error {e.response.status_code}: {e.response.text}"
             logger.error(error_msg)
-            return f"Error communicating with Q Chatbot: {error_msg}"
+            return f"Error communicating with QAgent: {error_msg}"
         except Exception as e:
             error_msg = f"Unexpected error: {str(e)}"
             logger.error(error_msg, exc_info=True)
@@ -218,9 +218,9 @@ class QAgent(scenario.AgentAdapter):
 
     def _extract_tool_calls_from_history(self, tool_call_history: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """
-        Extract and convert tool calls AND tool responses from Q Chatbot's toolCallHistory to standard message format.
+        Extract and convert tool calls AND tool responses from QAgent's toolCallHistory to standard message format.
 
-        Q Chatbot format (in toolCallHistory[]):
+        QAgent format (in toolCallHistory[]):
         - AI entries with tool calls:
         {
             "role": "ai",

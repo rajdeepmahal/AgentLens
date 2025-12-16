@@ -124,13 +124,21 @@ ANTHROPIC_API_KEY=sk-ant-...
 OPENAI_API_KEY=sk-proj-...
 GOOGLE_API_KEY=...
 
-# Q Chatbot API
-Q_CHATBOT_URL=http://localhost:4000/api/ai-partner-api
-Q_CHATBOT_ORG_ID=your-org-uuid
-Q_CHATBOT_USER_ID=your-user-uuid
-Q_CHATBOT_USER_EMAIL=your-email@example.com
-Q_CHATBOT_VERSION=sidecar-v1-memory
-Q_CHATBOT_STREAM=false
+# QAgent API (Q_CHATBOT_* variables are supported for backward compatibility)
+Q_AGENT_URL=http://localhost:4000/api/ai-partner-api
+Q_AGENT_ORG_ID=your-org-uuid
+Q_AGENT_USER_ID=your-user-uuid
+Q_AGENT_USER_EMAIL=your-email@example.com
+Q_AGENT_VERSION=sidecar-v1-memory
+Q_AGENT_STREAM=false
+
+# Legacy support (deprecated - use Q_AGENT_* instead)
+# Q_CHATBOT_URL=http://localhost:4000/api/ai-partner-api
+# Q_CHATBOT_ORG_ID=your-org-uuid
+# Q_CHATBOT_USER_ID=your-user-uuid
+# Q_CHATBOT_USER_EMAIL=your-email@example.com
+# Q_CHATBOT_VERSION=sidecar-v1-memory
+# Q_CHATBOT_STREAM=false
 
 # Q4 Platform (for token fetching)
 Q4_BASE_URL=https://connect.dev.q4inc.com
@@ -227,7 +235,7 @@ pytest tests/langwatch-scenario/ --dev -v -n 4
 | `-v` | Verbose output |
 | `-s` | Show print statements |
 | `-k "keyword"` | Filter tests by keyword |
-| `--q-version=sidecar-v1` | Q Chatbot version |
+| `--q-version=sidecar-v1` | QAgent version |
 | `--stream=true` | Enable streaming |
 | `--show-browser` | Show browser (UI tests) |
 
@@ -373,9 +381,9 @@ SCENARIO_MODEL=gemini-1.5-pro
 
 ```bash
 ANTHROPIC_API_KEY          # or OPENAI_API_KEY
-Q_CHATBOT_ORG_ID
-Q_CHATBOT_USER_ID
-Q_CHATBOT_USER_EMAIL
+Q_AGENT_ORG_ID            # (or Q_CHATBOT_ORG_ID for backward compatibility)
+Q_AGENT_USER_ID            # (or Q_CHATBOT_USER_ID for backward compatibility)
+Q_AGENT_USER_EMAIL         # (or Q_CHATBOT_USER_EMAIL for backward compatibility)
 Q4_EMAIL
 Q4_PASSWORD
 TEST_ORG_NAME
@@ -396,7 +404,7 @@ playwright install chromium
 # Create .env from secrets
 cat > .env << EOF
 ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-Q_CHATBOT_ORG_ID=${Q_CHATBOT_ORG_ID}
+Q_AGENT_ORG_ID=${Q_AGENT_ORG_ID}
 # ... other vars
 EOF
 

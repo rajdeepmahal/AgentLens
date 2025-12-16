@@ -56,7 +56,7 @@ async def test_scenario(scenario_def):
     result = await scenario.run(
         name=scenario_def["name"],
         description=scenario_def["description"],
-        set_id="q-chatbot-e2e-scenarios",
+        set_id="q-agent-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[

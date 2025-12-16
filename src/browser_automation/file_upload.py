@@ -183,7 +183,6 @@ class FileUploadHelper:
 
             # Fill and send the prompt
             try:
-                print(f"Typing prompt: {prompt[:50]}...")
                 chat_input.fill(prompt)
                 print("Clicking Send button...")
                 send_button.click()
