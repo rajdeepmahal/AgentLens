@@ -57,15 +57,15 @@ def sync_page(sync_browser):
     page_instance = context.new_page()
     
     # Always login - this fixture is for UI tests only
-    base_url = settings.Q_AGENT_URL.replace("/api/ai-partner-api", "")
-    password = os.getenv("Q4_DEV_PASSWORD") or os.getenv("Q4_PASSWORD")
+    base_url = settings.Q_AGENT_API.replace("/api/ai-partner-api", "")
+    password = os.getenv("Q4_DEV_PASSWORD") or os.getenv("PASSWORD") or settings.PASSWORD
     if not password:
-        raise ValueError("Password not found. Set Q4_DEV_PASSWORD or Q4_PASSWORD in .env")
+        raise ValueError("Password not found. Set Q4_DEV_PASSWORD or PASSWORD in .env")
     
     logger.info("Performing Q4 Platform login for UI test...")
     
     # Use shared login function (includes verification via Peer news button)
-    q4_platform_login(page_instance, settings.Q_AGENT_USER_EMAIL, password, base_url)
+    q4_platform_login(page_instance, settings.USER_EMAIL, password, base_url)
     
     try:
         yield page_instance

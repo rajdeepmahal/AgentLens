@@ -153,32 +153,23 @@ ANTHROPIC_API_KEY=sk-ant-...
 OPENAI_API_KEY=sk-proj-...
 GOOGLE_API_KEY=...
 
-# QAgent API (Q_CHATBOT_* variables are supported for backward compatibility)
-Q_AGENT_URL=http://localhost:4000/api/ai-partner-api
-Q_AGENT_ORG_ID=your-org-uuid
-Q_AGENT_USER_ID=your-user-uuid
-Q_AGENT_USER_EMAIL=your-email@example.com
+# QAgent API Configuration
+Q_AGENT_API=http://localhost:4000/api/ai-partner-api
+ORGANIZATION_ID=your-org-uuid
+USER_ID=your-user-uuid
+USER_EMAIL=your-email@example.com
 Q_AGENT_VERSION=sidecar-v1-memory
-Q_AGENT_STREAM=false
-
-# Legacy support (deprecated - use Q_AGENT_* instead)
-# Q_CHATBOT_URL=http://localhost:4000/api/ai-partner-api
-# Q_CHATBOT_ORG_ID=your-org-uuid
-# Q_CHATBOT_USER_ID=your-user-uuid
-# Q_CHATBOT_USER_EMAIL=your-email@example.com
-# Q_CHATBOT_VERSION=sidecar-v1-memory
-# Q_CHATBOT_STREAM=false
+IS_STREAM_ENABLED=false
 
 # Q4 Platform (for token fetching)
-Q4_BASE_URL=https://connect.dev.q4inc.com
-Q4_EMAIL=your-email@example.com
-Q4_PASSWORD=your-password
+BASE_URL=https://connect.dev.q4inc.com
+PASSWORD=your-password
 
 # Test Data
-TEST_ORG_NAME=Your Org Name
-TEST_SYMBOL=NVDA
-TEST_EXCHANGE=NASDAQ
-TEST_Q4_SECURITY_ID=your-security-id
+ORGANIZATION_NAME=Your Org Name
+SYMBOL=NVDA
+EXCHANGE=NASDAQ
+Q4_SECURITY_ID=your-security-id
 
 # TestRail Integration (optional)
 TESTRAIL_PROJECT_ID=27
@@ -457,15 +448,18 @@ SCENARIO_MODEL=gemini-1.5-pro
 
 ```bash
 ANTHROPIC_API_KEY          # or OPENAI_API_KEY
-Q_AGENT_ORG_ID            # (or Q_CHATBOT_ORG_ID for backward compatibility)
-Q_AGENT_USER_ID            # (or Q_CHATBOT_USER_ID for backward compatibility)
-Q_AGENT_USER_EMAIL         # (or Q_CHATBOT_USER_EMAIL for backward compatibility)
-Q4_EMAIL
-Q4_PASSWORD
-TEST_ORG_NAME
-TEST_SYMBOL
-TEST_EXCHANGE
-TEST_Q4_SECURITY_ID
+Q_AGENT_API               # QAgent API endpoint URL
+ORGANIZATION_ID            # Organization UUID
+USER_ID                    # User UUID
+USER_EMAIL                 # User email
+PASSWORD                   # Q4 Platform password
+ORGANIZATION_NAME          # Test organization name
+SYMBOL                     # Test symbol
+EXCHANGE                   # Test exchange
+Q4_SECURITY_ID             # Q4 security ID
+BASE_URL                   # Q4 Platform base URL
+Q_AGENT_VERSION            # QAgent version (optional)
+IS_STREAM_ENABLED          # Enable streaming (optional)
 TESTRAIL_PROJECT_ID        # Optional
 TESTRAIL_SUITE_ID          # Optional
 ```
@@ -480,7 +474,11 @@ playwright install chromium
 # Create .env from secrets
 cat > .env << EOF
 ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-Q_AGENT_ORG_ID=${Q_AGENT_ORG_ID}
+Q_AGENT_API=${Q_AGENT_API}
+ORGANIZATION_ID=${ORGANIZATION_ID}
+USER_ID=${USER_ID}
+USER_EMAIL=${USER_EMAIL}
+PASSWORD=${PASSWORD}
 # ... other vars
 EOF
 
@@ -498,8 +496,8 @@ pytest tests/ui/ --dev -v
 **Problem:** Login fails or times out
 
 **Solutions:**
-- Verify credentials in `.env` (Q4_EMAIL, Q4_PASSWORD)
-- Check Q4 Platform URL is correct (Q4_BASE_URL)
+- Verify credentials in `.env` (USER_EMAIL, PASSWORD)
+- Check Q4 Platform URL is correct (BASE_URL)
 - Ensure "Peer news" button selector is still valid
 - All login logic is in `src/browser_automation/login.py` - check there first
 

@@ -12,34 +12,64 @@ REM Activate virtual environment for actual test commands
 call venv\Scripts\activate.bat
 
 REM Parse command
-if "%1"=="critical-dev-parallel" (
-    echo Running critical tests in dev environment in parallel...
-    pytest -v -s --dev -m critical -n 4
+if "%1"=="crit-dev-sidecar-v1" (
+    echo Running critical tests in dev environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m critical -n 5
     goto :end
 )
-if "%1"=="critical-stage-parallel" (
-    echo Running critical tests in stage environment in parallel...
-    pytest -v -s --stage -m critical -n 4
+if "%1"=="crit-stage-sidecar-v1" (
+    echo Running critical tests in stage environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m critical -n 5
     goto :end
 )
-if "%1"=="critical-prod-parallel" (
-    echo Running critical tests in production environment in parallel...
-    pytest -v -s --prod -m critical -n 4
+if "%1"=="crit-prod-sidecar-v1" (
+    echo Running critical tests in production environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m critical -n 5
     goto :end
 )
-if "%1"=="full-dev-parallel" (
-    echo Running full suite in dev environment in parallel...
-    pytest -v -s --dev -m full -n 4
+if "%1"=="suite-dev-sidecar-v1" (
+    echo Running full suite in dev environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m full -n 5
     goto :end
 )
-if "%1"=="full-stage-parallel" (
-    echo Running full suite in stage environment in parallel...
-    pytest -v -s --stage -m full -n 4
+if "%1"=="suite-stage-sidecar-v1" (
+    echo Running full suite in stage environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m full -n 5
     goto :end
 )
-if "%1"=="full-prod-parallel" (
-    echo Running full suite in production environment in parallel...
-    pytest -v -s --prod -m full -n 4
+if "%1"=="suite-prod-sidecar-v1" (
+    echo Running full suite in production environment in parallel (sidecar-v1, streaming)...
+    pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m full -n 5
+    goto :end
+)
+if "%1"=="crit-dev-legacy" (
+    echo Running critical tests in dev environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --dev --q-version=legacy --stream=false -m critical -n 5
+    goto :end
+)
+if "%1"=="crit-stage-legacy" (
+    echo Running critical tests in stage environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --stage --q-version=legacy --stream=false -m critical -n 5
+    goto :end
+)
+if "%1"=="crit-prod-legacy" (
+    echo Running critical tests in production environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --prod --q-version=legacy --stream=false -m critical -n 5
+    goto :end
+)
+if "%1"=="suite-dev-legacy" (
+    echo Running full suite in dev environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --dev --q-version=legacy --stream=false -m full -n 5
+    goto :end
+)
+if "%1"=="suite-stage-legacy" (
+    echo Running full suite in stage environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --stage --q-version=legacy --stream=false -m full -n 5
+    goto :end
+)
+if "%1"=="suite-prod-legacy" (
+    echo Running full suite in production environment in parallel (legacy backend, no streaming)...
+    pytest -v -s --prod --q-version=legacy --stream=false -m full -n 5
     goto :end
 )
 if "%1"=="ui-dev" (
@@ -70,21 +100,38 @@ echo.
 echo Usage: run.bat [command]
 echo.
 echo Commands:
-echo   critical-dev-parallel     - Run critical tests in dev environment in parallel
-echo   critical-stage-parallel   - Run critical tests in stage environment in parallel
-echo   critical-prod-parallel    - Run critical tests in production environment in parallel
-echo   full-dev-parallel         - Run full test suite in dev environment in parallel
-echo   full-stage-parallel       - Run full test suite in stage environment in parallel
-echo   full-prod-parallel        - Run full test suite in production environment in parallel
+echo   crit-dev-sidecar-v1       - Run critical tests in dev (parallel, sidecar-v1, streaming)
+echo   crit-stage-sidecar-v1     - Run critical tests in stage (parallel, sidecar-v1, streaming)
+echo   crit-prod-sidecar-v1      - Run critical tests in prod (parallel, sidecar-v1, streaming)
+echo   suite-dev-sidecar-v1      - Run full suite in dev (parallel, sidecar-v1, streaming)
+echo   suite-stage-sidecar-v1    - Run full suite in stage (parallel, sidecar-v1, streaming)
+echo   suite-prod-sidecar-v1     - Run full suite in prod (parallel, sidecar-v1, streaming)
+echo   crit-dev-legacy           - Run critical tests in dev (parallel, legacy backend, no streaming)
+echo   crit-stage-legacy         - Run critical tests in stage (parallel, legacy backend, no streaming)
+echo   crit-prod-legacy          - Run critical tests in prod (parallel, legacy backend, no streaming)
+echo   suite-dev-legacy          - Run full suite in dev (parallel, legacy backend, no streaming)
+echo   suite-stage-legacy        - Run full suite in stage (parallel, legacy backend, no streaming)
+echo   suite-prod-legacy         - Run full suite in prod (parallel, legacy backend, no streaming)
 echo   ui-dev                    - Run UI tests in dev environment
 echo   ui-stage                  - Run UI tests in stage environment
 echo   ui-prod                   - Run UI tests in production environment
 echo.
 echo Examples:
-echo   run.bat critical-dev-parallel
-echo   run.bat critical-stage-parallel
-echo   run.bat full-dev-parallel
+echo   run.bat crit-dev-sidecar-v1
+echo   run.bat crit-stage-sidecar-v1
+echo   run.bat crit-prod-sidecar-v1
+echo   run.bat suite-dev-sidecar-v1
+echo   run.bat suite-stage-sidecar-v1
+echo   run.bat suite-prod-sidecar-v1
+echo   run.bat crit-dev-legacy
+echo   run.bat crit-stage-legacy
+echo   run.bat crit-prod-legacy
+echo   run.bat suite-dev-legacy
+echo   run.bat suite-stage-legacy
+echo   run.bat suite-prod-legacy
 echo   run.bat ui-dev
+echo   run.bat ui-stage
+echo   run.bat ui-prod
 exit /b 0
 goto :end
 

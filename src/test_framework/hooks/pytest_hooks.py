@@ -53,46 +53,36 @@ def pytest_configure(config):
     """Configure environment settings and logging before tests run"""
     # Set environment based on flags
     if config.getoption("--dev"):
-        os.environ["Q_AGENT_URL"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
-        os.environ["Q_CHATBOT_URL"] = os.environ["Q_AGENT_URL"]  # Backward compatibility
+        os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
         logger.info("Using DEV environment")
     elif config.getoption("--stage"):
-        os.environ["Q_AGENT_URL"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
-        os.environ["Q_CHATBOT_URL"] = os.environ["Q_AGENT_URL"]  # Backward compatibility
+        os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
         logger.info("Using STAGE environment")
     elif config.getoption("--prod"):
-        os.environ["Q_AGENT_URL"] = "https://connect.q4inc.com/api/ai-partner-api"
-        os.environ["Q_CHATBOT_URL"] = os.environ["Q_AGENT_URL"]  # Backward compatibility
+        os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
         logger.info("Using PRODUCTION environment")
     
     # Update settings after setting environment variable
-    settings.Q_AGENT_URL = os.getenv("Q_AGENT_URL", os.getenv("Q_CHATBOT_URL", settings.Q_AGENT_URL))
-    settings.Q_CHATBOT_URL = settings.Q_AGENT_URL  # Backward compatibility
+    settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
 
     # Handle --q-version flag
     q_version = config.getoption("--q-version")
     if q_version is not None:
         if q_version.lower() == "legacy":
             os.environ["Q_AGENT_VERSION"] = ""
-            os.environ["Q_CHATBOT_VERSION"] = ""  # Backward compatibility
             settings.Q_AGENT_VERSION = None
-            settings.Q_CHATBOT_VERSION = None  # Backward compatibility
             logger.info("Using QAgent version: legacy")
         else:
             os.environ["Q_AGENT_VERSION"] = q_version
-            os.environ["Q_CHATBOT_VERSION"] = q_version  # Backward compatibility
             settings.Q_AGENT_VERSION = q_version
-            settings.Q_CHATBOT_VERSION = q_version  # Backward compatibility
             logger.info(f"Using QAgent version: {q_version}")
 
     # Handle --stream flag
     stream = config.getoption("--stream")
     if stream is not None:
         stream_bool = stream.lower() in ['true', '1', 'yes']
-        os.environ["Q_AGENT_STREAM"] = str(stream_bool)
-        os.environ["Q_CHATBOT_STREAM"] = str(stream_bool)  # Backward compatibility
-        settings.Q_AGENT_STREAM = stream_bool
-        settings.Q_CHATBOT_STREAM = stream_bool  # Backward compatibility
+        os.environ["IS_STREAM_ENABLED"] = str(stream_bool)
+        settings.IS_STREAM_ENABLED = stream_bool
         logger.info(f"Using stream mode: {stream_bool}")
 
     # Set API keys in environment for Scenario framework
@@ -121,20 +111,20 @@ def pytest_sessionstart(session):
         errors.append("❌ No LLM API key found")
 
     # Check QAgent config
-    if not settings.Q_AGENT_ORG_ID or not settings.Q_AGENT_ORG_ID.strip():
-        errors.append("❌ Q_AGENT_ORG_ID is empty (or Q_CHATBOT_ORG_ID for backward compatibility)")
-    elif "test-" in settings.Q_AGENT_ORG_ID:
-        warnings.append(f"⚠️  Using test ORG_ID: {settings.Q_AGENT_ORG_ID}")
+    if not settings.ORGANIZATION_ID or not settings.ORGANIZATION_ID.strip():
+        errors.append("❌ ORGANIZATION_ID is empty")
+    elif "test-" in settings.ORGANIZATION_ID:
+        warnings.append(f"⚠️  Using test ORGANIZATION_ID: {settings.ORGANIZATION_ID}")
 
-    if not settings.Q_AGENT_USER_ID or not settings.Q_AGENT_USER_ID.strip():
-        errors.append("❌ Q_AGENT_USER_ID is empty (or Q_CHATBOT_USER_ID for backward compatibility)")
-    elif "test-" in settings.Q_AGENT_USER_ID:
-        warnings.append(f"⚠️  Using test USER_ID: {settings.Q_AGENT_USER_ID}")
+    if not settings.USER_ID or not settings.USER_ID.strip():
+        errors.append("❌ USER_ID is empty")
+    elif "test-" in settings.USER_ID:
+        warnings.append(f"⚠️  Using test USER_ID: {settings.USER_ID}")
 
-    if not settings.Q_AGENT_USER_EMAIL or not settings.Q_AGENT_USER_EMAIL.strip():
-        errors.append("❌ Q_AGENT_USER_EMAIL is empty (or Q_CHATBOT_USER_EMAIL for backward compatibility)")
-    elif "test" in settings.Q_AGENT_USER_EMAIL.lower():
-        warnings.append(f"⚠️  Using test USER_EMAIL: {settings.Q_AGENT_USER_EMAIL}")
+    if not settings.USER_EMAIL or not settings.USER_EMAIL.strip():
+        errors.append("❌ USER_EMAIL is empty")
+    elif "test" in settings.USER_EMAIL.lower():
+        warnings.append(f"⚠️  Using test USER_EMAIL: {settings.USER_EMAIL}")
 
     # Print errors
     if errors:

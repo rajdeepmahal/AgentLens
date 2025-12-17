@@ -11,21 +11,24 @@ case "$1" in
         echo "Usage: ./run.sh [command]"
         echo ""
         echo "Commands:"
-        echo "  critical-dev-parallel     - Run critical tests in dev environment in parallel"
-        echo "  critical-stage-parallel   - Run critical tests in stage environment in parallel"
-        echo "  critical-prod-parallel    - Run critical tests in production environment in parallel"
-        echo "  full-dev-parallel         - Run full test suite in dev environment in parallel"
-        echo "  full-stage-parallel       - Run full test suite in stage environment in parallel"
-        echo "  full-prod-parallel        - Run full test suite in production environment in parallel"
-        echo "  ui-dev                    - Run UI tests in dev environment"
-        echo "  ui-stage                  - Run UI tests in stage environment"
-        echo "  ui-prod                   - Run UI tests in production environment"
+        echo "  crit-dev-sidecar-v1             - Run critical tests in dev (parallel, sidecar-v1, streaming)"
+        echo "  crit-stage-sidecar-v1           - Run critical tests in stage (parallel, sidecar-v1, streaming)"
+        echo "  crit-prod-sidecar-v1            - Run critical tests in prod (parallel, sidecar-v1, streaming)"
+        echo "  suite-dev-sidecar-v1            - Run full suite in dev (parallel, sidecar-v1, streaming)"
+        echo "  suite-stage-sidecar-v1          - Run full suite in stage (parallel, sidecar-v1, streaming)"
+        echo "  suite-prod-sidecar-v1           - Run full suite in prod (parallel, sidecar-v1, streaming)"
+        echo "  crit-dev-legacy                 - Run critical tests in dev (parallel, legacy backend, no streaming)"
+        echo "  crit-stage-legacy               - Run critical tests in stage (parallel, legacy backend, no streaming)"
+        echo "  crit-prod-legacy                - Run critical tests in prod (parallel, legacy backend, no streaming)"
+        echo "  suite-dev-legacy                - Run full suite in dev (parallel, legacy backend, no streaming)"
+        echo "  suite-stage-legacy              - Run full suite in stage (parallel, legacy backend, no streaming)"
+        echo "  suite-prod-legacy               - Run full suite in prod (parallel, legacy backend, no streaming)"
+        echo "  ui-dev                          - Run UI tests in dev environment"
+        echo "  ui-stage                        - Run UI tests in stage environment"
+        echo "  ui-prod                         - Run UI tests in production environment "
         echo ""
         echo "Examples:"
-        echo "  ./run.sh critical-dev-parallel"
-        echo "  ./run.sh critical-stage-parallel"
-        echo "  ./run.sh full-dev-parallel"
-        echo "  ./run.sh ui-dev"
+        echo "  ./run.sh crit-dev-sidecar-v1"
         exit 0
         ;;
 esac
@@ -35,29 +38,53 @@ source venv/bin/activate
 
 # Parse command again for test execution
 case "$1" in
-    critical-dev-parallel)
-        echo "Running critical tests in dev environment in parallel..."
-        pytest -v -s --dev -m critical -n 4
+    crit-dev-sidecar-v1)
+        echo "Running critical tests in dev environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
-    critical-stage-parallel)
-        echo "Running critical tests in stage environment in parallel..."
-        pytest -v -s --stage -m critical -n 4
+    crit-stage-sidecar-v1)
+        echo "Running critical tests in stage environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
-    critical-prod-parallel)
-        echo "Running critical tests in production environment in parallel..."
-        pytest -v -s --prod -m critical -n 4
+    crit-prod-sidecar-v1)
+        echo "Running critical tests in production environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
-    full-dev-parallel)
-        echo "Running full suite in dev environment in parallel..."
-        pytest -v -s --dev -m full -n 4
+    suite-dev-sidecar-v1)
+        echo "Running full suite in dev environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m full -n 5
         ;;
-    full-stage-parallel)
-        echo "Running full suite in stage environment in parallel..."
-        pytest -v -s --stage -m full -n 4
+    suite-stage-sidecar-v1)
+        echo "Running full suite in stage environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m full -n 5
         ;;
-    full-prod-parallel)
-        echo "Running full suite in production environment in parallel..."
-        pytest -v -s --prod -m full -n 4
+    suite-prod-sidecar-v1)
+        echo "Running full suite in production environment in parallel (sidecar-v1, streaming)..."
+        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m full -n 5
+        ;;
+    crit-dev-legacy)
+        echo "Running critical tests in dev environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --dev --q-version=legacy --stream=false -m critical -n 5
+        ;;
+    crit-stage-legacy)
+        echo "Running critical tests in stage environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --stage --q-version=legacy --stream=false -m critical -n 5
+        ;;
+    crit-prod-legacy)
+        echo "Running critical tests in production environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --prod --q-version=legacy --stream=false -m critical -n 5
+        ;;
+    suite-dev-legacy)
+        echo "Running full suite in dev environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --dev --q-version=legacy --stream=false -m full -n 5
+        ;;
+    suite-stage-legacy)
+        echo "Running full suite in stage environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --stage --q-version=legacy --stream=false -m full -n 5
+        ;;
+    suite-prod-legacy)
+        echo "Running full suite in production environment in parallel (legacy backend, no streaming)..."
+        pytest -v -s --prod --q-version=legacy --stream=false -m full -n 5
         ;;
     ui-dev)
         echo "Running UI tests in dev environment..."

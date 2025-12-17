@@ -32,11 +32,11 @@ class QAgent(scenario.AgentAdapter):
         thinking_steps: bool = True,
         stream: Optional[bool] = None,
     ):
-        self.base_url = base_url or settings.Q_AGENT_URL
-        self.organization_id = organization_id or settings.Q_AGENT_ORG_ID
-        self.user_id = user_id or settings.Q_AGENT_USER_ID
-        self.user_email = user_email or settings.Q_AGENT_USER_EMAIL
-        self.auth_token = auth_token or settings.Q_AGENT_AUTH_TOKEN
+        self.base_url = base_url or settings.Q_AGENT_API
+        self.organization_id = organization_id or settings.ORGANIZATION_ID
+        self.user_id = user_id or settings.USER_ID
+        self.user_email = user_email or settings.USER_EMAIL
+        self.auth_token = auth_token or settings.ACCESS_TOKEN
         # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
         # Use explicit check to allow None values
         self.version = version if version is not None else settings.Q_AGENT_VERSION
@@ -50,12 +50,12 @@ class QAgent(scenario.AgentAdapter):
         self.chat_id = chat_id or str(uuid.uuid4())
         self.thinking_steps = thinking_steps
         # Stream can be True or False (default from settings)
-        self.stream = stream if stream is not None else settings.Q_AGENT_STREAM
+        self.stream = stream if stream is not None else settings.IS_STREAM_ENABLED
         self.organization_metadata = organization_metadata or {
-            "organizationName": settings.TEST_ORG_NAME,
-            "q4SecurityId": settings.TEST_Q4_SECURITY_ID,
-            "symbol": settings.TEST_SYMBOL,
-            "exchange": settings.TEST_EXCHANGE
+            "organizationName": settings.ORGANIZATION_NAME,
+            "q4SecurityId": settings.Q4_SECURITY_ID,
+            "symbol": settings.SYMBOL,
+            "exchange": settings.EXCHANGE
         }
         # Default user metadata with timezone (required by API)
         self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}

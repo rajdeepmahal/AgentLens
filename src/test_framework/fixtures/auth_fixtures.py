@@ -20,7 +20,7 @@ def verify_api_availability():
     async def _check_availability():
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
-                chats_url = f"{settings.Q_AGENT_URL}/chats"
+                chats_url = f"{settings.Q_AGENT_API}/chats"
                 try:
                     response = await client.head(chats_url, follow_redirects=True)
                     if response.status_code >= 500:
@@ -29,9 +29,9 @@ def verify_api_availability():
                     if e.response.status_code >= 500:
                         pytest.skip(f"QAgent API returned error (status: {e.response.status_code})")
             except httpx.ConnectError:
-                pytest.skip(f"QAgent API not reachable at {settings.Q_AGENT_URL}")
+                pytest.skip(f"QAgent API not reachable at {settings.Q_AGENT_API}")
             except httpx.TimeoutException:
-                pytest.skip(f"QAgent API connection timeout at {settings.Q_AGENT_URL}")
+                pytest.skip(f"QAgent API connection timeout at {settings.Q_AGENT_API}")
             except Exception as e:
                 pytest.skip(f"QAgent API not reachable: {str(e)}")
     
@@ -77,8 +77,7 @@ def q4_auth_token(request):
         if not token:
             raise RuntimeError("Failed to fetch Q4 Platform access token")
 
-        settings.Q_AGENT_AUTH_TOKEN = token
-        settings.Q_CHATBOT_AUTH_TOKEN = token  # Backward compatibility
+        settings.ACCESS_TOKEN = token
         logger.info(f"Successfully fetched token ({len(token)} chars)")
         return token
 

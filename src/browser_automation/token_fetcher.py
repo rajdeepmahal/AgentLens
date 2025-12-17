@@ -52,14 +52,14 @@ class Q4TokenFetcher:
         Raises:
             ValueError: If required credentials are missing
         """
-        # Detect environment from Q_AGENT_URL (or Q_CHATBOT_URL for backward compatibility)
-        q_agent_url = os.getenv("Q_AGENT_URL", os.getenv("Q_CHATBOT_URL", ""))
+        # Detect environment from Q_AGENT_API
+        q_agent_api = os.getenv("Q_AGENT_API", "")
         
-        if "localhost" in q_agent_url or "127.0.0.1" in q_agent_url:
+        if "localhost" in q_agent_api or "127.0.0.1" in q_agent_api:
             env = "localhost"
-        elif "dev" in q_agent_url:
+        elif "dev" in q_agent_api:
             env = "dev"
-        elif "stage" in q_agent_url or "staging" in q_agent_url:
+        elif "stage" in q_agent_api or "staging" in q_agent_api:
             env = "stage"
         else:
             env = "production"
@@ -73,16 +73,16 @@ class Q4TokenFetcher:
         
         # Fallback for localhost/dev
         if env in ("localhost", "dev"):
-            base_url = base_url or os.getenv("Q4_BASE_URL", "https://connect.dev.q4inc.com")
-            password = password or os.getenv("Q4_PASSWORD")
+            base_url = base_url or os.getenv("BASE_URL", "https://connect.dev.q4inc.com")
+            password = password or os.getenv("PASSWORD")
         
-        # Email: use Q_AGENT_USER_EMAIL as single source of truth (or Q_CHATBOT_USER_EMAIL for backward compatibility)
-        email = os.getenv("Q_AGENT_USER_EMAIL", os.getenv("Q_CHATBOT_USER_EMAIL"))
+        # Email: use USER_EMAIL as single source of truth
+        email = os.getenv("USER_EMAIL")
         
         if not base_url or not email or not password:
             raise ValueError(
                 f"Missing credentials for {env} environment. "
-                f"Required: Q4_{env_prefix}_BASE_URL, Q_AGENT_USER_EMAIL (or Q_CHATBOT_USER_EMAIL), Q4_{env_prefix}_PASSWORD"
+                f"Required: Q4_{env_prefix}_BASE_URL (or BASE_URL), USER_EMAIL, Q4_{env_prefix}_PASSWORD (or PASSWORD)"
             )
         
         return base_url, email, password
@@ -179,7 +179,7 @@ class Q4TokenFetcher:
     
     def update_env_file(self, token: str) -> bool:
         """
-        Update the Q_AGENT_AUTH_TOKEN in .env file (and Q_CHATBOT_AUTH_TOKEN for backward compatibility)
+        Update the ACCESS_TOKEN in .env file
         
         Args:
             token: Access token to write
@@ -190,25 +190,18 @@ class Q4TokenFetcher:
         try:
             env_content = self.env_file.read_text()
             
-            # Update or add Q_AGENT_AUTH_TOKEN (preferred)
-            pattern_agent = r'^Q_AGENT_AUTH_TOKEN=.*$'
-            replacement_agent = f'Q_AGENT_AUTH_TOKEN={token}'
-            
-            # Also update Q_CHATBOT_AUTH_TOKEN for backward compatibility
-            pattern_chatbot = r'^Q_CHATBOT_AUTH_TOKEN=.*$'
-            replacement_chatbot = f'Q_CHATBOT_AUTH_TOKEN={token}'
+            # Update or add ACCESS_TOKEN
+            pattern_token = r'^ACCESS_TOKEN=.*$'
+            replacement_token = f'ACCESS_TOKEN={token}'
             
             updated = False
-            if re.search(pattern_agent, env_content, re.MULTILINE):
-                env_content = re.sub(pattern_agent, replacement_agent, env_content, flags=re.MULTILINE)
-                updated = True
-            if re.search(pattern_chatbot, env_content, re.MULTILINE):
-                env_content = re.sub(pattern_chatbot, replacement_chatbot, env_content, flags=re.MULTILINE)
+            if re.search(pattern_token, env_content, re.MULTILINE):
+                env_content = re.sub(pattern_token, replacement_token, env_content, flags=re.MULTILINE)
                 updated = True
             
             if not updated:
-                # Add both if neither exists
-                updated_content = env_content.rstrip() + f'\nQ_AGENT_AUTH_TOKEN={token}\nQ_CHATBOT_AUTH_TOKEN={token}\n'
+                # Add if it doesn't exist
+                updated_content = env_content.rstrip() + f'\nACCESS_TOKEN={token}\n'
             else:
                 updated_content = env_content
             
