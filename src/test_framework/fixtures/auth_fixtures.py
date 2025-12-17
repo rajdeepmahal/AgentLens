@@ -3,8 +3,11 @@ Authentication and API availability fixtures
 """
 import asyncio
 import logging
+import os
+from pathlib import Path
 import pytest
 import httpx
+from filelock import FileLock
 from config.settings import settings
 from src.browser_automation.token_fetcher import Q4TokenFetcher
 
@@ -45,13 +48,13 @@ def verify_api_availability():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def q4_auth_token(request):
+def q4_auth_token(request, tmp_path_factory):
     """
     Fetch Q4 Platform access token ONCE per test session.
     
-    Token is cached by pytest and reused across all tests.
-    Skipped if ONLY UI tests are being run (they use browser login).
-    Uses sync Playwright for simplicity and reliability.
+    Uses a file lock to ensure that even with multiple parallel workers (xdist),
+    only one worker performs the browser-based login while others wait and
+    reuse the result.
     
     Returns:
         str: Access token (or None if skipped for UI-only tests)
@@ -66,22 +69,36 @@ def q4_auth_token(request):
     if ui_test_count == total_test_count and total_test_count > 0:
         logger.info("Running UI tests only - skipping token fetch")
         return None
-    
-    logger.info("Fetching Q4 Platform access token...")
 
-    fetcher = Q4TokenFetcher()
-    try:
-        # Token fetcher now uses sync Playwright internally
-        token = fetcher.fetch_and_update_token(page=None)
+    # Shared directory for xdist workers
+    root_tmp_dir = tmp_path_factory.getbasetemp().parent
+    token_file = root_tmp_dir / "q4_token.txt"
+    lock_file = root_tmp_dir / "q4_token.lock"
 
-        if not token:
-            raise RuntimeError("Failed to fetch Q4 Platform access token")
+    with FileLock(str(lock_file)):
+        if token_file.exists():
+            token = token_file.read_text().strip()
+            settings.ACCESS_TOKEN = token
+            logger.info(f"Reusing Q4 token from shared cache (worker: {os.environ.get('PYTEST_XDIST_WORKER', 'master')})")
+            return token
 
-        settings.ACCESS_TOKEN = token
-        logger.info(f"Successfully fetched token ({len(token)} chars)")
-        return token
+        logger.info(f"Worker {os.environ.get('PYTEST_XDIST_WORKER', 'master')} fetching new Q4 Platform access token...")
+        
+        fetcher = Q4TokenFetcher()
+        try:
+            token = fetcher.fetch_and_update_token(page=None)
 
-    except Exception as e:
-        logger.error(f"Error fetching token: {str(e)}", exc_info=True)
-        raise RuntimeError(f"Failed to fetch Q4 Platform access token: {str(e)}") from e
+            if not token:
+                raise RuntimeError("Failed to fetch Q4 Platform access token")
+
+            # Save to shared file for other workers
+            token_file.write_text(token)
+            
+            settings.ACCESS_TOKEN = token
+            logger.info(f"Successfully fetched token ({len(token)} chars)")
+            return token
+
+        except Exception as e:
+            logger.error(f"Error fetching token: {str(e)}", exc_info=True)
+            raise RuntimeError(f"Failed to fetch Q4 Platform access token: {str(e)}") from e
 

@@ -8,6 +8,7 @@ httpx>=0.25.0
 
 # Environment management
 python-dotenv>=1.0.0
+filelock>=3.12.0
 
 # YAML parsing for scenario definitions
 PyYAML>=6.0.0
