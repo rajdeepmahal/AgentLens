@@ -40,35 +40,35 @@ source venv/bin/activate
 case "$1" in
     crit-dev-sidecar-v1)
         echo "Running critical tests in dev environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m critical -n 6
+        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
     crit-stage-sidecar-v1)
         echo "Running critical tests in stage environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m critical -n 6
+        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
     crit-prod-sidecar-v1)
         echo "Running critical tests in production environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m critical -n 6
+        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m critical -n 5
         ;;
     suite-dev-sidecar-v1)
         echo "Running full suite in dev environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m full -n 6
+        pytest -v -s --dev --q-version=sidecar-v1 --stream=true -m full -n 5
         ;;
     suite-stage-sidecar-v1)
         echo "Running full suite in stage environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m full -n 6
+        pytest -v -s --stage --q-version=sidecar-v1 --stream=true -m full -n 5
         ;;
     suite-prod-sidecar-v1)
         echo "Running full suite in production environment in parallel (sidecar-v1, streaming)..."
-        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m full -n 6
+        pytest -v -s --prod --q-version=sidecar-v1 --stream=true -m full -n 5
         ;;
     crit-dev-legacy)
         echo "Running critical tests in dev environment in parallel (legacy backend, no streaming)..."
-        pytest -v -s --dev --q-version=legacy --stream=false -m critical -n 6
+        pytest -v -s --dev --q-version=legacy --stream=false -m critical -n 5
         ;;
     crit-stage-legacy)
         echo "Running critical tests in stage environment in parallel (legacy backend, no streaming)..."
-        pytest -v -s --stage --q-version=legacy --stream=false -m critical -n 6
+        pytest -v -s --stage --q-version=legacy --stream=false -m critical -n 5
         ;;
     crit-prod-legacy)
         echo "Running critical tests in production environment in parallel (legacy backend, no streaming)..."
@@ -76,15 +76,15 @@ case "$1" in
         ;;
     suite-dev-legacy)
         echo "Running full suite in dev environment in parallel (legacy backend, no streaming)..."
-        pytest -v -s --dev --q-version=legacy --stream=false -m full -n 6
+        pytest -v -s --dev --q-version=legacy --stream=false -m full -n 5
         ;;
     suite-stage-legacy)
         echo "Running full suite in stage environment in parallel (legacy backend, no streaming)..."
-        pytest -v -s --stage --q-version=legacy --stream=false -m full -n 6
+        pytest -v -s --stage --q-version=legacy --stream=false -m full -n 5
         ;;
     suite-prod-legacy)
         echo "Running full suite in production environment in parallel (legacy backend, no streaming)..."
-        pytest -v -s --prod --q-version=legacy --stream=false -m full -n 6
+        pytest -v -s --prod --q-version=legacy --stream=false -m full -n 5
         ;;
     ui-dev)
         echo "Running UI tests in dev environment..."
