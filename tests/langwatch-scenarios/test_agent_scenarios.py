@@ -37,7 +37,7 @@ with open(SCENARIOS_FILE, "r") as f:
     build_parametrize_args(SCENARIOS)
 )
 @pytest.mark.asyncio
-async def test_scenario(scenario_def):
+async def test_scenario(scenario_def, shared_sync_client):
     """
     Run a parameterized scenario test.
 
@@ -47,6 +47,7 @@ async def test_scenario(scenario_def):
 
     Args:
         scenario_def: Dictionary containing scenario configuration from YAML
+        shared_sync_client: Shared httpx.Client for connection pooling
     """
 
     # Build the script from scenario definition
@@ -66,7 +67,7 @@ async def test_scenario(scenario_def):
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[
-            QAgent(),
+            QAgent(client=shared_sync_client),
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=scenario_def["judge_criteria"]

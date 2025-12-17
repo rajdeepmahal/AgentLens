@@ -4,6 +4,7 @@ Wraps the Q Agent API to work with the Scenario framework
 """
 import httpx
 import scenario
+import anyio
 from typing import Optional, Dict, Any, List, Tuple, Union
 import uuid
 import logging
@@ -31,6 +32,7 @@ class QAgent(scenario.AgentAdapter):
         user_metadata: Optional[Dict[str, Any]] = None,
         thinking_steps: bool = True,
         stream: Optional[bool] = None,
+        client: Optional[Union[httpx.AsyncClient, httpx.Client]] = None,
     ):
         self.base_url = base_url or settings.Q_AGENT_API
         self.organization_id = organization_id or settings.ORGANIZATION_ID
@@ -59,8 +61,42 @@ class QAgent(scenario.AgentAdapter):
         }
         # Default user metadata with timezone (required by API)
         self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}
-        self.client = httpx.AsyncClient(timeout=120.0)  # Longer timeout for API calls
+        
+        # Use shared client if provided, otherwise create a new one (backward compatibility)
+        self.client = client
+        self._own_client = False
+        
+        if self.client is None:
+            self.client = httpx.AsyncClient(timeout=120.0)
+            self._own_client = True
+            
         self.message_history: List[Dict[str, Any]] = []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        if self._own_client and isinstance(self.client, httpx.AsyncClient):
+            await self.client.aclose()
+
+    def _get_is_async(self) -> bool:
+        return isinstance(self.client, httpx.AsyncClient)
+
+    async def _post(self, url: str, **kwargs) -> httpx.Response:
+        if self._get_is_async():
+            return await self.client.post(url, **kwargs)
+        else:
+            return await anyio.to_thread.run_sync(
+                lambda: self.client.post(url, **kwargs)
+            )
+
+    async def _get(self, url: str, **kwargs) -> httpx.Response:
+        if self._get_is_async():
+            return await self.client.get(url, **kwargs)
+        else:
+            return await anyio.to_thread.run_sync(
+                lambda: self.client.get(url, **kwargs)
+            )
 
     def _build_headers(self) -> Dict[str, str]:
         """
@@ -199,7 +235,7 @@ class QAgent(scenario.AgentAdapter):
         payload = self._build_base_payload(message, include_chat_id=True)
 
         logger.debug(f"Creating chat with payload: {payload}")
-        response = await self.client.post(url, headers=headers, json=payload)
+        response = await self._post(url, headers=headers, json=payload)
         response.raise_for_status()
         return response.json()
     
@@ -212,7 +248,7 @@ class QAgent(scenario.AgentAdapter):
         payload = self._build_base_payload(message, include_chat_id=False)
 
         logger.debug(f"Adding message to chat {self.chat_id}")
-        response = await self.client.post(url, headers=headers, json=payload)
+        response = await self._post(url, headers=headers, json=payload)
         response.raise_for_status()
         return response.json()
 
