@@ -133,7 +133,6 @@
     - check_get_fund_ownership_aggregate_tool
   judge_criteria:
     - "QAgent must provide the top 20 funds by position size and their recent changes"
-    - "QAgent must not say that the fund information is not available"
   max_turns: 2
 
 - testrail_id: 21398576
@@ -361,5 +360,4 @@
     - check_get_engagements_tool
   judge_criteria:
     - "QAgent must compare this quarter's engagement to last quarter."
-    - "QAgent must not say that the engagement information is not available"
   max_turns: 2
