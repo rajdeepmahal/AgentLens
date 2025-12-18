@@ -32,6 +32,7 @@ mutation parseDocument($fileS3Id: String!) {
 }
 """
 
+# MIME Types for file types. This is used to determine the content type of the file when uploading to S3.
 MIME_TYPES = {
     ".pdf": "application/pdf",
     ".csv": "text/csv",
@@ -44,6 +45,7 @@ MIME_TYPES = {
     ".txt": "text/plain"
 }
 
+# EDSService class for headless file upload and parsing. This class is used to upload a file to S3 and parse the text from the file.
 class EDSService:
     """Handles API-based file parsing without a browser."""
 

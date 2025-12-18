@@ -364,7 +364,7 @@
 
 - testrail_id: 21398600
   name: "Headless File Analysis: NVIDIA Transcript"
-  description: "Validates that the agent can analyze a PDF transcript uploaded via headless API"
+  description: "Validates that the QAgent can analyze a PDF transcript"
   markers:
     - critical
     - file-upload
@@ -372,6 +372,6 @@
   file_attachment: "testdata/transcripts/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf"
   tool_checkers: []
   judge_criteria:
-    - "Agent must identify total revenue of $57 billion"
-    - "Agent must mention Data Center revenue of $51.2 billion"
+    - "QAgent must identify total revenue of $57 billion (exactly this value)"
+    - "QAgent must mention Data Center revenue of $51.2 billion (exactly this value)"
   max_turns: 2

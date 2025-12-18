@@ -38,7 +38,7 @@ with open(SCENARIOS_FILE, "r") as f:
     build_parametrize_args(SCENARIOS)
 )
 @pytest.mark.asyncio
-async def test_scenario(scenario_def, shared_sync_client, q4_auth_token):
+async def test_scenario(scenario_def, shared_sync_client):
     """
     Run a parameterized scenario test.
 
@@ -49,7 +49,6 @@ async def test_scenario(scenario_def, shared_sync_client, q4_auth_token):
     Args:
         scenario_def: Dictionary containing scenario configuration from YAML
         shared_sync_client: Shared httpx.Client for connection pooling
-        q4_auth_token: Fresh authentication token from fixture
     """
 
     # Build the script from scenario definition
@@ -64,7 +63,8 @@ async def test_scenario(scenario_def, shared_sync_client, q4_auth_token):
     file_metadata = None
     if "file_attachment" in scenario_def:
         print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
-        eds = EDSService(auth_token=q4_auth_token)
+        # Relying on standard autouse q4_auth_token fixture to populate settings.ACCESS_TOKEN
+        eds = EDSService()
         metadata = await eds.process_file(scenario_def["file_attachment"])
         file_metadata = [metadata] # Scenario expects a list of files
         print(f"✓ File processed. Original ID: {metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}")
@@ -80,7 +80,7 @@ async def test_scenario(scenario_def, shared_sync_client, q4_auth_token):
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[
-            QAgent(client=shared_sync_client, auth_token=q4_auth_token),
+            QAgent(client=shared_sync_client),
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=scenario_def["judge_criteria"]
