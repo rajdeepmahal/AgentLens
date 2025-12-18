@@ -362,7 +362,7 @@
     - "QAgent must compare this quarter's engagement to last quarter."
   max_turns: 2
 
-- testrail_id: 21398600
+- testrail_id: 21398592
   name: "Headless File Analysis: NVIDIA Transcript"
   description: "Validates that the QAgent can analyze a PDF transcript"
   markers:
