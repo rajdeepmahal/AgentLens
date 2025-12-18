@@ -69,3 +69,5 @@ dmypy.json
 # TestRail reports
 testrail-*-*-report.json
 testrail-report.json
+
+fileupload-headless.md
