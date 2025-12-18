@@ -24,7 +24,7 @@ class TestRailTestStatus:
 
 # Global state for collecting results
 _testrail_results: List[Dict[str, any]] = []
-_case_id_regex = re.compile(r'\d{7,9}')  # Match 7-9 digit TestRail case IDs
+_case_id_regex = re.compile(r'\d{6,9}')  # Match 6-9 digit TestRail case IDs
 
 
 def extract_case_id(text: str) -> Optional[int]:
@@ -57,6 +57,9 @@ def get_testrail_status_id(pytest_outcome: str, was_skipped: bool = False) -> in
 
 def format_comment(report) -> str:
     """Format error message or status for TestRail comment"""
+    if report.outcome == "passed":
+        return "Test passed successfully."
+
     if hasattr(report, 'longrepr') and report.longrepr:
         error_str = str(report.longrepr)
         # Truncate if too long (TestRail may have limits)
