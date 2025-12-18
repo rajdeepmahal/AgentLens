@@ -62,6 +62,9 @@ async def test_scenario(scenario_def, shared_sync_client):
     # 1. Pre-process file attachment if present
     file_metadata = None
     if "file_attachment" in scenario_def:
+        # FUTURE IMPACT: When langwatch-scenario releases native file support, 
+        # check if this manual EDS processing is still required or if it can be 
+        # integrated more cleanly with their official method.
         print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
         # Relying on standard autouse q4_auth_token fixture to populate settings.ACCESS_TOKEN
         eds = EDSService()

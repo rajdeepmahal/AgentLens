@@ -182,6 +182,8 @@ class QAgent(scenario.AgentAdapter):
             
             # Extract files if present in the last user message
             # This requires the scenario script to pass files in the message content dict
+            # FUTURE IMPACT: When langwatch-scenario releases native file support, 
+            # align this extraction logic with their official field names (e.g., 'attachments').
             files = None
             if input.messages:
                 last_msg = input.messages[-1]

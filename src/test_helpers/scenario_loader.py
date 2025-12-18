@@ -196,6 +196,8 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
     if "user_queries" in scenario_def:
         for i, query in enumerate(scenario_def["user_queries"]):
             # Attach files ONLY to the first message if provided
+            # FUTURE IMPACT: When langwatch-scenario releases native file support, replace this custom dict
+            # with their official file attachment method.
             if i == 0 and file_metadata:
                 script.append(scenario.user({
                     "role": "user",
@@ -207,6 +209,8 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
             script.append(scenario.agent())
     # Handle single-turn conversations (backward compatibility)
     elif "user_query" in scenario_def:
+        # FUTURE IMPACT: When langwatch-scenario releases native file support, replace this custom dict
+        # with their official file attachment method.
         if file_metadata:
             script.append(scenario.user({
                 "role": "user",
