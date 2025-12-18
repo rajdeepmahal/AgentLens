@@ -6,7 +6,7 @@ scenario test configurations from YAML files.
 """
 import pytest
 import scenario
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import src.test_helpers.tool_checker as tool_checker
 
 
@@ -32,6 +32,14 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"\n📋 Required fields: {required_fields}\n"
             f"Note: Also requires either 'user_query' or 'user_queries' (validated separately)"
         )
+
+    # Validate file_attachment if present
+    if "file_attachment" in scenario_def:
+        if not isinstance(scenario_def["file_attachment"], str):
+            raise ValueError(
+                f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+                f"Field 'file_attachment' must be a string (path to file)"
+            )
 
     # Validate testrail_id is a positive integer
     if not isinstance(scenario_def["testrail_id"], int):
@@ -108,11 +116,7 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Field 'tool_checkers' must be a list, got {type(scenario_def['tool_checkers']).__name__}"
         )
     
-    if not scenario_def["tool_checkers"]:
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'tool_checkers' cannot be empty (must have at least 1 tool checker)"
-        )
+    # Note: tool_checkers can be empty if no specific tools are expected to be called
 
     # Validate markers is a non-empty list
     if not isinstance(scenario_def["markers"], list):
@@ -172,14 +176,16 @@ def build_parametrize_args(scenarios: List[Dict[str, Any]]) -> List[pytest.param
     return params
 
 
-def build_script(scenario_def: Dict[str, Any]) -> List:
+def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict[str, Any]]] = None) -> List:
     """
     Build scenario script from scenario definition.
 
     Supports both single-turn (user_query) and multi-turn (user_queries) scenarios.
+    If file_metadata is provided, it is attached to the FIRST user message.
 
     Args:
         scenario_def: Dictionary containing scenario configuration
+        file_metadata: Optional list of file metadata objects to attach
 
     Returns:
         List of scenario script steps
@@ -188,12 +194,27 @@ def build_script(scenario_def: Dict[str, Any]) -> List:
 
     # Handle multi-turn conversations
     if "user_queries" in scenario_def:
-        for query in scenario_def["user_queries"]:
-            script.append(scenario.user(query))
+        for i, query in enumerate(scenario_def["user_queries"]):
+            # Attach files ONLY to the first message if provided
+            if i == 0 and file_metadata:
+                script.append(scenario.user({
+                    "role": "user",
+                    "content": query,
+                    "files": file_metadata  # Custom field for our adapter
+                }))
+            else:
+                script.append(scenario.user(query))
             script.append(scenario.agent())
     # Handle single-turn conversations (backward compatibility)
     elif "user_query" in scenario_def:
-        script.append(scenario.user(scenario_def["user_query"]))
+        if file_metadata:
+            script.append(scenario.user({
+                "role": "user",
+                "content": scenario_def["user_query"],
+                "files": file_metadata  # Custom field for our adapter
+            }))
+        else:
+            script.append(scenario.user(scenario_def["user_query"]))
         script.append(scenario.agent())
     else:
         raise ValueError("Scenario must have either 'user_query' or 'user_queries'")

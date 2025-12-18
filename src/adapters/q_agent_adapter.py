@@ -130,14 +130,14 @@ class QAgent(scenario.AgentAdapter):
         """
         return f"THREAD#{self.chat_id}#MESSAGE#${message}"
 
-    def _build_user_message(self, message: str) -> Dict[str, Any]:
+    def _build_user_message(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """
         Build a user message object for API requests.
         """
         return {
             "id": self._generate_message_id(message),
             "content": message,
-            "files": [],
+            "files": files or [],
             "role": "user",
             "toolCalls": [],
             "type": "text",
@@ -146,16 +146,17 @@ class QAgent(scenario.AgentAdapter):
             }
         }
 
-    def _build_base_payload(self, message: str, include_chat_id: bool = False) -> Dict[str, Any]:
+    def _build_base_payload(self, message: str, include_chat_id: bool = False, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """
         Build base payload for API requests.
 
         Args:
             message: User message content
             include_chat_id: Whether to include 'id' field (True for create, False for add)
+            files: Optional list of file metadata objects
         """
         payload = {
-            "messages": [self._build_user_message(message)],
+            "messages": [self._build_user_message(message, files=files)],
             "thinkingSteps": self.thinking_steps,
             "organizationMetadata": self.organization_metadata,
             "userMetadata": self.user_metadata,
@@ -179,15 +180,28 @@ class QAgent(scenario.AgentAdapter):
             # Get the last user message from the conversation
             last_user_message = input.last_new_user_message_str()
             
+            # Extract files if present in the last user message
+            # This requires the scenario script to pass files in the message content dict
+            files = None
+            if input.messages:
+                last_msg = input.messages[-1]
+                # Handle different message formats (dict or object)
+                if isinstance(last_msg, dict):
+                    files = last_msg.get("files")
+                elif hasattr(last_msg, "get"):
+                    files = last_msg.get("files")
+                elif hasattr(last_msg, "__dict__") and "files" in last_msg.__dict__:
+                    files = getattr(last_msg, "files")
+            
             logger.info(f"Sending message to QAgent: {last_user_message[:100]}...")
             
             # Determine if this is a new chat or continuation
             is_new_chat = len(self.message_history) == 0
             
             if is_new_chat:
-                response = await self._create_chat(last_user_message)
+                response = await self._create_chat(last_user_message, files=files)
             else:
-                response = await self._add_message(last_user_message)
+                response = await self._add_message(last_user_message, files=files)
             
             # Extract AI response message (can return dict or list with tool responses)
             ai_response = self._extract_ai_response(response)
@@ -226,26 +240,26 @@ class QAgent(scenario.AgentAdapter):
             logger.error(error_msg, exc_info=True)
             return f"Error: {error_msg}"
     
-    async def _create_chat(self, message: str) -> Dict[str, Any]:
+    async def _create_chat(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """
         Create a new chat conversation
         """
         url = f"{self.base_url}/chats"
         headers = self._build_headers()
-        payload = self._build_base_payload(message, include_chat_id=True)
+        payload = self._build_base_payload(message, include_chat_id=True, files=files)
 
         logger.debug(f"Creating chat with payload: {payload}")
         response = await self._post(url, headers=headers, json=payload)
         response.raise_for_status()
         return response.json()
     
-    async def _add_message(self, message: str) -> Dict[str, Any]:
+    async def _add_message(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """
         Add a message to an existing chat
         """
         url = f"{self.base_url}/chats/{self.chat_id}/messages"
         headers = self._build_headers()
-        payload = self._build_base_payload(message, include_chat_id=False)
+        payload = self._build_base_payload(message, include_chat_id=False, files=files)
 
         logger.debug(f"Adding message to chat {self.chat_id}")
         response = await self._post(url, headers=headers, json=payload)

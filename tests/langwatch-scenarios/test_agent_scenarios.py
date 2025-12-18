@@ -14,6 +14,7 @@ import yaml
 from pathlib import Path
 from config.settings import settings
 from src.adapters.q_agent_adapter import QAgent
+from src.services.eds_service import EDSService
 from src.test_helpers.scenario_loader import build_parametrize_args, build_script
 
 
@@ -37,7 +38,7 @@ with open(SCENARIOS_FILE, "r") as f:
     build_parametrize_args(SCENARIOS)
 )
 @pytest.mark.asyncio
-async def test_scenario(scenario_def, shared_sync_client):
+async def test_scenario(scenario_def, shared_sync_client, q4_auth_token):
     """
     Run a parameterized scenario test.
 
@@ -48,6 +49,7 @@ async def test_scenario(scenario_def, shared_sync_client):
     Args:
         scenario_def: Dictionary containing scenario configuration from YAML
         shared_sync_client: Shared httpx.Client for connection pooling
+        q4_auth_token: Fresh authentication token from fixture
     """
 
     # Build the script from scenario definition
@@ -57,9 +59,20 @@ async def test_scenario(scenario_def, shared_sync_client):
     #   3. Tool checkers (from scenario_def["tool_checkers"]) ← Validates correct tools were called
     #   4. Judge evaluation (from scenario_def["judge_criteria"]) ← Validates response quality
     #   5. Success marker
-    script = build_script(scenario_def)
+    
+    # 1. Pre-process file attachment if present
+    file_metadata = None
+    if "file_attachment" in scenario_def:
+        print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
+        eds = EDSService(auth_token=q4_auth_token)
+        metadata = await eds.process_file(scenario_def["file_attachment"])
+        file_metadata = [metadata] # Scenario expects a list of files
+        print(f"✓ File processed. Original ID: {metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}")
 
-    # Run the scenario
+    # 2. Build the script from scenario definition
+    script = build_script(scenario_def, file_metadata=file_metadata)
+
+    # 3. Run the scenario
     result = await scenario.run(
         name=scenario_def["name"],
         description=scenario_def["description"],
@@ -67,7 +80,7 @@ async def test_scenario(scenario_def, shared_sync_client):
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[
-            QAgent(client=shared_sync_client),
+            QAgent(client=shared_sync_client, auth_token=q4_auth_token),
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=scenario_def["judge_criteria"]
