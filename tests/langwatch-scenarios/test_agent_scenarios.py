@@ -66,6 +66,14 @@ async def test_scenario(scenario_def, shared_sync_client):
         # check if this manual EDS processing is still required or if it can be 
         # integrated more cleanly with their official method.
         print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
+        
+        # Debug: Confirm token presence
+        if not settings.ACCESS_TOKEN:
+            print("⚠️  Warning: settings.ACCESS_TOKEN is empty! File upload will likely fail with 401.")
+        else:
+            print(f"🔑 Using token: {settings.ACCESS_TOKEN[:10]}... (len: {len(settings.ACCESS_TOKEN)})")
+            print(f"🌐 EDS URL: {settings.BASE_URL}/api/eds")
+            
         # Relying on standard autouse q4_auth_token fixture to populate settings.ACCESS_TOKEN
         eds = EDSService()
         metadata = await eds.process_file(scenario_def["file_attachment"])

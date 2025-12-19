@@ -54,16 +54,20 @@ def pytest_configure(config):
     # Set environment based on flags
     if config.getoption("--dev"):
         os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
+        os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
         logger.info("Using DEV environment")
     elif config.getoption("--stage"):
         os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
+        os.environ["BASE_URL"] = "https://connect.stage.q4inc.com"
         logger.info("Using STAGE environment")
     elif config.getoption("--prod"):
         os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
+        os.environ["BASE_URL"] = "https://connect.q4inc.com"
         logger.info("Using PRODUCTION environment")
     
     # Update settings after setting environment variable
     settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
+    settings.BASE_URL = os.getenv("BASE_URL", settings.BASE_URL)
 
     # Handle --q-version flag
     q_version = config.getoption("--q-version")
