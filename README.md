@@ -70,32 +70,37 @@ pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 graph TD
     User_CI["User / CI Pipeline"] -->|"./run.sh dev"| Pytest_Runner
     
-    subgraph Auth_Layer ["Authentication Layer"]
-        Pytest_Runner -->|"Check Cache"| Hidden_Cache[".q4_token (Disk)"]
-        Hidden_Cache -->|"Valid JWT?"| Settings_Memory["Memory (settings.ACCESS_TOKEN)"]
-        Hidden_Cache -->|"Expired / Missing"| File_Lock["FileLock (xdist coordination)"]
-        File_Lock -->|"Single Worker Login"| Token_Fetcher["Q4TokenFetcher (Playwright)"]
+    subgraph Auth_Layer ["Authentication Layer (AuthManager)"]
+        Settings_Memory["Memory (settings.ACCESS_TOKEN)"]
+        Hidden_Cache[".q4_token (Disk)"]
+        File_Lock["FileLock (xdist coordination)"]
+        Token_Fetcher["Q4TokenFetcher (Playwright)"]
+        
+        Settings_Memory --- Hidden_Cache
+        Hidden_Cache -->|"Expired / Missing"| File_Lock
+        File_Lock -->|"Single Worker Login"| Token_Fetcher
         Token_Fetcher -->|"Fresh JWT"| Hidden_Cache
     end
 
     subgraph Scenario_Engine ["Scenario Orchestration (LangWatch)"]
-        Pytest_Runner -->|"Load YAML"| Scenario_Loader
+        Pytest_Runner --> Scenario_Loader["Scenario Loader (YAML)"]
         Scenario_Loader -->|"Parametrize"| Test_Func["test_agent_scenarios.py"]
         
-        Test_Func -->|"1. Upload (Optional)"| EDS_Service["EDSService (Headless)"]
-        EDS_Service -->|"5-step sequence"| Q4_Cloud["Q4 EDS & S3"]
+        Test_Func -->|"1. Upload"| EDS_Service["EDSService (Headless)"]
+        EDS_Service -.->|"Auth"| Auth_Layer
         
         Test_Func -->|"2. Execute Agent"| QAgent_Adapter
-        QAgent_Adapter -->|"POST /chats"| QAgent_API["QAgent API"]
-        QAgent_API -->|"401 Error"| Auth_Layer
-        QAgent_Adapter -->|"Retry call"| QAgent_API
+        QAgent_Adapter -.->|"Auth"| Auth_Layer
+        QAgent_Adapter <-->|"POST /chats"| QAgent_API["QAgent API"]
+        
+        QAgent_API -- "401 Error" --> QAgent_Adapter
         
         QAgent_API -->|"Raw JSON"| Response_Parser["QAgentResponseParser"]
         Response_Parser -->|"Structured Messages"| Judge_Agent["Judge Agent (LLM)"]
     end
 
     subgraph UI_Engine ["UI Automation Engine"]
-        Pytest_Runner -->|"Run Browser Tests"| UI_Tests["test_file_upload.py"]
+        Pytest_Runner --> UI_Tests["test_file_upload.py"]
         UI_Tests -->|"Direct Login"| Browser["Playwright Browser"]
     end
 
