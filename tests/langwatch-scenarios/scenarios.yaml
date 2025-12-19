@@ -369,7 +369,7 @@
     - critical
     - file-upload
   user_query: "What are the key financial highlights from the attached transcript?"
-  file_attachment: "testdata/transcripts/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf"
+  file_attachment: "testdata/documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf"
   tool_checkers: []
   judge_criteria:
     - "QAgent must identify total revenue of $57 billion (exactly this value)"

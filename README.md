@@ -603,7 +603,7 @@ pytest tests/ui/ --dev -v
 **Problem:** UI tests fail or hang
 
 **Solutions:**
-- Check file paths in `testdata/transcripts/`
+- Check file paths in `testdata/documents/`
 - Verify UI selectors match current interface
 - Use `--show-browser` to debug visually
 - Check if login completed (look for "Peer news" button)
