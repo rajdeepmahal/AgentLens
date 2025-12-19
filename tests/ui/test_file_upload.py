@@ -41,7 +41,7 @@ def test_upload_and_analyze_file_21398600(
     Test file upload and analysis workflow
 
     This test validates:
-    1. Upload PDF from transcripts folder
+    1. Upload PDF from documents folder
     2. Wait for file parsing to complete
     3. Send prompt "Analyze this file"
     4. Verify AI responds with analysis

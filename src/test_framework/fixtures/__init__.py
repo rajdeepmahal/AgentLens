@@ -18,7 +18,7 @@ __all__ = [
     'sync_page',
     # Data fixtures
     'testdata_dir',
-    'transcripts_dir',
+    'documents_dir',
     'test_transcript_path',
     'screenshots_dir',
     'chat_url',

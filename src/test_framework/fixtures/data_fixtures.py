@@ -12,15 +12,15 @@ def testdata_dir():
 
 
 @pytest.fixture(scope="session")
-def transcripts_dir(testdata_dir):
-    """Path to transcripts directory containing PDF files"""
-    return testdata_dir / 'transcripts'
+def documents_dir(testdata_dir):
+    """Path to documents directory containing test files"""
+    return testdata_dir / 'documents'
 
 
 @pytest.fixture(scope="session")
-def test_transcript_path(transcripts_dir):
+def test_transcript_path(documents_dir):
     """Path to test transcript PDF file for file upload testing"""
-    return transcripts_dir / 'Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf'
+    return documents_dir / 'Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf'
 
 
 @pytest.fixture(scope="session")
