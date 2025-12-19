@@ -14,6 +14,8 @@ build/
 # Environment
 .env
 .venv
+.q4_token
+.q4_token.lock
 
 # IDE
 .vscode/

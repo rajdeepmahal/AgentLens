@@ -176,49 +176,9 @@ class Q4TokenFetcher:
                 if playwright_context:
                     playwright_context.stop()
     
-    
-    def update_env_file(self, token: str) -> bool:
-        """
-        Update the ACCESS_TOKEN in .env file
-        
-        Args:
-            token: Access token to write
-            
-        Returns:
-            True if successful, False otherwise
-        """
-        try:
-            env_content = self.env_file.read_text()
-            
-            # Update or add ACCESS_TOKEN
-            pattern_token = r'^ACCESS_TOKEN=.*$'
-            replacement_token = f'ACCESS_TOKEN={token}'
-            
-            updated = False
-            if re.search(pattern_token, env_content, re.MULTILINE):
-                env_content = re.sub(pattern_token, replacement_token, env_content, flags=re.MULTILINE)
-                updated = True
-            
-            if not updated:
-                # Add if it doesn't exist
-                updated_content = env_content.rstrip() + f'\nACCESS_TOKEN={token}\n'
-            else:
-                updated_content = env_content
-            
-            self.env_file.write_text(updated_content)
-            logger.info(f"Updated {self.env_file} with new access token")
-            
-            # Reload environment variables
-            load_dotenv(self.env_file, override=True)
-            return True
-            
-        except Exception as e:
-            logger.error(f"Error updating .env file: {str(e)}", exc_info=True)
-            return False
-    
     def fetch_and_update_token(self, page=None) -> Optional[str]:
         """
-        Fetch token and update .env file
+        Fetch token via browser automation.
         
         Args:
             page: Optional Playwright Page object (from pytest fixture)
@@ -229,10 +189,7 @@ class Q4TokenFetcher:
         token = self.fetch_token(page=page)
         
         if token:
-            if self.update_env_file(token):
-                logger.info("Token successfully fetched and .env file updated")
-            else:
-                logger.error("Failed to update .env file, but token was fetched successfully")
+            logger.info("Token successfully fetched via browser automation")
             return token
         else:
             logger.error("Failed to fetch token. Tests will fail.")
