@@ -363,7 +363,7 @@
   max_turns: 2
 
 - testrail_id: 21398592
-  name: "Headless File Analysis: NVIDIA Transcript"
+  name: "NVIDIA Transcript - PDF Analysis"
   description: "Validates that the QAgent can analyze a PDF transcript"
   markers:
     - critical
