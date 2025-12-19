@@ -36,7 +36,7 @@ class Settings:
         _cache_key = os.getenv("SCENARIO_CACHE_KEY", None)
         self.SCENARIO_CACHE_KEY = None if not _cache_key or (isinstance(_cache_key, str) and _cache_key.strip() == "") else _cache_key
         self.SCENARIO_DEBUG = os.getenv("SCENARIO_DEBUG", "false").lower() == "true"
-        self.SCENARIO_MODEL = os.getenv("SCENARIO_MODEL", "claude-3-7-sonnet-20250219")
+        self.SCENARIO_MODEL = os.getenv("SCENARIO_MODEL", "gpt-4o-mini")
         
         # 3. Q4 Platform Base URL (for token fetching)
         self.BASE_URL = os.getenv("BASE_URL", "https://connect.dev.q4inc.com")
