@@ -9,6 +9,7 @@ from typing import Optional, Dict, Any, List, Tuple, Union
 import uuid
 import logging
 from config.settings import settings
+from src.test_framework.auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
 
@@ -82,21 +83,48 @@ class QAgent(scenario.AgentAdapter):
     def _get_is_async(self) -> bool:
         return isinstance(self.client, httpx.AsyncClient)
 
-    async def _post(self, url: str, **kwargs) -> httpx.Response:
+    async def _post(self, url: str, retry_on_401: bool = True, **kwargs) -> httpx.Response:
+        """Execute a POST request with automatic retry on 401."""
+        # Ensure latest headers (token might have refreshed)
+        kwargs["headers"] = self._build_headers()
+        
         if self._get_is_async():
-            return await self.client.post(url, **kwargs)
+            resp = await self.client.post(url, **kwargs)
         else:
-            return await anyio.to_thread.run_sync(
+            resp = await anyio.to_thread.run_sync(
                 lambda: self.client.post(url, **kwargs)
             )
+            
+        # Reactive Recovery: If we get a 401, refresh token and retry once
+        if resp.status_code == 401 and retry_on_401:
+            logger.warning(f"QAgent API returned 401 at {url}. Refreshing token and retrying...")
+            AuthManager.refresh_token()
+            # Update the local auth_token so the next _build_headers() uses the new one
+            self.auth_token = settings.ACCESS_TOKEN
+            return await self._post(url, retry_on_401=False, **kwargs)
+            
+        return resp
 
-    async def _get(self, url: str, **kwargs) -> httpx.Response:
+    async def _get(self, url: str, retry_on_401: bool = True, **kwargs) -> httpx.Response:
+        """Execute a GET request with automatic retry on 401."""
+        # Ensure latest headers
+        kwargs["headers"] = self._build_headers()
+
         if self._get_is_async():
-            return await self.client.get(url, **kwargs)
+            resp = await self.client.get(url, **kwargs)
         else:
-            return await anyio.to_thread.run_sync(
+            resp = await anyio.to_thread.run_sync(
                 lambda: self.client.get(url, **kwargs)
             )
+
+        # Reactive Recovery: If we get a 401, refresh token and retry once
+        if resp.status_code == 401 and retry_on_401:
+            logger.warning(f"QAgent API returned 401 at {url}. Refreshing token and retrying...")
+            AuthManager.refresh_token()
+            self.auth_token = settings.ACCESS_TOKEN
+            return await self._get(url, retry_on_401=False, **kwargs)
+
+        return resp
 
     def _build_headers(self) -> Dict[str, str]:
         """
@@ -108,11 +136,14 @@ class QAgent(scenario.AgentAdapter):
             "Accept": "application/json, text/plain, */*",
         }
 
-        # Use Bearer token if auth_token is provided
-        if self.auth_token and self.auth_token.startswith("Bearer "):
-            headers["Authorization"] = self.auth_token
-        elif self.auth_token:
-            headers["Authorization"] = f"Bearer {self.auth_token}"
+        # Priority: manually provided token > settings.ACCESS_TOKEN
+        token = self.auth_token or settings.ACCESS_TOKEN
+
+        # Use Bearer token
+        if token and token.startswith("Bearer "):
+            headers["Authorization"] = token
+        elif token:
+            headers["Authorization"] = f"Bearer {token}"
 
         # Add Q4 headers (may be required even with Bearer token)
         if self.organization_id:

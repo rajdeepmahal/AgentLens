@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 from config.settings import settings
+from src.test_framework.auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
 
@@ -50,24 +51,27 @@ class EDSService:
     """Handles API-based file parsing without a browser."""
 
     def __init__(self, auth_token: Optional[str] = None):
-        self.auth_token = auth_token or settings.ACCESS_TOKEN
+        self._manual_token = auth_token
         # EDS endpoint is usually at /api/eds on the base URL
         self.eds_url = f"{settings.BASE_URL}/api/eds"
-        
-        # Ensure Bearer prefix
-        token_value = self.auth_token
-        if token_value and not token_value.startswith("Bearer "):
-            token_value = f"Bearer {token_value}"
-            
-        self.headers = {
-            "Authorization": token_value,
-            "Content-Type": "application/json"
-        }
-        logger.info(f"EDSService initialized with token: {self.auth_token[:15]}...")
         logger.info(f"EDS URL: {self.eds_url}")
 
-    async def _graphql(self, client: httpx.AsyncClient, name: str, query: str, variables: dict) -> Dict[str, Any]:
-        """Execute a GraphQL mutation."""
+    @property
+    def headers(self) -> Dict[str, str]:
+        """Dynamically build headers with the latest token."""
+        token = self._manual_token or settings.ACCESS_TOKEN
+        
+        # Ensure Bearer prefix
+        if token and not token.startswith("Bearer "):
+            token = f"Bearer {token}"
+            
+        return {
+            "Authorization": token or "",
+            "Content-Type": "application/json"
+        }
+
+    async def _graphql(self, client: httpx.AsyncClient, name: str, query: str, variables: dict, retry_on_401: bool = True) -> Dict[str, Any]:
+        """Execute a GraphQL mutation with automatic retry on 401."""
         payload = {
             "operationName": name,
             "query": query,
@@ -77,6 +81,13 @@ class EDSService:
         logger.debug(f"Executing EDS GraphQL {name} with variables: {variables}")
         resp = await client.post(self.eds_url, json=payload, headers=self.headers)
         
+        # Reactive Recovery: If we get a 401, refresh token and retry once
+        if resp.status_code == 401 and retry_on_401 and not self._manual_token:
+            logger.warning(f"EDS GraphQL {name} returned 401. Refreshing token and retrying...")
+            AuthManager.refresh_token()
+            # Retry the call with the new token
+            return await self._graphql(client, name, query, variables, retry_on_401=False)
+
         if resp.status_code != 200:
             logger.error(f"EDS GraphQL error {resp.status_code}: {resp.text}")
             resp.raise_for_status()
