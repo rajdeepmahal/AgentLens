@@ -106,47 +106,7 @@ def pytest_configure(config):
 
 def pytest_sessionstart(session):
     """Validate critical configuration before tests run"""
-    errors = []
-    warnings = []
-
-    # Check API keys
-    if not any([settings.ANTHROPIC_API_KEY, settings.OPENAI_API_KEY, 
-                settings.GOOGLE_API_KEY, settings.GEMINI_API_KEY]):
-        errors.append("❌ No LLM API key found")
-
-    # Check QAgent config
-    if not settings.ORGANIZATION_ID or not settings.ORGANIZATION_ID.strip():
-        errors.append("❌ ORGANIZATION_ID is empty")
-    elif "test-" in settings.ORGANIZATION_ID:
-        warnings.append(f"⚠️  Using test ORGANIZATION_ID: {settings.ORGANIZATION_ID}")
-
-    if not settings.USER_ID or not settings.USER_ID.strip():
-        errors.append("❌ USER_ID is empty")
-    elif "test-" in settings.USER_ID:
-        warnings.append(f"⚠️  Using test USER_ID: {settings.USER_ID}")
-
-    if not settings.USER_EMAIL or not settings.USER_EMAIL.strip():
-        errors.append("❌ USER_EMAIL is empty")
-    elif "test" in settings.USER_EMAIL.lower():
-        warnings.append(f"⚠️  Using test USER_EMAIL: {settings.USER_EMAIL}")
-
-    # Print errors
-    if errors:
-        print("\n" + "="*70)
-        print("❌ CONFIGURATION ERRORS")
-        print("="*70)
-        for err in errors:
-            print(err)
-        print("="*70)
-        print("\n💡 Fix these errors in your .env file before running tests.\n")
-        pytest.exit("Configuration validation failed", returncode=1)
-
-    # Print warnings
-    if warnings:
-        print("\n" + "="*70)
-        print("⚠️  CONFIGURATION WARNINGS")
-        print("="*70)
-        for warn in warnings:
-            print(warn)
-        print("="*70 + "\n")
+    # Note: Brutal validation is now handled during settings initialization in settings.py
+    # but we can add additional run-time warnings here if needed.
+    pass
 
