@@ -164,6 +164,31 @@ This enables scenario tests to analyze documents (PDF, CSV, etc.) with zero UI o
 
 To keep the `QAgent` adapter maintainable, all response-processing logic is isolated in `QAgentResponseParser`. It converts Q4-specific JSON (including complex `toolCallHistory`) into standard OpenAI-compatible messages for the LangWatch `JudgeAgent`.
 
+## Managing Framework Dependencies
+
+### Why is `langwatch-scenario` pinned?
+
+The framework is currently pinned to version `0.7.0` in `requirements.txt`:
+```text
+langwatch-scenario==0.7.0
+```
+
+**Rationale:** As of December 2025, native file support in the LangWatch framework is still listed as "Coming Soon." To support NVIDIA Transcript analysis and other document-heavy tests, we implemented a custom `EDSService` that handles the 5-step Q4 parsing sequence. Pinning ensures that minor updates to the framework do not break our custom file-injection logic.
+
+### How to check for updates
+
+When LangWatch officially releases stable file support, you can check for the latest version using these methods:
+
+1.  **PyPI**: Visit [https://pypi.org/project/langwatch-scenario/#history](https://pypi.org/project/langwatch-scenario/#history)
+2.  **CLI**: Run `pip index versions langwatch-scenario` in your terminal.
+3.  **GitHub**: Check the [Releases](https://github.com/langwatch/scenario/releases) page for changelogs.
+
+### How to update
+
+1.  Update `requirements.txt` with the new version (e.g., `==0.8.0`).
+2.  Run `pip install -r requirements.txt`.
+3.  Refactor `src/test_helpers/scenario_loader.py` to use the official attachment method instead of our custom dictionary injection.
+
 ### Login System (Single Source of Truth)
 
 All Q4 Platform authentication is handled by one function:
