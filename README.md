@@ -33,6 +33,14 @@ run.bat full-stage        # Run full suite in stage
 run.bat ui-dev            # Run UI tests in dev
 ```
 
+**Using Parallel Workers (CI/CD):**
+The framework supports `pytest-xdist` for massive speedups. Parallel workers coordinate authentication through a shared file lock.
+
+```bash
+# Run with 5 parallel workers
+./run.sh full-dev -n 5
+```
+
 **Or using pytest directly:**
 
 ```bash
@@ -58,6 +66,44 @@ pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 ## Project Structure
 
+```mermaid
+graph TD
+    User_CI["User / CI Pipeline"] -->|"./run.sh dev"| Pytest_Runner
+    
+    subgraph Auth_Layer ["Authentication Layer"]
+        Pytest_Runner -->|"Check Cache"| Hidden_Cache[".q4_token (Disk)"]
+        Hidden_Cache -->|"Valid JWT?"| Settings_Memory["Memory (settings.ACCESS_TOKEN)"]
+        Hidden_Cache -->|"Expired / Missing"| File_Lock["FileLock (xdist coordination)"]
+        File_Lock -->|"Single Worker Login"| Token_Fetcher["Q4TokenFetcher (Playwright)"]
+        Token_Fetcher -->|"Fresh JWT"| Hidden_Cache
+    end
+
+    subgraph Scenario_Engine ["Scenario Orchestration (LangWatch)"]
+        Pytest_Runner -->|"Load YAML"| Scenario_Loader
+        Scenario_Loader -->|"Parametrize"| Test_Func["test_agent_scenarios.py"]
+        
+        Test_Func -->|"1. Upload (Optional)"| EDS_Service["EDSService (Headless)"]
+        EDS_Service -->|"5-step sequence"| Q4_Cloud["Q4 EDS & S3"]
+        
+        Test_Func -->|"2. Execute Agent"| QAgent_Adapter
+        QAgent_Adapter -->|"POST /chats"| QAgent_API["QAgent API"]
+        QAgent_API -->|"401 Error"| Auth_Layer
+        QAgent_Adapter -->|"Retry call"| QAgent_API
+        
+        QAgent_API -->|"Raw JSON"| Response_Parser["QAgentResponseParser"]
+        Response_Parser -->|"Structured Messages"| Judge_Agent["Judge Agent (LLM)"]
+    end
+
+    subgraph UI_Engine ["UI Automation Engine"]
+        Pytest_Runner -->|"Run Browser Tests"| UI_Tests["test_file_upload.py"]
+        UI_Tests -->|"Direct Login"| Browser["Playwright Browser"]
+    end
+
+    Judge_Agent -->|"Result"| TestRail_Reporter
+    UI_Tests -->|"Result"| TestRail_Reporter
+    TestRail_Reporter -->|"JSON Artifact"| Report_File["testrail-report.json"]
+```
+
 ```
 Q-Agent-Test-Framework/
 ├── run.sh                      # Test runner script (macOS/Linux)
@@ -67,41 +113,56 @@ Q-Agent-Test-Framework/
 ├── pytest_reporter.py          # TestRail report generator
 ├── requirements.txt             # Python dependencies
 ├── .env.example                # Environment variables template
+├── .q4_token                   # Hidden token cache (auto-generated, git-ignored)
 │
 ├── src/
 │   ├── browser_automation/      # Browser automation utilities
 │   │   ├── login.py            # Single source of truth for Q4 Platform login
 │   │   ├── file_upload.py      # File upload UI interactions
 │   │   └── token_fetcher.py    # Q4 Platform token extraction
+│   ├── services/               # Backend API services
+│   │   └── eds_service.py      # Headless file upload & parsing (5-step sequence)
 │   ├── test_helpers/           # Test utilities
 │   │   ├── tool_checker.py     # Tool call verification helpers
 │   │   ├── scenario_loader.py  # YAML scenario loader and validator
 │   │   └── timeouts.py         # Timeout configurations
-│   ├── test_framework/         # Pytest framework components
-│   │   ├── fixtures/           # Pytest fixtures (auth, browser, data)
+│   ├── test_framework/         # Pytest framework core
+│   │   ├── auth_manager.py     # Centralized token lifecycle & 401 recovery
+│   │   ├── fixtures/           # Pytest fixtures (auth, browser, api)
 │   │   ├── hooks/              # Pytest hooks and logging filters
-│   │   └── patches/             # Runtime patches (JudgeAgent)
-│   └── adapters/               # Q Agent API adapter
-│       └── q_agent_adapter.py  # QAgent API integration
-│
-├── tests/
-│   ├── conftest.py             # Pytest configuration (imports test framework)
-│   ├── langwatch-scenarios/    # API-based scenario tests using LangWatch framework
-│   │   ├── scenarios.yaml      # All scenario definitions (24+ scenarios)
-│   │   └── test_agent_scenarios.py # Parametrized scenario tests
-│   └── ui/                     # Browser-based UI tests
-│       └── test_file_upload.py # File upload automation tests
-│
-├── config/
-│   └── settings.py             # Configuration settings
-│
-└── testdata/
-    └── transcripts/             # Test files for upload tests
+│   │   └── patches/             # Runtime patches
+│   └── adapters/               # Q Agent API adapters
+│       ├── q_agent_adapter.py  # QAgent API orchestration
+│       └── q_agent_parser.py   # QAgent response & tool-call parsing
+...
 ```
 
 **Note:** The directories `tests/fixtures/`, `tests/hooks/`, and `tests/patches/` are legacy duplicates (ignored by git). All test framework code is in `src/test_framework/`.
 
 ## Architecture Highlights
+
+### Reactive Authentication (AuthManager)
+
+The framework uses a centralized `AuthManager` to handle the Q4 Platform login lifecycle. It is designed for both developer speed and CI/CD stability.
+
+- **Proactive Protection**: Checks JWT expiry before starting tests. If < 5 mins remains, it auto-refreshes.
+- **Reactive Recovery**: If an API call returns `401 Unauthorized` mid-test, the adapter automatically refreshes the token and retries the request exactly once.
+- **Parallel Coordination**: Uses `FileLock` to ensure only ONE parallel worker spins up a browser for login, while others wait and share the resulting token.
+
+### Headless File Upload (EDSService)
+
+The framework supports API-driven file uploads without a browser, following the exact Q4 sequence:
+1. `CreateUploadUrl` (Original file)
+2. Physical S3 PUT (Binary data)
+3. `parseDocument` (Extraction)
+4. `CreateUploadUrl` (Parsed text)
+5. Physical S3 PUT (Extracted string)
+
+This enables scenario tests to analyze documents (PDF, CSV, etc.) with zero UI overhead.
+
+### Scalable Response Parsing
+
+To keep the `QAgent` adapter maintainable, all response-processing logic is isolated in `QAgentResponseParser`. It converts Q4-specific JSON (including complex `toolCallHistory`) into standard OpenAI-compatible messages for the LangWatch `JudgeAgent`.
 
 ### Login System (Single Source of Truth)
 
@@ -160,10 +221,7 @@ USER_ID=your-user-uuid
 USER_EMAIL=your-email@example.com
 Q_AGENT_VERSION=sidecar-v1-memory
 IS_STREAM_ENABLED=false
-
-# Q4 Platform (for token fetching)
-BASE_URL=https://connect.dev.q4inc.com
-PASSWORD=your-password
+# ACCESS_TOKEN is handled automatically. No need to set it here.
 
 # Test Data
 ORGANIZATION_NAME=Your Org Name
