@@ -41,12 +41,6 @@ def pytest_addoption(parser):
         default=None,
         help="Enable streaming responses (true/false)"
     )
-    parser.addoption(
-        "--show-browser",
-        action="store_true",
-        default=False,
-        help="Show browser window during tests (non-headless mode)"
-    )
 
 
 def pytest_configure(config):

@@ -222,12 +222,10 @@ def print_next_steps(venv_paths):
         print(f"     {Colors.GREEN}Using run.bat script (recommended):{Colors.NC}")
         print(f"     {Colors.YELLOW}run.bat critical-dev{Colors.NC}     # Run critical tests in dev")
         print(f"     {Colors.YELLOW}run.bat full-stage{Colors.NC}      # Run full suite in stage")
-        print(f"     {Colors.YELLOW}run.bat ui{Colors.NC}               # Run UI tests in dev")
     else:
         print(f"     {Colors.GREEN}Using run.sh script (recommended):{Colors.NC}")
         print(f"     {Colors.YELLOW}./run.sh critical-dev{Colors.NC}     # Run critical tests in dev")
         print(f"     {Colors.YELLOW}./run.sh full-stage{Colors.NC}      # Run full suite in stage")
-        print(f"     {Colors.YELLOW}./run.sh ui{Colors.NC}               # Run UI tests in dev")
     
     print(f"     {Colors.GREEN}Or using pytest directly:{Colors.NC}")
     print(f"     {Colors.YELLOW}pytest tests/langwatch-scenarios/ --dev -v{Colors.NC}")

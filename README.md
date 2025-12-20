@@ -114,11 +114,10 @@ Q-Agent-Test-Framework/
 │   │   └── eds_service.py      # Headless file upload & parsing (5-step sequence)
 │   ├── test_helpers/           # Test utilities
 │   │   ├── tool_checker.py     # Tool call verification helpers
-│   │   ├── scenario_loader.py  # YAML scenario loader and validator
-│   │   └── timeouts.py         # Timeout configurations
+│   │   └── scenario_loader.py  # YAML scenario loader and validator
 │   ├── test_framework/         # Pytest framework core
 │   │   ├── auth_manager.py     # Centralized token lifecycle & 401 recovery
-│   │   ├── fixtures/           # Pytest fixtures (auth, browser, api)
+│   │   ├── fixtures/           # Pytest fixtures (auth, api)
 │   │   ├── hooks/              # Pytest hooks and logging filters
 │   │   └── patches/             # Runtime patches
 │   └── adapters/               # Q Agent API adapters
@@ -163,7 +162,7 @@ All Q4 Platform authentication is handled by one function:
 def q4_platform_login(page, email, password, base_url):
     """
     Performs login and verifies success via "Peer news" button.
-    Used by both token fetcher and UI tests.
+    Used by token fetcher.
     """
 ```
 
@@ -179,7 +178,7 @@ def q4_platform_login(page, email, password, base_url):
 src/test_framework/
 ├── fixtures/           # Pytest fixtures
 │   ├── auth_fixtures.py    # Token fetching (session-scoped)
-│   └── browser_fixtures.py # Browser/page fixtures (function-scoped)
+│   └── api_fixtures.py     # API client (session-scoped)
 ├── hooks/              # Pytest hooks
 │   ├── pytest_hooks.py     # CLI options, session config
 │   └── logging_filters.py  # Log filtering (LangWatch errors)
@@ -189,8 +188,7 @@ src/test_framework/
 
 **Key Design Decisions:**
 - **Session-scoped token fetching** - Fetch once, use everywhere
-- **Function-scoped UI fixtures** - Fresh browser per test (isolation)
-- **Smart skip logic** - Token fetch only when needed
+- **API-First Architecture** - Headless by default for performance
 - **Modular organization** - Easy to find and maintain
 
 ## Configuration
