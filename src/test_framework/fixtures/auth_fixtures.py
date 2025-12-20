@@ -47,15 +47,4 @@ def q4_auth_token(request):
     Fetch Q4 Platform access token ONCE per test session.
     Delegates to AuthManager for thread-safe caching and expiry checks.
     """
-    # Check if we're running only UI tests
-    session = request.session
-    all_items = session.items
-    
-    ui_test_count = sum(1 for item in all_items if any(mark.name == 'ui' for mark in item.iter_markers()))
-    total_test_count = len(all_items)
-    
-    if ui_test_count == total_test_count and total_test_count > 0:
-        logger.info("Running UI tests only - skipping token fetch")
-        return None
-
     return AuthManager.get_token()
