@@ -72,21 +72,6 @@ if "%1"=="suite-prod-legacy" (
     pytest -v -s --prod --q-version=legacy --stream=false -m full -n 5
     goto :end
 )
-if "%1"=="ui-dev" (
-    echo Running UI tests in dev environment...
-    pytest -v -s --dev -m ui
-    goto :end
-)
-if "%1"=="ui-stage" (
-    echo Running UI tests in stage environment...
-    pytest -v -s --stage -m ui
-    goto :end
-)
-if "%1"=="ui-prod" (
-    echo Running UI tests in production environment...
-    pytest -v -s --prod -m ui
-    goto :end
-)
 
 REM Unknown command
 echo Unknown command: %1
@@ -112,9 +97,6 @@ echo   crit-prod-legacy          - Run critical tests in prod (parallel, legacy 
 echo   suite-dev-legacy          - Run full suite in dev (parallel, legacy backend, no streaming)
 echo   suite-stage-legacy        - Run full suite in stage (parallel, legacy backend, no streaming)
 echo   suite-prod-legacy         - Run full suite in prod (parallel, legacy backend, no streaming)
-echo   ui-dev                    - Run UI tests in dev environment
-echo   ui-stage                  - Run UI tests in stage environment
-echo   ui-prod                   - Run UI tests in production environment
 echo.
 echo Examples:
 echo   run.bat crit-dev-sidecar-v1
@@ -129,9 +111,6 @@ echo   run.bat crit-prod-legacy
 echo   run.bat suite-dev-legacy
 echo   run.bat suite-stage-legacy
 echo   run.bat suite-prod-legacy
-echo   run.bat ui-dev
-echo   run.bat ui-stage
-echo   run.bat ui-prod
 exit /b 0
 goto :end
 

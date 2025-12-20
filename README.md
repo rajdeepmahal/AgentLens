@@ -1,6 +1,6 @@
 # Q-Agent Testing Framework
 
-A comprehensive testing framework for Q Agent, supporting both API-based scenario testing and UI-based browser automation tests.
+A comprehensive testing framework for Q Agent, focused on API-based scenario testing with automated LLM-based evaluation.
 
 ## Quick Start
 
@@ -25,12 +25,10 @@ venv\Scripts\activate     # Windows
 # macOS/Linux
 ./run.sh critical-dev     # Run critical tests in dev
 ./run.sh full-stage       # Run full suite in stage
-./run.sh ui-dev           # Run UI tests in dev
 
 # Windows
 run.bat critical-dev      # Run critical tests in dev
 run.bat full-stage        # Run full suite in stage
-run.bat ui-dev            # Run UI tests in dev
 ```
 
 **Using Parallel Workers (CI/CD):**
@@ -44,14 +42,8 @@ The framework supports `pytest-xdist` for massive speedups. Parallel workers coo
 **Or using pytest directly:**
 
 ```bash
-# Run all tests
-pytest tests/ --dev -v
-
-# Run only scenario tests (API-based)
+# Run all scenarios
 pytest tests/langwatch-scenarios/ --dev -v -n 4
-
-# Run only UI tests (browser-based)
-pytest tests/ui/ --dev -v
 
 # Run critical tests only (quick validation)
 pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
@@ -99,13 +91,7 @@ graph TD
         Response_Parser -->|"Structured Messages"| Judge_Agent["Judge Agent (LLM)"]
     end
 
-    subgraph UI_Engine ["UI Automation Engine"]
-        Pytest_Runner --> UI_Tests["test_file_upload.py"]
-        UI_Tests -->|"Direct Login"| Browser["Playwright Browser"]
-    end
-
     Judge_Agent -->|"Result"| TestRail_Reporter
-    UI_Tests -->|"Result"| TestRail_Reporter
     TestRail_Reporter -->|"JSON Artifact"| Report_File["testrail-report.json"]
 ```
 
@@ -123,7 +109,6 @@ Q-Agent-Test-Framework/
 ├── src/
 │   ├── browser_automation/      # Browser automation utilities
 │   │   ├── login.py            # Single source of truth for Q4 Platform login
-│   │   ├── file_upload.py      # File upload UI interactions
 │   │   └── token_fetcher.py    # Q4 Platform token extraction
 │   ├── services/               # Backend API services
 │   │   └── eds_service.py      # Headless file upload & parsing (5-step sequence)
@@ -194,8 +179,7 @@ def q4_platform_login(page, email, password, base_url):
 src/test_framework/
 ├── fixtures/           # Pytest fixtures
 │   ├── auth_fixtures.py    # Token fetching (session-scoped)
-│   ├── browser_fixtures.py # Browser/page fixtures (function-scoped)
-│   └── data_fixtures.py    # Test data paths
+│   └── browser_fixtures.py # Browser/page fixtures (function-scoped)
 ├── hooks/              # Pytest hooks
 │   ├── pytest_hooks.py     # CLI options, session config
 │   └── logging_filters.py  # Log filtering (LangWatch errors)
@@ -257,9 +241,6 @@ The easiest way to run tests is using the provided scripts:
 ./run.sh full-dev         # Full suite in dev
 ./run.sh full-stage       # Full suite in stage
 ./run.sh full-prod        # Full suite in production
-./run.sh ui-dev           # UI tests in dev
-./run.sh ui-stage         # UI tests in stage
-./run.sh ui-prod          # UI tests in production
 ```
 
 **Windows:**
@@ -270,9 +251,6 @@ run.bat critical-prod     # Critical tests in production
 run.bat full-dev          # Full suite in dev
 run.bat full-stage        # Full suite in stage
 run.bat full-prod         # Full suite in production
-run.bat ui-dev            # UI tests in dev
-run.bat ui-stage          # UI tests in stage
-run.bat ui-prod           # UI tests in production
 ```
 
 **Benefits:**
@@ -308,30 +286,17 @@ pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=
 pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=legacy --stream=false
 ```
 
-### UI Tests (Browser-based)
-
-```bash
-# All UI tests
-pytest tests/ui/ --dev -v
-
-# With browser visible (debugging)
-pytest tests/ui/ --dev -v --show-browser
-
-# Specific test
-pytest tests/ui/test_file_upload.py --dev -v
-```
-
 ### Environment Selection
 
 ```bash
 # Dev environment
-pytest tests/ --dev -v
+pytest tests/langwatch-scenarios/ --dev -v
 
 # Stage environment
-pytest tests/ --stage -v
+pytest tests/langwatch-scenarios/ --stage -v
 
 # Production environment
-pytest tests/ --prod -v
+pytest tests/langwatch-scenarios/ --prod -v
 ```
 
 ### Parallel Execution
@@ -353,14 +318,12 @@ pytest tests/langwatch-scenarios/ --dev -v -n 4
 | `--prod` | Use production environment |
 | `-m critical` | Run critical tests only |
 | `-m full` | Run full test suite |
-| `-m ui` | Run UI tests only |
 | `-n 4` | Run with 4 parallel workers |
 | `-v` | Verbose output |
 | `-s` | Show print statements |
 | `-k "keyword"` | Filter tests by keyword |
 | `--q-version=sidecar-v1` | QAgent version |
 | `--stream=true` | Enable streaming |
-| `--show-browser` | Show browser (UI tests) |
 
 ## Scenario Configuration (YAML)
 
@@ -408,14 +371,14 @@ All Q4 Platform login logic is centralized in `src/browser_automation/login.py`:
 ```python
 from src.browser_automation.login import q4_platform_login
 
-# Used by both token fetcher and UI tests
+# Used by token fetcher
 q4_platform_login(page, email, password, base_url)
 ```
 
 **Features:**
 - ✅ **Single function** - One place for all login logic
 - ✅ **Built-in verification** - Waits for "Peer news" button (universal login indicator)
-- ✅ **Used everywhere** - Token fetcher, UI fixtures, all tests
+- ✅ **Used everywhere** - Token fetcher, all tests
 - ✅ **Easy to maintain** - Update login logic in one place
 
 ### Automatic Token Fetching
@@ -430,29 +393,13 @@ The framework automatically fetches Q4 Platform access tokens before running sce
 
 ### Test Execution Modes
 
-**1. API Tests Only (Scenario Tests)**
+**API Tests Only (Scenario Tests)**
 ```bash
 pytest tests/langwatch-scenarios/ --dev -v
 ```
 - Fetches token once via browser automation
 - All scenario tests use the cached token
 - No UI browser opened for tests
-
-**2. UI Tests Only**
-```bash
-pytest tests/ui/ --dev -v
-```
-- Skips token fetching (not needed)
-- Each UI test gets fresh browser session
-- Uses `q4_platform_login()` for authentication
-
-**3. All Tests (Mixed)**
-```bash
-pytest tests/ --dev -v -n auto
-```
-- Token fetched once for scenario tests
-- UI tests run independently with own browser sessions
-- Both use the same `q4_platform_login()` function
 
 ## TestRail Integration
 
@@ -547,7 +494,6 @@ EOF
 
 # Run tests
 pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
-pytest tests/ui/ --dev -v
 
 # Upload to TestRail (optional)
 # Use q4mobile/stratus-testrail-reporter@v1 GitHub Action
@@ -599,22 +545,11 @@ pytest tests/ui/ --dev -v
 - Expected when no `LANGWATCH_API_KEY` is set
 - Does not affect test execution
 
-### UI Test Failures
-**Problem:** UI tests fail or hang
-
-**Solutions:**
-- Check file paths in `testdata/documents/`
-- Verify UI selectors match current interface
-- Use `--show-browser` to debug visually
-- Check if login completed (look for "Peer news" button)
-- All UI interactions are in `src/browser_automation/` - check helpers
-
 ### Parallel Execution Issues
 **Problem:** Tests fail when run in parallel
 
 **Solutions:**
 - Token fetching is session-scoped (runs once)
-- UI tests are function-scoped (isolated per test)
 - Try reducing workers: `-n 2` instead of `-n auto`
 - Check logs for resource conflicts
 
@@ -630,13 +565,11 @@ pytest tests/ui/ --dev -v
 5. **Parallel execution** - Use `-n 4` for faster runs (2-3x speedup)
 6. **Environment flags** - Use `--dev`, `--stage`, `--prod` instead of editing `.env`
 7. **Disable caching in CI** - Set `SCENARIO_CACHE_KEY=` for fresh API calls
-8. **Use appropriate test modes** - Run only what you need (scenarios, UI, or both)
 
 ### Code Maintenance
-9. **Login logic** - All login code is in `src/browser_automation/login.py` (single source of truth)
-10. **UI interactions** - Keep browser automation in `src/browser_automation/` modules
-11. **Test helpers** - Put reusable utilities in `src/test_helpers/`
-12. **Fixtures** - Add new fixtures to `src/test_framework/fixtures/`
+8. **Login logic** - All login code is in `src/browser_automation/login.py` (single source of truth)
+9. **Test helpers** - Put reusable utilities in `src/test_helpers/`
+10. **Fixtures** - Add new fixtures to `src/test_framework/fixtures/`
 
 ### Security
 13. **Keep credentials secure** - Never commit `.env` to version control
@@ -649,7 +582,6 @@ pytest tests/ui/ --dev -v
 ✅ **Parametrized testing** - 24+ scenarios in 1 test file  
 ✅ **YAML configuration** - No code changes to add scenarios  
 ✅ **Parallel execution** - 2-3x faster with `pytest -n 4`  
-✅ **UI testing** - Playwright-based browser automation  
 ✅ **Environment switching** - Dev/stage/prod via CLI flags  
 
 ### Authentication & Login
@@ -657,7 +589,6 @@ pytest tests/ui/ --dev -v
 ✅ **Automatic token fetching** - No manual token extraction  
 ✅ **Built-in verification** - Waits for "Peer news" button  
 ✅ **Smart caching** - Session-scoped fixtures for efficiency  
-✅ **Smart skip logic** - Token fetch only when needed  
 
 ### Integrations
 ✅ **TestRail integration** - Automatic report generation  
@@ -683,10 +614,8 @@ For detailed information, see:
 ./run.sh critical-dev     # macOS/Linux - Critical tests in dev
 run.bat critical-dev      # Windows - Critical tests in dev
 ./run.sh full-stage       # macOS/Linux - Full suite in stage
-./run.sh ui-dev           # macOS/Linux - UI tests in dev
 
 # Or using pytest directly
-pytest tests/ --dev -v -n 4                              # All tests in parallel
+pytest tests/langwatch-scenarios/ --dev -v -n 4                              # All scenarios in parallel
 pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4  # Critical scenarios
-pytest tests/ui/ --dev -v --show-browser                 # UI tests with browser visible
 ```

@@ -23,9 +23,6 @@ case "$1" in
         echo "  suite-dev-legacy                - Run full suite in dev (parallel, legacy backend, no streaming)"
         echo "  suite-stage-legacy              - Run full suite in stage (parallel, legacy backend, no streaming)"
         echo "  suite-prod-legacy               - Run full suite in prod (parallel, legacy backend, no streaming)"
-        echo "  ui-dev                          - Run UI tests in dev environment"
-        echo "  ui-stage                        - Run UI tests in stage environment"
-        echo "  ui-prod                         - Run UI tests in production environment "
         echo ""
         echo "Examples:"
         echo "  ./run.sh crit-dev-sidecar-v1"
@@ -85,18 +82,6 @@ case "$1" in
     suite-prod-legacy)
         echo "Running full suite in production environment in parallel (legacy backend, no streaming)..."
         pytest -v -s --prod --q-version=legacy --stream=false -m full -n 5
-        ;;
-    ui-dev)
-        echo "Running UI tests in dev environment..."
-        pytest -v -s --dev -m ui
-        ;;
-    ui-stage)
-        echo "Running UI tests in stage environment..."
-        pytest -v -s --stage -m ui
-        ;;
-    ui-prod)
-        echo "Running UI tests in production environment..."
-        pytest -v -s --prod -m ui
         ;;
     *)
         echo "Unknown command: $1"
