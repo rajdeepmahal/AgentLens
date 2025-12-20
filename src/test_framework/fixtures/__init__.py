@@ -4,7 +4,6 @@ Test framework pytest fixtures organized by domain
 # Import all fixtures so pytest can discover them
 from .auth_fixtures import *
 from .browser_fixtures import *
-from .data_fixtures import *
 from .api_fixtures import *
 
 __all__ = [
@@ -16,11 +15,5 @@ __all__ = [
     # Browser fixtures (sync only)
     'sync_browser',
     'sync_page',
-    # Data fixtures
-    'testdata_dir',
-    'documents_dir',
-    'test_transcript_path',
-    'screenshots_dir',
-    'chat_url',
 ]
 
