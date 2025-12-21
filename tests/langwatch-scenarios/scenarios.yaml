@@ -363,8 +363,8 @@
   max_turns: 2
 
 - testrail_id: 21398592
-  name: "NVIDIA Transcript - PDF Analysis"
-  description: "Validates that the QAgent can analyze a PDF transcript"
+  name: "File Upload - PDF Analysis"
+  description: "Validates that the QAgent can analyze an uploaded PDF file"
   markers:
     - critical
     - file-upload
