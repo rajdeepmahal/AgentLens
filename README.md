@@ -109,10 +109,7 @@ Q-Agent-Test-Framework/
 │   └── adapters/               # Q Agent API adapters
 │       ├── q_agent_adapter.py  # QAgent API orchestration
 │       └── q_agent_parser.py   # QAgent response & tool-call parsing
-...
 ```
-
-**Note:** The directories `tests/fixtures/`, `tests/hooks/`, and `tests/patches/` are legacy duplicates (ignored by git). All test framework code is in `src/test_framework/`.
 
 ## Architecture Highlights
 
