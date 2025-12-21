@@ -1,6 +1,64 @@
 # Q-Agent Testing Framework
 
-A comprehensive testing framework for Q Agent, focused on API-based scenario testing with automated LLM-based evaluation.
+Q-Agent Testing Framework is based on langwatch scenario framework, it can:
+
+- Simulate and test QAgent behavior across diverse user–agent conversations, including edge and boundary cases
+- Evaluate and judge conversation quality at any turn, enabling advanced multi-turn scenario control
+- Custom integration with external LLMs (openAI, anthropic) to automatically assess conversations against defined evaluation criteria
+- Execute fast, parallelizable automated tests across multiple environments (dev, stage, prod)
+- Supports parameterized test runs, allowing you to easily specify test sets (such as "critical", "full", or any custom marker) and target environment (`dev`, `stage`, `prod`) from the command line.
+
+# Example
+
+
+## Scenario Example: Running and Tool Checking
+
+Below is an example of how scenarios are defined and how tool usage is automatically validated by the framework.
+
+### Example Scenario Definition (`tests/langwatch-scenarios/scenarios.yaml`):
+
+```yaml
+- testrail_id: 21398591
+  name: "Engagement Quarter Comparison"
+  description: |
+    The user asks how this quarter's engagement compares to last quarter.
+  markers:
+    - critical
+    - full
+  user_query: "How does this quarter's engagement compare to last quarter?"
+  tool_checkers:
+    - check_get_engagements_tool
+  judge_criteria:
+    - "QAgent must compare this quarter's engagement to last quarter."
+  max_turns: 2
+```
+
+### Example Test Code: Scenario Run with Tool Checking
+
+Below is a focused scenario run illustration. The framework executes all such tests in parallel, checks tool invocation, and validates scenario outcomes automatically.
+
+```python
+import pytest
+from langwatch_scenarios.scenario_utils import run_scenario, check_get_contact_page_views_engagement_aggregate_tool
+
+@pytest.mark.scenario('Contact Email and Page Views Engagement')
+def test_21398589_given_contact_email_and_page_views_engagement_scenario_when_run_then_should_call_page_views_tool_and_meet_judge_criteria():
+    """
+    21398589: [Given] scenario 'Contact Email and Page Views Engagement' [When] scenario is executed [Then] the 'get_contact_page_views_engagement_aggregate' tool must be called and judge criteria must pass
+    """
+    # Arrange: Specify scenario by name
+    scenario_name = "Contact Email and Page Views Engagement"
+
+    # Act: Execute scenario run (multi-turn test)
+    run_result = run_scenario(scenario_name)
+
+    # Assert: Check tool was called at least once
+    assert check_get_contact_page_views_engagement_aggregate_tool(run_result.tool_calls), \
+        "Expected 'get_contact_page_views_engagement_aggregate' tool was not called!"
+
+    # Assert: Scenario passed all judge criteria
+    assert run_result.passed, "Scenario did not meet all judge/evaluation criteria."
+```
 
 ## Quick Start
 
