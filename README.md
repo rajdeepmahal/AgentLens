@@ -56,43 +56,29 @@ pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - LLM API key (Anthropic, OpenAI, or Google)
 - Playwright (auto-installed by setup script)
 
-## Project Structure
+## Architecture Overview
 
-```mermaid
-graph TD
-    User_CI["User / CI Pipeline"] -->|"./run.sh dev"| Pytest_Runner
-    
-    subgraph Auth_Layer ["Authentication Layer (AuthManager)"]
-        Settings_Memory["Memory (settings.ACCESS_TOKEN)"]
-        Hidden_Cache[".q4_token (Disk)"]
-        File_Lock["FileLock (xdist coordination)"]
-        Token_Fetcher["Q4TokenFetcher (Playwright)"]
-        
-        Settings_Memory --- Hidden_Cache
-        Hidden_Cache -->|"Expired / Missing"| File_Lock
-        File_Lock -->|"Single Worker Login"| Token_Fetcher
-        Token_Fetcher -->|"Fresh JWT"| Hidden_Cache
-    end
-
-    subgraph Scenario_Engine ["Scenario Orchestration (LangWatch)"]
-        Pytest_Runner --> Scenario_Loader["Scenario Loader (YAML)"]
-        Scenario_Loader -->|"Parametrize"| Test_Func["test_agent_scenarios.py"]
-        
-        Test_Func -->|"1. Upload"| EDS_Service["EDSService (Headless)"]
-        EDS_Service -.->|"Auth"| Auth_Layer
-        
-        Test_Func -->|"2. Execute Agent"| QAgent_Adapter
-        QAgent_Adapter -.->|"Auth"| Auth_Layer
-        QAgent_Adapter <-->|"POST /chats"| QAgent_API["QAgent API"]
-        
-        QAgent_API -- "401 Error" --> QAgent_Adapter
-        
-        QAgent_API -->|"Raw JSON"| Response_Parser["QAgentResponseParser"]
-        Response_Parser -->|"Structured Messages"| Judge_Agent["Judge Agent (LLM)"]
-    end
-
-    Judge_Agent -->|"Result"| TestRail_Reporter
-    TestRail_Reporter -->|"JSON Artifact"| Report_File["testrail-report.json"]
+```text
+[ User / CI Pipeline ]
+       │
+       ▼
+[ Pytest Runner (xdist) ] ────────────────┐
+       │                                  │
+       ▼                                  ▼
+[ Authentication Layer ] <────────> [ Scenario Engine ]
+(AuthManager + FileLock)            (LangWatch Framework)
+       │                                  │
+       ▼                                  ▼
+[ Playwright Fetcher ]            [ QAgent Adapter ] <───> [ QAgent API ]
+(Token Extraction)                        │
+                                          ▼
+                                 [ Response Parser ]
+                                          │
+                                          ▼
+                                 [ Judge Agent (LLM) ]
+                                          │
+                                          ▼
+                                 [ TestRail Reporter ]
 ```
 
 ```
