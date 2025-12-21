@@ -78,8 +78,8 @@ class QAgent(scenario.AgentAdapter):
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        if self._own_client and isinstance(self.client, httpx.AsyncClient):
-            await self.client.aclose()
+        if self._own_client:
+            await self.close()
 
     def _get_is_async(self) -> bool:
         return isinstance(self.client, httpx.AsyncClient)
@@ -306,8 +306,7 @@ class QAgent(scenario.AgentAdapter):
     
     async def close(self):
         """Clean up resources"""
-        await self.client.aclose()
-    
-    def get_chat_id(self) -> str:
-        """Get the current chat ID"""
-        return self.chat_id
+        if self._get_is_async():
+            await self.client.aclose()
+        elif hasattr(self.client, "close"):
+            self.client.close()
