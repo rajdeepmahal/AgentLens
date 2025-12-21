@@ -175,22 +175,3 @@ class Q4TokenFetcher:
                     browser.close()
                 if playwright_context:
                     playwright_context.stop()
-    
-    def fetch_and_update_token(self, page=None) -> Optional[str]:
-        """
-        Fetch token via browser automation.
-        
-        Args:
-            page: Optional Playwright Page object (from pytest fixture)
-        
-        Returns:
-            Access token string or None if failed
-        """
-        token = self.fetch_token(page=page)
-        
-        if token:
-            logger.info("Token successfully fetched via browser automation")
-            return token
-        else:
-            logger.error("Failed to fetch token. Tests will fail.")
-            return None

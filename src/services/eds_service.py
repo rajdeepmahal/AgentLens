@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 from config.settings import settings
-from src.test_framework.auth_manager import AuthManager
+from .auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
 

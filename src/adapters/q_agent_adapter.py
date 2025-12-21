@@ -9,7 +9,7 @@ from typing import Optional, Dict, Any, List, Tuple, Union
 import uuid
 import logging
 from config.settings import settings
-from src.test_framework.auth_manager import AuthManager
+from src.services.auth_manager import AuthManager
 from src.adapters.q_agent_parser import QAgentResponseParser
 
 logger = logging.getLogger(__name__)

@@ -3,7 +3,7 @@ import logging
 import pytest
 import httpx
 from config.settings import settings
-from src.test_framework.auth_manager import AuthManager
+from src.services.auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
 

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class AuthManager:
     """
     Centralized manager for Q4 Platform authentication.
-    Handles token lifecycle, caching, and thread-safe refreshing.
+    Handles token lifecycle, caching (Memory & Disk), and thread-safe refreshing.
     """
     
     @staticmethod
@@ -51,11 +51,9 @@ class AuthManager:
         Get a valid access token. 
         If force_refresh is True or token is expired, fetches a new one using browser automation.
         
-        This method is thread-safe and safe for use with multiple xdist workers.
+        This method is thread-safe and safe for use with multiple xdist workers using FileLock.
         """
-        # We use a temporary directory shared across all pytest-xdist workers
-        # In a standard run, this is likely /tmp/pytest-of-user/pytest-0/
-        # But we'll use a stable location in the project root for local consistency
+        # Use a stable location in the project root for local consistency across workers
         root_dir = Path(__file__).parent.parent.parent
         token_file = root_dir / ".q4_token"
         lock_file = root_dir / ".q4_token.lock"
@@ -79,7 +77,7 @@ class AuthManager:
             
             # We use Q4TokenFetcher which handles the browser login
             fetcher = Q4TokenFetcher()
-            token = fetcher.fetch_and_update_token(page=None)
+            token = fetcher.fetch_token(page=None)
 
             if not token:
                 raise RuntimeError("Failed to fetch Q4 Platform access token via browser automation")
@@ -94,4 +92,3 @@ class AuthManager:
     def refresh_token(cls) -> str:
         """Force a fresh token fetch. Useful after receiving a 401 Unauthorized."""
         return cls.get_token(force_refresh=True)
-
