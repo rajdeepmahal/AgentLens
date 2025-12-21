@@ -16,8 +16,7 @@ PyYAML>=6.0.0
 # Optional: For better test reporting
 pytest-sugar>=1.0.0
 
-# Optional: For parallel execution
-pytest-asyncio-concurrent>=0.1.0
+# Parallel execution (empirically proven optimal for I/O-bound async tests)
 pytest-xdist>=3.0.0
 
 # Browser automation for token fetching
