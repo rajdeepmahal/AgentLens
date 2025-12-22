@@ -117,8 +117,8 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"   TESTRAIL_PROJECT_ID={project_id}, TESTRAIL_SUITE_ID={suite_id}")
         return
 
-    # Get project root directory (where pytest_reporter.py is located)
-    project_root = Path(__file__).parent.absolute()
+    # Get project root directory (4 levels up from this file: reporters -> test_framework -> src -> project_root)
+    project_root = Path(__file__).parent.parent.parent.parent.absolute()
     report_file = f"testrail-{project_id}-{suite_id}-report.json"
     report_path = project_root / report_file
 
@@ -135,3 +135,4 @@ def pytest_sessionfinish(session, exitstatus):
         import traceback
         traceback.print_exc()
         raise
+

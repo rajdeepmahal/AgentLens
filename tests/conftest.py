@@ -23,10 +23,4 @@ from src.test_framework.hooks.pytest_hooks import *
 from src.test_framework.fixtures import *
 
 # Import TestRail reporter hooks (pytest_runtest_logreport, pytest_sessionfinish)
-import sys
-from pathlib import Path
-# Add project root to path so pytest_reporter can be imported
-project_root = Path(__file__).parent.parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-from pytest_reporter import *
+from src.test_framework.reporters import *
