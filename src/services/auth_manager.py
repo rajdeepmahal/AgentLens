@@ -37,7 +37,9 @@ class AuthManager:
             
             exp = payload.get("exp")
             if not exp:
-                return False
+                # Fail-safe: Treat tokens without expiry as expired to force refresh
+                logger.warning("JWT missing 'exp' field - treating as expired for safety")
+                return True
                 
             return (time.time() + buffer_seconds) >= exp
             

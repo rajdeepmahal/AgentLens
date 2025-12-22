@@ -32,13 +32,8 @@ def verify_api_availability():
             except Exception as e:
                 pytest.skip(f"QAgent API not reachable: {str(e)}")
     
-    try:
-        loop = asyncio.get_event_loop()
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-    
-    loop.run_until_complete(_check_availability())
+    # Use asyncio.run() for proper loop lifecycle management (Python 3.10+ best practice)
+    asyncio.run(_check_availability())
 
 
 @pytest.fixture(scope="session", autouse=True)
