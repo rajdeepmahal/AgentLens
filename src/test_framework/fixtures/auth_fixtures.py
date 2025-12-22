@@ -19,7 +19,7 @@ def verify_api_availability():
             try:
                 chats_url = f"{settings.Q_AGENT_API}/chats"
                 try:
-                    response = await client.head(chats_url, follow_redirects=True)
+                    response = await client.get(chats_url, follow_redirects=True)
                     if response.status_code >= 500:
                         pytest.skip(f"QAgent API returned error (status: {response.status_code})")
                 except httpx.HTTPStatusError as e:
@@ -32,7 +32,7 @@ def verify_api_availability():
             except Exception as e:
                 pytest.skip(f"QAgent API not reachable: {str(e)}")
     
-    # Use asyncio.run() for proper loop lifecycle management (Python 3.10+ best practice)
+    # Use asyncio.run() for proper loop lifecycle management
     asyncio.run(_check_availability())
 
 
