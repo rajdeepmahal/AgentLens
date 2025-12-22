@@ -18,13 +18,15 @@ def verify_api_availability():
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
                 chats_url = f"{settings.Q_AGENT_API}/chats"
-                try:
-                    response = await client.get(chats_url, follow_redirects=True)
-                    if response.status_code >= 500:
-                        pytest.skip(f"QAgent API returned error (status: {response.status_code})")
-                except httpx.HTTPStatusError as e:
-                    if e.response.status_code >= 500:
-                        pytest.skip(f"QAgent API returned error (status: {e.response.status_code})")
+                response = await client.get(chats_url, follow_redirects=True)
+                
+                # Accept: 200-201 (healthy), 401/403 (auth handled by next fixture)
+                # Reject: 404 (misconfigured), 500+ (broken), other 4xx (issues)
+                if response.status_code not in (200, 201, 401, 403):
+                    pytest.skip(
+                        f"QAgent API returned unexpected status {response.status_code}. "
+                        f"Expected 200/401/403. Check Q_AGENT_API configuration."
+                    )
             except httpx.ConnectError:
                 pytest.skip(f"QAgent API not reachable at {settings.Q_AGENT_API}")
             except httpx.TimeoutException:
