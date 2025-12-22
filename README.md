@@ -62,39 +62,51 @@ def test_21398589_given_contact_email_and_page_views_engagement_scenario_when_ru
 
 ## Quick Start
 
-### 1. Setup (Automated)
+### 1. Install uv (Fast Python Package Manager)
 
 ```bash
-# Run setup script (cross-platform)
-python setup.py
+# macOS/Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Activate virtual environment
-source venv/bin/activate  # macOS/Linux
-venv\Scripts\activate     # Windows
+# Windows (PowerShell)
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-# Configure .env file with your credentials
+# Or using pip
+pip install uv
 ```
 
-### 2. Run Tests
+### 2. Setup (Automated)
 
-**Run tests using pytest directly:**
+```bash
+# Run setup script (uses uv for fast installation)
+python setup.py
+
+# Configure .env file with your credentials
+cp .env.example .env  # macOS/Linux
+copy .env.example .env  # Windows
+# Edit .env with your settings
+```
+
+### 3. Run Tests
+
+**Run tests using uv (automatically manages virtual environment):**
 
 ```bash
 # Critical tests (quick validation)
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 
 # Full test suite
-pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
 
 # Specific scenario by TestRail ID
-pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
+uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
 # Different environments
-pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5  # Stage
-pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5   # Production
+uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5  # Stage
+uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5   # Production
 
 # Legacy backend (no streaming)
-pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
 ```
 
 **Parallel Execution:**
@@ -102,14 +114,15 @@ The framework supports `pytest-xdist` for massive speedups. Parallel workers coo
 
 ```bash
 # Auto-detect CPU cores
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n auto
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n auto
 
 # Specific number of workers (recommended: 4-5)
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 ```
 
 ## Prerequisites
 
+- **uv** - Fast Python package manager ([install](https://github.com/astral-sh/uv#installation))
 - Python 3.11+
 - Q Agent API running (local or remote)
 - LLM API key (Anthropic, OpenAI, or Google)
@@ -274,46 +287,46 @@ Run tests using pytest directly:
 
 ```bash
 # All scenarios
-pytest tests/langwatch-scenarios/ --dev -v
+uv run pytest tests/langwatch-scenarios/ --dev -v
 
 # Critical tests only (quick validation)
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 # Full test suite
-pytest tests/langwatch-scenarios/ -m full --dev -v -n 4
+uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 4
 
 # Specific scenario by keyword
-pytest tests/langwatch-scenarios/ -k "NVIDIA" --dev -v
+uv run pytest tests/langwatch-scenarios/ -k "NVIDIA" --dev -v
 
 # Specific scenario by TestRail ID
-pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
+uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
 # With Q version and streaming options
-pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
-pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=legacy --stream=false
+uv run pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=sidecar-v1 --stream=true
+uv run pytest tests/langwatch-scenarios/ --dev -v -n 4 --q-version=legacy --stream=false
 ```
 
 ### Environment Selection
 
 ```bash
 # Dev environment
-pytest tests/langwatch-scenarios/ --dev -v
+uv run pytest tests/langwatch-scenarios/ --dev -v
 
 # Stage environment
-pytest tests/langwatch-scenarios/ --stage -v
+uv run pytest tests/langwatch-scenarios/ --stage -v
 
 # Production environment
-pytest tests/langwatch-scenarios/ --prod -v
+uv run pytest tests/langwatch-scenarios/ --prod -v
 ```
 
 ### Parallel Execution
 
 ```bash
 # Auto-detect CPU cores
-pytest tests/langwatch-scenarios/ --dev -v -n auto
+uv run pytest tests/langwatch-scenarios/ --dev -v -n auto
 
 # Specific number of workers (recommended: 4-6)
-pytest tests/langwatch-scenarios/ --dev -v -n 4
+uv run pytest tests/langwatch-scenarios/ --dev -v -n 4
 ```
 
 ## CLI Options Reference
@@ -365,7 +378,7 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
    - `judge_criteria` (at least one criterion)
    - `max_turns` (≥ 1)
    - Either `user_query` OR `user_queries`
-4. Run: `pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
+4. Run: `uv run pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
 
 No Python code changes needed!
 
@@ -402,7 +415,7 @@ The framework automatically fetches Q4 Platform access tokens before running sce
 
 **API Tests Only (Scenario Tests)**
 ```bash
-pytest tests/langwatch-scenarios/ --dev -v
+uv run pytest tests/langwatch-scenarios/ --dev -v
 ```
 - Fetches token once via browser automation
 - All scenario tests use the cached token
@@ -484,9 +497,12 @@ TESTRAIL_SUITE_ID          # Optional
 ### Pipeline Commands
 
 ```bash
-# Install dependencies
-pip install -r requirements.txt
-playwright install chromium
+# Install uv (if not pre-installed)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Install dependencies (10-20x faster than pip)
+uv pip install -r requirements.txt
+uv run playwright install chromium
 
 # Create .env from secrets
 cat > .env << EOF
@@ -500,7 +516,7 @@ PASSWORD=${PASSWORD}
 EOF
 
 # Run tests
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 # Upload to TestRail (optional)
 # Use q4mobile/stratus-testrail-reporter@v1 GitHub Action
@@ -618,15 +634,15 @@ For detailed information, see:
 **Quick Reference:**
 ```bash
 # Critical tests (quick validation)
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 
 # Full test suite
-pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
 
 # Different environments
-pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
-pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
 
 # Legacy backend
-pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
 ```
