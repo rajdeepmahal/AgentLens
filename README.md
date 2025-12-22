@@ -81,20 +81,24 @@ venv\Scripts\activate     # Windows
 
 ```bash
 # macOS/Linux
-./run.sh critical-dev     # Run critical tests in dev
-./run.sh full-stage       # Run full suite in stage
+./run.sh crit-dev-sidecar-v1      # Run critical tests in dev (sidecar-v1, streaming)
+./run.sh suite-stage-sidecar-v1   # Run full suite in stage (sidecar-v1, streaming)
+./run.sh crit-dev-legacy          # Run critical tests in dev (legacy backend)
+./run.sh suite-stage-legacy       # Run full suite in stage (legacy backend)
 
 # Windows
-run.bat critical-dev      # Run critical tests in dev
-run.bat full-stage        # Run full suite in stage
+run.bat crit-dev-sidecar-v1       # Run critical tests in dev (sidecar-v1, streaming)
+run.bat suite-stage-sidecar-v1    # Run full suite in stage (sidecar-v1, streaming)
+run.bat crit-dev-legacy           # Run critical tests in dev (legacy backend)
+run.bat suite-stage-legacy        # Run full suite in stage (legacy backend)
 ```
 
 **Using Parallel Workers (CI/CD):**
 The framework supports `pytest-xdist` for massive speedups. Parallel workers coordinate authentication through a shared file lock.
 
 ```bash
-# Run with 5 parallel workers
-./run.sh full-dev -n 5
+# Run with 5 parallel workers (all run.sh commands use -n 5 by default)
+./run.sh suite-dev-sidecar-v1
 ```
 
 **Or using pytest directly:**
@@ -155,12 +159,12 @@ Q-Agent-Test-Framework/
 │   │   ├── login.py            # Single source of truth for Q4 Platform login
 │   │   └── token_fetcher.py    # Q4 Platform token extraction
 │   ├── services/               # Backend API services
+│   │   ├── auth_manager.py     # Centralized token lifecycle & 401 recovery
 │   │   └── eds_service.py      # Headless file upload & parsing (5-step sequence)
 │   ├── test_helpers/           # Test utilities
 │   │   ├── tool_checker.py     # Tool call verification helpers
 │   │   └── scenario_loader.py  # YAML scenario loader and validator
 │   ├── test_framework/         # Pytest framework core
-│   │   ├── auth_manager.py     # Centralized token lifecycle & 401 recovery
 │   │   ├── fixtures/           # Pytest fixtures (auth, api)
 │   │   ├── hooks/              # Pytest hooks and logging filters
 │   │   └── patches/             # Runtime patches
@@ -274,29 +278,41 @@ The easiest way to run tests is using the provided scripts:
 
 **macOS/Linux:**
 ```bash
-./run.sh critical-dev     # Critical tests in dev
-./run.sh critical-stage   # Critical tests in stage
-./run.sh critical-prod    # Critical tests in production
-./run.sh full-dev         # Full suite in dev
-./run.sh full-stage       # Full suite in stage
-./run.sh full-prod        # Full suite in production
+# Sidecar-v1 backend (with streaming)
+./run.sh crit-dev-sidecar-v1      # Critical tests in dev
+./run.sh crit-stage-sidecar-v1    # Critical tests in stage
+./run.sh crit-prod-sidecar-v1     # Critical tests in production
+./run.sh suite-dev-sidecar-v1     # Full suite in dev
+./run.sh suite-stage-sidecar-v1   # Full suite in stage
+./run.sh suite-prod-sidecar-v1    # Full suite in production
+
+# Legacy backend (no streaming)
+./run.sh crit-dev-legacy          # Critical tests in dev
+./run.sh crit-stage-legacy        # Critical tests in stage
+./run.sh crit-prod-legacy         # Critical tests in production
+./run.sh suite-dev-legacy         # Full suite in dev
+./run.sh suite-stage-legacy       # Full suite in stage
+./run.sh suite-prod-legacy        # Full suite in production
 ```
 
 **Windows:**
 ```cmd
-run.bat critical-dev      # Critical tests in dev
-run.bat critical-stage    # Critical tests in stage
-run.bat critical-prod     # Critical tests in production
-run.bat full-dev          # Full suite in dev
-run.bat full-stage        # Full suite in stage
-run.bat full-prod         # Full suite in production
-```
+# Sidecar-v1 backend (with streaming)
+run.bat crit-dev-sidecar-v1       # Critical tests in dev
+run.bat crit-stage-sidecar-v1     # Critical tests in stage
+run.bat crit-prod-sidecar-v1      # Critical tests in production
+run.bat suite-dev-sidecar-v1      # Full suite in dev
+run.bat suite-stage-sidecar-v1    # Full suite in stage
+run.bat suite-prod-sidecar-v1     # Full suite in production
 
-**Benefits:**
-- ✅ Automatically activates virtual environment
-- ✅ No need to remember pytest flags
-- ✅ Consistent commands across platforms
-- ✅ Environment-specific commands built-in
+# Legacy backend (no streaming)
+run.bat crit-dev-legacy           # Critical tests in dev
+run.bat crit-stage-legacy         # Critical tests in stage
+run.bat crit-prod-legacy          # Critical tests in production
+run.bat suite-dev-legacy          # Full suite in dev
+run.bat suite-stage-legacy        # Full suite in stage
+run.bat suite-prod-legacy         # Full suite in production
+```
 
 ### Direct Pytest Commands
 
@@ -488,7 +504,7 @@ SCENARIO_MODEL=gpt-4o-mini
 ### Google Gemini
 ```bash
 GOOGLE_API_KEY=...
-SCENARIO_MODEL=gemini-1.5-pro
+SCENARIO_MODEL=...
 ```
 
 ## CI/CD Integration
@@ -650,9 +666,10 @@ For detailed information, see:
 **Quick Reference:**
 ```bash
 # Using test runner scripts (recommended)
-./run.sh critical-dev     # macOS/Linux - Critical tests in dev
-run.bat critical-dev      # Windows - Critical tests in dev
-./run.sh full-stage       # macOS/Linux - Full suite in stage
+./run.sh crit-dev-sidecar-v1      # macOS/Linux - Critical tests in dev
+run.bat crit-dev-sidecar-v1       # Windows - Critical tests in dev
+./run.sh suite-stage-sidecar-v1   # macOS/Linux - Full suite in stage
+./run.sh crit-dev-legacy          # macOS/Linux - Critical tests in dev (legacy)
 
 # Or using pytest directly
 pytest tests/langwatch-scenarios/ --dev -v -n 4                              # All scenarios in parallel
