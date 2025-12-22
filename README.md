@@ -77,38 +77,35 @@ venv\Scripts\activate     # Windows
 
 ### 2. Run Tests
 
-**Using Simple Test Runner Scripts (Recommended):**
+**Run tests using pytest directly:**
 
 ```bash
-# macOS/Linux
-./run.sh crit-dev-sidecar-v1      # Run critical tests in dev (sidecar-v1, streaming)
-./run.sh suite-stage-sidecar-v1   # Run full suite in stage (sidecar-v1, streaming)
-./run.sh crit-dev-legacy          # Run critical tests in dev (legacy backend)
-./run.sh suite-stage-legacy       # Run full suite in stage (legacy backend)
+# Critical tests (quick validation)
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 
-# Windows
-run.bat crit-dev-sidecar-v1       # Run critical tests in dev (sidecar-v1, streaming)
-run.bat suite-stage-sidecar-v1    # Run full suite in stage (sidecar-v1, streaming)
-run.bat crit-dev-legacy           # Run critical tests in dev (legacy backend)
-run.bat suite-stage-legacy        # Run full suite in stage (legacy backend)
+# Full test suite
+pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
+
+# Specific scenario by TestRail ID
+pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
+
+# Different environments
+pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5  # Stage
+pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5   # Production
+
+# Legacy backend (no streaming)
+pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
 ```
 
-**Using Parallel Workers (CI/CD):**
+**Parallel Execution:**
 The framework supports `pytest-xdist` for massive speedups. Parallel workers coordinate authentication through a shared file lock.
 
 ```bash
-# Run with 5 parallel workers (all run.sh commands use -n 5 by default)
-./run.sh suite-dev-sidecar-v1
-```
+# Auto-detect CPU cores
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n auto
 
-**Or using pytest directly:**
-
-```bash
-# Run all scenarios
-pytest tests/langwatch-scenarios/ --dev -v -n 4
-
-# Run critical tests only (quick validation)
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
+# Specific number of workers (recommended: 4-5)
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 ```
 
 ## Prerequisites
@@ -145,12 +142,9 @@ pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 ```
 Q-Agent-Test-Framework/
-├── run.sh                      # Test runner script (macOS/Linux)
-├── run.bat                     # Test runner script (Windows)
 ├── setup.py                    # Automated setup script (cross-platform)
 ├── pytest.ini                  # Pytest configuration
-├── pytest_reporter.py          # TestRail report generator
-├── requirements.txt             # Python dependencies
+├── requirements.txt            # Python dependencies
 ├── .env.example                # Environment variables template
 ├── .q4_token                   # Hidden token cache (auto-generated, git-ignored)
 │
@@ -272,51 +266,9 @@ SCENARIO_CACHE_KEY=  # Empty = no caching (fresh API calls)
 
 ## Test Commands
 
-### Simple Test Runner Scripts (Recommended)
+### Test Commands
 
-The easiest way to run tests is using the provided scripts:
-
-**macOS/Linux:**
-```bash
-# Sidecar-v1 backend (with streaming)
-./run.sh crit-dev-sidecar-v1      # Critical tests in dev
-./run.sh crit-stage-sidecar-v1    # Critical tests in stage
-./run.sh crit-prod-sidecar-v1     # Critical tests in production
-./run.sh suite-dev-sidecar-v1     # Full suite in dev
-./run.sh suite-stage-sidecar-v1   # Full suite in stage
-./run.sh suite-prod-sidecar-v1    # Full suite in production
-
-# Legacy backend (no streaming)
-./run.sh crit-dev-legacy          # Critical tests in dev
-./run.sh crit-stage-legacy        # Critical tests in stage
-./run.sh crit-prod-legacy         # Critical tests in production
-./run.sh suite-dev-legacy         # Full suite in dev
-./run.sh suite-stage-legacy       # Full suite in stage
-./run.sh suite-prod-legacy        # Full suite in production
-```
-
-**Windows:**
-```cmd
-# Sidecar-v1 backend (with streaming)
-run.bat crit-dev-sidecar-v1       # Critical tests in dev
-run.bat crit-stage-sidecar-v1     # Critical tests in stage
-run.bat crit-prod-sidecar-v1      # Critical tests in production
-run.bat suite-dev-sidecar-v1      # Full suite in dev
-run.bat suite-stage-sidecar-v1    # Full suite in stage
-run.bat suite-prod-sidecar-v1     # Full suite in production
-
-# Legacy backend (no streaming)
-run.bat crit-dev-legacy           # Critical tests in dev
-run.bat crit-stage-legacy         # Critical tests in stage
-run.bat crit-prod-legacy          # Critical tests in production
-run.bat suite-dev-legacy          # Full suite in dev
-run.bat suite-stage-legacy        # Full suite in stage
-run.bat suite-prod-legacy         # Full suite in production
-```
-
-### Direct Pytest Commands
-
-For advanced usage or custom test runs, use pytest directly:
+Run tests using pytest directly:
 
 ### Scenario Tests (API-based)
 
@@ -665,13 +617,16 @@ For detailed information, see:
 
 **Quick Reference:**
 ```bash
-# Using test runner scripts (recommended)
-./run.sh crit-dev-sidecar-v1      # macOS/Linux - Critical tests in dev
-run.bat crit-dev-sidecar-v1       # Windows - Critical tests in dev
-./run.sh suite-stage-sidecar-v1   # macOS/Linux - Full suite in stage
-./run.sh crit-dev-legacy          # macOS/Linux - Critical tests in dev (legacy)
+# Critical tests (quick validation)
+pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 
-# Or using pytest directly
-pytest tests/langwatch-scenarios/ --dev -v -n 4                              # All scenarios in parallel
-pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4  # Critical scenarios
+# Full test suite
+pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
+
+# Different environments
+pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
+pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
+
+# Legacy backend
+pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy --stream=false -v -n 5
 ```
