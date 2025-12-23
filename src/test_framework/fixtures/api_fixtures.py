@@ -1,6 +1,7 @@
 import pytest
 import httpx
 import logging
+from config.constants import HTTPTimeout
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,6 @@ def shared_sync_client():
     across different threads and event loops.
     """
     logger.info("Initializing shared httpx.Client for connection pooling")
-    with httpx.Client(timeout=120.0) as client:
+    with httpx.Client(timeout=HTTPTimeout.DEFAULT_API) as client:
         yield client
     logger.info("Shared httpx.Client closed")
