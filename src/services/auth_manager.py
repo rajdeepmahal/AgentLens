@@ -8,6 +8,7 @@ from filelock import FileLock
 from config.settings import settings
 from config.paths import TOKEN_FILE, TOKEN_LOCK_FILE
 from config.constants import JWTSettings
+from src.auth.jwt_token import JWTToken
 from src.browser_automation.token_fetcher import Q4TokenFetcher
 
 logger = logging.getLogger(__name__)
@@ -16,37 +17,33 @@ class AuthManager:
     """
     Centralized manager for Q4 Platform authentication.
     Handles token lifecycle, caching (Memory & Disk), and thread-safe refreshing.
+    
+    Uses JWTToken class for token parsing and expiry checking.
     """
     
     @staticmethod
     def is_token_expired(token: str, buffer_seconds: int = JWTSettings.EXPIRY_BUFFER_SECONDS) -> bool:
-        """Check if a JWT token is expired or will expire within buffer_seconds."""
-        if not token or not isinstance(token, str) or "." not in token:
+        """
+        Check if a JWT token is expired or will expire within buffer_seconds.
+        
+        This method now uses JWTToken class for parsing and expiry checking,
+        but maintains the same API for backward compatibility.
+        
+        Args:
+            token: Raw JWT token string
+            buffer_seconds: Buffer time before expiry (default: 5 minutes)
+        
+        Returns:
+            True if token is expired or invalid, False otherwise
+        """
+        if not token or not isinstance(token, str):
             return True
-            
+        
         try:
-            parts = token.split(".")
-            if len(parts) < JWTSettings.MIN_JWT_PARTS:
-                return True
-                
-            payload_b64 = parts[1]
-            missing_padding = len(payload_b64) % 4
-            if missing_padding:
-                payload_b64 += "=" * (4 - missing_padding)
-                
-            payload_json = base64.b64decode(payload_b64).decode("utf-8")
-            payload = json.loads(payload_json)
-            
-            exp = payload.get("exp")
-            if not exp:
-                # Fail-safe: Treat tokens without expiry as expired to force refresh
-                logger.warning("JWT missing 'exp' field - treating as expired for safety")
-                return True
-                
-            return (time.time() + buffer_seconds) >= exp
-            
-        except Exception as e:
-            logger.warning(f"Failed to decode token for expiry check: {e}")
+            jwt_token = JWTToken.parse(token)
+            return jwt_token.is_expired(buffer_seconds)
+        except (ValueError, Exception) as e:
+            logger.warning(f"Failed to parse token for expiry check: {e}")
             return True
 
     @classmethod
@@ -67,10 +64,10 @@ class AuthManager:
                 
                 # Check file cache
                 if TOKEN_FILE.exists():
-                    token = TOKEN_FILE.read_text().strip()
-                    if not cls.is_token_expired(token):
-                        settings.ACCESS_TOKEN = token
-                        return token
+                    token_str = TOKEN_FILE.read_text().strip()
+                    if not cls.is_token_expired(token_str):
+                        settings.ACCESS_TOKEN = token_str
+                        return token_str
             
             # 2. Fetch new token if needed or forced
             logger.info(f"Fetching fresh Q4 Platform access token (Reason: {'Forced' if force_refresh else 'Expired/Missing'})...")
