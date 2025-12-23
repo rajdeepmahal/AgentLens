@@ -108,12 +108,29 @@ def pytest_sessionfinish(session, exitstatus):
     if not _testrail_results:
         return
 
-    # Get project/suite IDs from environment or config
-    project_id = int(os.getenv("TESTRAIL_PROJECT_ID", "0"))
-    suite_id = int(os.getenv("TESTRAIL_SUITE_ID", "0"))
+    # Get project/suite IDs from environment (optional - must be set in .env to enable reporting)
+    project_id_str = os.getenv("TESTRAIL_PROJECT_ID")
+    suite_id_str = os.getenv("TESTRAIL_SUITE_ID")
 
-    if not project_id or not suite_id:
+    # If not set, reporting is disabled
+    if not project_id_str or not suite_id_str:
         print(f"\n⚠️  TestRail reporting disabled: TESTRAIL_PROJECT_ID or TESTRAIL_SUITE_ID not set")
+        print(f"   TESTRAIL_PROJECT_ID={project_id_str or 'not set'}, TESTRAIL_SUITE_ID={suite_id_str or 'not set'}")
+        return
+
+    # Convert to integers (will raise ValueError if invalid, which is fine - fail fast)
+    try:
+        project_id = int(project_id_str)
+        suite_id = int(suite_id_str)
+    except ValueError as e:
+        print(f"\n❌ TestRail reporting error: Invalid ID format")
+        print(f"   TESTRAIL_PROJECT_ID={project_id_str}, TESTRAIL_SUITE_ID={suite_id_str}")
+        print(f"   Error: {e}")
+        return
+
+    # Validate IDs are positive (TestRail IDs are always > 0)
+    if project_id <= 0 or suite_id <= 0:
+        print(f"\n⚠️  TestRail reporting disabled: Invalid ID values (must be > 0)")
         print(f"   TESTRAIL_PROJECT_ID={project_id}, TESTRAIL_SUITE_ID={suite_id}")
         return
 

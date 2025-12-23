@@ -93,10 +93,6 @@ class TestSettings:
     
     # Default pytest-xdist worker count (auto-detect)
     DEFAULT_WORKER_COUNT = "auto"
-    
-    # TestRail integration
-    TESTRAIL_SUITE_ID = 27
-    TESTRAIL_PROJECT_ID = 64258
 
 
 # ============================================================================
