@@ -9,20 +9,36 @@ from typing import Optional, Dict, Any, List, Tuple, Union
 import uuid
 import logging
 from config.settings import settings
+from config.constants import HTTPTimeout
 from src.services.auth_manager import AuthManager
 from src.adapters.q_agent_parser import QAgentResponseParser
+from src.adapters.q_agent_config import QAgentConfig
 
 logger = logging.getLogger(__name__)
 
 
 class QAgent(scenario.AgentAdapter):
     """
-    Q Agent adapter that wraps the QAgent API endpoint
-    This adapter makes HTTP calls to the QAgent running in a separate workspace
+    Q Agent adapter that wraps the QAgent API endpoint.
+    
+    This adapter makes HTTP calls to the QAgent running in a separate workspace.
+    
+    Usage:
+        # New way (recommended) - using QAgentConfig:
+        config = QAgentConfig.from_settings()
+        agent = QAgent(config=config)
+        
+        # Old way (still supported) - using individual parameters:
+        agent = QAgent(
+            base_url="...",
+            organization_id="...",
+            user_id="..."
+        )
     """
     
     def __init__(
         self,
+        config: Optional[QAgentConfig] = None,
         base_url: Optional[str] = None,
         organization_id: Optional[str] = None,
         user_id: Optional[str] = None,
@@ -36,14 +52,60 @@ class QAgent(scenario.AgentAdapter):
         stream: Optional[bool] = None,
         client: Optional[Union[httpx.AsyncClient, httpx.Client]] = None,
     ):
-        self.base_url = base_url or settings.Q_AGENT_API
-        self.organization_id = organization_id or settings.ORGANIZATION_ID
-        self.user_id = user_id or settings.USER_ID
-        self.user_email = user_email or settings.USER_EMAIL
-        self.auth_token = auth_token or settings.ACCESS_TOKEN
-        # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
-        # Use explicit check to allow None values
-        self.version = version if version is not None else settings.Q_AGENT_VERSION
+        """
+        Initialize QAgent adapter.
+        
+        Args:
+            config: QAgentConfig instance (recommended). If provided, individual
+                   parameters are ignored.
+            base_url: QAgent API endpoint URL (deprecated, use config)
+            organization_id: Organization ID (deprecated, use config)
+            user_id: User ID (deprecated, use config)
+            user_email: User email (deprecated, use config)
+            auth_token: Authentication token (deprecated, use config)
+            organization_metadata: Organization metadata dict (deprecated, use config)
+            version: Agent version (deprecated, use config)
+            chat_id: Chat ID (deprecated, use config)
+            user_metadata: User metadata dict (deprecated, use config)
+            thinking_steps: Enable thinking steps (deprecated, use config)
+            stream: Enable streaming (deprecated, use config)
+            client: Shared httpx client (still supported)
+        """
+        # If config is provided, use it; otherwise fall back to individual parameters
+        if config is not None:
+            self.base_url = config.base_url
+            self.organization_id = config.organization_id
+            self.user_id = config.user_id
+            self.user_email = config.user_email
+            self.auth_token = config.auth_token
+            self.version = config.version
+            self.chat_id = config.chat_id
+            self.thinking_steps = config.thinking_steps
+            self.stream = config.stream
+            self.organization_metadata = config.organization_metadata
+            self.user_metadata = config.user_metadata
+        else:
+            # Backward compatibility: use individual parameters
+            self.base_url = base_url or settings.Q_AGENT_API
+            self.organization_id = organization_id or settings.ORGANIZATION_ID
+            self.user_id = user_id or settings.USER_ID
+            self.user_email = user_email or settings.USER_EMAIL
+            self.auth_token = auth_token or settings.ACCESS_TOKEN
+            # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
+            # Use explicit check to allow None values
+            self.version = version if version is not None else settings.Q_AGENT_VERSION
+            self.chat_id = chat_id or str(uuid.uuid4())
+            self.thinking_steps = thinking_steps
+            # Stream can be True or False (default from settings)
+            self.stream = stream if stream is not None else settings.IS_STREAM_ENABLED
+            self.organization_metadata = organization_metadata or {
+                "organizationName": settings.ORGANIZATION_NAME,
+                "q4SecurityId": settings.Q4_SECURITY_ID,
+                "symbol": settings.SYMBOL,
+                "exchange": settings.EXCHANGE
+            }
+            # Default user metadata with timezone (required by API)
+            self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}
 
         # Validate version if provided
         if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory"]:
@@ -51,25 +113,13 @@ class QAgent(scenario.AgentAdapter):
                 f"Invalid version '{self.version}'. Valid values are: 'sidecar-v1', 'sidecar-v1-memory', or None. "
                 f"Using as-is, but API may reject it."
             )
-        self.chat_id = chat_id or str(uuid.uuid4())
-        self.thinking_steps = thinking_steps
-        # Stream can be True or False (default from settings)
-        self.stream = stream if stream is not None else settings.IS_STREAM_ENABLED
-        self.organization_metadata = organization_metadata or {
-            "organizationName": settings.ORGANIZATION_NAME,
-            "q4SecurityId": settings.Q4_SECURITY_ID,
-            "symbol": settings.SYMBOL,
-            "exchange": settings.EXCHANGE
-        }
-        # Default user metadata with timezone (required by API)
-        self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}
         
         # Use shared client if provided, otherwise create a new one (backward compatibility)
         self.client = client
         self._own_client = False
         
         if self.client is None:
-            self.client = httpx.AsyncClient(timeout=120.0)
+            self.client = httpx.AsyncClient(timeout=HTTPTimeout.DEFAULT_API)
             self._own_client = True
             
         self.message_history: List[Dict[str, Any]] = []
