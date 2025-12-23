@@ -3,6 +3,7 @@ import logging
 import pytest
 import httpx
 from config.settings import settings
+from config.constants import HTTPTimeout, ACCEPTABLE_AUTH_STATUSES
 from src.services.auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
@@ -15,17 +16,18 @@ def verify_api_availability():
     Skips tests if API is not reachable.
     """
     async def _check_availability():
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=HTTPTimeout.API_AVAILABILITY_CHECK) as client:
             try:
                 chats_url = f"{settings.Q_AGENT_API}/chats"
                 response = await client.get(chats_url, follow_redirects=True)
                 
                 # Accept: 200-201 (healthy), 401/403 (auth handled by next fixture)
                 # Reject: 404 (misconfigured), 500+ (broken), other 4xx (issues)
-                if response.status_code not in (200, 201, 401, 403):
+                if response.status_code not in ACCEPTABLE_AUTH_STATUSES:
+                    acceptable_codes = ", ".join(str(code) for code in sorted(ACCEPTABLE_AUTH_STATUSES))
                     pytest.skip(
                         f"QAgent API returned unexpected status {response.status_code}. "
-                        f"Expected 200/401/403. Check Q_AGENT_API configuration."
+                        f"Expected {acceptable_codes}. Check Q_AGENT_API configuration."
                     )
             except httpx.ConnectError:
                 pytest.skip(f"QAgent API not reachable at {settings.Q_AGENT_API}")

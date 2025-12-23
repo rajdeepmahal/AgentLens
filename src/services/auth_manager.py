@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from filelock import FileLock
 from config.settings import settings
+from config.paths import TOKEN_FILE, TOKEN_LOCK_FILE
+from config.constants import JWTSettings
 from src.browser_automation.token_fetcher import Q4TokenFetcher
 
 logger = logging.getLogger(__name__)
@@ -17,14 +19,14 @@ class AuthManager:
     """
     
     @staticmethod
-    def is_token_expired(token: str, buffer_seconds: int = 300) -> bool:
+    def is_token_expired(token: str, buffer_seconds: int = JWTSettings.EXPIRY_BUFFER_SECONDS) -> bool:
         """Check if a JWT token is expired or will expire within buffer_seconds."""
         if not token or not isinstance(token, str) or "." not in token:
             return True
             
         try:
             parts = token.split(".")
-            if len(parts) < 2:
+            if len(parts) < JWTSettings.MIN_JWT_PARTS:
                 return True
                 
             payload_b64 = parts[1]
@@ -55,12 +57,8 @@ class AuthManager:
         
         This method is thread-safe and safe for use with multiple xdist workers using FileLock.
         """
-        # Use a stable location in the project root for local consistency across workers
-        root_dir = Path(__file__).parent.parent.parent
-        token_file = root_dir / ".q4_token"
-        lock_file = root_dir / ".q4_token.lock"
-
-        with FileLock(str(lock_file)):
+        # Use centralized paths from config.paths
+        with FileLock(str(TOKEN_LOCK_FILE)):
             # 1. Try to reuse existing token if not forcing refresh
             if not force_refresh:
                 # Check memory first
@@ -68,8 +66,8 @@ class AuthManager:
                     return settings.ACCESS_TOKEN
                 
                 # Check file cache
-                if token_file.exists():
-                    token = token_file.read_text().strip()
+                if TOKEN_FILE.exists():
+                    token = TOKEN_FILE.read_text().strip()
                     if not cls.is_token_expired(token):
                         settings.ACCESS_TOKEN = token
                         return token
@@ -85,7 +83,7 @@ class AuthManager:
                 raise RuntimeError("Failed to fetch Q4 Platform access token via browser automation")
 
             # Update shared file and memory
-            token_file.write_text(token)
+            TOKEN_FILE.write_text(token)
             settings.ACCESS_TOKEN = token
             
             return token

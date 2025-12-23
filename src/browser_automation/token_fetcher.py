@@ -8,6 +8,8 @@ import logging
 from typing import Optional
 from pathlib import Path
 from dotenv import load_dotenv
+from config.paths import ENV_FILE, PROJECT_ROOT
+from config.constants import HTTPTimeout
 from .login import q4_platform_login
 
 logger = logging.getLogger(__name__)
@@ -32,9 +34,8 @@ class Q4TokenFetcher:
             env_file: Path to .env file (defaults to .env in project root)
         """
         if env_file is None:
-            # Find .env file in project root
-            project_root = Path(__file__).parent.parent.parent
-            env_file = project_root / ".env"
+            # Use centralized path from config.paths
+            env_file = ENV_FILE
         
         self.env_file = Path(env_file)
         if not self.env_file.exists():
@@ -128,7 +129,7 @@ class Q4TokenFetcher:
             logger.info("Login completed, waiting for localStorage...")
             
             # Wait for localStorage to be populated
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(int(HTTPTimeout.TOKEN_EXTRACTION_WAIT * 1000))
             
             # Extract token from localStorage
             logger.info("Extracting access token from localStorage...")
