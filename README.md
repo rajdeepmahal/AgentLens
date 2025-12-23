@@ -8,6 +8,78 @@ Q-Agent Testing Framework is based on langwatch scenario framework, it can:
 - Execute fast, parallelizable automated tests across multiple environments (dev, stage, prod)
 - Supports parameterized test runs, allowing you to easily specify test sets (such as "critical", "full", or any custom marker) and target environment (`dev`, `stage`, `prod`) from the command line.
 
+## Framework Architecture
+
+The framework follows a **modular, layered architecture** designed for extensibility and maintainability:
+
+### Core Modules
+
+- **`config/`** - Centralized configuration management
+  - `constants.py` - HTTP timeouts, status codes, JWT settings
+  - `paths.py` - Project paths (no more `Path(__file__).parent.parent.parent`)
+  - `mime_types.py` - File type detection for uploads
+  - `settings.py` - Environment variable loading
+
+- **`src/auth/`** - Authentication utilities
+  - `jwt_token.py` - JWT token parsing and expiry tracking
+
+- **`src/services/`** - Business logic services
+  - `auth_manager.py` - Centralized authentication with token caching
+  - `eds/` - Q4 Edge Data Service (modular architecture)
+    - `client.py` - GraphQL client (infrastructure)
+    - `operations.py` - GraphQL operation definitions
+    - `file_processor.py` - File upload business logic
+  - `eds_service.py` - Legacy wrapper (backward compatible)
+
+- **`src/adapters/`** - External API adapters
+  - `q_agent_adapter.py` - QAgent API wrapper
+  - `q_agent_config.py` - Configuration encapsulation
+  - `q_agent_parser.py` - Response parsing
+
+- **`src/browser_automation/`** - Playwright-based automation
+  - `token_fetcher.py` - Token extraction from Q4 Platform
+  - `login.py` - Single source of truth for login logic
+
+### Key Design Principles
+
+✅ **Single Responsibility** - Each module has one clear purpose  
+✅ **Open/Closed** - Easy to extend without modifying existing code  
+✅ **Dependency Injection** - Services accept dependencies for testability  
+✅ **100% Backward Compatible** - All refactorings maintain existing APIs
+
+### Usage Examples
+
+#### Using QAgent Adapter (New Way)
+```python
+from src.adapters.q_agent_config import QAgentConfig
+from src.adapters.q_agent_adapter import QAgent
+
+# Clean, single-parameter initialization
+config = QAgentConfig.from_settings()
+agent = QAgent(config=config)
+```
+
+#### Using EDS for File Upload (New Way)
+```python
+from src.services.eds import EDSClient, EDSFileProcessor
+
+async with EDSClient() as client:
+    processor = EDSFileProcessor(client)
+    result = await processor.process_file("document.pdf")
+    print(f"Parsed: {result['parsedFileS3Id']}")
+```
+
+#### Legacy APIs (Still Supported)
+```python
+# Old QAgent API (still works)
+agent = QAgent(base_url="...", organization_id="...")
+
+# Old EDS API (still works)
+from src.services.eds_service import EDSService
+service = EDSService()
+result = await service.process_file("document.pdf")
+```
+
 # Example
 
 
