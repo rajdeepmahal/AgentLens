@@ -27,11 +27,15 @@ class Settings:
         self.PASSWORD = os.getenv("PASSWORD", "").strip()
         self.ACCESS_TOKEN = os.getenv("ACCESS_TOKEN", "").strip()
         
-        # 2. Scenario Framework Configuration
+        # 2. Scenario Framework Configuration (LLM API Keys)
         self.ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
         self.OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
         self.GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "").strip()
         self.GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+        self.XAI_API_KEY = os.getenv("XAI_API_KEY", "").strip()  # Grok
+        self.AZURE_API_KEY = os.getenv("AZURE_API_KEY", "").strip()  # Azure OpenAI
+        self.AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "").strip()  # AWS Bedrock
+        self.OLLAMA_API_BASE = os.getenv("OLLAMA_API_BASE", "").strip()  # Ollama (local)
         
         _cache_key = os.getenv("SCENARIO_CACHE_KEY", None)
         self.SCENARIO_CACHE_KEY = None if not _cache_key or (isinstance(_cache_key, str) and _cache_key.strip() == "") else _cache_key
@@ -67,9 +71,20 @@ class Settings:
         if not self.USER_EMAIL: errors.append("USER_EMAIL")
         if not self.PASSWORD: errors.append("PASSWORD")
         
-        # Critical for Scenario Framework
-        if not any([self.ANTHROPIC_API_KEY, self.OPENAI_API_KEY, self.GOOGLE_API_KEY, self.GEMINI_API_KEY]):
-            errors.append("LLM_API_KEY (Anthropic, OpenAI, or Gemini)")
+        # Critical for Scenario Framework (unless using Ollama which is local)
+        is_using_ollama = self.SCENARIO_MODEL.startswith("ollama/")
+        has_any_llm_key = any([
+            self.ANTHROPIC_API_KEY,
+            self.OPENAI_API_KEY,
+            self.GOOGLE_API_KEY,
+            self.GEMINI_API_KEY,
+            self.XAI_API_KEY,
+            self.AZURE_API_KEY,
+            self.AWS_ACCESS_KEY_ID,
+        ])
+
+        if not is_using_ollama and not has_any_llm_key:
+            errors.append("LLM_API_KEY (Anthropic, OpenAI, Google, Grok, Azure, or AWS) - or use SCENARIO_MODEL=ollama/...")
 
         if errors:
             msg = f"\n\n❌ CRITICAL CONFIGURATION ERROR: Missing required environment variables in .env:\n   - " + "\n   - ".join(errors) + "\n\nPlease fix your .env file and restart the tests.\n"
