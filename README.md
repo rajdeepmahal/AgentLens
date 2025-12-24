@@ -105,6 +105,7 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
     - critical
     - full
   user_query: "User's question"
+  file_attachment: "documents/earnings_transcript.pdf"  # Optional
   tool_checkers:
     - check_search_securities_tool
   judge_criteria:
@@ -122,9 +123,15 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
    - `judge_criteria` (at least one)
    - `max_turns` (≥ 1)
    - `user_query` or `user_queries` (for multi-turn)
+   - `file_attachment` (optional) - path relative to `testdata/`
 3. Run: `uv run pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
 
 No Python code changes needed!
+
+**File Attachments:**
+- Place files in `testdata/documents/`
+- Reference as `"documents/filename.pdf"` in YAML
+- File existence validated at collection time (fail-fast)
 
 ## TestRail Integration
 

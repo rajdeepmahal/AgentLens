@@ -73,6 +73,9 @@ Q-Agent-Test-Framework/
     └── langwatch-scenarios/
         ├── scenarios.yaml        # Scenario definitions
         └── test_agent_scenarios.py
+│
+└── testdata/                       # Test data files
+    └── documents/                  # PDF, CSV, etc. for file upload tests
 ```
 
 ## Core Modules
@@ -84,9 +87,15 @@ Centralized configuration management:
 | File | Purpose |
 |------|---------|
 | `constants.py` | HTTP timeouts, status codes, JWT settings |
-| `paths.py` | Project paths (no more `Path(__file__).parent.parent.parent`) |
+| `paths.py` | Project paths with helpers like `get_testdata_path()` |
 | `mime_types.py` | File type detection for uploads |
 | `settings.py` | Environment variable loading with fail-fast validation |
+
+**Key paths in `paths.py`:**
+- `PROJECT_ROOT` - Single source of truth for project root
+- `TEST_DATA_DIR` - Path to `testdata/` directory
+- `DOCUMENTS_DIR` - Path to `testdata/documents/`
+- `get_testdata_path(filename)` - Helper to resolve test data files
 
 ### src/auth/
 
@@ -199,6 +208,36 @@ def q4_platform_login(page, email, password, base_url):
 - One function - Update login logic in one place
 - Built-in verification - Always checks for successful login
 - Zero duplication - DRY principle enforced
+
+### File Attachment Validation (Fail-Fast)
+
+Scenario file attachments are validated at pytest **collection time** (not runtime):
+
+```python
+# src/test_helpers/scenario_loader.py
+def validate_scenario_def(scenario_def, index):
+    if "file_attachment" in scenario_def:
+        # Resolve path using centralized helper
+        abs_path = get_testdata_path(file_path_str)
+
+        # Check existence - fails BEFORE tests run
+        if not abs_path.exists():
+            raise FileNotFoundError(...)
+
+        # Store absolute path for test execution
+        scenario_def["file_attachment"] = str(abs_path)
+```
+
+**Benefits:**
+- **Fail-fast** - Errors at collection (~0.05s) vs runtime (~2min)
+- **CWD-independent** - Works from any directory
+- **Clear errors** - Shows relative path, absolute path, and fix instructions
+- **Uses centralized paths** - Leverages `get_testdata_path()` helper
+
+**Usage in scenarios.yaml:**
+```yaml
+file_attachment: "documents/earnings_transcript.pdf"  # Relative to testdata/
+```
 
 ## Test Framework Structure
 
