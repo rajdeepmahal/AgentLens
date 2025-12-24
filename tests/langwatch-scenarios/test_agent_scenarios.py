@@ -63,15 +63,18 @@ async def test_scenario(scenario_def, shared_sync_client):
     # 1. Pre-process file attachment if present
     file_metadata = None
     if "file_attachment" in scenario_def:
-        # FUTURE IMPACT: When langwatch-scenario releases native file support, 
-        # check if this manual EDS processing is still required or if it can be 
+        # FUTURE IMPACT: When langwatch-scenario releases native file support,
+        # check if this manual EDS processing is still required or if it can be
         # integrated more cleanly with their official method.
-        print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
-        
+
+        # Note: file_attachment is already resolved to absolute path by scenario_loader
+        file_path = scenario_def["file_attachment"]
+        print(f"\n📂 Processing file attachment: {file_path}")
+
         # Using new modular EDS architecture (EDSClient + EDSFileProcessor)
         async with EDSClient() as client:
             processor = EDSFileProcessor(client)
-            metadata = await processor.process_file(scenario_def["file_attachment"])
+            metadata = await processor.process_file(file_path)
         file_metadata = [metadata]  # Scenario expects a list of files
         print(f"✓ File processed. Original ID: {metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}")
 

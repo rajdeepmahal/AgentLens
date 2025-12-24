@@ -7,7 +7,9 @@ scenario test configurations from YAML files.
 import pytest
 import scenario
 from typing import List, Dict, Any, Optional
+from pathlib import Path
 import src.test_helpers.tool_checker as tool_checker
+from config.paths import get_testdata_path
 
 
 def validate_scenario_def(scenario_def: dict, index: int) -> None:
@@ -33,13 +35,40 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Note: Also requires either 'user_query' or 'user_queries' (validated separately)"
         )
 
-    # Validate file_attachment if present
+    # Validate and resolve file_attachment if present
     if "file_attachment" in scenario_def:
         if not isinstance(scenario_def["file_attachment"], str):
             raise ValueError(
                 f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
                 f"Field 'file_attachment' must be a string (path to file)"
             )
+
+        # Get the file path from scenario
+        file_path_str = scenario_def["file_attachment"]
+
+        # Support both formats: "testdata/documents/file.pdf" and "documents/file.pdf"
+        if file_path_str.startswith("testdata/"):
+            file_path_str = file_path_str.removeprefix("testdata/")
+
+        # Resolve to absolute path using centralized helper
+        abs_path = get_testdata_path(file_path_str)
+
+        # Fail at collection time if file doesn't exist
+        if not abs_path.exists():
+            raise FileNotFoundError(
+                f"\n❌ Scenario '{scenario_def.get('name', 'UNNAMED')}' at index {index} references missing file\n"
+                f"  Relative path in YAML: {scenario_def['file_attachment']}\n"
+                f"  Resolved to: {abs_path}\n"
+                f"  \n"
+                f"  File does not exist. Please:\n"
+                f"    1. Add the file to the testdata/ directory, OR\n"
+                f"    2. Update the scenario to reference an existing file\n"
+                f"  \n"
+                f"  Expected location: {abs_path}"
+            )
+
+        # Update scenario_def with absolute path for test execution
+        scenario_def["file_attachment"] = str(abs_path)
 
     # Validate testrail_id is a positive integer
     if not isinstance(scenario_def["testrail_id"], int):
