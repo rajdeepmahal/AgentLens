@@ -3,12 +3,11 @@ Token fetcher utility for Q4 Platform authentication
 Automatically fetches and updates access tokens from Q4 Platform before running scenarios
 """
 import os
-import re
 import logging
 from typing import Optional
 from pathlib import Path
 from dotenv import load_dotenv
-from config.paths import ENV_FILE, PROJECT_ROOT
+from config.paths import ENV_FILE
 from config.constants import HTTPTimeout
 from .login import q4_platform_login
 

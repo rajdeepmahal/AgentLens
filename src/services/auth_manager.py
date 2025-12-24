@@ -1,9 +1,4 @@
-import os
 import logging
-import time
-import base64
-import json
-from pathlib import Path
 from filelock import FileLock
 from config.settings import settings
 from config.paths import TOKEN_FILE, TOKEN_LOCK_FILE
