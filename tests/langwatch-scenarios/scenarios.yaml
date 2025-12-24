@@ -369,10 +369,16 @@
     - critical
     - file-upload
     - full
-  user_query: "What are the key financial highlights from the attached transcript?"
+  user_queries:
+    - "What is the total revenue of NVIDIA?"
+    - "What is the Data Center revenue of NVIDIA?"
+    - "What is the H20 sales in China of NVIDIA?"
+    - "What is the GAAP Gross Margin of NVIDIA?"
   file_attachment: "documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf"
   tool_checkers: []
   judge_criteria:
     - "QAgent must identify total revenue of $57 billion (exactly this value)"
     - "QAgent must mention Data Center revenue of $51.2 billion (exactly this value)"
-  max_turns: 2
+    - "QAgent must mention H20 sales in China were approximately $50.00 million (exactly this value)"
+    - "QAgent must mention GAAP Gross Margin of 73.4% (exactly this value)"
+  max_turns: 6
