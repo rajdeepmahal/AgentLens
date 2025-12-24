@@ -364,7 +364,7 @@
 
 - testrail_id: 21398592
   name: "File Upload - PDF Analysis"
-  description: "Validates that the QAgent can analyze an uploaded PDF file"
+  description: "Validates that the QAgent can analyze an uploaded PDF file and answer the user's queries about the uploaded file"
   markers:
     - critical
     - file-upload
