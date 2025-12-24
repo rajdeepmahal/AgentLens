@@ -18,9 +18,8 @@ class HTTPTimeout:
     API_AVAILABILITY_CHECK = 10.0  # Quick health check timeout
     
     # Browser automation timeouts
-    LOGIN_PAGE_LOAD = 30.0       # Page load during login
+    LOGIN_TIMEOUT = 30.0         # Timeout for all login operations (page load, navigation, verification)
     TOKEN_EXTRACTION_WAIT = 2.0  # Wait for localStorage after login
-    PEER_NEWS_BUTTON = 30.0      # Wait for peer news button (login verification)
     
     # File upload timeouts
     S3_UPLOAD = 120.0            # S3 PUT request timeout

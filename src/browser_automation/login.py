@@ -34,7 +34,7 @@ def q4_platform_login(page: Page, email: str, password: str, base_url: str) -> N
     logger.info(f"Logging into Q4 Platform at {base_url}...")
     
     # Navigate to Q4 Platform
-    page.goto(base_url, wait_until="networkidle", timeout=HTTPTimeout.BROWSER_ACTION * 1000)
+    page.goto(base_url, wait_until="networkidle", timeout=HTTPTimeout.LOGIN_TIMEOUT * 1000)
     
     # Fill email and proceed
     email_input = page.get_by_placeholder("Email address")
@@ -46,9 +46,9 @@ def q4_platform_login(page: Page, email: str, password: str, base_url: str) -> N
     page.get_by_role("button", name="Log in").click()
     
     # Wait for navigation/redirect after login
-    page.wait_for_load_state("networkidle", timeout=HTTPTimeout.BROWSER_ACTION * 1000)
+    page.wait_for_load_state("networkidle", timeout=HTTPTimeout.LOGIN_TIMEOUT * 1000)
     
     # Verify successful login by checking for 'Peer news' button
     peer_news_button = page.get_by_role('button', name='Peer news')
-    expect(peer_news_button).to_be_visible(timeout=HTTPTimeout.BROWSER_ACTION * 1000)
+    expect(peer_news_button).to_be_visible(timeout=HTTPTimeout.LOGIN_TIMEOUT * 1000)
     logger.info("Login completed and verified - Peer news button visible")
