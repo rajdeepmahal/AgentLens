@@ -14,7 +14,8 @@ import yaml
 from pathlib import Path
 from config.settings import settings
 from src.adapters.q_agent_adapter import QAgent
-from src.services.eds_service import EDSService
+from src.adapters.q_agent_config import QAgentConfig
+from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_loader import build_parametrize_args, build_script
 
 
@@ -67,10 +68,11 @@ async def test_scenario(scenario_def, shared_sync_client):
         # integrated more cleanly with their official method.
         print(f"\n📂 Processing file attachment: {scenario_def['file_attachment']}")
         
-        # Relying on standard autouse q4_auth_token fixture to populate settings.ACCESS_TOKEN
-        eds = EDSService()
-        metadata = await eds.process_file(scenario_def["file_attachment"])
-        file_metadata = [metadata] # Scenario expects a list of files
+        # Using new modular EDS architecture (EDSClient + EDSFileProcessor)
+        async with EDSClient() as client:
+            processor = EDSFileProcessor(client)
+            metadata = await processor.process_file(scenario_def["file_attachment"])
+        file_metadata = [metadata]  # Scenario expects a list of files
         print(f"✓ File processed. Original ID: {metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}")
 
     # 2. Build the script from scenario definition
@@ -84,7 +86,7 @@ async def test_scenario(scenario_def, shared_sync_client):
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[
-            QAgent(client=shared_sync_client),
+            QAgent(config=QAgentConfig.from_settings(), client=shared_sync_client),
             scenario.UserSimulatorAgent(),
             scenario.JudgeAgent(
                 criteria=scenario_def["judge_criteria"]

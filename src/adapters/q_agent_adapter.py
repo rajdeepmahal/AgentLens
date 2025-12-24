@@ -5,8 +5,7 @@ Wraps the Q Agent API to work with the Scenario framework
 import httpx
 import scenario
 import anyio
-from typing import Optional, Dict, Any, List, Tuple, Union
-import uuid
+from typing import Optional, Dict, Any, List, Union
 import logging
 from config.settings import settings
 from config.constants import HTTPTimeout
@@ -20,92 +19,40 @@ logger = logging.getLogger(__name__)
 class QAgent(scenario.AgentAdapter):
     """
     Q Agent adapter that wraps the QAgent API endpoint.
-    
+
     This adapter makes HTTP calls to the QAgent running in a separate workspace.
-    
+
     Usage:
-        # New way (recommended) - using QAgentConfig:
         config = QAgentConfig.from_settings()
         agent = QAgent(config=config)
-        
-        # Old way (still supported) - using individual parameters:
-        agent = QAgent(
-            base_url="...",
-            organization_id="...",
-            user_id="..."
-        )
+
+        # With shared client for connection pooling:
+        agent = QAgent(config=config, client=shared_client)
     """
-    
+
     def __init__(
         self,
-        config: Optional[QAgentConfig] = None,
-        base_url: Optional[str] = None,
-        organization_id: Optional[str] = None,
-        user_id: Optional[str] = None,
-        user_email: Optional[str] = None,
-        auth_token: Optional[str] = None,
-        organization_metadata: Optional[Dict[str, Any]] = None,
-        version: Optional[str] = None,
-        chat_id: Optional[str] = None,
-        user_metadata: Optional[Dict[str, Any]] = None,
-        thinking_steps: bool = True,
-        stream: Optional[bool] = None,
+        config: QAgentConfig,
         client: Optional[Union[httpx.AsyncClient, httpx.Client]] = None,
     ):
         """
         Initialize QAgent adapter.
-        
+
         Args:
-            config: QAgentConfig instance (recommended). If provided, individual
-                   parameters are ignored.
-            base_url: QAgent API endpoint URL (deprecated, use config)
-            organization_id: Organization ID (deprecated, use config)
-            user_id: User ID (deprecated, use config)
-            user_email: User email (deprecated, use config)
-            auth_token: Authentication token (deprecated, use config)
-            organization_metadata: Organization metadata dict (deprecated, use config)
-            version: Agent version (deprecated, use config)
-            chat_id: Chat ID (deprecated, use config)
-            user_metadata: User metadata dict (deprecated, use config)
-            thinking_steps: Enable thinking steps (deprecated, use config)
-            stream: Enable streaming (deprecated, use config)
-            client: Shared httpx client (still supported)
+            config: QAgentConfig instance with all configuration values
+            client: Optional shared httpx client for connection pooling
         """
-        # If config is provided, use it; otherwise fall back to individual parameters
-        if config is not None:
-            self.base_url = config.base_url
-            self.organization_id = config.organization_id
-            self.user_id = config.user_id
-            self.user_email = config.user_email
-            self.auth_token = config.auth_token
-            self.version = config.version
-            self.chat_id = config.chat_id
-            self.thinking_steps = config.thinking_steps
-            self.stream = config.stream
-            self.organization_metadata = config.organization_metadata
-            self.user_metadata = config.user_metadata
-        else:
-            # Backward compatibility: use individual parameters
-            self.base_url = base_url or settings.Q_AGENT_API
-            self.organization_id = organization_id or settings.ORGANIZATION_ID
-            self.user_id = user_id or settings.USER_ID
-            self.user_email = user_email or settings.USER_EMAIL
-            self.auth_token = auth_token or settings.ACCESS_TOKEN
-            # Version can be None (legacy backend), "sidecar-v1", or "sidecar-v1-memory"
-            # Use explicit check to allow None values
-            self.version = version if version is not None else settings.Q_AGENT_VERSION
-            self.chat_id = chat_id or str(uuid.uuid4())
-            self.thinking_steps = thinking_steps
-            # Stream can be True or False (default from settings)
-            self.stream = stream if stream is not None else settings.IS_STREAM_ENABLED
-            self.organization_metadata = organization_metadata or {
-                "organizationName": settings.ORGANIZATION_NAME,
-                "q4SecurityId": settings.Q4_SECURITY_ID,
-                "symbol": settings.SYMBOL,
-                "exchange": settings.EXCHANGE
-            }
-            # Default user metadata with timezone (required by API)
-            self.user_metadata = user_metadata or {"timezone": "America/Winnipeg"}
+        self.base_url = config.base_url
+        self.organization_id = config.organization_id
+        self.user_id = config.user_id
+        self.user_email = config.user_email
+        self.auth_token = config.auth_token
+        self.version = config.version
+        self.chat_id = config.chat_id
+        self.thinking_steps = config.thinking_steps
+        self.stream = config.stream
+        self.organization_metadata = config.organization_metadata
+        self.user_metadata = config.user_metadata
 
         # Validate version if provided
         if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory"]:
@@ -114,7 +61,7 @@ class QAgent(scenario.AgentAdapter):
                 f"Using as-is, but API may reject it."
             )
         
-        # Use shared client if provided, otherwise create a new one (backward compatibility)
+        # Use shared client if provided, otherwise create a new one
         self.client = client
         self._own_client = False
         
@@ -277,7 +224,7 @@ class QAgent(scenario.AgentAdapter):
                 # If dict, extract content directly
                 ai_content = ai_response.get("content", "")
 
-            # Store message history (backward compatibility - keep as strings)
+            # Store message history
             self.message_history.append({
                 "role": "user",
                 "content": last_user_message

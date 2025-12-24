@@ -29,7 +29,6 @@ The framework follows a **modular, layered architecture** designed for extensibi
     - `client.py` - GraphQL client (infrastructure)
     - `operations.py` - GraphQL operation definitions
     - `file_processor.py` - File upload business logic
-  - `eds_service.py` - Legacy wrapper (backward compatible)
 
 - **`src/adapters/`** - External API adapters
   - `q_agent_adapter.py` - QAgent API wrapper
@@ -42,24 +41,22 @@ The framework follows a **modular, layered architecture** designed for extensibi
 
 ### Key Design Principles
 
-✅ **Single Responsibility** - Each module has one clear purpose  
-✅ **Open/Closed** - Easy to extend without modifying existing code  
-✅ **Dependency Injection** - Services accept dependencies for testability  
-✅ **100% Backward Compatible** - All refactorings maintain existing APIs
+✅ **Single Responsibility** - Each module has one clear purpose
+✅ **Open/Closed** - Easy to extend without modifying existing code
+✅ **Dependency Injection** - Services accept dependencies for testability
 
 ### Usage Examples
 
-#### Using QAgent Adapter (New Way)
+#### Using QAgent Adapter
 ```python
 from src.adapters.q_agent_config import QAgentConfig
 from src.adapters.q_agent_adapter import QAgent
 
-# Clean, single-parameter initialization
 config = QAgentConfig.from_settings()
 agent = QAgent(config=config)
 ```
 
-#### Using EDS for File Upload (New Way)
+#### Using EDS for File Upload
 ```python
 from src.services.eds import EDSClient, EDSFileProcessor
 
@@ -67,17 +64,6 @@ async with EDSClient() as client:
     processor = EDSFileProcessor(client)
     result = await processor.process_file("document.pdf")
     print(f"Parsed: {result['parsedFileS3Id']}")
-```
-
-#### Legacy APIs (Still Supported)
-```python
-# Old QAgent API (still works)
-agent = QAgent(base_url="...", organization_id="...")
-
-# Old EDS API (still works)
-from src.services.eds_service import EDSService
-service = EDSService()
-result = await service.process_file("document.pdf")
 ```
 
 # Example
@@ -239,7 +225,7 @@ Q-Agent-Test-Framework/
 │   │   └── token_fetcher.py    # Q4 Platform token extraction
 │   ├── services/               # Backend API services
 │   │   ├── auth_manager.py     # Centralized token lifecycle & 401 recovery
-│   │   └── eds_service.py      # Headless file upload & parsing (5-step sequence)
+│   │   └── eds/                # Headless file upload & parsing (modular architecture)
 │   ├── test_helpers/           # Test utilities
 │   │   ├── tool_checker.py     # Tool call verification helpers
 │   │   └── scenario_loader.py  # YAML scenario loader and validator
@@ -262,7 +248,7 @@ The framework uses a centralized `AuthManager` to handle the Q4 Platform login l
 - **Reactive Recovery**: If an API call returns `401 Unauthorized` mid-test, the adapter automatically refreshes the token and retries the request exactly once.
 - **Parallel Coordination**: Uses `FileLock` to ensure only ONE parallel worker spins up a browser for login, while others wait and share the resulting token.
 
-### Headless File Upload (EDSService)
+### Headless File Upload (EDS)
 
 The framework supports API-driven file uploads without a browser, following the exact Q4 sequence:
 1. `CreateUploadUrl` (Original file)

@@ -25,9 +25,8 @@ class AuthManager:
     def is_token_expired(token: str, buffer_seconds: int = JWTSettings.EXPIRY_BUFFER_SECONDS) -> bool:
         """
         Check if a JWT token is expired or will expire within buffer_seconds.
-        
-        This method now uses JWTToken class for parsing and expiry checking,
-        but maintains the same API for backward compatibility.
+
+        Uses JWTToken class for parsing and expiry checking.
         
         Args:
             token: Raw JWT token string

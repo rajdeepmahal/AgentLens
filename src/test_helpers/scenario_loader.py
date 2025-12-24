@@ -207,7 +207,7 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
             else:
                 script.append(scenario.user(query))
             script.append(scenario.agent())
-    # Handle single-turn conversations (backward compatibility)
+    # Handle single-turn conversations
     elif "user_query" in scenario_def:
         # FUTURE IMPACT: When langwatch-scenario releases native file support, replace this custom dict
         # with their official file attachment method.
