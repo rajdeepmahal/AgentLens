@@ -1,6 +1,6 @@
 # Q-Agent Testing Framework
 
-An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging. Simulating conversation helps test what really matters at the end of the day: can the agent actually solve real problems?
+An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
 
 ## Testing Philosophy: The Agent Testing Pyramid
 
