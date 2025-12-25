@@ -71,8 +71,8 @@ Q-Agent-Test-Framework/
 │
 └── tests/
     └── langwatch-scenarios/
-        ├── scenarios.yaml        # Scenario definitions
-        └── test_agent_scenarios.py
+        ├── scenarios.yaml          # Scenario definitions
+        └── test_agent_simulations.py  # Layer 3: End-to-end simulations
 │
 └── testdata/                       # Test data files
     └── documents/                  # PDF, CSV, etc. for file upload tests
