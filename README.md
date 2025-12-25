@@ -1,6 +1,56 @@
 # Q-Agent Testing Framework
 
-An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
+An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging. Simulating conversation helps test what really matters at the end of the day: can the agent actually solve real problems?
+
+## Testing Philosophy: The Agent Testing Pyramid
+
+This framework implements the **Simulations** layer of the Agent Testing Pyramid:
+
+```
+                    ╱╲
+                   ╱  ╲
+                  ╱    ╲
+                 ╱ Simu-╲  ← This Framework
+                ╱ lations╲
+               ╱──────────╲
+              ╱            ╲
+             ╱  Evaluations ╲
+            ╱────────────────╲
+           ╱                  ╲
+          ╱     Unit Tests     ╲
+         ╱______________________╲
+```
+
+**Three layers of AI agent testing:**
+
+1. **Unit Tests** (Base) - Validates deterministic software components
+   - Tests: API connections, data pipelines, memory storage, authentication
+   - Fast feedback during development
+   - Example: Tool function returns expected format
+
+2. **Evaluations** (Middle) - Measures and improves probabilistic components
+   - RAG retrieval accuracy, LLM response quality, prompt optimization
+   - Requires data science discipline (train/test splits, defined metrics)
+   - Example: Response contains accurate information
+
+3. **Simulations** (Top) - **← This Framework**
+   - End-to-end conversation flows with real user scenarios
+   - Multi-turn interactions, edge cases, multiple conversation paths
+   - **Binary outcomes**: Can the agent accomplish X? (not "How accurate is it?")
+   - Example: User asks about stock price → Agent searches → Returns accurate price
+
+**Why Simulations Matter:**
+
+This framework shifts focus from probabilistic metrics to **actionable outcomes**:
+- ✅ Maps directly to business value
+- ✅ Demonstrates real-world problem-solving capabilities
+- ✅ Identifies specific capability gaps
+- ✅ Communicates progress in non-technical terms
+
+**Instead of asking** "How accurate is the system?"
+**We ask:** "Can the agent successfully help a user check NVIDIA's stock price?"
+
+Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-practices/the-agent-testing-pyramid) by LangWatch
 
 ## Quick Start
 
