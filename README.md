@@ -56,11 +56,9 @@ Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-pract
 
 Watch the framework in action:
 
-<video src="https://github.com/rajdeepmahal/Q-Agent-Test-Framework/assets/demo.mp4" controls width="100%">
-  Your browser does not support the video tag. <a href="assets/demo.mp4">Download the demo video</a>
-</video>
+https://github.com/user-attachments/assets/your-video-id-here.mp4
 
-> **Note:** After pushing to GitHub, the video will render automatically. If you see a placeholder, the video file is at [`assets/demo.mp4`](assets/demo.mp4)
+> **Note:** Upload the video by editing this file on GitHub, dragging `assets/demo.mp4` into the editor above this line, then replacing the generated URL here. Or view the video directly: [`assets/demo.mp4`](assets/demo.mp4)
 
 ## Quick Start
 
