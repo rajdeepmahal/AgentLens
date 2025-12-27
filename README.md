@@ -54,11 +54,8 @@ Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-pract
 
 ## Demo
 
-Watch the framework in action:
+2025-12-27_13-41-30
 
-https://github.com/user-attachments/assets/your-video-id-here.mp4
-
-> **Note:** Upload the video by editing this file on GitHub, dragging `assets/demo.mp4` into the editor above this line, then replacing the generated URL here. Or view the video directly: [`assets/demo.mp4`](assets/demo.mp4)
 
 ## Quick Start
 
