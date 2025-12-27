@@ -2,7 +2,7 @@
 
 An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
 
-## Testing Philosophy: The Agent Testing Pyramid
+## 🎯 Testing Philosophy: The Agent Testing Pyramid
 
 This framework implements the **Simulations** layer of the Agent Testing Pyramid:
 
@@ -52,13 +52,13 @@ This framework shifts focus from probabilistic metrics to **actionable outcomes*
 
 Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-practices/the-agent-testing-pyramid) by LangWatch
 
-## Demo
+## 🎬 Demo
 
 Watch the framework in action:
 
 ![Q-Agent Test Framework Demo](assets/demo.gif)
 
-## Quick Start
+## 🚀 Quick Start
 
 ### 1. Install uv (Fast Python Package Manager)
 
@@ -93,14 +93,14 @@ uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
 uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 ```
 
-## Prerequisites
+## 📋 Prerequisites
 
 - **Python 3.11+**
 - **uv** - Fast Python package manager ([install](https://github.com/astral-sh/uv#installation))
 - **Q Agent API** - Running locally or remotely
 - **LLM API key** - Anthropic, OpenAI, or Google
 
-## CLI Options Reference
+## ⚙️ CLI Options Reference
 
 | Option | Description |
 |--------|-------------|
@@ -116,7 +116,7 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 | `--q-version=sidecar-v1` | QAgent version |
 | `--stream=true` | Enable streaming |
 
-## Configuration
+## 🔧 Configuration
 
 Create `.env` from `.env.example`:
 
@@ -153,7 +153,7 @@ SCENARIO_MODEL=claude-sonnet-4-5
 SCENARIO_CACHE_KEY=  # Empty = no caching
 ```
 
-## Scenario Configuration
+## 📝 Scenario Configuration
 
 All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
@@ -194,7 +194,7 @@ No Python code changes needed!
 - Reference as `"documents/filename.pdf"` in YAML
 - File existence validated at collection time (fail-fast)
 
-## TestRail Integration
+## 🔗 TestRail Integration
 
 Add to `.env`:
 ```bash
@@ -212,7 +212,7 @@ After tests run, a JSON report is generated:
 | failed | Failed | 5 |
 | skipped | Blocked | 2 |
 
-## LLM Providers
+## 🤖 LLM Providers
 
 Supports 8 LLM providers via LiteLLM. Choose one:
 
@@ -248,7 +248,7 @@ SCENARIO_MODEL=bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0
 
 See `.env.example` for detailed setup instructions and more model options.
 
-## CI/CD Integration
+## 🔄 CI/CD Integration
 
 ### Required Secrets
 
@@ -278,7 +278,7 @@ uv run playwright install chromium
 uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ```
 
-## Troubleshooting
+## 🔍 Troubleshooting
 
 ### Login Issues
 - Verify credentials in `.env` (USER_EMAIL, PASSWORD)
@@ -298,7 +298,7 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Try reducing workers: `-n 2` instead of `-n auto`
 - Token fetching is session-scoped and parallel-safe
 
-## Best Practices
+## ✨ Best Practices
 
 1. **Use YAML for scenarios** - No code changes needed
 2. **Apply markers** - `critical` for essential, `full` for comprehensive
@@ -307,7 +307,7 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 5. **Environment flags** - Use `--dev`, `--stage`, `--prod`
 6. **Keep credentials secure** - Never commit `.env`
 
-## Documentation
+## 📚 Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Framework internals and design
 - `.env.example` - All configuration options
