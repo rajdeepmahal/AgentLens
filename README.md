@@ -52,6 +52,16 @@ This framework shifts focus from probabilistic metrics to **actionable outcomes*
 
 Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-practices/the-agent-testing-pyramid) by LangWatch
 
+## Demo
+
+Watch the framework in action:
+
+<video src="https://github.com/rajdeepmahal/Q-Agent-Test-Framework/assets/demo.mp4" controls width="100%">
+  Your browser does not support the video tag. <a href="assets/demo.mp4">Download the demo video</a>
+</video>
+
+> **Note:** After pushing to GitHub, the video will render automatically. If you see a placeholder, the video file is at [`assets/demo.mp4`](assets/demo.mp4)
+
 ## Quick Start
 
 ### 1. Install uv (Fast Python Package Manager)
