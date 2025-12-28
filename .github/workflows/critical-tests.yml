@@ -1,13 +1,14 @@
 name: Critical Tests
 
 on:
-  # Trigger on PR merge to main or develop
-  push:
-    branches:
-      - main
-      - develop
+  # Disabled automatic triggers - workflow must be triggered manually
+  # Uncomment below to enable automatic runs on PR merge:
+  # push:
+  #   branches:
+  #     - main
+  #     - develop
 
-  # Also allow manual trigger
+  # Manual trigger only
   workflow_dispatch:
 
 jobs:
