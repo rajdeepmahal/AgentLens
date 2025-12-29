@@ -20,8 +20,11 @@
 - testrail_id: 21398569
   name: "Vanguard Group Microsoft Holdings Query"
   description: |
-    The user asks for The Vanguard Group's total holding (in shares) of Microsoft (MSFT)
-    as of September 30, 2025 as a report date.
+    A quantitative analyst at a hedge fund is conducting position analysis on major
+    institutional holders of Microsoft and needs precise shareholding data for The Vanguard
+    Group as of September 30, 2025. This information is critical for their quarterly 13F
+    analysis report, where they track ownership concentration and institutional flow patterns
+    to inform their own trading strategies and risk assessments.
   markers:
     - full
   user_query: "What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?"
@@ -92,8 +95,11 @@
 - testrail_id: 21398573
   name: "Apple Recent Earnings Calls Inquiry"
   description: |
-    The user is a financial analyst who needs to check the recent earnings calls of Apple
-    and summarize the transcripts.
+    An equity research analyst covering the consumer technology sector is preparing their
+    quarterly update note on Apple and needs to review recent earnings call transcripts
+    to extract key themes, management commentary on product cycles, and forward guidance.
+    They need concise summaries to identify material changes in business outlook and assess
+    whether to revise their price target or rating recommendations for institutional clients.
   markers:
     - critical
     - full
@@ -110,7 +116,11 @@
 - testrail_id: 21398574
   name: "Event Engagement Data Check"
   description: |
-    The user is a financial analyst who needs to access the event engagement data for the company.
+    An IR events coordinator is conducting a post-event analysis after their company's recent
+    investor webcasts and virtual roadshow series. They need comprehensive engagement metrics
+    including attendance breakdowns, unique vs. total views, and comparative analysis across
+    their last 4 events to assess which formats and topics resonated best with institutional
+    investors and optimize future event planning and content strategy.
   markers:
     - critical
     - full
@@ -205,7 +215,10 @@
 - testrail_id: 21398579
   name: "Schedule Meeting with John Black from Fidelity"
   description: |
-    The user asks to schedule a meeting with John Black from Fidelity next Tuesday at 2pm.
+    An IR coordinator is organizing one-on-one meetings for their upcoming investor roadshow
+    and needs to schedule a meeting with John Black from Fidelity for next Tuesday at 2pm.
+    They need to find the correct contact from Fidelity's organization and coordinate the
+    meeting logistics as part of their broader outreach to key buy-side institutions.
   markers:
     - full
   user_query: "Schedule a meeting with John Black from Fidelity next Tuesday at 2pm"
@@ -221,7 +234,12 @@
 - testrail_id: 21398580
   name: "Schedule Meeting with Abhishek Bhalla from The Vanguard Group"
   description: |
-    The user asks to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm.
+    An IR manager is coordinating meetings with key analysts from their top institutional
+    shareholders following a recent earnings announcement. They need to schedule a meeting
+    with Abhishek Bhalla from The Vanguard Group for next Tuesday at 2pm to discuss the
+    company's updated guidance and address any questions about their strategic initiatives.
+    They want to preview the meeting details and confirm all information is correct before
+    sending the invitation.
   markers:
     - full
   user_query: "Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm"
@@ -237,7 +255,11 @@
 - testrail_id: 21398581
   name: "Get 5 Most Current Activities"
   description: |
-    The user asks for a text list of their 5 most current activities.
+    An IR coordinator is preparing for their weekly team sync meeting and needs to quickly
+    review their 5 most recent activities to provide a status update on outreach efforts.
+    They want a concise text list showing their latest scheduled meetings, calls, and
+    engagements with institutional investors to report on relationship-building progress
+    and identify any follow-up actions needed.
   markers:
     - full
   user_query: "Provide a text list of my 5 most current activities"
@@ -250,7 +272,10 @@
 - testrail_id: 21398582
   name: "Delete Latest Activity"
   description: |
-    The user asks to delete their latest activity.
+    An IR coordinator realizes they accidentally created a duplicate meeting entry in their
+    activity tracking system and needs to delete their latest activity. Before permanently
+    removing it, they want to preview the meeting details to confirm they're deleting the
+    correct entry and not removing an actual scheduled meeting with an institutional investor.
   markers:
     - full
   user_query: "Delete my latest activity"
@@ -283,7 +308,11 @@
 - testrail_id: 21398584
   name: "Details on Most Significant News Story"
   description: |
-    The user asks for details on the most significant news story.
+    An IR communications manager has been monitoring news flow throughout the day and noticed
+    a breaking story that could impact their company or industry. They need detailed information
+    on the most significant news story to assess whether it requires an immediate response,
+    proactive outreach to key investors, or preparation of Q&A materials for their investor
+    relations team to address potential inquiries.
   markers:
     - full
   user_query: "Can you give me details on the most significant news story?"
@@ -315,7 +344,11 @@
 - testrail_id: 21398586
   name: "Q-Agent can retrieve the download engagement data for the past 7 days"
   description: |
-    The user asks to retrieve the download engagement data for the past 7 days.
+    An IR digital marketing specialist is tracking the performance of their recently published
+    investor presentation and supplemental materials. They need to retrieve download engagement
+    data for the past 7 days to assess initial traction, identify which documents are generating
+    the most interest from institutional investors, and determine if their content distribution
+    strategy is effectively reaching their target audience.
   markers:
     - full
   user_query: "Retrieve the download engagement data for the past 7 days"
@@ -328,7 +361,11 @@
 - testrail_id: 21398587
   name: "Contacts with Most Unique Downloads This Year"
   description: |
-    The user asks which contacts have the most unique downloads this year.
+    An IR targeting specialist is identifying highly engaged institutional investors for
+    their upcoming non-deal roadshow and needs to analyze which contacts have shown the most
+    interest in their materials this year. By identifying contacts with the highest unique
+    download counts, they can prioritize outreach to the most engaged prospects who are
+    actively researching the company and likely to value one-on-one management meetings.
   markers:
     - full
   user_query: "Which contacts have the most unique downloads this year?"
@@ -359,7 +396,12 @@
 - testrail_id: 21398589
   name: "Contact Email and Page Views Engagement"
   description: |
-    The user asks to see which contacts opened their emails and what pages they viewed afterward in the last 6 months.
+    An IR digital strategist is analyzing the effectiveness of their email campaigns and
+    subsequent investor engagement. They need to identify which contacts opened their emails
+    and track their follow-up behavior by examining what pages they viewed on the IR website
+    over the last 6 months. This data will help them understand the investor journey, refine
+    their email content strategy, and identify warm leads who are actively engaging with
+    company materials beyond just opening emails.
   markers:
     - full
   user_query: "Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month"
@@ -373,7 +415,11 @@
 - testrail_id: 21398590
   name: "Overall Engagement Metrics for 2025"
   description: |
-    The user asks for overall engagement metrics for 2025 and wants to know how many emails were opened.
+    An IR program manager is preparing their annual performance review presentation for
+    executive leadership and needs to compile comprehensive engagement metrics for 2025.
+    They specifically want to showcase email campaign performance as a key indicator of
+    investor outreach effectiveness, demonstrating how their digital communication strategy
+    is successfully reaching and engaging with institutional investors throughout the year.
   markers:
     - full
   user_query: "Give me overall engagement metrics for 2025 and tell me how many emails were opened"
