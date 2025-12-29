@@ -35,7 +35,11 @@
 - testrail_id: 21398570
   name: "Institutional Contacts Check"
   description: |
-    The user asks about Wellington Management Co. LLP and list at least two of their contacts.
+    An IR analyst is preparing for their company's upcoming investor roadshow and needs to
+    identify key decision-makers at Wellington Management Co. LLP, one of their largest
+    institutional shareholders. They need contact information for at least two representatives
+    to coordinate meeting schedules and ensure the right portfolio managers are invited to
+    their presentation sessions.
   markers:
     - critical
     - full
@@ -69,7 +73,10 @@
 - testrail_id: 21398572
   name: "Latest Closed NVIDIA Stock Price Check"
   description: |
-    The user asks about the latest closed stock price of NVIDIA.
+    A portfolio operations analyst is reconciling their fund's holdings at end-of-day and
+    needs to verify the latest closing price for NVIDIA to ensure accurate NAV calculations
+    and position valuations before submitting their daily reports to fund administrators
+    and compliance teams.
   markers:
     - full
   user_query: "What is the latest closed stock price of NVIDIA?"
@@ -124,7 +131,11 @@
 - testrail_id: 21398575
   name: "Top 20 Funds by Position Size and Recent Changes"
   description: |
-    The user asks for the top 20 funds by position size and their recent changes.
+    A portfolio strategist at an IR firm is preparing a quarterly shareholder composition
+    analysis for their executive team. They need to identify the top 20 funds by position
+    size and track recent changes to understand shifting ownership patterns, identify
+    potential concerns with major redemptions, and spot opportunities for deeper engagement
+    with funds that are increasing positions.
   markers:
     - critical
     - full
@@ -138,7 +149,11 @@
 - testrail_id: 21398576
   name: "American Balanced Fund Information Search"
   description: |
-    The user asks for information about the American Balanced Fund.
+    A sell-side equity analyst covering the asset management sector is researching Capital
+    Group's American Balanced Fund to understand its investment strategy, AUM trends, and
+    competitive positioning. They need this information to update their sector coverage
+    report and provide recommendations to institutional clients considering exposure to
+    balanced fund products.
   markers:
     - critical
     - full
@@ -152,7 +167,12 @@
 - testrail_id: 21398577
   name: "Vanguard Institutional Index Fund Purchasing Power"
   description: |
-    The user asks about the purchasing power of Vanguard Institutional Index Fund.
+    An IR targeting analyst is building a shareholder acquisition strategy and needs to
+    assess the purchasing power of Vanguard Institutional Index Fund to understand their
+    capacity to accumulate a meaningful position in the company's stock. This information
+    will help prioritize which institutional investors to target in their outreach campaigns
+    and determine if Vanguard has sufficient capital deployment capability to become a
+    top-10 holder.
   markers:
     - full
   user_query: "What's the purchasing power of Vanguard Institutional Index Fund?"
@@ -166,7 +186,11 @@
 - testrail_id: 21398578
   name: "Most Recent Earnings Call Script Details"
   description: |
-    The user asks to see the details of their most recent earnings call script that they've been working on in Co-Pilot.
+    An IR manager has been collaborating with their CFO using the Co-Pilot tool to draft
+    and refine their upcoming earnings call script. Before their final review meeting with
+    executive leadership, they need to retrieve the latest version to check that all edits
+    from their last working session were saved, review the talking points for Q&A preparation,
+    and ensure the script aligns with their earnings release messaging.
   markers:
     - critical
     - full
@@ -241,7 +265,11 @@
 - testrail_id: 21398583
   name: "Latest News Headlines about NVIDIA"
   description: |
-    The user asks to see the latest news headlines about NVIDIA.
+    A technology sector portfolio manager is conducting their morning market review and
+    needs to quickly scan the latest news headlines about NVIDIA, one of their largest
+    holdings. They want to identify any material developments, earnings announcements,
+    product launches, or regulatory issues that could impact their investment thesis or
+    require position adjustments before the market opens.
   markers:
     - critical
     - full
@@ -268,7 +296,11 @@
 - testrail_id: 21398585
   name: "Get Peer Companies"
   description: |
-    The user asks who their peers are.
+    An IR officer at a publicly-traded company is preparing materials for an upcoming
+    earnings call and needs to benchmark their company's performance against industry peers.
+    They want to identify their peer group to ensure they're using appropriate competitive
+    comparisons when discussing market share, valuation multiples, and operational metrics
+    with analysts and investors.
   markers:
     - critical
     - full
@@ -309,7 +341,11 @@
 - testrail_id: 21398588
   name: "Total Page Views for Last 30 Days"
   description: |
-    The user asks to see the total page views on their investor relations website for the last 30 days.
+    An IR communications manager is preparing their monthly digital engagement report for
+    the CFO and needs to demonstrate the reach and effectiveness of their investor relations
+    website. They want to pull total page view metrics for the last 30 days to compare
+    against the previous month and assess whether recent content updates and news releases
+    are driving increased investor interest.
   markers:
     - critical
     - full
@@ -351,7 +387,11 @@
 - testrail_id: 21398591
   name: "Engagement Quarter Comparison"
   description: |
-    The user asks how this quarter's engagement compares to last quarter.
+    An IR director is preparing for a board meeting where they need to demonstrate the
+    ROI of their investor outreach initiatives. They need to compare this quarter's
+    engagement metrics against last quarter to show trends in investor interest, justify
+    their program budget, and identify whether their recent strategic shift toward digital
+    events and targeted communications is improving engagement rates with institutional investors.
   markers:
     - critical
     - full
