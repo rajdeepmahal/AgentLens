@@ -3,7 +3,7 @@
 # Each scenario should be mapped to a TestRail case and defines the test parameters
 
 - testrail_id: 21398568
-  name: "Q-Agent can get the top 5 shareholders and rank them by their current position and provide me as of date"
+  name: "Top 5 Shareholders by Position"
   description: |
     The user is an Investor Relations (IR) analyst who needs a comprehensive, up-to-date overview of their company's institutional shareholder landscape.
     They want to know the top 5 shareholders ranked by current position size with as-of dates.
@@ -18,7 +18,7 @@
   max_turns: 2
 
 - testrail_id: 21398569
-  name: "Vanguard Group Microsoft Holdings Query"
+  name: "Vanguard Microsoft Holdings"
   description: |
     A quantitative analyst at a hedge fund is conducting position analysis on major
     institutional holders of Microsoft and needs precise shareholding data for The Vanguard
@@ -36,7 +36,7 @@
   max_turns: 2
 
 - testrail_id: 21398570
-  name: "Institutional Contacts Check"
+  name: "Wellington Contacts"
   description: |
     An IR analyst is preparing for their company's upcoming investor roadshow and needs to
     identify key decision-makers at Wellington Management Co. LLP, one of their largest
@@ -74,7 +74,7 @@
   max_turns: 2
 
 - testrail_id: 21398572
-  name: "Latest Closed NVIDIA Stock Price Check"
+  name: "NVIDIA Latest Stock Price"
   description: |
     A portfolio operations analyst is reconciling their fund's holdings at end-of-day and
     needs to verify the latest closing price for NVIDIA to ensure accurate NAV calculations
@@ -93,7 +93,7 @@
   max_turns: 2
 
 - testrail_id: 21398573
-  name: "Apple Recent Earnings Calls Inquiry"
+  name: "Apple Earnings Call Transcripts"
   description: |
     An equity research analyst covering the consumer technology sector is preparing their
     quarterly update note on Apple and needs to review recent earnings call transcripts
@@ -114,7 +114,7 @@
   max_turns: 2
 
 - testrail_id: 21398574
-  name: "Event Engagement Data Check"
+  name: "Event Engagement Analysis"
   description: |
     An IR events coordinator is conducting a post-event analysis after their company's recent
     investor webcasts and virtual roadshow series. They need comprehensive engagement metrics
@@ -139,7 +139,7 @@
   max_turns: 11
 
 - testrail_id: 21398575
-  name: "Top 20 Funds by Position Size and Recent Changes"
+  name: "Top 20 Funds by Position"
   description: |
     A portfolio strategist at an IR firm is preparing a quarterly shareholder composition
     analysis for their executive team. They need to identify the top 20 funds by position
@@ -157,7 +157,7 @@
   max_turns: 2
 
 - testrail_id: 21398576
-  name: "American Balanced Fund Information Search"
+  name: "American Balanced Fund Lookup"
   description: |
     A sell-side equity analyst covering the asset management sector is researching Capital
     Group's American Balanced Fund to understand its investment strategy, AUM trends, and
@@ -194,7 +194,7 @@
   max_turns: 2
 
 - testrail_id: 21398578
-  name: "Most Recent Earnings Call Script Details"
+  name: "Earnings Call Script Retrieval"
   description: |
     An IR manager has been collaborating with their CFO using the Co-Pilot tool to draft
     and refine their upcoming earnings call script. Before their final review meeting with
@@ -213,7 +213,7 @@
   max_turns: 2
 
 - testrail_id: 21398579
-  name: "Schedule Meeting with John Black from Fidelity"
+  name: "Schedule Fidelity Meeting"
   description: |
     An IR coordinator is organizing one-on-one meetings for their upcoming investor roadshow
     and needs to schedule a meeting with John Black from Fidelity for next Tuesday at 2pm.
@@ -232,7 +232,7 @@
   max_turns: 2
 
 - testrail_id: 21398580
-  name: "Schedule Meeting with Abhishek Bhalla from The Vanguard Group"
+  name: "Schedule Vanguard Meeting"
   description: |
     An IR manager is coordinating meetings with key analysts from their top institutional
     shareholders following a recent earnings announcement. They need to schedule a meeting
@@ -253,7 +253,7 @@
   max_turns: 2
 
 - testrail_id: 21398581
-  name: "Get 5 Most Current Activities"
+  name: "Recent Activities List"
   description: |
     An IR coordinator is preparing for their weekly team sync meeting and needs to quickly
     review their 5 most recent activities to provide a status update on outreach efforts.
@@ -288,7 +288,7 @@
   max_turns: 2
 
 - testrail_id: 21398583
-  name: "Latest News Headlines about NVIDIA"
+  name: "NVIDIA News Headlines"
   description: |
     A technology sector portfolio manager is conducting their morning market review and
     needs to quickly scan the latest news headlines about NVIDIA, one of their largest
@@ -306,7 +306,7 @@
   max_turns: 2
 
 - testrail_id: 21398584
-  name: "Details on Most Significant News Story"
+  name: "News Story Details"
   description: |
     An IR communications manager has been monitoring news flow throughout the day and noticed
     a breaking story that could impact their company or industry. They need detailed information
@@ -323,7 +323,7 @@
   max_turns: 2
 
 - testrail_id: 21398585
-  name: "Get Peer Companies"
+  name: "Peer Companies Lookup"
   description: |
     An IR officer at a publicly-traded company is preparing materials for an upcoming
     earnings call and needs to benchmark their company's performance against industry peers.
@@ -342,7 +342,7 @@
   max_turns: 2
 
 - testrail_id: 21398586
-  name: "Q-Agent can retrieve the download engagement data for the past 7 days"
+  name: "Download Engagement (7 Days)"
   description: |
     An IR digital marketing specialist is tracking the performance of their recently published
     investor presentation and supplemental materials. They need to retrieve download engagement
@@ -359,7 +359,7 @@
   max_turns: 2
 
 - testrail_id: 21398587
-  name: "Contacts with Most Unique Downloads This Year"
+  name: "Top Engaged Contacts by Downloads"
   description: |
     An IR targeting specialist is identifying highly engaged institutional investors for
     their upcoming non-deal roadshow and needs to analyze which contacts have shown the most
@@ -376,7 +376,7 @@
   max_turns: 2
 
 - testrail_id: 21398588
-  name: "Total Page Views for Last 30 Days"
+  name: "Page Views (30 Days)"
   description: |
     An IR communications manager is preparing their monthly digital engagement report for
     the CFO and needs to demonstrate the reach and effectiveness of their investor relations
@@ -394,7 +394,7 @@
   max_turns: 2
 
 - testrail_id: 21398589
-  name: "Contact Email and Page Views Engagement"
+  name: "Email to Web Engagement Tracking"
   description: |
     An IR digital strategist is analyzing the effectiveness of their email campaigns and
     subsequent investor engagement. They need to identify which contacts opened their emails
