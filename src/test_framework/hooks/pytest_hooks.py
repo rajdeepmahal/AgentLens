@@ -97,10 +97,3 @@ def pytest_configure(config):
     from .logging_filters import LangWatch401Filter
     logging.getLogger("scenario._events.event_reporter").addFilter(LangWatch401Filter())
 
-
-def pytest_sessionstart(session):
-    """Validate critical configuration before tests run"""
-    # Note: Brutal validation is now handled during settings initialization in settings.py
-    # but we can add additional run-time warnings here if needed.
-    pass
-

@@ -8,15 +8,11 @@ This file imports test framework components from src/test_framework/:
 
 All fixtures are automatically discovered by pytest through imports.
 """
-import logging
-
-logger = logging.getLogger(__name__)
-
 # Apply patches for third-party bugs
 from src.test_framework.patches import apply_judge_agent_patch
 apply_judge_agent_patch()
 
-# Import pytest hooks (pytest_addoption, pytest_configure, pytest_sessionstart)
+# Import pytest hooks (pytest_addoption, pytest_configure)
 from src.test_framework.hooks.pytest_hooks import *
 
 # Import all fixtures (pytest discovers them automatically)
@@ -24,3 +20,4 @@ from src.test_framework.fixtures import *
 
 # Import TestRail reporter hooks (pytest_runtest_logreport, pytest_sessionfinish)
 from src.test_framework.reporters import *
+
