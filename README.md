@@ -25,8 +25,8 @@ This framework implements the **Simulations** layer of the Agent Testing Pyramid
 
 1. **Unit Tests** (Base) - Validates deterministic software components
    - Tests: API connections, data pipelines, memory storage, authentication
-   - Fast feedback during development
-   - Example: Tool function returns expected format
+   - Output: Pass/fail on functional correctness and code behavior
+   - Example: Does the tool function return data in the expected format?
 
 2. **Evaluations** (Middle) - Measures quality of AI components with quantitative metrics
    - Tests: RAG retrieval accuracy, response faithfulness, generation quality
@@ -35,10 +35,9 @@ This framework implements the **Simulations** layer of the Agent Testing Pyramid
    - Example: Does changing the prompt improve retrieval from 80% to 90%?
 
 3. **Simulations** (Top) - **← This Framework**
-   - End-to-end conversation flows with real user scenarios
-   - Multi-turn interactions, edge cases, multiple conversation paths
-   - **Binary outcomes**: Can the agent accomplish X? (not "How accurate is it?")
-   - Example: User asks about stock price → Agent searches → Returns accurate price
+   - Tests: End-to-end conversation flows with real user scenarios
+   - Output: Binary outcomes - Can the agent accomplish task X?
+   - Example: Can the agent help a user check NVIDIA's stock price?
 
 **Why Simulations Matter:**
 
