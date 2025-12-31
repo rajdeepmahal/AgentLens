@@ -28,10 +28,11 @@ This framework implements the **Simulations** layer of the Agent Testing Pyramid
    - Fast feedback during development
    - Example: Tool function returns expected format
 
-2. **Evaluations** (Middle) - Measures and improves probabilistic components
-   - RAG retrieval accuracy, LLM response quality, prompt optimization
-   - Requires data science discipline (train/test splits, defined metrics)
-   - Example: Response contains accurate information
+2. **Evaluations** (Middle) - Measures quality of AI components with quantitative metrics
+   - Tests: RAG retrieval accuracy, response faithfulness, generation quality
+   - Metrics: Continuous scores (Faithfulness, Context Precision, BLEU, Toxicity)
+   - Output: Numeric measurements for optimization (e.g., "87% context precision")
+   - Example: Does changing the prompt improve retrieval from 80% to 90%?
 
 3. **Simulations** (Top) - **← This Framework**
    - End-to-end conversation flows with real user scenarios
