@@ -88,10 +88,6 @@ def pytest_configure(config):
         os.environ["ANTHROPIC_API_KEY"] = settings.ANTHROPIC_API_KEY
     if settings.OPENAI_API_KEY:
         os.environ["OPENAI_API_KEY"] = settings.OPENAI_API_KEY
-    if settings.GOOGLE_API_KEY:
-        os.environ["GOOGLE_API_KEY"] = settings.GOOGLE_API_KEY
-    if settings.GEMINI_API_KEY:
-        os.environ["GEMINI_API_KEY"] = settings.GEMINI_API_KEY
 
     # Apply logging filter
     from .logging_filters import LangWatch401Filter

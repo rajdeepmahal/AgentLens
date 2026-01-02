@@ -98,7 +98,7 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 - **Python 3.11+**
 - **uv** - Fast Python package manager ([install](https://github.com/astral-sh/uv#installation))
 - **Q Agent API** - Running locally or remotely
-- **LLM API key** - Anthropic, OpenAI, or Google
+- **LLM API key** - Anthropic or OpenAI
 
 ## ⚙️ CLI Options Reference
 
@@ -124,14 +124,9 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 Create `.env` from `.env.example`:
 
 ```bash
-# LLM Provider (choose one - supports 8 providers, see .env.example for all options)
-ANTHROPIC_API_KEY=sk-ant-...       # Anthropic Claude
+# LLM Provider (choose one - supports 2 providers)
+ANTHROPIC_API_KEY=sk-ant-...       # Anthropic Claude (recommended)
 OPENAI_API_KEY=sk-proj-...         # OpenAI GPT
-GOOGLE_API_KEY=...                 # Google Gemini
-XAI_API_KEY=...                    # Grok (X.AI)
-# AZURE_API_KEY=...                # Azure OpenAI
-# AWS_ACCESS_KEY_ID=...            # AWS Bedrock
-# OLLAMA_API_BASE=http://localhost:11434  # Ollama (local, free)
 
 # QAgent API
 Q_AGENT_API=http://localhost:4000/api/ai-partner-api
@@ -217,36 +212,16 @@ After tests run, a JSON report is generated:
 
 ## 🤖 LLM Providers
 
-Supports 8 LLM providers via LiteLLM. Choose one:
+Supports 2 LLM providers via LiteLLM. Choose one:
 
 ```bash
-# Anthropic Claude (no prefix)
+# Anthropic Claude (recommended for best quality)
 ANTHROPIC_API_KEY=sk-ant-...
 SCENARIO_MODEL=claude-sonnet-4-5
 
-# OpenAI GPT (no prefix)
+# OpenAI GPT
 OPENAI_API_KEY=sk-proj-...
 SCENARIO_MODEL=gpt-4o-mini
-
-# Google Gemini (requires "gemini/" prefix)
-GOOGLE_API_KEY=...
-SCENARIO_MODEL=gemini/gemini-1.5-pro
-
-# Grok - X.AI (no prefix)
-XAI_API_KEY=...
-SCENARIO_MODEL=grok-beta
-
-# Ollama - Local models (requires "ollama/" prefix, FREE)
-OLLAMA_API_BASE=http://localhost:11434
-SCENARIO_MODEL=ollama/llama3.2
-
-# Azure OpenAI (requires "azure/" prefix)
-AZURE_API_KEY=...
-SCENARIO_MODEL=azure/gpt-4o
-
-# AWS Bedrock (requires "bedrock/" prefix)
-AWS_ACCESS_KEY_ID=...
-SCENARIO_MODEL=bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0
 ```
 
 See `.env.example` for detailed setup instructions and more model options.
@@ -256,7 +231,7 @@ See `.env.example` for detailed setup instructions and more model options.
 ### Required Secrets
 
 ```bash
-ANTHROPIC_API_KEY          # or OPENAI_API_KEY, GOOGLE_API_KEY, XAI_API_KEY, etc.
+ANTHROPIC_API_KEY          # or OPENAI_API_KEY
 Q_AGENT_API
 ORGANIZATION_ID
 USER_ID
