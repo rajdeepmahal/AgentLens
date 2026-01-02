@@ -113,8 +113,9 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 | `-v` | Verbose output |
 | `-s` | Show print statements |
 | `-k "keyword"` | Filter tests by keyword |
-| `--q-version=sidecar-v1-memory` | QAgent with memory (cross-session context) |
-| `--q-version=sidecar-v1` | QAgent without memory (session-only context) |
+| `--q-version=sidecar-v2` | QAgent multi-agent mode with memory |
+| `--q-version=sidecar-v1-memory` | QAgent single-agent with memory |
+| `--q-version=sidecar-v1` | QAgent single-agent without memory |
 | `--q-version=legacy` | Legacy QAgent (no version param) |
 | `--stream=true` | Enable streaming responses |
 | `--stream=false` | Disable streaming responses |
@@ -306,6 +307,7 @@ uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
 
 # QAgent version variants
+uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v2 -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v1-memory -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v1 -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy -v -n 5

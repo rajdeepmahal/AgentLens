@@ -47,7 +47,7 @@ class QAgentConfig:
     auth_token: str
     
     # Agent Configuration
-    version: Optional[str] = None  # None, "sidecar-v1", or "sidecar-v1-memory"
+    version: Optional[str] = None  # None, "sidecar-v1", "sidecar-v1-memory", or "sidecar-v2"
     chat_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     thinking_steps: bool = True
     stream: bool = False
@@ -127,7 +127,7 @@ class QAgentConfig:
             raise ValueError("user_email is required")
         
         # Validate version if provided
-        valid_versions = [None, "sidecar-v1", "sidecar-v1-memory"]
+        valid_versions = [None, "sidecar-v1", "sidecar-v1-memory", "sidecar-v2"]
         if self.version not in valid_versions:
             raise ValueError(
                 f"Invalid version '{self.version}'. "

@@ -55,9 +55,9 @@ class QAgent(scenario.AgentAdapter):
         self.user_metadata = config.user_metadata
 
         # Validate version if provided
-        if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory"]:
+        if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory", "sidecar-v2"]:
             logger.warning(
-                f"Invalid version '{self.version}'. Valid values are: 'sidecar-v1', 'sidecar-v1-memory', or None. "
+                f"Invalid version '{self.version}'. Valid values are: 'sidecar-v1', 'sidecar-v1-memory', 'sidecar-v2', or None. "
                 f"Using as-is, but API may reject it."
             )
         
