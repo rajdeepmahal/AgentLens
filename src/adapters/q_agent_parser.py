@@ -4,7 +4,7 @@ Handles the extraction and conversion of QAgent API responses into standard mess
 Separates parsing logic from API orchestration logic.
 """
 import logging
-from typing import Dict, Any, List, Tuple, Union
+from typing import Dict, Any, List, Tuple, Union, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -24,64 +24,13 @@ class QAgentResponseParser:
         This ensures JudgeAgent sees a valid conversation format (tool calls must have corresponding responses).
         """
         try:
-            # API response might be nested in "data" or at root level
-            data = api_response.get("data", api_response)
-            messages = data.get("messages", [])
+            messages = QAgentResponseParser._extract_messages_from_response(api_response)
+            ai_message = QAgentResponseParser._find_last_ai_message(messages)
 
-            # If messages is empty, try checking if response is directly a message array
-            if not messages and isinstance(data, list):
-                messages = data
-
-            # Find the last AI message
-            for message in reversed(messages):
-                if message.get("role") == "ai":
-                    content = message.get("content", "")
-
-                    # Extract tool calls and tool responses from metadata.toolCallHistory
-                    tool_calls = []
-                    tool_responses = []
-                    metadata = message.get("metadata", {})
-                    tool_call_history = metadata.get("toolCallHistory") or metadata.get("tool_call_history", [])
-
-                    if tool_call_history:
-                        try:
-                            tool_calls, tool_responses = QAgentResponseParser.extract_tool_calls_from_history(tool_call_history)
-
-                            # Log tool names for debugging
-                            if tool_calls:
-                                tool_names = [tc["function"]["name"] for tc in tool_calls]
-                                logger.info(f"Tools used: {', '.join(tool_names)}")
-                        except Exception as e:
-                            logger.error(f"Error extracting tool calls: {str(e)}", exc_info=True)
-                            # Continue without tool calls (graceful degradation)
-                            tool_calls = []
-                            tool_responses = []
-
-                    # Build assistant message in standard format
-                    assistant_message = {
-                        "role": "assistant",
-                        "content": content if content else "No content in AI response"
-                    }
-
-                    # Add tool_calls if present
-                    if tool_calls:
-                        assistant_message["tool_calls"] = tool_calls
-
-                    # If we have both tool calls and tool responses, return a list of messages
-                    # This ensures JudgeAgent sees a valid conversation format
-                    if tool_calls and tool_responses:
-                        # Return list: [assistant message with tool_calls, ...tool response messages]
-                        return [assistant_message] + tool_responses
-                    elif tool_calls:
-                        # If we have tool calls but no responses, log warning but return assistant message
-                        logger.warning(
-                            f"Tool calls found but no tool responses in toolCallHistory. "
-                            f"Tool call IDs: {[tc.get('id', 'unknown') for tc in tool_calls]}"
-                        )
-                        return assistant_message
-                    else:
-                        # No tool calls, return just the assistant message
-                        return assistant_message
+            if ai_message:
+                content = ai_message.get("content", "")
+                tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                return QAgentResponseParser._build_response(content, tool_calls, tool_responses)
 
             # Fallback: return error message
             return {
@@ -94,6 +43,120 @@ class QAgentResponseParser:
                 "role": "assistant",
                 "content": f"Error extracting response: {str(e)}"
             }
+
+    @staticmethod
+    def _extract_messages_from_response(api_response: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """
+        Extract messages list from potentially nested API response structure.
+
+        Args:
+            api_response: Raw API response dict
+
+        Returns:
+            List of message dicts
+        """
+        # API response might be nested in "data" or at root level
+        data = api_response.get("data", api_response)
+
+        # If data is directly a list, use it as messages
+        if isinstance(data, list):
+            return data
+
+        # Otherwise, extract messages from dict
+        messages = data.get("messages", [])
+        return messages
+
+    @staticmethod
+    def _find_last_ai_message(messages: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """
+        Find the last AI message in the messages list.
+
+        Args:
+            messages: List of message dicts
+
+        Returns:
+            Last AI message dict, or None if not found
+        """
+        for message in reversed(messages):
+            if message.get("role") == "ai":
+                return message
+        return None
+
+    @staticmethod
+    def _extract_tool_data(ai_message: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """
+        Extract tool calls and tool responses from AI message metadata.
+
+        Args:
+            ai_message: AI message dict containing metadata
+
+        Returns:
+            Tuple of (tool_calls list, tool_responses list)
+        """
+        tool_calls = []
+        tool_responses = []
+
+        metadata = ai_message.get("metadata", {})
+        tool_call_history = metadata.get("toolCallHistory") or metadata.get("tool_call_history", [])
+
+        if tool_call_history:
+            try:
+                tool_calls, tool_responses = QAgentResponseParser.extract_tool_calls_from_history(tool_call_history)
+
+                # Log tool names for debugging
+                if tool_calls:
+                    tool_names = [tc["function"]["name"] for tc in tool_calls]
+                    logger.info(f"Tools used: {', '.join(tool_names)}")
+            except Exception as e:
+                logger.error(f"Error extracting tool calls: {str(e)}", exc_info=True)
+                # Continue without tool calls (graceful degradation)
+                tool_calls = []
+                tool_responses = []
+
+        return tool_calls, tool_responses
+
+    @staticmethod
+    def _build_response(
+        content: str,
+        tool_calls: List[Dict[str, Any]],
+        tool_responses: List[Dict[str, Any]]
+    ) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
+        """
+        Build the final response in standard format.
+
+        Args:
+            content: AI message content
+            tool_calls: List of tool calls
+            tool_responses: List of tool responses
+
+        Returns:
+            Single assistant message dict, or list of messages if tool calls present
+        """
+        # Build assistant message in standard format
+        assistant_message = {
+            "role": "assistant",
+            "content": content if content else "No content in AI response"
+        }
+
+        # Add tool_calls if present
+        if tool_calls:
+            assistant_message["tool_calls"] = tool_calls
+
+        # If we have both tool calls and tool responses, return a list of messages
+        # This ensures JudgeAgent sees a valid conversation format
+        if tool_calls and tool_responses:
+            # Return list: [assistant message with tool_calls, ...tool response messages]
+            return [assistant_message] + tool_responses
+        elif tool_calls:
+            # If we have tool calls but no responses, log warning but return assistant message
+            logger.warning(
+                f"Tool calls found but no tool responses in toolCallHistory. "
+                f"Tool call IDs: {[tc.get('id', 'unknown') for tc in tool_calls]}"
+            )
+            return assistant_message
+        else:
+            # No tool calls, return just the assistant message
+            return assistant_message
 
     @staticmethod
     def extract_tool_calls_from_history(tool_call_history: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
