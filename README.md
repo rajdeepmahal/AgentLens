@@ -2,6 +2,8 @@
 
 An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
 
+![Q-Agent Autonomy](assets/autonomy.png)
+
 ## 🎯 Testing Philosophy: The Agent Testing Pyramid
 
 This framework implements the **Simulations** layer of the Agent Testing Pyramid:
