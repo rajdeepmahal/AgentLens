@@ -75,7 +75,10 @@ def check_uv_installed():
         return True
     except (subprocess.CalledProcessError, FileNotFoundError):
         print_error("uv is not installed. Please install it first:")
-        print("  curl -LsSf https://astral.sh/uv/install.sh | sh")
+        if platform.system() == "Windows":
+            print("  PowerShell: powershell -c \"irm https://astral.sh/uv/install.ps1 | iex\"")
+        else:
+            print("  macOS/Linux: curl -LsSf https://astral.sh/uv/install.sh | sh")
         print("  Or: pip install uv")
         sys.exit(1)
 
@@ -114,16 +117,17 @@ def create_virtual_environment():
 
 
 def install_dependencies():
-    """Install dependencies from requirements.txt using uv"""
-    print_step(3, "Installing dependencies from requirements.txt...")
+    """Install dependencies from pyproject.toml using uv sync"""
+    print_step(3, "Installing dependencies from pyproject.toml...")
 
-    if not Path("requirements.txt").exists():
-        print_error("requirements.txt not found")
+    if not Path("pyproject.toml").exists():
+        print_error("pyproject.toml not found")
         sys.exit(1)
 
     try:
+        # uv sync creates venv if needed and installs all dependencies from lock file
         subprocess.run(
-            ["uv", "pip", "install", "-r", "requirements.txt"],
+            ["uv", "sync"],
             check=True
         )
         print_success("Dependencies installed")

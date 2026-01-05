@@ -75,12 +75,20 @@ powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ### 2. Setup
 
 ```bash
-# Run setup script
-python setup.py
+# Install dependencies (creates venv and installs all packages)
+uv sync
+
+# Install Playwright browsers
+uv run playwright install chromium
 
 # Configure credentials
 cp .env.example .env  # Then edit with your settings
 ```
+
+**That's it!** `uv sync` handles everything:
+- ✅ Creates virtual environment automatically
+- ✅ Installs all dependencies from `pyproject.toml` and `uv.lock`
+- ✅ Ensures reproducible builds with locked versions
 
 ### 3. Run Tests
 
@@ -101,6 +109,8 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 - **uv** - Fast Python package manager ([install](https://github.com/astral-sh/uv#installation))
 - **Q Agent API** - Running locally or remotely
 - **LLM API key** - Anthropic or OpenAI
+
+**Dependency Management:** Dependencies are managed via `pyproject.toml` and `uv.lock` for reproducible builds. Simply run `uv sync` after cloning the repository.
 
 ## ⚙️ CLI Options Reference
 
@@ -252,7 +262,7 @@ BASE_URL
 ```bash
 # Install dependencies
 curl -LsSf https://astral.sh/uv/install.sh | sh
-uv pip install -r requirements.txt
+uv sync  # Installs from pyproject.toml and uv.lock
 uv run playwright install chromium
 
 # Run tests
@@ -279,6 +289,12 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Try reducing workers: `-n 2` instead of `-n auto`
 - Token fetching is session-scoped and parallel-safe
 
+### Dependency Installation Issues
+- Ensure `uv` is installed: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- If `uv sync` fails, try: `uv lock --upgrade` then `uv sync`
+- Verify `pyproject.toml` and `uv.lock` are present in the project root
+- For fresh installs, delete `.venv` and run `uv sync` again
+
 ## ✨ Best Practices
 
 1. **Use YAML for scenarios** - No code changes needed
@@ -291,6 +307,8 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ## 📚 Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Framework internals and design
+- `pyproject.toml` - Project dependencies and configuration
+- `uv.lock` - Locked dependency versions for reproducible builds
 - `.env.example` - All configuration options
 - `tests/langwatch-scenarios/scenarios.yaml` - Scenario examples
 
