@@ -62,7 +62,45 @@ Watch the framework in action:
 
 ## 🚀 Quick Start
 
-### 1. Install uv (Fast Python Package Manager)
+### 1. Clone the Repository
+
+**First time with Git?**
+
+<details>
+<summary><b>📦 Installing Git (click to expand)</b></summary>
+
+**macOS:**
+- Open Terminal (Applications > Utilities > Terminal)
+- Type `git --version` - If not installed, you'll be prompted to install
+
+**Windows:**
+- Download Git from [git-scm.com/download/win](https://git-scm.com/download/win)
+- Run the installer with default options
+
+**Linux:**
+```bash
+sudo apt install git  # Debian/Ubuntu
+sudo yum install git  # RHEL/CentOS
+```
+</details>
+
+**Clone the repository:**
+
+```bash
+# Navigate to your projects folder (create if needed)
+# macOS/Linux:
+mkdir -p ~/projects && cd ~/projects
+
+# Windows:
+mkdir C:\Users\YourUsername\projects
+cd C:\Users\YourUsername\projects
+
+# Clone the repository
+git clone https://github.com/q4mobile/Q-Agent-Test-Framework.git
+cd Q-Agent-Test-Framework
+```
+
+### 2. Install uv (Fast Python Package Manager)
 
 ```bash
 # macOS/Linux
@@ -72,25 +110,58 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-### 2. Setup
+### 3. Setup Dependencies
 
 ```bash
+# Update uv to latest version (recommended)
+uv self update
+
 # Install dependencies (creates venv and installs all packages)
 uv sync
 
 # Install Playwright browsers
 uv run playwright install chromium
-
-# Configure credentials
-cp .env.example .env  # Then edit with your settings
 ```
 
-**That's it!** `uv sync` handles everything:
-- ✅ Creates virtual environment automatically
+**What `uv sync` does:**
+- ✅ Creates virtual environment automatically (`.venv` folder)
 - ✅ Installs all dependencies from `pyproject.toml` and `uv.lock`
 - ✅ Ensures reproducible builds with locked versions
+- ✅ Installs Python 3.11+ if needed
 
-### 3. Run Tests
+### 4. Configure Environment
+
+```bash
+# Copy the example environment file
+# macOS/Linux:
+cp .env.example .env
+
+# Windows:
+copy .env.example .env
+```
+
+Edit `.env` with your credentials:
+- `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (for LLM judging)
+- `Q_AGENT_API` (your QAgent API endpoint)
+- `ORGANIZATION_ID`, `USER_ID`, `USER_EMAIL`, `PASSWORD`
+- Other configuration values
+
+See [Configuration](#-configuration) section below for all options.
+
+### 5. Verify Setup
+
+```bash
+# Check virtual environment was created
+ls .venv  # Should show the virtual environment folder
+
+# Check Python version
+uv run python --version  # Should show Python 3.11+
+
+# Check Playwright installation
+uv run playwright --version  # Should show Playwright version
+```
+
+### 6. Run Tests
 
 ```bash
 # Critical tests (quick validation)
