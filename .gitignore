@@ -14,14 +14,11 @@ build/
 # Environment
 .env
 .env.*
-!environment/.env.stage
-!environment/.env.prod
 .venv
 .q4_token
 .q4_token.lock
-# Ignore environment files with secrets
-environment/.env.dev
-# Note: .env.stage and .env.prod with placeholders can be committed as templates
+# Ignore entire environment folder (contains sensitive credentials)
+environment/
 
 # IDE
 .vscode/
