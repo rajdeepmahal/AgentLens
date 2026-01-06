@@ -142,7 +142,7 @@ environment/.env.prod   # Production environment
 
 **Setup environment files:**
 
-1. Copy the example template (if available) or create environment files:
+1. Copy the example template to create your environment files:
 ```bash
 # Create environment directory (if it doesn't exist)
 mkdir -p environment
@@ -160,9 +160,11 @@ copy .env.example environment\.env.prod
 ```
 
 2. Edit each environment file with environment-specific values:
-   - `environment/.env.dev` - Development credentials and config
+   - `environment/.env.dev` - Development credentials and config (default)
    - `environment/.env.stage` - Staging credentials and config
    - `environment/.env.prod` - Production credentials and config
+
+**Important:** The framework automatically loads the correct environment file based on CLI flags (`--dev`, `--stage`, `--prod`). If no flag is specified, it defaults to `dev` and loads `environment/.env.dev`.
 
 **Required variables in each file:**
 - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (for LLM judging)
@@ -416,7 +418,7 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - For fresh installs, delete `.venv` and run `uv sync` again
 
 ### Environment Configuration Issues
-- Verify environment files exist: `environment/.env.dev`, `.env.stage`, `.env.prod`
+- Verify environment files exist: `environment/.env.dev`, `environment/.env.stage`, `environment/.env.prod`
 - Check that required variables are set in the environment file for your selected environment
 - Default environment is `dev` if no flag is specified
 - Environment files are automatically loaded based on `--dev`, `--stage`, or `--prod` flags

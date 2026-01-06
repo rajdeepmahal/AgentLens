@@ -5,9 +5,8 @@ Automatically fetches and updates access tokens from Q4 Platform before running 
 import os
 import logging
 from typing import Optional
-from pathlib import Path
-from dotenv import load_dotenv
-from config.paths import ENV_FILE
+# Note: Environment variables are already loaded by pytest_configure hook
+# No need to import load_dotenv or Path for .env file loading
 from config.constants import HTTPTimeout
 from .login import q4_platform_login
 
@@ -30,21 +29,19 @@ class Q4TokenFetcher:
         Initialize token fetcher
         
         Args:
-            env_file: Path to .env file (defaults to .env in project root)
+            env_file: Optional path to environment file (deprecated - uses TEST_ENV from pytest hooks)
+        
+        Note: Environment variables are already loaded by pytest_configure hook.
+        This class no longer loads .env files directly.
         """
-        if env_file is None:
-            # Use centralized path from config.paths
-            env_file = ENV_FILE
-        
-        self.env_file = Path(env_file)
-        if not self.env_file.exists():
-            raise FileNotFoundError(f".env file not found at {self.env_file}")
-        
-        load_dotenv(self.env_file)
+        # Environment variables are already set by pytest_configure hook
+        # No need to load .env file - it's been deprecated in favor of environment/.env.{dev|stage|prod}
+        if env_file is not None:
+            logger.warning(f"env_file parameter is deprecated. Environment variables are loaded by pytest hooks.")
     
     def _get_credentials(self) -> tuple[str, str, str]:
         """
-        Get credentials from .env file
+        Get credentials from environment variables (loaded by pytest_configure hook)
         
         Returns:
             Tuple of (base_url, email, password)

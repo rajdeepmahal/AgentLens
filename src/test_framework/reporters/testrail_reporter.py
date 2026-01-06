@@ -7,10 +7,8 @@ import re
 import os
 from pathlib import Path
 from typing import Dict, List, Optional
-from dotenv import load_dotenv
-
-# Load .env file
-load_dotenv()
+# Note: Environment variables are already loaded by pytest_configure hook
+# No need to load .env file - it's been deprecated in favor of environment/.env.{dev|stage|prod}
 
 
 class TestRailTestStatus:
@@ -108,7 +106,7 @@ def pytest_sessionfinish(session, exitstatus):
     if not _testrail_results:
         return
 
-    # Get project/suite IDs from environment (optional - must be set in .env to enable reporting)
+    # Get project/suite IDs from environment (optional - must be set in environment/.env.{dev|stage|prod} to enable reporting)
     project_id_str = os.getenv("TESTRAIL_PROJECT_ID")
     suite_id_str = os.getenv("TESTRAIL_SUITE_ID")
 

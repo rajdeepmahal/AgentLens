@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 logger = logging.getLogger("config.settings")
 
 # Load environment configuration
-# Priority: 1) environment/.env.{TEST_ENV} 2) .env 3) environment variables
+# Priority: 1) environment/.env.{TEST_ENV} 2) environment variables
+# Note: .env file is deprecated - use environment/.env.{dev|stage|prod} instead
 env = os.getenv("TEST_ENV", "dev") # default to dev if no environment flag is passed
 project_root = Path(__file__).parent.parent
 env_file = project_root / "environment" / f".env.{env}"
@@ -18,12 +19,9 @@ env_file = project_root / "environment" / f".env.{env}"
 if env_file.exists():
     load_dotenv(env_file, override=True)
     logger.info(f"Loaded environment config from environment/.env.{env}")
-elif (project_root / ".env").exists():
-    load_dotenv(project_root / ".env", override=False)
-    logger.info("Loaded default .env file")
 else:
-    # No .env files found, rely on environment variables only
-    logger.warning("No environment files found. Using environment variables only.")
+    # No environment-specific file found, rely on environment variables only
+    logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
 
 
 class Settings:
@@ -34,6 +32,8 @@ class Settings:
     """
     
     def __init__(self):
+        # Store environment for error messages
+        self.env = os.getenv("TEST_ENV", "dev")
         # 1. QAgent API Configuration
         self.Q_AGENT_API = os.getenv("Q_AGENT_API", "https://connect.dev.q4inc.com/api/ai-partner-api")
         self.ORGANIZATION_ID = os.getenv("ORGANIZATION_ID", "").strip()
@@ -90,7 +90,7 @@ class Settings:
             errors.append("LLM_API_KEY (either ANTHROPIC_API_KEY or OPENAI_API_KEY required)")
 
         if errors:
-            msg = f"\n\n❌ CRITICAL CONFIGURATION ERROR: Missing required environment variables in .env:\n   - " + "\n   - ".join(errors) + "\n\nPlease fix your .env file and restart the tests.\n"
+            msg = f"\n\n❌ CRITICAL CONFIGURATION ERROR: Missing required environment variables in environment/.env.{self.env}:\n   - " + "\n   - ".join(errors) + f"\n\nPlease fix your environment/.env.{self.env} file and restart the tests.\n"
             # We raise SystemExit to crash the process immediately without a messy traceback
             raise SystemExit(msg)
 
