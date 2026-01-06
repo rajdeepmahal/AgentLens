@@ -3,12 +3,27 @@ Configuration settings for QAgent Scenario Tests
 """
 import os
 import logging
+from pathlib import Path
 from dotenv import load_dotenv
 
 # Use a specific logger for settings to ensure early visibility
 logger = logging.getLogger("config.settings")
 
-load_dotenv()
+# Load environment configuration
+# Priority: 1) environment/.env.{TEST_ENV} 2) .env 3) environment variables
+env = os.getenv("TEST_ENV", "dev") # default to dev if no environment flag is passed
+project_root = Path(__file__).parent.parent
+env_file = project_root / "environment" / f".env.{env}"
+
+if env_file.exists():
+    load_dotenv(env_file, override=True)
+    logger.info(f"Loaded environment config from environment/.env.{env}")
+elif (project_root / ".env").exists():
+    load_dotenv(project_root / ".env", override=False)
+    logger.info("Loaded default .env file")
+else:
+    # No .env files found, rely on environment variables only
+    logger.warning("No environment files found. Using environment variables only.")
 
 
 class Settings:
