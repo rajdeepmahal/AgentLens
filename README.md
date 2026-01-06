@@ -172,7 +172,7 @@ copy .env.example environment\.env.prod
 
 **Note:** If no environment flag is specified, the framework defaults to `dev` environment.
 
-See [Configuration](#configuration) section below for all options.
+See [Configuration](#-Configuration) section below for all options.
 
 ### 5. Verify Setup
 
