@@ -131,20 +131,46 @@ uv run playwright install chromium
 
 ### 4. Configure Environment
 
-```bash
-# Copy the example environment file
-# macOS/Linux:
-cp .env.example .env
+The framework uses environment-specific configuration files in the `environment/` directory:
 
-# Windows:
-copy .env.example .env
+```bash
+# Environment files location
+environment/.env.dev    # Development environment (default)
+environment/.env.stage  # Staging environment
+environment/.env.prod   # Production environment
 ```
 
-Edit `.env` with your credentials:
+**Setup environment files:**
+
+1. Copy the example template (if available) or create environment files:
+```bash
+# Create environment directory (if it doesn't exist)
+mkdir -p environment
+
+# Copy example template to create your environment files
+# macOS/Linux:
+cp .env.example environment/.env.dev
+cp .env.example environment/.env.stage
+cp .env.example environment/.env.prod
+
+# Windows:
+copy .env.example environment\.env.dev
+copy .env.example environment\.env.stage
+copy .env.example environment\.env.prod
+```
+
+2. Edit each environment file with environment-specific values:
+   - `environment/.env.dev` - Development credentials and config
+   - `environment/.env.stage` - Staging credentials and config
+   - `environment/.env.prod` - Production credentials and config
+
+**Required variables in each file:**
 - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (for LLM judging)
-- `Q_AGENT_API` (your QAgent API endpoint)
 - `ORGANIZATION_ID`, `USER_ID`, `USER_EMAIL`, `PASSWORD`
+- `ORGANIZATION_NAME`, `SYMBOL`, `EXCHANGE`, `Q4_SECURITY_ID`
 - Other configuration values
+
+**Note:** If no environment flag is specified, the framework defaults to `dev` environment.
 
 See [Configuration](#-configuration) section below for all options.
 
@@ -164,8 +190,13 @@ uv run playwright --version  # Should show Playwright version
 ### 6. Run Tests
 
 ```bash
-# Critical tests (quick validation)
+# Critical tests (defaults to dev environment if no flag specified)
+uv run pytest tests/langwatch-scenarios/ -m critical -v -n 5
+
+# Explicitly specify environment
 uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
 
 # Full test suite
 uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
@@ -187,7 +218,7 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
 | Option | Description |
 |--------|-------------|
-| `--dev` | Use dev environment |
+| `--dev` | Use dev environment (default if no flag specified) |
 | `--stage` | Use stage environment |
 | `--prod` | Use production environment |
 | `-m critical` | Run critical tests only |
@@ -205,22 +236,36 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
 ## 🔧 Configuration
 
-Create `.env` from `.env.example`:
+Environment-specific configuration files are located in the `environment/` directory:
+- `environment/.env.dev` - Development environment (default)
+- `environment/.env.stage` - Staging environment
+- `environment/.env.prod` - Production environment
+
+Each environment file should contain:
 
 ```bash
 # LLM Provider (choose one - supports 2 providers)
 ANTHROPIC_API_KEY=sk-ant-...       # Anthropic Claude (recommended)
 OPENAI_API_KEY=sk-proj-...         # OpenAI GPT
 
-# QAgent API
-Q_AGENT_API=http://localhost:4000/api/ai-partner-api
+# QAgent API (URLs are set automatically based on environment flag)
+# Dev: https://connect.dev.q4inc.com/api/ai-partner-api
+# Stage: https://connect.stage.q4inc.com/api/ai-partner-api
+# Prod: https://connect.q4inc.com/api/ai-partner-api
+Q_AGENT_API=https://connect.dev.q4inc.com/api/ai-partner-api
+BASE_URL=https://connect.dev.q4inc.com
+
+# Credentials (may differ per environment)
 ORGANIZATION_ID=your-org-uuid
 USER_ID=your-user-uuid
 USER_EMAIL=your-email@example.com
+PASSWORD=your-password
+
+# QAgent Configuration
 Q_AGENT_VERSION=sidecar-v1-memory
 IS_STREAM_ENABLED=false
 
-# Test Data
+# Test Data (may differ per environment)
 ORGANIZATION_NAME=Your Org Name
 SYMBOL=NVDA
 EXCHANGE=NASDAQ
@@ -234,6 +279,8 @@ TESTRAIL_SUITE_ID=64258
 SCENARIO_MODEL=claude-sonnet-4-5
 SCENARIO_CACHE_KEY=  # Empty = no caching
 ```
+
+**Note:** The `Q_AGENT_API` and `BASE_URL` are automatically set based on the environment flag (`--dev`, `--stage`, `--prod`), but you can override them in the environment files if needed.
 
 ## 📝 Scenario Configuration
 
@@ -278,7 +325,7 @@ No Python code changes needed!
 
 ## 🔗 TestRail Integration
 
-Add to `.env`:
+Add to your environment files (`environment/.env.dev`, `.env.stage`, `.env.prod`):
 ```bash
 TESTRAIL_PROJECT_ID=27
 TESTRAIL_SUITE_ID=64258
@@ -343,8 +390,10 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ## 🔍 Troubleshooting
 
 ### Login Issues
-- Verify credentials in `.env` (USER_EMAIL, PASSWORD)
-- Check BASE_URL is correct
+- Verify credentials in environment files (`environment/.env.{dev|stage|prod}`)
+- Check that the correct environment file exists for your selected environment
+- Verify USER_EMAIL and PASSWORD are set correctly
+- Check BASE_URL is correct (automatically set by environment flag, but can be overridden)
 - Login logic is in `src/browser_automation/login.py`
 
 ### Token Fetching Issues
@@ -366,36 +415,45 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Verify `pyproject.toml` and `uv.lock` are present in the project root
 - For fresh installs, delete `.venv` and run `uv sync` again
 
+### Environment Configuration Issues
+- Verify environment files exist: `environment/.env.dev`, `.env.stage`, `.env.prod`
+- Check that required variables are set in the environment file for your selected environment
+- Default environment is `dev` if no flag is specified
+- Environment files are automatically loaded based on `--dev`, `--stage`, or `--prod` flags
+
 ## ✨ Best Practices
 
 1. **Use YAML for scenarios** - No code changes needed
 2. **Apply markers** - `critical` for essential, `full` for comprehensive
 3. **Test locally first** - Use `-k "ScenarioName"` for single scenarios
 4. **Parallel execution** - Use `-n 4` for 2-3x speedup
-5. **Environment flags** - Use `--dev`, `--stage`, `--prod`
-6. **Keep credentials secure** - Never commit `.env`
+5. **Environment flags** - Use `--dev` (default), `--stage`, or `--prod` to select environment
+6. **Keep credentials secure** - Never commit environment files (`environment/.env.*` are gitignored)
+7. **Environment-specific config** - Use separate environment files for different environments
 
 ## 📚 Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Framework internals and design
 - `pyproject.toml` - Project dependencies and configuration
 - `uv.lock` - Locked dependency versions for reproducible builds
-- `.env.example` - All configuration options
+- `.env.example` - Configuration template (copy to `environment/.env.{dev|stage|prod}`)
+- `environment/` - Environment-specific configuration files
 - `tests/langwatch-scenarios/scenarios.yaml` - Scenario examples
 
 ---
 
 **Quick Reference:**
 ```bash
-# Critical tests
+# Critical tests (defaults to dev)
+uv run pytest tests/langwatch-scenarios/ -m critical -v -n 5
+
+# Explicitly specify environment
 uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
 
 # Full suite
 uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
-
-# Different environments
-uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
 
 # QAgent version variants
 uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v2 -v -n 5

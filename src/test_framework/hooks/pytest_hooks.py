@@ -4,6 +4,8 @@ Pytest hooks for configuration and session management
 import os
 import logging
 import pytest
+from pathlib import Path
+from dotenv import load_dotenv
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -45,21 +47,44 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     """Configure environment settings and logging before tests run"""
-    # Set environment based on flags
+    # Determine environment (default to 'dev' if no flag is passed)
+    env = None
     if config.getoption("--dev"):
+        env = "dev"
         os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
         os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
         logger.info("Using DEV environment")
     elif config.getoption("--stage"):
+        env = "stage"
         os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
         os.environ["BASE_URL"] = "https://connect.stage.q4inc.com"
         logger.info("Using STAGE environment")
     elif config.getoption("--prod"):
+        env = "prod"
         os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
         os.environ["BASE_URL"] = "https://connect.q4inc.com"
         logger.info("Using PRODUCTION environment")
+    else:
+        # Default to 'dev' if no environment flag is passed
+        env = "dev"
+        os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
+        os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
+        logger.info("No environment flag specified, defaulting to DEV environment")
     
-    # Update settings after setting environment variable
+    # Set TEST_ENV for Settings class
+    os.environ["TEST_ENV"] = env
+    
+    # Load environment-specific .env file from environment/ directory
+    project_root = Path(__file__).parent.parent.parent.parent
+    env_file = project_root / "environment" / f".env.{env}"
+    
+    if env_file.exists():
+        load_dotenv(env_file, override=True)
+        logger.info(f"Loaded environment config from environment/.env.{env}")
+    else:
+        logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
+    
+    # Update settings after loading .env and setting environment variables
     settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
     settings.BASE_URL = os.getenv("BASE_URL", settings.BASE_URL)
 
