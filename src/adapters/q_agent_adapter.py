@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 class QAgent(scenario.AgentAdapter):
     """
-    Q Agent adapter that wraps the QAgent API endpoint.
+    QAgent adapter that wraps the QAgent API endpoint.
 
     This adapter makes HTTP calls to the QAgent running in a separate workspace.
 
