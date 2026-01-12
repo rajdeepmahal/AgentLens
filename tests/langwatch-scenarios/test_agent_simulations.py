@@ -85,7 +85,7 @@ async def test_scenario(scenario_def, shared_sync_client):
     result = await scenario.run(
         name=scenario_def["name"],
         description=scenario_def["description"],
-        set_id="q-agent-e2e-scenarios",
+        set_id="q-agent-e2e-scenarios", # can be used to group tests when viewing results in the Langwatch UI
         cache_key=settings.SCENARIO_CACHE_KEY,
         script=script,
         agents=[
