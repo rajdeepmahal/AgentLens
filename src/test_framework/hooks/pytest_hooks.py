@@ -48,27 +48,17 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     """Configure environment settings and logging before tests run"""
     # Determine environment (default to 'dev' if no flag is passed)
-    env = None
+    env = "dev"  # default
     if config.getoption("--dev"):
         env = "dev"
-        os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
-        os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
         logger.info("Using DEV environment")
     elif config.getoption("--stage"):
         env = "stage"
-        os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
-        os.environ["BASE_URL"] = "https://connect.stage.q4inc.com"
         logger.info("Using STAGE environment")
     elif config.getoption("--prod"):
         env = "prod"
-        os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
-        os.environ["BASE_URL"] = "https://connect.q4inc.com"
         logger.info("Using PRODUCTION environment")
     else:
-        # Default to 'dev' if no environment flag is passed
-        env = "dev"
-        os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
-        os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
         logger.info("No environment flag specified, defaulting to DEV environment")
     
     # Set TEST_ENV for Settings class
@@ -83,6 +73,26 @@ def pytest_configure(config):
         logger.info(f"Loaded environment config from environment/.env.{env}")
     else:
         logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
+    
+    # Safety net: Set URLs as fallback if not in .env file (prevents regression if .env is missing/incomplete)
+    # This ensures correct environment URLs even if .env file doesn't exist or is missing these values
+    if not os.getenv("Q_AGENT_API"):
+        if env == "prod":
+            os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
+        elif env == "stage":
+            os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
+        else:  # dev (default)
+            os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
+        logger.debug(f"Set Q_AGENT_API fallback for {env} environment")
+    
+    if not os.getenv("BASE_URL"):
+        if env == "prod":
+            os.environ["BASE_URL"] = "https://connect.q4inc.com"
+        elif env == "stage":
+            os.environ["BASE_URL"] = "https://connect.stage.q4inc.com"
+        else:  # dev (default)
+            os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
+        logger.debug(f"Set BASE_URL fallback for {env} environment")
     
     # Update settings after loading .env and setting environment variables
     settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
