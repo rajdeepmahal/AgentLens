@@ -7,6 +7,7 @@ import pytest
 from pathlib import Path
 from dotenv import load_dotenv
 from config.settings import settings
+from src.test_helpers.scenario_logger import merge_worker_logs
 
 logger = logging.getLogger(__name__)
 
@@ -128,3 +129,9 @@ def pytest_configure(config):
     from .logging_filters import LangWatch401Filter
     logging.getLogger("scenario._events.event_reporter").addFilter(LangWatch401Filter())
 
+
+def pytest_sessionfinish(session, exitstatus):
+    """Merge per-worker scenario logs into a single JSONL file."""
+    merged_path = merge_worker_logs()
+    if merged_path:
+        logger.info(f"Merged scenario logs to {merged_path}")

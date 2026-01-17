@@ -113,3 +113,25 @@ def append_jsonl(record: Dict[str, Any], config: Optional[ScenarioLogConfig] = N
     with output_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=True) + "\n")
     return output_path
+
+
+def merge_worker_logs(output_dir: Optional[Path] = None) -> Optional[Path]:
+    output_dir = output_dir or _default_output_dir()
+    if not output_dir.exists():
+        return None
+
+    merged_path = output_dir / "scenario-results.jsonl"
+    worker_files = sorted(
+        p for p in output_dir.glob("scenario-results.*.jsonl") if p.name != merged_path.name
+    )
+    if not worker_files:
+        return None
+
+    with merged_path.open("w", encoding="utf-8") as merged:
+        for path in worker_files:
+            merged.write(path.read_text(encoding="utf-8"))
+
+    for path in worker_files:
+        path.unlink(missing_ok=True)
+
+    return merged_path
