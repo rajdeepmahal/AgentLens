@@ -17,6 +17,7 @@ from src.adapters.q_agent_adapter import QAgent
 from src.adapters.q_agent_config import QAgentConfig
 from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_loader import build_parametrize_args, build_script
+from src.test_helpers.scenario_logger import append_jsonl, build_log_record
 
 
 # Configure Scenario framework once
@@ -98,5 +99,17 @@ async def test_scenario(scenario_def, shared_sync_client):
         max_turns=scenario_def.get("max_turns", 2),
     )
 
-    # Assert success
+    log_record = build_log_record(scenario_def, result)
+    append_jsonl(log_record)
+
+    # Assert judge criteria passed or failed
+    if not result.success:
+        failed_criteria = getattr(result, "failed_criteria", None)
+        evidence = getattr(result, "evidence", None)
+        print(f"Judge failed criteria: {failed_criteria}")
+        assert False, (
+            f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}\n"
+            f"Failed criteria: {failed_criteria}\n"
+            f"Evidence: {evidence}\n"
+        )
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
