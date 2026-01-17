@@ -98,5 +98,14 @@ async def test_scenario(scenario_def, shared_sync_client):
         max_turns=scenario_def.get("max_turns", 2),
     )
 
-    # Assert success
+    # Assert judge criteria passed or failed
+    if not result.success:
+        failed_criteria = getattr(result, "failed_criteria", None)
+        evidence = getattr(result, "evidence", None)
+        print(f"Judge failed criteria: {failed_criteria}")
+        assert False, (
+            f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}\n"
+            f"Failed criteria: {failed_criteria}\n"
+            f"Evidence: {evidence}\n"
+        )
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
