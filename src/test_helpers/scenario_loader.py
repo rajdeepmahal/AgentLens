@@ -110,6 +110,13 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Field 'judge_criteria' cannot be empty (must have at least 1 criterion)"
         )
 
+    # Validate intent_criteria if provided
+    if "intent_criteria" in scenario_def and not isinstance(scenario_def["intent_criteria"], list):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'intent_criteria' must be a list, got {type(scenario_def['intent_criteria']).__name__}"
+        )
+
     # Validate has user_query or user_queries
     if "user_query" not in scenario_def and "user_queries" not in scenario_def:
         raise ValueError(
@@ -265,4 +272,3 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
     ])
 
     return script
-

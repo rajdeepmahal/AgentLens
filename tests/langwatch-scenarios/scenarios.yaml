@@ -11,6 +11,7 @@
   - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
   - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
   - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398569
@@ -26,6 +27,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398570
@@ -42,6 +44,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398571
@@ -57,6 +60,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398572
@@ -72,6 +76,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398573
@@ -89,6 +94,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398574
@@ -108,6 +114,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 11
 
 - testrail_id: 21398575
@@ -123,6 +130,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398576
@@ -138,6 +146,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398577
@@ -153,6 +162,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398578
@@ -169,6 +179,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398579
@@ -184,6 +195,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398580
@@ -200,6 +212,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398581
@@ -214,6 +227,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398582
@@ -229,6 +243,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398583
@@ -244,6 +259,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398584
@@ -258,6 +274,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398585
@@ -274,6 +291,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398586
@@ -288,6 +306,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398587
@@ -302,6 +321,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398588
@@ -317,6 +337,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398589
@@ -332,6 +353,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398590
@@ -347,6 +369,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398591
@@ -362,6 +385,7 @@
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398592
@@ -381,4 +405,5 @@
   - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
   - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
   - The agent is allowed to explain or summarize, as long as it doesn’t add new facts
+  intent_criteria: []
   max_turns: 6

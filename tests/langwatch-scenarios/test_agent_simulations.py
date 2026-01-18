@@ -11,12 +11,15 @@ and included in the test node IDs for the pytest_reporter plugin.
 import pytest
 import scenario
 import yaml
+from types import SimpleNamespace
 from pathlib import Path
 from config.settings import settings
 from src.adapters.q_agent_adapter import QAgent
 from src.adapters.q_agent_config import QAgentConfig
 from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_loader import build_parametrize_args, build_script
+from scenario.types import AgentInput, ScenarioResult
+from scenario.cache import context_scenario
 
 
 # Configure Scenario framework once
@@ -109,3 +112,39 @@ async def test_scenario(scenario_def, shared_sync_client):
             f"Evidence: {evidence}\n"
         )
     assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
+
+    # Optional intent evaluation (post-run)
+    intent_criteria = scenario_def.get("intent_criteria") or []
+    if intent_criteria:
+        intent_judge = scenario.JudgeAgent(criteria=intent_criteria)
+        max_turns = scenario_def.get("max_turns", 2)
+        intent_state = SimpleNamespace(
+            description=scenario_def["description"],
+            current_turn=max_turns,
+            config=SimpleNamespace(max_turns=max_turns),
+        )
+        token = context_scenario.set(SimpleNamespace(config=SimpleNamespace(cache_key=None)))
+        try:
+            intent_result = await intent_judge.call(
+                AgentInput(
+                    thread_id="intent-judge",
+                    messages=result.messages,
+                    new_messages=[],
+                    judgment_request=True,
+                    scenario_state=intent_state,
+                )
+            )
+        finally:
+            context_scenario.reset(token)
+
+        if not isinstance(intent_result, ScenarioResult):
+            assert False, f"Intent judge did not return a verdict: {type(intent_result).__name__}"
+
+        print(f"Intent judge reasoning: {intent_result.reasoning or 'Unknown error'}")
+
+        if not intent_result.success:
+            failed_criteria = getattr(intent_result, "failed_criteria", None)
+            assert False, (
+                f"Scenario failed intent criteria. Reasoning: {intent_result.reasoning or 'Unknown error'}\n"
+                f"Failed criteria: {failed_criteria}\n"
+            )
