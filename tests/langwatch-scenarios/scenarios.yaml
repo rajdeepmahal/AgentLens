@@ -188,6 +188,7 @@
   - QAgent must handle the request to schedule a meeting with Abhishek Bhalla from The Vanguard Group.
   - QAgent will generate a preview of the meeting with Abhishek Bhalla, asking the user to review the details and confirm whether they wish to proceed. A 'Save' button will be displayed.
   max_turns: 2
+
 - testrail_id: 21398581
   name: Recent Activities List
   description: Scripted simulation to validate Recent Activities List
