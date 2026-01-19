@@ -105,7 +105,7 @@
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
     - The agent is allowed to explain or summarize, as long as it doesn't add new facts
   intent_criteria:
-    - QAgent provides a information about Apple's recent earnings calls and summarizes the transcripts
+    - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
   max_turns: 2
 
 - testrail_id: 21398574
