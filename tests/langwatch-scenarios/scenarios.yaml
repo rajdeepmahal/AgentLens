@@ -6,7 +6,7 @@
     - full
   user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
   tool_checkers:
-    - check_get_institutional_ownership_aggregate_tool
+    - get_institutional_ownership_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -22,8 +22,8 @@
     - full
   user_query: What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?
   tool_checkers:
-    - check_search_securities_tool
-    - check_get_institutional_ownership_aggregate_tool
+    - search_securities
+    - get_institutional_ownership_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -40,8 +40,8 @@
     - full
   user_query: Provide information on Wellington Management Co. LLP and list two of their contacts?
   tool_checkers:
-    - check_search_institutions_tool
-    - check_get_institutional_contacts_tool
+    - search_institutions
+    - get_institutional_contacts
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -61,7 +61,7 @@
     - full
   user_query: Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?
   tool_checkers:
-    - check_search_contacts_platform_tool
+    - search_contacts_platform
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -78,8 +78,8 @@
     - full
   user_query: What is the latest closed stock price of NVIDIA?
   tool_checkers:
-    - check_search_securities_tool
-    - check_get_stock_quote_tool
+    - search_securities
+    - get_stock_quote
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -97,9 +97,9 @@
     - full
   user_query: Find Apple's recent earnings calls and summarize the transcripts
   tool_checkers:
-    - check_search_securities_tool
-    - check_get_events_tool
-    - check_get_transcript_tool
+    - search_securities
+    - get_events
+    - get_transcript
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -120,7 +120,7 @@
     - Which of my last 4 events had the most attendees?
     - Can you give me a breakdown of the live and replay views at my last 4 events?
   tool_checkers:
-    - check_get_event_engagement_aggregate_tool
+    - get_event_engagement_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -140,7 +140,7 @@
     - full
   user_query: Show me the top 20 funds by position size and their recent changes
   tool_checkers:
-    - check_get_fund_ownership_aggregate_tool
+    - get_fund_ownership_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -157,7 +157,7 @@
     - full
   user_query: Can you find information about the American Balanced Fund?
   tool_checkers:
-    - check_search_funds_tool
+    - search_funds
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -173,8 +173,8 @@
     - full
   user_query: What's the purchasing power of Vanguard Institutional Index Fund?
   tool_checkers:
-    - check_search_funds_tool
-    - check_get_institution_or_fund_purchasing_power_tool
+    - search_funds
+    - get_institution_or_fund_purchasing_power
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -191,8 +191,8 @@
     - full
   user_query: Show me the details of my most recent earnings call script that I've been working on in Co-Pilot
   tool_checkers:
-    - check_get_earnings_workflow_tool
-    - check_get_earnings_workflow_step_states_tool
+    - get_earnings_workflow
+    - get_earnings_workflow_step_states
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -208,8 +208,8 @@
     - full
   user_query: Schedule a meeting with John Black from Fidelity next Tuesday at 2pm
   tool_checkers:
-    - check_search_contacts_platform_tool
-    - check_present_canvas_tool
+    - search_contacts_platform
+    - present_canvas
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -226,9 +226,9 @@
     - full
   user_query: Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
   tool_checkers:
-    - check_search_contacts_platform_tool
-    - check_create_update_platform_activity_tool
-    - check_present_activity_details_card_tool
+    - search_contacts_platform
+    - create_update_platform_activity
+    - present_activity_details_card
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -246,7 +246,7 @@
     - full
   user_query: Provide a text list of my 5 most current activities
   tool_checkers:
-    - check_get_platform_activities_aggregate_tool
+    - get_platform_activities_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -262,8 +262,8 @@
     - full
   user_query: Delete my latest activity
   tool_checkers:
-    - check_get_platform_activities_aggregate_tool
-    - check_present_canvas_tool
+    - get_platform_activities_aggregate
+    - present_canvas
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -281,7 +281,7 @@
     - full
   user_query: Show me the latest news headlines about NVIDIA
   tool_checkers:
-    - check_get_news_headlines_tool
+    - get_news_headlines
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -297,7 +297,7 @@
     - full
   user_query: Can you give me details on the most significant news story?
   tool_checkers:
-    - check_get_news_details_tool
+    - get_news_details
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -314,8 +314,8 @@
     - full
   user_query: Who are my peers?
   tool_checkers:
-    - check_get_peers_tool
-    - check_get_securities_tool
+    - get_peers
+    - get_securities
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -331,7 +331,7 @@
     - full
   user_query: Retrieve the download engagement data for the past 7 days
   tool_checkers:
-    - check_get_web_downloads_aggregate_tool
+    - get_web_downloads_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -348,7 +348,7 @@
     - full
   user_query: Which contacts have the most unique downloads this year?
   tool_checkers:
-    - check_get_contact_download_engagement_aggregate_tool
+    - get_contact_download_engagement_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -366,7 +366,7 @@
     - full
   user_query: Show me the total page views on our investor relations website for the last 30 days
   tool_checkers:
-    - check_get_web_page_views_aggregate_tool
+    - get_web_page_views_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -382,8 +382,8 @@
     - full
   user_query: Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month
   tool_checkers:
-    - check_get_contact_email_engagement_tool
-    - check_get_contact_page_views_engagement_aggregate_tool
+    - get_contact_email_engagement
+    - get_contact_page_views_engagement_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -399,8 +399,8 @@
     - full
   user_query: Give me overall engagement metrics for 2025 and tell me how many emails were opened
   tool_checkers:
-    - check_get_engagements_tool
-    - check_get_email_activity_aggregate_tool
+    - get_engagements
+    - get_email_activity_aggregate
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
@@ -417,7 +417,7 @@
     - full
   user_query: How does this quarter's engagement compare to last quarter?
   tool_checkers:
-    - check_get_engagements_tool
+    - get_engagements
   judge_criteria:
     - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
     - The agent can reorganize the data it receives, but it cannot invent or infer new factual information

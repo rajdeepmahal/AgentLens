@@ -261,8 +261,11 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
 
     # Add tool checkers dynamically
     for tool_checker_name in scenario_def.get("tool_checkers", []):
-        # Get the tool checker function from the tool_checker module
-        checker_func = getattr(tool_checker, tool_checker_name)
+        # Accept either full checker function names or raw tool names.
+        if hasattr(tool_checker, tool_checker_name):
+            checker_func = getattr(tool_checker, tool_checker_name)
+        else:
+            checker_func = tool_checker.make_tool_checker(tool_checker_name)
         script.append(checker_func)
 
     # Add judge and succeed steps
