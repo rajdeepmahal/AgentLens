@@ -1,10 +1,23 @@
 """
-TestRail reporter for pytest
+TestRail reporter for pytest (with scenario log merge).
 """
-from .testrail_reporter import *
+import os
+from . import testrail_reporter as _testrail
+from src.test_helpers.scenario_logger import merge_worker_logs
+
+
+def pytest_runtest_logreport(report):
+    return _testrail.pytest_runtest_logreport(report)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    _testrail.pytest_sessionfinish(session, exitstatus)
+    if os.getenv("PYTEST_XDIST_WORKER"):
+        return
+    merge_worker_logs()
+
 
 __all__ = [
-    'pytest_runtest_logreport',
-    'pytest_sessionfinish',
+    "pytest_runtest_logreport",
+    "pytest_sessionfinish",
 ]
-

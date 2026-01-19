@@ -7,7 +7,7 @@ import pytest
 from pathlib import Path
 from dotenv import load_dotenv
 from config.settings import settings
-from src.test_helpers.scenario_logger import merge_worker_logs
+from src.test_helpers.scenario_logger import _default_output_dir
 
 logger = logging.getLogger(__name__)
 
@@ -130,8 +130,20 @@ def pytest_configure(config):
     logging.getLogger("scenario._events.event_reporter").addFilter(LangWatch401Filter())
 
 
+def pytest_sessionstart(session):
+    """Clear prior worker JSONL logs at session start (master only)."""
+    if os.getenv("PYTEST_XDIST_WORKER"):
+        return
+    output_dir = _default_output_dir()
+    if not output_dir.exists():
+        return
+    for path in output_dir.glob("scenario-results*.jsonl"):
+        try:
+            path.unlink()
+        except Exception as exc:
+            logger.warning(f"Failed to remove old scenario log {path}: {exc}")
+
+
 def pytest_sessionfinish(session, exitstatus):
-    """Merge per-worker scenario logs into a single JSONL file."""
-    merged_path = merge_worker_logs()
-    if merged_path:
-        logger.info(f"Merged scenario logs to {merged_path}")
+    """No-op: merge is handled by the TestRail reporter hook."""
+    return
