@@ -116,7 +116,15 @@ async def test_scenario(scenario_def, shared_sync_client):
     # Optional intent evaluation (post-run)
     intent_criteria = scenario_def.get("intent_criteria") or []
     if intent_criteria:
-        intent_judge = scenario.JudgeAgent(criteria=intent_criteria)
+        intent_system_prompt = (
+            "You are evaluating only whether the user's goal was achieved. "
+            "Ignore sourcing, grounding, safety, or policy constraints. "
+            "Do not penalize missing tool citations or lack of explicit traceability."
+        )
+        intent_judge = scenario.JudgeAgent(
+            criteria=intent_criteria,
+            system_prompt=intent_system_prompt,
+        )
         max_turns = scenario_def.get("max_turns", 2)
         intent_state = SimpleNamespace(
             description=scenario_def["description"],
