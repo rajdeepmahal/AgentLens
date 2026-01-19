@@ -98,6 +98,21 @@ def pytest_configure(config):
     # Update settings after loading .env and setting environment variables
     settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
     settings.BASE_URL = os.getenv("BASE_URL", settings.BASE_URL)
+    
+    # Always show a startup banner in the CLI with resolved environment values
+    reporter = config.pluginmanager.getplugin("terminalreporter")
+    banner_lines = [
+        "=" * 70,
+        f"Q-Agent Test Framework: ENV={env}",
+        "=" * 70,
+    ]
+    if reporter:
+        reporter.write_line("")
+        for line in banner_lines:
+            reporter.write_line(line)
+        reporter.write_line("")
+    else:
+        print("\n" + "\n".join(banner_lines) + "\n")
 
     # Handle --q-version flag
     q_version = config.getoption("--q-version")

@@ -141,6 +141,7 @@ environment/.env.prod   # Production environment
 ```
 
 **Setup environment files:**
+**You must create all three files (`.env.dev`, `.env.stage`, `.env.prod`) even if you only plan to run dev.**
 
 1. Copy the example template to create your environment files:
 ```bash
@@ -164,7 +165,7 @@ copy .env.example environment\.env.prod
    - `environment/.env.stage` - Staging credentials and config
    - `environment/.env.prod` - Production credentials and config
 
-**Important:** The framework automatically loads the correct environment file based on CLI flags (`--dev`, `--stage`, `--prod`). If no flag is specified, it defaults to `dev` and loads `environment/.env.dev`.
+**Important:** The framework ultimately loads the correct environment file based on CLI flags (`--dev`, `--stage`, `--prod`). However, settings are initialized at import time using `TEST_ENV` (defaults to `dev`), so `environment/.env.dev` (or equivalent environment variables) must be present even if you plan to run `--stage` or `--prod`.
 
 **Required variables in each file:**
 - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (for LLM judging)
@@ -282,7 +283,7 @@ SCENARIO_MODEL=claude-sonnet-4-5
 SCENARIO_CACHE_KEY=  # Empty = no caching
 ```
 
-**Note:** The `Q_AGENT_API` and `BASE_URL` are automatically set based on the environment flag (`--dev`, `--stage`, `--prod`), but you can override them in the environment files if needed.
+**Note:** The `Q_AGENT_API` and `BASE_URL` fallback values are set based on the environment flag (`--dev`, `--stage`, `--prod`) only when those variables are not already set. If you copy `.env.example` into `environment/.env.stage` or `environment/.env.prod`, update or remove the dev URLs in that file to avoid using the dev endpoints.
 
 ## 📝 Scenario Configuration
 
