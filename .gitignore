@@ -55,6 +55,7 @@ tests/langwatch-scenario/
 # Logs
 *.log
 *.log.*
+logs/
 
 # OS
 .DS_Store

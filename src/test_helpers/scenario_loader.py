@@ -110,6 +110,13 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Field 'judge_criteria' cannot be empty (must have at least 1 criterion)"
         )
 
+    # Validate intent_criteria if provided
+    if "intent_criteria" in scenario_def and not isinstance(scenario_def["intent_criteria"], list):
+        raise ValueError(
+            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"Field 'intent_criteria' must be a list, got {type(scenario_def['intent_criteria']).__name__}"
+        )
+
     # Validate has user_query or user_queries
     if "user_query" not in scenario_def and "user_queries" not in scenario_def:
         raise ValueError(
@@ -254,8 +261,11 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
 
     # Add tool checkers dynamically
     for tool_checker_name in scenario_def.get("tool_checkers", []):
-        # Get the tool checker function from the tool_checker module
-        checker_func = getattr(tool_checker, tool_checker_name)
+        # Accept either full checker function names or raw tool names.
+        if hasattr(tool_checker, tool_checker_name):
+            checker_func = getattr(tool_checker, tool_checker_name)
+        else:
+            checker_func = tool_checker.make_tool_checker(tool_checker_name)
         script.append(checker_func)
 
     # Add judge and succeed steps
@@ -265,4 +275,3 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
     ])
 
     return script
-

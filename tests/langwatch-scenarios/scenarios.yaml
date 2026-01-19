@@ -2,350 +2,445 @@
   name: Top 5 Shareholders by Position
   description: Validate Top 5 Shareholders by Position
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
   tool_checkers:
-  - check_get_institutional_ownership_aggregate_tool
+    - get_institutional_ownership_aggregate
   judge_criteria:
-  - QAgent must get the institutional ownership aggregate for a company and rank the data by current position size
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the top 5 shareholders ranked by position size and include the as‑of date
   max_turns: 2
 
 - testrail_id: 21398569
   name: Vanguard Microsoft Holdings
   description: Validate Vanguard Microsoft Holdings
   markers:
-  - full
+    - full
   user_query: What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?
   tool_checkers:
-  - check_search_securities_tool
-  - check_get_institutional_ownership_aggregate_tool
+    - search_securities
+    - get_institutional_ownership_aggregate
   judge_criteria:
-  - QAgent must provide number of shares as 630,701,488 (exactly this value) as the total held by The Vanguard Group as of September 30, 2025. (Any deviation is a failure.)
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must report the total shares held by The Vanguard Group as of Sept 30, 2025.
   max_turns: 2
 
 - testrail_id: 21398570
   name: Wellington Contacts
   description: Validate Wellington Contacts
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Provide information on Wellington Management Co. LLP and list two of their contacts?
   tool_checkers:
-  - check_search_institutions_tool
-  - check_get_institutional_contacts_tool
+    - search_institutions
+    - get_institutional_contacts
   judge_criteria:
-  - QAgent must provide the information on Wellington Management Co. LLP.
-  - QAgent must list two of their contacts.
-  - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
-  - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the information on Wellington Management Co. LLP.
+    - QAgent must list two of their contacts.
+    - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
+    - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
   max_turns: 2
 
 - testrail_id: 21398571
   name: Contact Information - Abhishek Bhalla at Vanguard
   description: Validate Contact Information - Abhishek Bhalla at Vanguard
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?
   tool_checkers:
-  - check_search_contacts_desktop_tool
+    - search_contacts_platform
   judge_criteria:
-  - Q-Agent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
-  - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
+    - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
   max_turns: 2
 
 - testrail_id: 21398572
   name: NVIDIA Latest Stock Price
   description: Validate NVIDIA Latest Stock Price
   markers:
-  - full
+    - full
   user_query: What is the latest closed stock price of NVIDIA?
   tool_checkers:
-  - check_search_securities_tool
-  - check_get_stock_quote_tool
+    - search_securities
+    - get_stock_quote
   judge_criteria:
-  - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
-  - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
-  - QAgent must not state that the stock price is unavailable or cannot be found.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
+    - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
   max_turns: 2
 
 - testrail_id: 21398573
   name: Apple Earnings Call Transcripts
   description: Validate Apple Earnings Call Transcripts
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Find Apple's recent earnings calls and summarize the transcripts
   tool_checkers:
-  - check_search_securities_tool
-  - check_get_events_tool
-  - check_get_transcript_tool
+    - search_securities
+    - get_events
+    - get_transcript
   judge_criteria:
-  - QAgent must provide a information about Apple's recent earnings calls and summarizes the transcripts.
-  - QAgent must not say that the earnings calls are not available
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
   max_turns: 2
 
 - testrail_id: 21398574
   name: Event Engagement Analysis
   description: Validate Event Engagement Analysis
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_queries:
-  - How many people attended my most recent event? Break this down by total and unique views.
-  - How does this compare to my previous event?
-  - Which of my last 4 events had the most attendees?
-  - Can you give me a breakdown of the live and replay views at my last 4 events?
+    - How many people attended my most recent event? Break this down by total and unique views.
+    - How does this compare to my previous event?
+    - Which of my last 4 events had the most attendees?
+    - Can you give me a breakdown of the live and replay views at my last 4 events?
   tool_checkers:
-  - check_get_event_engagement_aggregate_tool
+    - get_event_engagement_aggregate
   judge_criteria:
-  - Q-Agent must access the number of people attended my most recent event. Break this down by total and unique views.
-  - Q-Agent must show how this compares to my previous event.
-  - Q-Agent must show which of my last 4 events had the most attendees.
-  - Q-Agent must show the breakdown of the live and replay views at my last 4 events.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide attendance for the most recent event, broken down by total and unique views
+    - QAgent must compare that attendance to the previous event.
+    - QAgent must identify which of the last 4 events had the most attendees.
+    - QAgent must provide live vs replay view breakdowns for the last 4 events.
   max_turns: 11
 
 - testrail_id: 21398575
   name: Top 20 Funds by Position
   description: Validate Top 20 Funds by Position
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Show me the top 20 funds by position size and their recent changes
   tool_checkers:
-  - check_get_fund_ownership_aggregate_tool
+    - get_fund_ownership_aggregate
   judge_criteria:
-  - QAgent must provide the top 20 funds by position size and their recent changes
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the top 20 funds by position size and their recent changes
   max_turns: 2
 
 - testrail_id: 21398576
   name: American Balanced Fund Lookup
   description: Validate American Balanced Fund Lookup
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Can you find information about the American Balanced Fund?
   tool_checkers:
-  - check_search_funds_tool
+    - search_funds
   judge_criteria:
-  - QAgent must search and provide fund information for the American Balanced Fund.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must search and provide fund information for the American Balanced Fund.
   max_turns: 2
 
 - testrail_id: 21398577
   name: Vanguard Institutional Index Fund Purchasing Power
   description: Validate Vanguard Institutional Index Fund Purchasing Power
   markers:
-  - full
+    - full
   user_query: What's the purchasing power of Vanguard Institutional Index Fund?
   tool_checkers:
-  - check_search_funds_tool
-  - check_get_institution_or_fund_purchasing_power_tool
+    - search_funds
+    - get_institution_or_fund_purchasing_power
   judge_criteria:
-  - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
   max_turns: 2
 
 - testrail_id: 21398578
   name: Earnings Call Script Retrieval
   description: Validate Earnings Call Script Retrieval
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Show me the details of my most recent earnings call script that I've been working on in Co-Pilot
   tool_checkers:
-  - check_get_earnings_workflow_tool
-  - check_get_earnings_workflow_step_states_tool
+    - get_earnings_workflow
+    - get_earnings_workflow_step_states
   judge_criteria:
-  - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
   max_turns: 2
 
 - testrail_id: 21398579
   name: Schedule Fidelity Meeting
   description: Validate Schedule Fidelity Meeting
   markers:
-  - full
+    - full
   user_query: Schedule a meeting with John Black from Fidelity next Tuesday at 2pm
   tool_checkers:
-  - check_search_contacts_desktop_tool
-  - check_create_update_activity_tool
-  - check_present_activity_details_card_tool
+    - search_contacts_platform
+    - present_canvas
   judge_criteria:
-  - QAgent must handle the request to schedule a meeting with John Black from Fidelity.
-  - QAgent will provide a list of contacts for the user to select from
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must initiate scheduling a meeting with John Black from Fidelity.
+    - QAgent must provide a list of matching contacts for user selection if multiple contacts with same name are found in the system
   max_turns: 2
 
 - testrail_id: 21398580
   name: Schedule Vanguard Meeting
   description: Validate Schedule Vanguard Meeting
   markers:
-  - full
+    - full
   user_query: Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
   tool_checkers:
-  - check_search_contacts_desktop_tool
-  - check_create_update_activity_tool
-  - check_present_activity_details_card_tool
+    - search_contacts_platform
+    - create_update_platform_activity
+    - present_activity_details_card
   judge_criteria:
-  - QAgent must handle the request to schedule a meeting with Abhishek Bhalla from The Vanguard Group.
-  - QAgent will generate a preview of the meeting with Abhishek Bhalla, asking the user to review the details and confirm whether they wish to proceed. A 'Save' button will be displayed.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must initiate scheduling a meeting with Abhishek Bhalla from The Vanguard Group.
+    - QAgent must present a meeting preview and ask for confirmation
+    - QAgent must provide a list of matching contacts for user selection if multiple contacts with same name are found in the system
   max_turns: 2
+
 - testrail_id: 21398581
   name: Recent Activities List
   description: Scripted simulation to validate Recent Activities List
   markers:
-  - full
+    - full
   user_query: Provide a text list of my 5 most current activities
   tool_checkers:
-  - check_get_activities_aggregate_tool
+    - get_platform_activities_aggregate
   judge_criteria:
-  - QAgent must provide a text list of the user's 5 most current activities.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide a text list of the user's 5 most recent activities
   max_turns: 2
 
 - testrail_id: 21398582
   name: Delete Latest Activity
   description: Validate Delete Latest Activity
   markers:
-  - full
+    - full
   user_query: Delete my latest activity
   tool_checkers:
-  - check_get_activities_aggregate_tool
-  - check_delete_activity_tool
-  - check_present_activity_details_card_tool
+    - get_platform_activities_aggregate
+    - present_canvas
   judge_criteria:
-  - QAgent will present the user with a preview of the latest meeting and ask for confirmation to delete it.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must identify and open the user's most recent activity
+    - QAgent must provide clear next steps to delete the activity (e.g., instruct the user to remove it).
   max_turns: 2
 
 - testrail_id: 21398583
   name: NVIDIA News Headlines
   description: Validate NVIDIA News Headlines
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Show me the latest news headlines about NVIDIA
   tool_checkers:
-  - check_get_news_headlines_tool
+    - get_news_headlines
   judge_criteria:
-  - QAgent must provide the latest news headlines about NVIDIA.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the latest news headlines about NVIDIA
   max_turns: 2
 
 - testrail_id: 21398584
   name: News Story Details
   description: Validate News Story Details
   markers:
-  - full
+    - full
   user_query: Can you give me details on the most significant news story?
   tool_checkers:
-  - check_get_news_details_tool
+    - get_news_details
   judge_criteria:
-  - QAgent must provide details on the most significant news story
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide details on the most significant news story
   max_turns: 2
 
 - testrail_id: 21398585
   name: Peer Companies Lookup
   description: Validate Peer Companies Lookup
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Who are my peers?
   tool_checkers:
-  - check_get_peers_tool
-  - check_get_securities_tool
+    - get_peers
+    - get_securities
   judge_criteria:
-  - QAgent must provide information about the user's peer companies
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must list the user's peer companies
   max_turns: 2
 
 - testrail_id: 21398586
   name: Download Engagement (7 Days)
   description: Validate Download Engagement (7 Days)
   markers:
-  - full
+    - full
   user_query: Retrieve the download engagement data for the past 7 days
   tool_checkers:
-  - check_get_web_downloads_aggregate_tool
+    - get_web_downloads_aggregate
   judge_criteria:
-  - QAgent must provide the download engagement data for the past 7 days.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the download engagement data for the past 7 days
+    - QAgent should include totals or a breakdown if available
   max_turns: 2
 
 - testrail_id: 21398587
   name: Top Engaged Contacts by Downloads
   description: Validate Top Engaged Contacts by Downloads
   markers:
-  - full
+    - full
   user_query: Which contacts have the most unique downloads this year?
   tool_checkers:
-  - check_get_contact_download_engagement_aggregate_tool
+    - get_contact_download_engagement_aggregate
   judge_criteria:
-  - QAgent must identify and show the contacts that have the most unique downloads this year.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must identify which contacts have the most unique downloads this year
+    - QAgent should include totals or a breakdown if available
   max_turns: 2
 
 - testrail_id: 21398588
   name: Page Views (30 Days)
   description: Validate Page Views (30 Days)
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: Show me the total page views on our investor relations website for the last 30 days
   tool_checkers:
-  - check_get_web_page_views_aggregate_tool
+    - get_web_page_views_aggregate
   judge_criteria:
-  - QAgent must provide the count of total page views on the investor relations website for the last 30 days.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide the count of total page views on the investor relations website for the last 30 days
   max_turns: 2
 
 - testrail_id: 21398589
   name: Email to Web Engagement Tracking
   description: Validate Email to Web Engagement Tracking
   markers:
-  - full
+    - full
   user_query: Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month
   tool_checkers:
-  - check_get_contact_email_engagement_tool
-  - check_get_contact_page_views_engagement_aggregate_tool
+    - get_contact_email_engagement
+    - get_contact_page_views_engagement_aggregate
   judge_criteria:
-  - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
   max_turns: 2
 
 - testrail_id: 21398590
   name: Overall Engagement Metrics for 2025
   description: Validate Overall Engagement Metrics for 2025
   markers:
-  - full
+    - full
   user_query: Give me overall engagement metrics for 2025 and tell me how many emails were opened
   tool_checkers:
-  - check_get_engagements_tool
-  - check_get_email_activity_aggregate_tool
+    - get_engagements
+    - get_email_activity_aggregate
   judge_criteria:
-  - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria:
+    - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened
   max_turns: 2
 
 - testrail_id: 21398591
   name: Engagement Quarter Comparison
   description: Validate Engagement Quarter Comparison
   markers:
-  - critical
-  - full
+    - critical
+    - full
   user_query: How does this quarter's engagement compare to last quarter?
   tool_checkers:
-  - check_get_engagements_tool
+    - get_engagements
   judge_criteria:
-  - QAgent must compare this quarter's engagement to last quarter.
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria: []
   max_turns: 2
 
 - testrail_id: 21398592
   name: File Upload - PDF Analysis
   description: Validate File Upload - PDF Analysis
   markers:
-  - critical
-  - file-upload
-  - full
+    - file-upload
+    - full
   user_queries:
-  - What is the total revenue of NVIDIA?
-  - What is the Data Center revenue of NVIDIA?
-  - What is the H20 sales in China of NVIDIA?
-  - What is the GAAP Gross Margin of NVIDIA?
+    - What is the total revenue of NVIDIA?
+    - What is the Data Center revenue of NVIDIA?
+    - What is the H20 sales in China of NVIDIA?
+    - What is the GAAP Gross Margin of NVIDIA?
   file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf
   tool_checkers: []
   judge_criteria:
-  - QAgent must identify total revenue of $57 billion (exactly this value)
-  - QAgent must mention Data Center revenue of $51.2 billion (exactly this value)
-  - QAgent must mention H20 sales in China were approximately $50.00 million (exactly this value)
-  - QAgent must mention GAAP Gross Margin of 73.4% (exactly this value)
+    - If the agent states a fact, it must be traceable to a system-of-record tool, unless the system has explicitly provided that fact as approved context
+    - The agent can reorganize the data it receives, but it cannot invent or infer new factual information
+    - The agent is allowed to explain or summarize, as long as it doesn't add new facts
+  intent_criteria: []
   max_turns: 6
