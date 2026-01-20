@@ -403,6 +403,11 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Check Playwright is installed: `playwright install chromium`
 - Run with `-s` flag to see detailed logs
 
+### Scenario JSONL Logs
+- Scenario runs are logged to `logs/scenario-jsonl/scenario-results.jsonl`
+- Intent outcomes are recorded in `intent_status`, `intent_reasoning`, and `intent_*_criteria` fields
+- Failures include `error`; tool-check failures include `tool_checker_error`
+
 ### YAML Syntax Errors
 - Use a YAML validator
 - Check indentation (spaces, not tabs)
