@@ -19,6 +19,7 @@ from src.adapters.q_agent_config import QAgentConfig
 from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_loader import build_parametrize_args, build_script
 from src.test_helpers.scenario_logger import append_jsonl, build_log_record
+from src.test_helpers.tool_checker import ToolCheckError
 from scenario.types import AgentInput, ScenarioResult
 from scenario.cache import context_scenario
 
@@ -150,6 +151,8 @@ async def test_scenario(scenario_def, shared_sync_client):
                 )
 
         log_record = build_log_record(scenario_def, result, intent_result=intent_result)
+        if not result.success:
+            log_record["error"] = result.reasoning or "Unknown error"
         append_jsonl(log_record)
         logged = True
         # Assert judge criteria passed or failed
@@ -163,6 +166,21 @@ async def test_scenario(scenario_def, shared_sync_client):
                 f"Evidence: {evidence}\n"
             )
         assert result.success, f"Scenario failed. Reasoning: {result.reasoning or 'Unknown error'}"
+    except ToolCheckError as exc:
+        if not logged:
+            error_message = str(exc)
+            fallback_result = result or SimpleNamespace(
+                success=False,
+                reasoning=error_message,
+                passed_criteria=None,
+                failed_criteria=None,
+                messages=[],
+            )
+            log_record = build_log_record(scenario_def, fallback_result, intent_result=intent_result)
+            log_record["error"] = error_message
+            log_record["tool_checker_error"] = error_message
+            append_jsonl(log_record)
+        raise
     except AssertionError as exc:
         if not logged:
             error_message = str(exc)
@@ -175,8 +193,6 @@ async def test_scenario(scenario_def, shared_sync_client):
             )
             log_record = build_log_record(scenario_def, fallback_result, intent_result=intent_result)
             log_record["error"] = error_message
-            if "tool to be called" in error_message and error_message.startswith("Expected '"):
-                log_record["tool_checker_error"] = error_message
             append_jsonl(log_record)
         raise
     except Exception as exc:

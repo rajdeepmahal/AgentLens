@@ -2,6 +2,12 @@
 # Tool Call Checking Utilities
 # ============================================================================
 
+class ToolCheckError(AssertionError):
+    """
+    Raised when a required tool call is missing in a scenario run.
+    """
+
+
 def make_tool_checker(tool_name: str):
     """
     Factory function to create tool check assertion functions.
@@ -86,7 +92,7 @@ def make_tool_checker(tool_name: str):
                     f"Tools actually called: None (no tools were called in this scenario)"
                 )
 
-            assert False, error_msg
+            raise ToolCheckError(error_msg)
 
     # Set a readable name for better error messages
     check_tool.__name__ = f"check_{tool_name}_tool"
