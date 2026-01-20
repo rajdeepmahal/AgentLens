@@ -84,10 +84,21 @@ def _extract_text_by_role(messages: Iterable[Dict[str, Any]], role: str) -> List
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
+    intent_result: Optional[Any] = None,
 ) -> Dict[str, Any]:
     messages = list(_iter_messages(getattr(result, "messages", []) or []))
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
+    intent_present = bool(scenario_def.get("intent_criteria"))
+    intent_status = None
+    intent_reasoning = None
+    intent_passed_criteria = None
+    intent_failed_criteria = None
+    if intent_result is not None:
+        intent_status = "PASSED" if getattr(intent_result, "success", False) else "FAILED"
+        intent_reasoning = getattr(intent_result, "reasoning", None)
+        intent_passed_criteria = getattr(intent_result, "passed_criteria", None)
+        intent_failed_criteria = getattr(intent_result, "failed_criteria", None)
 
     return {
         "timestamp": _now_iso(),
@@ -103,6 +114,11 @@ def build_log_record(
         "tool_calls": tool_calls,
         "tool_results": tool_results,
         "message_count": len(messages),
+        "intent_present": intent_present,
+        "intent_status": intent_status,
+        "intent_reasoning": intent_reasoning,
+        "intent_passed_criteria": intent_passed_criteria,
+        "intent_failed_criteria": intent_failed_criteria,
     }
 
 
