@@ -4,6 +4,7 @@ Scenario runner helpers for langwatch scenario tests.
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -102,30 +103,83 @@ def _build_failure_log(
     return log_record
 
 
-def _determine_tool_check_error_type(log_record: Dict[str, Any]) -> Tuple[str, str]:
+def _parse_tool_check_error(error_message: str) -> Tuple[List[str], bool]:
     """
-    Determine error type and hint for ToolCheckError based on message count.
+    Extract actual tools from ToolCheckError message.
     
-    If no messages were exchanged, it's likely an infrastructure issue.
-    Otherwise, the agent responded but didn't call the expected tool.
+    The error message format from tool_checker.py is:
+    "Expected 'X' tool to be called.
+    Tools actually called: ['tool_a', 'tool_b']"
+    
+    or:
+    "Expected 'X' tool to be called.
+    Tools actually called: None (no tools were called in this scenario)"
     
     Args:
-        log_record: Log record with message_count field
+        error_message: The ToolCheckError message string
         
     Returns:
-        Tuple of (error_type, error_hint)
+        Tuple of (list of actual tools, whether any tools were called)
     """
-    if log_record.get("message_count", 0) == 0:
+    if "Tools actually called: None" in error_message:
+        return [], False
+    
+    if "Tools actually called: [" in error_message:
+        match = re.search(r"Tools actually called: \[(.*?)\]", error_message)
+        if match:
+            tools_str = match.group(1)
+            # Parse the quoted tool names: 'tool_a', 'tool_b'
+            tools = [t.strip().strip("'\"") for t in tools_str.split(",") if t.strip()]
+            return tools, len(tools) > 0
+    
+    return [], False
+
+
+def _classify_tool_check_error(
+    error_message: str,
+    message_count: int,
+) -> Tuple[str, str, List[str]]:
+    """
+    Classify ToolCheckError based on error message content AND message count.
+    
+    This provides accurate classification by parsing the actual tools from the
+    error message, rather than relying solely on message_count which may be 0
+    even when tools were called (due to fallback result with empty messages).
+    
+    Args:
+        error_message: The ToolCheckError message string
+        message_count: Number of messages in the log record
+        
+    Returns:
+        Tuple of (error_type, error_hint, actual_tools)
+    """
+    actual_tools, has_tools = _parse_tool_check_error(error_message)
+    
+    if message_count == 0 and not has_tools:
+        # No conversation, no tools = likely infrastructure failure
         return (
             ErrorType.INFRASTRUCTURE,
-            "No messages exchanged - likely API timeout, authentication failure, "
-            "or network error. Check QAgent API connectivity and credentials."
+            "QAgent API failed before returning response. "
+            "Check API connectivity, authentication, or timeout settings.",
+            [],
         )
-    return (
-        ErrorType.TOOL_CHECK,
-        "Agent responded but did not call the expected tool. "
-        "Review the conversation to understand why."
-    )
+    elif has_tools:
+        # Tools were called but not the expected one = test logic or agent behavior issue
+        tools_str = ", ".join(actual_tools)
+        return (
+            ErrorType.TOOL_CHECK,
+            f"Agent called different tools: [{tools_str}]. "
+            "Review test expectations or investigate why agent chose these tools.",
+            actual_tools,
+        )
+    else:
+        # Conversation happened but no tools called = agent behavior issue
+        return (
+            ErrorType.TOOL_CHECK,
+            "Agent responded but did not call any tools. "
+            "Review agent prompt, tool availability, or user query clarity.",
+            [],
+        )
 
 
 async def preprocess_file_attachment(
@@ -213,8 +267,13 @@ async def run_scenario_test(
             log_record["error_hint"] = (
                 "Judge evaluation failed. Review the judge criteria and agent response."
             )
-        append_jsonl(log_record)
-        logged = True
+            # Only log failures - passes don't need action
+            append_jsonl(log_record)
+            logged = True
+        else:
+            # Success case - mark as logged but don't write to JSONL
+            # This keeps the logged flag consistent for exception handlers
+            logged = True
 
         if not result.success:
             failed_criteria = getattr(result, "failed_criteria", None)
@@ -231,18 +290,24 @@ async def run_scenario_test(
     except ToolCheckError as exc:
         if not logged:
             error_message = str(exc)
-            # Build initial log record to check message_count
+            # Build initial log record
             log_record = _build_failure_log(
                 scenario_def, result, error_message,
-                error_type=ErrorType.TOOL_CHECK,  # Placeholder, will be updated
-                error_hint="",  # Placeholder, will be updated
+                error_type=ErrorType.TOOL_CHECK,  # Will be updated below
+                error_hint="",  # Will be updated below
                 intent_result=intent_result,
-                extra_fields={"tool_checker_error": error_message},
             )
-            # Determine actual error type based on message count
-            error_type, error_hint = _determine_tool_check_error_type(log_record)
+            # Classify based on BOTH error message content AND message count
+            # This extracts actual tools from the error message for accurate classification
+            error_type, error_hint, actual_tools = _classify_tool_check_error(
+                error_message, log_record.get("message_count", 0)
+            )
             log_record["error_type"] = error_type
             log_record["error_hint"] = error_hint
+            # Populate tool_calls from parsed error if result had no messages
+            # This fixes the contradiction where error says tools were called but log shows []
+            if actual_tools and not log_record.get("tool_calls"):
+                log_record["tool_calls"] = actual_tools
             append_jsonl(log_record)
         raise
     except AssertionError as exc:

@@ -54,17 +54,20 @@ class AuthManager:
             if not force_refresh:
                 # Check memory first
                 if settings.ACCESS_TOKEN and not cls.is_token_expired(settings.ACCESS_TOKEN):
+                    logger.debug("Using cached token from memory")
                     return settings.ACCESS_TOKEN
                 
                 # Check file cache
                 if TOKEN_FILE.exists():
                     token_str = TOKEN_FILE.read_text().strip()
                     if not cls.is_token_expired(token_str):
+                        logger.debug("Using cached token from file")
                         settings.ACCESS_TOKEN = token_str
                         return token_str
             
             # 2. Fetch new token if needed or forced
-            logger.info(f"Fetching fresh Q4 Platform access token (Reason: {'Forced' if force_refresh else 'Expired/Missing'})...")
+            reason = "forced refresh" if force_refresh else "expired/missing"
+            logger.info(f"Fetching fresh Q4 Platform access token (reason: {reason})...")
             
             # We use Q4TokenFetcher which handles the browser login
             fetcher = Q4TokenFetcher()
@@ -77,6 +80,7 @@ class AuthManager:
             TOKEN_FILE.write_text(token)
             settings.ACCESS_TOKEN = token
             
+            logger.info("Token fetched and cached successfully")
             return token
 
     @classmethod

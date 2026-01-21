@@ -220,19 +220,21 @@ class QAgentResponseParser:
                 tool_call_id = entry.get("toolCallId") or entry.get("tool_call_id", "")
                 tool_content = entry.get("content", "")
 
-                # Scenario framework requires tool messages to have non-empty content
-                # Skip tool responses with empty or missing content to avoid warnings
-                if tool_call_id and tool_content is not None and str(tool_content).strip():
+                # Include all tool responses to ensure every tool_use has a tool_result
+                # This is required by Anthropic API and prevents "tool_use ids without tool_result" errors
+                # Normalize empty content to minimal placeholder to satisfy scenario framework requirement
+                if tool_call_id and tool_content is not None:
+                    content_str = str(tool_content).strip()
+                    # Use minimal placeholder for empty content - satisfies both framework and API requirements
+                    normalized_content = content_str if content_str else "{}"
+                    
                     tool_response = {
                         "role": "tool",
                         "tool_call_id": tool_call_id,
-                        "content": str(tool_content)
+                        "content": normalized_content
                     }
                     tool_responses.append(tool_response)
                     logger.debug(f"Extracted tool response for ID: {tool_call_id}")
-                elif tool_call_id:
-                    # Log when we skip a tool response due to empty content
-                    logger.debug(f"Skipping tool response for ID {tool_call_id}: empty or missing content")
 
         return tool_calls, tool_responses
 

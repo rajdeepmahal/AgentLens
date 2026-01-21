@@ -34,7 +34,9 @@ scenario.configure(
 # Load scenario definitions from YAML
 SCENARIOS_FILE = Path(__file__).parent / "scenarios.yaml"
 with open(SCENARIOS_FILE, "r") as f:
-    SCENARIOS = yaml.safe_load(f)
+    yaml_data = yaml.safe_load(f)
+    # Extract scenarios list (supports both old format (list) and new format (dict with 'scenarios' key)
+    SCENARIOS = yaml_data if isinstance(yaml_data, list) else yaml_data.get("scenarios", [])
 
 
 @pytest.mark.parametrize(
