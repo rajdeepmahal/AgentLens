@@ -5,7 +5,7 @@ Scenario runner helpers for langwatch scenario tests.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import langwatch
 import litellm
@@ -24,6 +24,108 @@ INTENT_SYSTEM_PROMPT = (
     "Ignore sourcing, grounding, safety, or policy constraints. "
     "Do not penalize missing tool citations or lack of explicit traceability."
 )
+
+
+# ============================================================================
+# Error Type Constants
+# ============================================================================
+
+class ErrorType:
+    """Error type constants for log categorization."""
+    JUDGE = "judge"
+    TOOL_CHECK = "tool_check"
+    INFRASTRUCTURE = "infrastructure"
+
+
+# ============================================================================
+# Error Handling Helpers
+# ============================================================================
+
+def _create_fallback_result(
+    result: Optional[Any],
+    error_message: str,
+) -> SimpleNamespace:
+    """
+    Create a fallback result when the scenario fails before producing a result.
+    
+    Args:
+        result: The existing result (may be None)
+        error_message: Error message to use as reasoning
+        
+    Returns:
+        Either the existing result or a new SimpleNamespace with failure info
+    """
+    if result is not None:
+        return result
+    return SimpleNamespace(
+        success=False,
+        reasoning=error_message,
+        passed_criteria=None,
+        failed_criteria=None,
+        messages=[],
+    )
+
+
+def _build_failure_log(
+    scenario_def: Dict[str, Any],
+    result: Optional[Any],
+    error_message: str,
+    error_type: str,
+    error_hint: str,
+    intent_result: Optional[Any] = None,
+    extra_fields: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Build a failure log record with consistent structure.
+    
+    Args:
+        scenario_def: The scenario definition
+        result: The scenario result (may be None)
+        error_message: The error message
+        error_type: Type of error (ErrorType constant)
+        error_hint: Human-readable hint about the error
+        intent_result: Optional intent evaluation result
+        extra_fields: Optional extra fields to add to log record
+        
+    Returns:
+        Log record dict ready for append_jsonl
+    """
+    fallback_result = _create_fallback_result(result, error_message)
+    log_record = build_log_record(scenario_def, fallback_result, intent_result=intent_result)
+    log_record["error"] = error_message
+    log_record["error_type"] = error_type
+    log_record["error_hint"] = error_hint
+    
+    if extra_fields:
+        log_record.update(extra_fields)
+    
+    return log_record
+
+
+def _determine_tool_check_error_type(log_record: Dict[str, Any]) -> Tuple[str, str]:
+    """
+    Determine error type and hint for ToolCheckError based on message count.
+    
+    If no messages were exchanged, it's likely an infrastructure issue.
+    Otherwise, the agent responded but didn't call the expected tool.
+    
+    Args:
+        log_record: Log record with message_count field
+        
+    Returns:
+        Tuple of (error_type, error_hint)
+    """
+    if log_record.get("message_count", 0) == 0:
+        return (
+            ErrorType.INFRASTRUCTURE,
+            "No messages exchanged - likely API timeout, authentication failure, "
+            "or network error. Check QAgent API connectivity and credentials."
+        )
+    return (
+        ErrorType.TOOL_CHECK,
+        "Agent responded but did not call the expected tool. "
+        "Review the conversation to understand why."
+    )
 
 
 async def preprocess_file_attachment(
@@ -107,7 +209,7 @@ async def run_scenario_test(
         )
         if not result.success:
             log_record["error"] = result.reasoning or "Unknown error"
-            log_record["error_type"] = "judge"
+            log_record["error_type"] = ErrorType.JUDGE
             log_record["error_hint"] = (
                 "Judge evaluation failed. Review the judge criteria and agent response."
             )
@@ -129,73 +231,39 @@ async def run_scenario_test(
     except ToolCheckError as exc:
         if not logged:
             error_message = str(exc)
-            fallback_result = result or SimpleNamespace(
-                success=False,
-                reasoning=error_message,
-                passed_criteria=None,
-                failed_criteria=None,
-                messages=[],
+            # Build initial log record to check message_count
+            log_record = _build_failure_log(
+                scenario_def, result, error_message,
+                error_type=ErrorType.TOOL_CHECK,  # Placeholder, will be updated
+                error_hint="",  # Placeholder, will be updated
+                intent_result=intent_result,
+                extra_fields={"tool_checker_error": error_message},
             )
-            log_record = build_log_record(
-                scenario_def, fallback_result, intent_result=intent_result
-            )
-            log_record["error"] = error_message
-            log_record["tool_checker_error"] = error_message
-            
-            # Determine error_type based on whether messages were exchanged
-            # If no messages, likely an infrastructure issue (timeout, auth, network)
-            if log_record.get("message_count", 0) == 0:
-                log_record["error_type"] = "infrastructure"
-                log_record["error_hint"] = (
-                    "No messages exchanged - likely API timeout, authentication failure, "
-                    "or network error. Check QAgent API connectivity and credentials."
-                )
-            else:
-                log_record["error_type"] = "tool_check"
-                log_record["error_hint"] = (
-                    "Agent responded but did not call the expected tool. "
-                    "Review the conversation to understand why."
-                )
-            
+            # Determine actual error type based on message count
+            error_type, error_hint = _determine_tool_check_error_type(log_record)
+            log_record["error_type"] = error_type
+            log_record["error_hint"] = error_hint
             append_jsonl(log_record)
         raise
     except AssertionError as exc:
         if not logged:
-            error_message = str(exc)
-            fallback_result = result or SimpleNamespace(
-                success=False,
-                reasoning=error_message,
-                passed_criteria=None,
-                failed_criteria=None,
-                messages=[],
-            )
-            log_record = build_log_record(
-                scenario_def, fallback_result, intent_result=intent_result
-            )
-            log_record["error"] = error_message
-            log_record["error_type"] = "judge"
-            log_record["error_hint"] = (
-                "Judge evaluation failed. Review the judge criteria and agent response."
+            log_record = _build_failure_log(
+                scenario_def, result, str(exc),
+                error_type=ErrorType.JUDGE,
+                error_hint="Judge evaluation failed. Review the judge criteria and agent response.",
+                intent_result=intent_result,
             )
             append_jsonl(log_record)
         raise
     except Exception as exc:
         if not logged:
-            fallback_result = result or SimpleNamespace(
-                success=False,
-                reasoning=f"{type(exc).__name__}: {exc}",
-                passed_criteria=None,
-                failed_criteria=None,
-                messages=[],
-            )
-            log_record = build_log_record(
-                scenario_def, fallback_result, intent_result=intent_result
-            )
-            log_record["error"] = f"{type(exc).__name__}: {exc}"
-            log_record["error_type"] = "infrastructure"
-            log_record["error_hint"] = (
-                f"Unexpected error: {type(exc).__name__}. "
-                "This is likely an infrastructure or framework issue."
+            error_message = f"{type(exc).__name__}: {exc}"
+            log_record = _build_failure_log(
+                scenario_def, result, error_message,
+                error_type=ErrorType.INFRASTRUCTURE,
+                error_hint=f"Unexpected error: {type(exc).__name__}. "
+                           "This is likely an infrastructure or framework issue.",
+                intent_result=intent_result,
             )
             append_jsonl(log_record)
         raise

@@ -8,11 +8,116 @@ import pytest
 import scenario
 import random
 import re
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Callable
 from pathlib import Path
 import src.test_helpers.tool_checker as tool_checker
 from config.paths import get_testdata_path
 
+
+# ============================================================================
+# Validation Helpers
+# ============================================================================
+
+def _error_prefix(scenario_def: dict, index: int, include_name: bool = True) -> str:
+    """Build consistent error message prefix."""
+    name = scenario_def.get("name", "UNNAMED")
+    if include_name and name != "UNNAMED":
+        return f"\n❌ Invalid scenario '{name}' at index {index}\n"
+    return f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
+
+
+def _validate_type(
+    scenario_def: dict,
+    index: int,
+    field: str,
+    expected_type: type,
+    type_name: str,
+) -> None:
+    """Validate field is of expected type."""
+    if not isinstance(scenario_def[field], expected_type):
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index)}"
+            f"Field '{field}' must be {type_name}, got {type(scenario_def[field]).__name__}"
+        )
+
+
+def _validate_non_empty_string(scenario_def: dict, index: int, field: str) -> None:
+    """Validate field is a non-empty string."""
+    value = scenario_def.get(field)
+    if not value or not str(value).strip():
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index)}"
+            f"Field '{field}' cannot be empty"
+        )
+
+
+def _validate_non_empty_list(
+    scenario_def: dict,
+    index: int,
+    field: str,
+    item_description: str = "item",
+) -> None:
+    """Validate field is a non-empty list."""
+    _validate_type(scenario_def, index, field, list, "a list")
+    if not scenario_def[field]:
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index)}"
+            f"Field '{field}' cannot be empty (must have at least 1 {item_description})"
+        )
+
+
+def _validate_positive_int(scenario_def: dict, index: int, field: str) -> None:
+    """Validate field is a positive integer."""
+    _validate_type(scenario_def, index, field, int, "an integer")
+    if scenario_def[field] < 1:
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index)}"
+            f"Field '{field}' must be a positive integer, got {scenario_def[field]}"
+        )
+
+
+def _validate_file_attachment(scenario_def: dict, index: int) -> None:
+    """Validate and resolve file_attachment field if present."""
+    if "file_attachment" not in scenario_def:
+        return
+
+    if not isinstance(scenario_def["file_attachment"], str):
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index, include_name=False)}"
+            f"Field 'file_attachment' must be a string (path to file)"
+        )
+
+    # Get the file path from scenario
+    file_path_str = scenario_def["file_attachment"]
+
+    # Support both formats: "testdata/documents/file.pdf" and "documents/file.pdf"
+    if file_path_str.startswith("testdata/"):
+        file_path_str = file_path_str.removeprefix("testdata/")
+
+    # Resolve to absolute path using centralized helper
+    abs_path = get_testdata_path(file_path_str)
+
+    # Fail at collection time if file doesn't exist
+    if not abs_path.exists():
+        raise FileNotFoundError(
+            f"\n❌ Scenario '{scenario_def.get('name', 'UNNAMED')}' at index {index} references missing file\n"
+            f"  Relative path in YAML: {scenario_def['file_attachment']}\n"
+            f"  Resolved to: {abs_path}\n"
+            f"  \n"
+            f"  File does not exist. Please:\n"
+            f"    1. Add the file to the testdata/ directory, OR\n"
+            f"    2. Update the scenario to reference an existing file\n"
+            f"  \n"
+            f"  Expected location: {abs_path}"
+        )
+
+    # Update scenario_def with absolute path for test execution
+    scenario_def["file_attachment"] = str(abs_path)
+
+
+# ============================================================================
+# Main Validation Function
+# ============================================================================
 
 def validate_scenario_def(scenario_def: dict, index: int) -> None:
     """
@@ -38,149 +143,47 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
         )
 
     # Validate and resolve file_attachment if present
-    if "file_attachment" in scenario_def:
-        if not isinstance(scenario_def["file_attachment"], str):
-            raise ValueError(
-                f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
-                f"Field 'file_attachment' must be a string (path to file)"
-            )
-
-        # Get the file path from scenario
-        file_path_str = scenario_def["file_attachment"]
-
-        # Support both formats: "testdata/documents/file.pdf" and "documents/file.pdf"
-        if file_path_str.startswith("testdata/"):
-            file_path_str = file_path_str.removeprefix("testdata/")
-
-        # Resolve to absolute path using centralized helper
-        abs_path = get_testdata_path(file_path_str)
-
-        # Fail at collection time if file doesn't exist
-        if not abs_path.exists():
-            raise FileNotFoundError(
-                f"\n❌ Scenario '{scenario_def.get('name', 'UNNAMED')}' at index {index} references missing file\n"
-                f"  Relative path in YAML: {scenario_def['file_attachment']}\n"
-                f"  Resolved to: {abs_path}\n"
-                f"  \n"
-                f"  File does not exist. Please:\n"
-                f"    1. Add the file to the testdata/ directory, OR\n"
-                f"    2. Update the scenario to reference an existing file\n"
-                f"  \n"
-                f"  Expected location: {abs_path}"
-            )
-
-        # Update scenario_def with absolute path for test execution
-        scenario_def["file_attachment"] = str(abs_path)
+    _validate_file_attachment(scenario_def, index)
 
     # Validate testrail_id is a positive integer
-    if not isinstance(scenario_def["testrail_id"], int):
-        raise ValueError(
-            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
-            f"Field 'testrail_id' must be an integer, got {type(scenario_def['testrail_id']).__name__}"
-        )
-    
-    if scenario_def["testrail_id"] < 1:
-        raise ValueError(
-            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
-            f"Field 'testrail_id' must be a positive integer, got {scenario_def['testrail_id']}"
-        )
+    _validate_positive_int(scenario_def, index, "testrail_id")
 
     # Validate name is non-empty
-    if not scenario_def["name"] or not scenario_def["name"].strip():
-        raise ValueError(
-            f"\n❌ Invalid scenario at index {index} in scenarios.yaml\n"
-            f"Field 'name' cannot be empty"
-        )
+    _validate_non_empty_string(scenario_def, index, "name")
 
     # Validate description is non-empty
-    if not scenario_def["description"] or not scenario_def["description"].strip():
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'description' cannot be empty"
-        )
+    _validate_non_empty_string(scenario_def, index, "description")
 
     # Validate judge_criteria is a non-empty list
-    if not isinstance(scenario_def["judge_criteria"], list):
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'judge_criteria' must be a list, got {type(scenario_def['judge_criteria']).__name__}"
-        )
+    _validate_non_empty_list(scenario_def, index, "judge_criteria", "criterion")
 
-    if not scenario_def["judge_criteria"]:
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'judge_criteria' cannot be empty (must have at least 1 criterion)"
-        )
-
-    # Validate intent_criteria if provided
-    if "intent_criteria" in scenario_def and not isinstance(scenario_def["intent_criteria"], list):
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'intent_criteria' must be a list, got {type(scenario_def['intent_criteria']).__name__}"
-        )
+    # Validate intent_criteria if provided (optional field, but must be list if present)
+    if "intent_criteria" in scenario_def:
+        _validate_type(scenario_def, index, "intent_criteria", list, "a list")
 
     # Validate has user_query, user_queries or user_goal
     if all(k not in scenario_def for k in ["user_query", "user_queries", "user_goal"]):
         raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
+            f"{_error_prefix(scenario_def, index)}"
             f"Must have either 'user_query', 'user_queries' or 'user_goal' field"
         )
 
-    # If user_queries is present, validate it's a non-empty list
+    # Validate user_queries if present
     if "user_queries" in scenario_def:
-        if not isinstance(scenario_def["user_queries"], list):
-            raise ValueError(
-                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-                f"Field 'user_queries' must be a list, got {type(scenario_def['user_queries']).__name__}"
-            )
-        if not scenario_def["user_queries"]:
-            raise ValueError(
-                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-                f"Field 'user_queries' cannot be empty (must have at least 1 query)"
-            )
+        _validate_non_empty_list(scenario_def, index, "user_queries", "query")
 
-    # If user_query is present, validate it's non-empty
+    # Validate user_query if present
     if "user_query" in scenario_def:
-        if not scenario_def["user_query"] or not scenario_def["user_query"].strip():
-            raise ValueError(
-                f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-                f"Field 'user_query' cannot be empty"
-            )
+        _validate_non_empty_string(scenario_def, index, "user_query")
 
-    # Validate tool_checkers is a non-empty list
-    if not isinstance(scenario_def["tool_checkers"], list):
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'tool_checkers' must be a list, got {type(scenario_def['tool_checkers']).__name__}"
-        )
-    
-    # Note: tool_checkers can be empty if no specific tools are expected to be called
+    # Validate tool_checkers is a list (can be empty)
+    _validate_type(scenario_def, index, "tool_checkers", list, "a list")
 
     # Validate markers is a non-empty list
-    if not isinstance(scenario_def["markers"], list):
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'markers' must be a list, got {type(scenario_def['markers']).__name__}"
-        )
-    
-    if not scenario_def["markers"]:
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'markers' cannot be empty (must have at least 1 marker)"
-        )
-    
+    _validate_non_empty_list(scenario_def, index, "markers", "marker")
+
     # Validate max_turns is a positive integer
-    if not isinstance(scenario_def["max_turns"], int):
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'max_turns' must be an integer, got {type(scenario_def['max_turns']).__name__}"
-        )
-    
-    if scenario_def["max_turns"] < 1:
-        raise ValueError(
-            f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Field 'max_turns' must be at least 1, got {scenario_def['max_turns']}"
-        )
+    _validate_positive_int(scenario_def, index, "max_turns")
 
 
 def build_parametrize_args(scenarios: List[Dict[str, Any]]) -> List[pytest.param]:
