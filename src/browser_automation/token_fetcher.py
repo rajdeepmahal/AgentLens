@@ -49,37 +49,38 @@ class Q4TokenFetcher:
         Raises:
             ValueError: If required credentials are missing
         """
-        # Detect environment from Q_AGENT_API
-        q_agent_api = os.getenv("Q_AGENT_API", "")
+        # Import settings here to get BASE_URL with fallbacks already applied
+        from config.settings import settings
         
-        if "localhost" in q_agent_api or "127.0.0.1" in q_agent_api:
-            env = "localhost"
-        elif "dev" in q_agent_api:
-            env = "dev"
-        elif "stage" in q_agent_api or "staging" in q_agent_api:
-            env = "stage"
-        else:
-            env = "production"
-        
-        logger.info(f"Detected environment: {env}")
-        
-        # Get environment-specific credentials
+        # Use TEST_ENV as the source of truth (set by pytest_configure)
+        env = os.getenv("TEST_ENV", "dev")
         env_prefix = env.upper()
-        base_url = os.getenv(f"Q4_{env_prefix}_BASE_URL") or os.getenv(f"Q4_{env_prefix}_URL")
-        password = os.getenv(f"Q4_{env_prefix}_PASSWORD")
         
-        # Fallback for localhost/dev
-        if env in ("localhost", "dev"):
-            base_url = base_url or os.getenv("BASE_URL", "https://connect.dev.q4inc.com")
-            password = password or os.getenv("PASSWORD")
+        logger.info(f"Using environment: {env}")
+        
+        # Get credentials with fallback chain:
+        # 1. Environment-specific vars (Q4_DEV_BASE_URL, Q4_STAGE_BASE_URL, etc.)
+        # 2. settings.BASE_URL (which has environment-specific fallbacks built-in)
+        base_url = (
+            os.getenv(f"Q4_{env_prefix}_BASE_URL") or 
+            os.getenv(f"Q4_{env_prefix}_URL") or 
+            settings.BASE_URL  # Use settings which has fallback logic
+        )
+        password = os.getenv(f"Q4_{env_prefix}_PASSWORD") or os.getenv("PASSWORD")
         
         # Email: use USER_EMAIL as single source of truth
         email = os.getenv("USER_EMAIL")
         
         if not base_url or not email or not password:
+            missing = []
+            if not base_url:
+                missing.append(f"Q4_{env_prefix}_BASE_URL or BASE_URL")
+            if not email:
+                missing.append("USER_EMAIL")
+            if not password:
+                missing.append(f"Q4_{env_prefix}_PASSWORD or PASSWORD")
             raise ValueError(
-                f"Missing credentials for {env} environment. "
-                f"Required: Q4_{env_prefix}_BASE_URL (or BASE_URL), USER_EMAIL, Q4_{env_prefix}_PASSWORD (or PASSWORD)"
+                f"Missing credentials for {env} environment: {', '.join(missing)}"
             )
         
         return base_url, email, password

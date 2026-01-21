@@ -1,6 +1,11 @@
 """
 Pytest plugin for TestRail reporting.
 Generates JSON report files compatible with q4mobile/stratus-testrail-reporter GitHub Action.
+
+Supports pytest-xdist parallel execution:
+- Workers collect results and send them to master via workeroutput
+- Master aggregates results from all workers in pytest_testnodedown
+- Final report is written only by master in pytest_sessionfinish
 """
 import json
 import re
@@ -23,6 +28,9 @@ class TestRailTestStatus:
 # Global state for collecting results
 _testrail_results: List[Dict[str, any]] = []
 _case_id_regex = re.compile(r'\d{6,9}')  # Match 6-9 digit TestRail case IDs
+
+# Key used to transfer results from xdist workers to master
+_XDIST_RESULTS_KEY = "testrail_results"
 
 
 def extract_case_id(text: str) -> Optional[int]:
@@ -99,9 +107,56 @@ def pytest_runtest_logreport(report):
         })
 
 
-def pytest_sessionfinish(session, exitstatus):
-    """Write JSON report file when test session finishes"""
+def _is_xdist_worker(session) -> bool:
+    """Check if running as an xdist worker process
+    
+    Workers have 'workerinput' attribute on session.config (data received from master).
+    They also have 'workeroutput' for sending data back to master.
+    """
+    return hasattr(session.config, "workerinput")
+
+
+def pytest_testnodedown(node, error):
+    """
+    Called on master when a worker node shuts down.
+    Aggregates TestRail results from worker into master's collection.
+    
+    This hook only runs on the master process in xdist mode.
+    """
     global _testrail_results
+    
+    # Get results sent from worker via workeroutput
+    # node.workeroutput is the dict populated by worker's pytest_sessionfinish
+    worker_results = getattr(node, "workeroutput", {}).get(_XDIST_RESULTS_KEY, [])
+    
+    if worker_results:
+        # Merge worker results, deduplicating by case_id (last result wins)
+        for result in worker_results:
+            case_id = result.get("case_id")
+            if case_id:
+                # Remove existing result for this case_id
+                _testrail_results = [r for r in _testrail_results if r.get("case_id") != case_id]
+                _testrail_results.append(result)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Write JSON report file when test session finishes
+    
+    Handles both single-process and xdist parallel execution:
+    - Single process: writes report directly
+    - xdist worker: sends results to master via workeroutput, then exits
+    - xdist master: writes aggregated report (collected via pytest_testnodedown)
+    """
+    global _testrail_results
+
+    # If running as xdist worker, send results to master and exit
+    # Workers have both workerinput (from master) and workeroutput (to master)
+    if _is_xdist_worker(session):
+        # Send collected results to master via workeroutput
+        # workeroutput is automatically synced to master when worker finishes
+        if _testrail_results:
+            session.config.workeroutput[_XDIST_RESULTS_KEY] = _testrail_results
+        return
 
     if not _testrail_results:
         return

@@ -4,8 +4,6 @@ Pytest hooks for configuration and session management
 import os
 import logging
 import pytest
-from pathlib import Path
-from dotenv import load_dotenv
 from config.settings import settings
 from src.test_helpers.scenario_logger import _default_output_dir
 
@@ -62,42 +60,31 @@ def pytest_configure(config):
     else:
         logger.info("No environment flag specified, defaulting to DEV environment")
     
-    # Set TEST_ENV for Settings class
+    # Set TEST_ENV BEFORE reloading settings
+    # This is critical - settings.reload() reads TEST_ENV to determine which .env file to load
     os.environ["TEST_ENV"] = env
     
-    # Load environment-specific .env file from environment/ directory
-    project_root = Path(__file__).parent.parent.parent.parent
-    env_file = project_root / "environment" / f".env.{env}"
+    # Handle --q-version flag (set env var before reload)
+    q_version = config.getoption("--q-version")
+    if q_version is not None:
+        if q_version.lower() == "legacy":
+            os.environ["Q_AGENT_VERSION"] = ""
+            logger.info("Using QAgent version: legacy")
+        else:
+            os.environ["Q_AGENT_VERSION"] = q_version
+            logger.info(f"Using QAgent version: {q_version}")
+
+    # Handle --stream flag (set env var before reload)
+    stream = config.getoption("--stream")
+    if stream is not None:
+        stream_bool = stream.lower() in ['true', '1', 'yes']
+        os.environ["IS_STREAM_ENABLED"] = str(stream_bool)
+        logger.info(f"Using stream mode: {stream_bool}")
     
-    if env_file.exists():
-        load_dotenv(env_file, override=True)
-        logger.info(f"Loaded environment config from environment/.env.{env}")
-    else:
-        logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
-    
-    # Safety net: Set URLs as fallback if not in .env file (prevents regression if .env is missing/incomplete)
-    # This ensures correct environment URLs even if .env file doesn't exist or is missing these values
-    if not os.getenv("Q_AGENT_API"):
-        if env == "prod":
-            os.environ["Q_AGENT_API"] = "https://connect.q4inc.com/api/ai-partner-api"
-        elif env == "stage":
-            os.environ["Q_AGENT_API"] = "https://connect.stage.q4inc.com/api/ai-partner-api"
-        else:  # dev (default)
-            os.environ["Q_AGENT_API"] = "https://connect.dev.q4inc.com/api/ai-partner-api"
-        logger.debug(f"Set Q_AGENT_API fallback for {env} environment")
-    
-    if not os.getenv("BASE_URL"):
-        if env == "prod":
-            os.environ["BASE_URL"] = "https://connect.q4inc.com"
-        elif env == "stage":
-            os.environ["BASE_URL"] = "https://connect.stage.q4inc.com"
-        else:  # dev (default)
-            os.environ["BASE_URL"] = "https://connect.dev.q4inc.com"
-        logger.debug(f"Set BASE_URL fallback for {env} environment")
-    
-    # Update settings after loading .env and setting environment variables
-    settings.Q_AGENT_API = os.getenv("Q_AGENT_API", settings.Q_AGENT_API)
-    settings.BASE_URL = os.getenv("BASE_URL", settings.BASE_URL)
+    # NOW reload settings - this reads TEST_ENV and loads the correct .env file
+    # Settings class applies environment-specific URL fallbacks internally
+    # This is the key fix: settings are loaded AFTER environment is configured
+    settings.reload()
     
     # Always show a startup banner in the CLI with resolved environment values
     reporter = config.pluginmanager.getplugin("terminalreporter")
@@ -114,27 +101,7 @@ def pytest_configure(config):
     else:
         print("\n" + "\n".join(banner_lines) + "\n")
 
-    # Handle --q-version flag
-    q_version = config.getoption("--q-version")
-    if q_version is not None:
-        if q_version.lower() == "legacy":
-            os.environ["Q_AGENT_VERSION"] = ""
-            settings.Q_AGENT_VERSION = None
-            logger.info("Using QAgent version: legacy")
-        else:
-            os.environ["Q_AGENT_VERSION"] = q_version
-            settings.Q_AGENT_VERSION = q_version
-            logger.info(f"Using QAgent version: {q_version}")
-
-    # Handle --stream flag
-    stream = config.getoption("--stream")
-    if stream is not None:
-        stream_bool = stream.lower() in ['true', '1', 'yes']
-        os.environ["IS_STREAM_ENABLED"] = str(stream_bool)
-        settings.IS_STREAM_ENABLED = stream_bool
-        logger.info(f"Using stream mode: {stream_bool}")
-
-    # Set API keys in environment for Scenario framework
+    # Set API keys in environment for Scenario framework (after reload)
     if settings.ANTHROPIC_API_KEY:
         os.environ["ANTHROPIC_API_KEY"] = settings.ANTHROPIC_API_KEY
     if settings.OPENAI_API_KEY:

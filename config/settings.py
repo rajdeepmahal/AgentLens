@@ -1,41 +1,84 @@
 """
 Configuration settings for QAgent Scenario Tests
+
+Settings are loaded lazily to support pytest's --dev/--stage/--prod flags.
+The environment is determined by TEST_ENV, which pytest_configure sets
+before settings are first accessed.
 """
 import os
 import logging
 from pathlib import Path
+from typing import Optional
 from dotenv import load_dotenv
 
 # Use a specific logger for settings to ensure early visibility
 logger = logging.getLogger("config.settings")
 
-# Load environment configuration
-# Priority: 1) environment/.env.{TEST_ENV} 2) environment variables
-# Note: .env file is deprecated - use environment/.env.{dev|stage|prod} instead
-env = os.getenv("TEST_ENV", "dev") # default to dev if no environment flag is passed
-project_root = Path(__file__).parent.parent
-env_file = project_root / "environment" / f".env.{env}"
 
-if env_file.exists():
-    load_dotenv(env_file, override=True)
-    logger.info(f"Loaded environment config from environment/.env.{env}")
-else:
-    # No environment-specific file found, rely on environment variables only
-    logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
+def _get_project_root() -> Path:
+    """Get the project root directory."""
+    return Path(__file__).parent.parent
+
+
+def _load_env_file(env: str) -> bool:
+    """
+    Load environment-specific .env file.
+    
+    Args:
+        env: Environment name (dev, stage, prod)
+        
+    Returns:
+        True if file was loaded, False otherwise
+    """
+    env_file = _get_project_root() / "environment" / f".env.{env}"
+    
+    if env_file.exists():
+        load_dotenv(env_file, override=True)
+        logger.info(f"Loaded environment config from environment/.env.{env}")
+        return True
+    else:
+        logger.warning(f"Environment file not found: {env_file}. Using environment variables only.")
+        return False
 
 
 class Settings:
     """
     Application settings with strict validation.
-    Follows the 'Fail Fast' principle: crashes immediately if required
-    environment variables are missing or invalid.
+    
+    Settings are loaded lazily - the first access triggers loading from
+    environment variables. This allows pytest_configure to set TEST_ENV
+    before settings are read.
+    
+    Use reload() to refresh settings after changing environment variables.
     """
     
-    def __init__(self):
+    def __init__(self, skip_validation: bool = False):
+        """
+        Initialize settings from environment variables.
+        
+        Args:
+            skip_validation: If True, skip validation (used for initial lazy load)
+        """
+        self._loaded = False
+        self._skip_validation = skip_validation
+        # Load immediately if not skipping validation (backward compatibility)
+        if not skip_validation:
+            self._load()
+    
+    def _load(self) -> None:
+        """Load all settings from environment variables."""
         # Store environment for error messages
         self.env = os.getenv("TEST_ENV", "dev")
+        
+        # Load .env file for this environment
+        _load_env_file(self.env)
+        
         # 1. QAgent API Configuration
-        self.Q_AGENT_API = os.getenv("Q_AGENT_API", "https://connect.dev.q4inc.com/api/ai-partner-api")
+        # Read from env, then apply environment-specific fallbacks if empty
+        self.Q_AGENT_API = os.getenv("Q_AGENT_API", "").strip()
+        if not self.Q_AGENT_API:
+            self.Q_AGENT_API = self._get_api_url_fallback()
+        
         self.ORGANIZATION_ID = os.getenv("ORGANIZATION_ID", "").strip()
         self.USER_ID = os.getenv("USER_ID", "").strip()
         self.USER_EMAIL = os.getenv("USER_EMAIL", "").strip()
@@ -52,7 +95,10 @@ class Settings:
         self.SCENARIO_MODEL = os.getenv("SCENARIO_MODEL", "gpt-4o-mini")
         
         # 3. Q4 Platform Base URL (for token fetching)
-        self.BASE_URL = os.getenv("BASE_URL", "https://connect.dev.q4inc.com")
+        # Read from env, then apply environment-specific fallbacks if empty
+        self.BASE_URL = os.getenv("BASE_URL", "").strip()
+        if not self.BASE_URL:
+            self.BASE_URL = self._get_base_url_fallback()
         
         # 4. Test Organization Metadata
         self.ORGANIZATION_NAME = os.getenv("ORGANIZATION_NAME", "").strip()
@@ -67,10 +113,46 @@ class Settings:
         _stream = os.getenv("IS_STREAM_ENABLED", "false")
         self.IS_STREAM_ENABLED = _stream.lower() in ['true', '1', 'yes'] if isinstance(_stream, str) else bool(_stream)
 
-        # 6. Validate Required Fields (Brutal Fail-Fast)
-        self._validate()
+        self._loaded = True
+        
+        # Validate unless explicitly skipped
+        if not self._skip_validation:
+            self._validate()
+    
+    def _get_api_url_fallback(self) -> str:
+        """Get environment-specific API URL fallback."""
+        if self.env == "prod":
+            return "https://connect.q4inc.com/api/ai-partner-api"
+        elif self.env == "stage":
+            return "https://connect.stage.q4inc.com/api/ai-partner-api"
+        else:  # dev (default)
+            return "https://connect.dev.q4inc.com/api/ai-partner-api"
+    
+    def _get_base_url_fallback(self) -> str:
+        """Get environment-specific base URL fallback."""
+        if self.env == "prod":
+            return "https://connect.q4inc.com"
+        elif self.env == "stage":
+            return "https://connect.stage.q4inc.com"
+        else:  # dev (default)
+            return "https://connect.dev.q4inc.com"
 
-    def _validate(self):
+    def reload(self) -> None:
+        """
+        Reload all settings from environment variables.
+        
+        Call this after changing TEST_ENV or other environment variables
+        to refresh settings with the new values.
+        
+        Example:
+            os.environ["TEST_ENV"] = "stage"
+            settings.reload()  # Now uses stage environment
+        """
+        logger.info(f"Reloading settings for environment: {os.getenv('TEST_ENV', 'dev')}")
+        self._skip_validation = False  # Enable validation on reload
+        self._load()
+
+    def _validate(self) -> None:
         """Perform strict validation of critical settings."""
         errors = []
         
@@ -95,5 +177,7 @@ class Settings:
             raise SystemExit(msg)
 
 
-# Initialize global settings instance
-settings = Settings()
+# Initialize global settings instance with deferred validation
+# Validation happens on first reload() call from pytest_configure
+# This allows pytest to set TEST_ENV before settings are validated
+settings = Settings(skip_validation=True)
