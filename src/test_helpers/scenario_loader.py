@@ -6,6 +6,8 @@ scenario test configurations from YAML files.
 """
 import pytest
 import scenario
+import random
+import re
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import src.test_helpers.tool_checker as tool_checker
@@ -32,7 +34,7 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Missing required fields: {missing}\n"
             f"Scenario name: {scenario_def.get('name', 'UNNAMED')}\n"
             f"\n📋 Required fields: {required_fields}\n"
-            f"Note: Also requires either 'user_query' or 'user_queries' (validated separately)"
+            f"Note: Also requires either 'user_query', 'user_queries' or 'user_goal' (validated separately)"
         )
 
     # Validate and resolve file_attachment if present
@@ -117,11 +119,11 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Field 'intent_criteria' must be a list, got {type(scenario_def['intent_criteria']).__name__}"
         )
 
-    # Validate has user_query or user_queries
-    if "user_query" not in scenario_def and "user_queries" not in scenario_def:
+    # Validate has user_query, user_queries or user_goal
+    if all(k not in scenario_def for k in ["user_query", "user_queries", "user_goal"]):
         raise ValueError(
             f"\n❌ Invalid scenario '{scenario_def['name']}' at index {index}\n"
-            f"Must have either 'user_query' or 'user_queries' field"
+            f"Must have either 'user_query', 'user_queries' or 'user_goal' field"
         )
 
     # If user_queries is present, validate it's a non-empty list
@@ -212,12 +214,29 @@ def build_parametrize_args(scenarios: List[Dict[str, Any]]) -> List[pytest.param
     return params
 
 
+def generate_faker_value() -> str:
+    """
+    Generate a random value for faker substitution.
+    
+    Currently generates a random 6-digit number. This can be extended
+    to support different faker types in the future (e.g., {faker:email},
+    {faker:uuid}, etc.).
+    
+    Returns:
+        Random 6-digit number as string
+    """
+    return str(random.randint(100000, 999999))
+
+
 def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict[str, Any]]] = None) -> List:
     """
     Build scenario script from scenario definition.
 
     Supports both single-turn (user_query) and multi-turn (user_queries) scenarios.
     If file_metadata is provided, it is attached to the FIRST user message.
+    
+    Processes {faker} placeholders in queries, generating a consistent random value
+    that is reused across all queries in the scenario.
 
     Args:
         scenario_def: Dictionary containing scenario configuration
@@ -227,6 +246,27 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         List of scenario script steps
     """
     script = []
+    
+    # Process {faker} placeholders if present
+    faker_value = None
+    if "user_query" in scenario_def and "{faker}" in scenario_def["user_query"]:
+        faker_value = generate_faker_value()
+        scenario_def["user_query"] = scenario_def["user_query"].replace("{faker}", faker_value)
+    elif "user_queries" in scenario_def:
+        # Check if any query has {faker}
+        if any("{faker}" in query for query in scenario_def["user_queries"]):
+            faker_value = generate_faker_value()
+            scenario_def["user_queries"] = [
+                query.replace("{faker}", faker_value)
+                for query in scenario_def["user_queries"]
+            ]
+    elif "user_goal" in scenario_def and "{faker}" in scenario_def["user_goal"]:
+        faker_value = generate_faker_value()
+        scenario_def["user_goal"] = scenario_def["user_goal"].replace("{faker}", faker_value)
+    
+    # Log faker value if used (for debugging and test reproducibility)
+    if faker_value:
+        print(f"🔢 Generated faker value for scenario '{scenario_def.get('name', 'UNNAMED')}': {faker_value}")
 
     # Handle multi-turn conversations
     if "user_queries" in scenario_def:
@@ -256,8 +296,19 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         else:
             script.append(scenario.user(scenario_def["user_query"]))
         script.append(scenario.agent())
+    elif "user_goal" in scenario_def:
+        # For unscripted simulations, trigger the UserSimulatorAgent to start
+        # by calling scenario.user() without arguments. This tells the simulator
+        # to generate the first message based on its instructions (user_goal).
+        # Then use scenario.proceed() to allow the conversation to flow automatically
+        # for the remaining turns until max_turns is reached.
+        script.append(scenario.user())
+        script.append(scenario.agent())
+        # Allow the conversation to proceed automatically for multiple turns
+        # The exact number will be controlled by max_turns in scenario.run()
+        script.append(scenario.proceed())
     else:
-        raise ValueError("Scenario must have either 'user_query' or 'user_queries'")
+        raise ValueError("Scenario must have either 'user_query', 'user_queries' or 'user_goal'")
 
     # Add tool checkers dynamically
     for tool_checker_name in scenario_def.get("tool_checkers", []):

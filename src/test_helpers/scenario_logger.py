@@ -81,6 +81,17 @@ def _extract_text_by_role(messages: Iterable[Dict[str, Any]], role: str) -> List
     return texts
 
 
+def _extract_agent_errors(messages: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    errors: List[Dict[str, Any]] = []
+    for msg in messages:
+        if msg.get("role") != "assistant":
+            continue
+        error = msg.get("error")
+        if isinstance(error, dict) and error:
+            errors.append(error)
+    return errors
+
+
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
@@ -100,7 +111,8 @@ def build_log_record(
         intent_passed_criteria = getattr(intent_result, "passed_criteria", None)
         intent_failed_criteria = getattr(intent_result, "failed_criteria", None)
 
-    return {
+    errors = _extract_agent_errors(messages)
+    record = {
         "timestamp": _now_iso(),
         "testrail_id": str(scenario_def.get("testrail_id", "")),
         "name": scenario_def.get("name"),
@@ -120,6 +132,9 @@ def build_log_record(
         "intent_passed_criteria": intent_passed_criteria,
         "intent_failed_criteria": intent_failed_criteria,
     }
+    if errors:
+        record["q_agent_error"] = errors[0]
+    return record
 
 
 def append_jsonl(record: Dict[str, Any], config: Optional[ScenarioLogConfig] = None) -> Path:

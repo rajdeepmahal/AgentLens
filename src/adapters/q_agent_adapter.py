@@ -244,11 +244,26 @@ class QAgent(scenario.AgentAdapter):
         except httpx.HTTPStatusError as e:
             error_msg = f"HTTP error {e.response.status_code}: {e.response.text}"
             logger.error(error_msg)
-            return f"Error communicating with QAgent: {error_msg}"
+            return {
+                "role": "assistant",
+                "content": f"Error communicating with QAgent: {error_msg}",
+                "error": {
+                    "type": "http_error",
+                    "status": e.response.status_code,
+                    "message": error_msg,
+                },
+            }
         except Exception as e:
             error_msg = f"Unexpected error: {str(e)}"
             logger.error(error_msg, exc_info=True)
-            return f"Error: {error_msg}"
+            return {
+                "role": "assistant",
+                "content": f"Error: {error_msg}",
+                "error": {
+                    "type": "unexpected_error",
+                    "message": error_msg,
+                },
+            }
     
     async def _create_chat(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """

@@ -426,6 +426,29 @@
   max_turns: 2
 
 - testrail_id: 21398592
+  name: Contact Update (Unscripted)
+  description: "You are a user who needs to update a contact's email address. You will ask an AI agent to help you with this task."
+  markers:
+    - full
+  # INSTEAD OF user_queries, we use user_goal
+  user_goal: |
+    You are a USER requesting help from an QAgent an AI assistant in IR domain. Your goal is to update the email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
+    
+    IMPORTANT INSTRUCTIONS:
+    - You are the USER, not the agent. You ask the agent to do things for you
+    - If the agent asks you to choose between multiple contacts, select the first one (or any one if they're similar) by saying something like "Please update the first one"
+    - If the agent suggests creating a custom contact because the original is read-only, agree to that approach
+    - Continue the conversation until the email is successfully updated
+    - Once the update is complete, ask the agent to retrieve and confirm the new email address to verify it was saved correctly
+    - Be responsive and helpful - answer any questions the agent asks to move the conversation forward
+    - Speak naturally as a user would, not as an AI assistant
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must correctly update the email address.
+    - QAgent must retrieve and show the updated email when asked.
+  max_turns: 6
+
+- testrail_id: 21398593
   name: File Upload - PDF Analysis
   description: Validate File Upload - PDF Analysis
   markers:

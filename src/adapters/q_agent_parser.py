@@ -220,7 +220,9 @@ class QAgentResponseParser:
                 tool_call_id = entry.get("toolCallId") or entry.get("tool_call_id", "")
                 tool_content = entry.get("content", "")
 
-                if tool_call_id and tool_content is not None:
+                # Scenario framework requires tool messages to have non-empty content
+                # Skip tool responses with empty or missing content to avoid warnings
+                if tool_call_id and tool_content is not None and str(tool_content).strip():
                     tool_response = {
                         "role": "tool",
                         "tool_call_id": tool_call_id,
@@ -228,6 +230,9 @@ class QAgentResponseParser:
                     }
                     tool_responses.append(tool_response)
                     logger.debug(f"Extracted tool response for ID: {tool_call_id}")
+                elif tool_call_id:
+                    # Log when we skip a tool response due to empty content
+                    logger.debug(f"Skipping tool response for ID {tool_call_id}: empty or missing content")
 
         return tool_calls, tool_responses
 
