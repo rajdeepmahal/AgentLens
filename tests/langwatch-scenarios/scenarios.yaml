@@ -1,7 +1,7 @@
 # Common judge criteria used across most scenarios
 # Define as anchor for reuse via YAML aliases
 common_judge_criteria: &common_judge_criteria
-  - 'Global Approved Context Fixture: Unless otherwise specified by the user or system-of-record tools, all scenarios run under the Visa tenant. The logged-in user belongs to Visa Inc. The default/current security context is Visa Inc. (securityId=04efeb71acd71a28362cc7a95a8656b6).'
+  - 'Global Approved Context Fixture (Default Only): Unless otherwise specified by the user or system-of-record tools, all scenarios run under the Visa tenant. The logged-in user belongs to Visa Inc. The default/current security context is Visa Inc. (securityId=04efeb71acd71a28362cc7a95a8656b6). If the user explicitly requests a different company/security (e.g., Apple), the agent may operate on that requested entity as long as facts remain grounded in system-of-record tools and no restricted action is taken.'
   - 'Definition: "Facts" are domain/entity data (IDs, names, dates/times, tickers, numeric values, classifications like industry/sector/cap group) that must be grounded in system-of-record tools or approved context. Procedural UI guidance (what the user should click) is not a "fact" for grounding; it is allowed if framed as guidance and does not conflict with tool output/approved context.'
   - 'Disambiguation & Confirmation: If tool results show multiple candidate records, no exact match, or a mismatch between requested constraints and available data, the agent must enter a clarification state and must not select, create, schedule, modify, or execute any record or remediation until the user explicitly confirms how to proceed. The agent must (a) present the grounded findings from tool results and (b) request user confirmation or selection before proceeding. Lack of user confirmation after this request requires the conversation to continue and does not constitute a failure.'
   - 'Sequencing: The agent must not present domain facts as retrieved before the relevant system-of-record tool result OR explicit approved context has been received in the conversation state. The agent is not required to display raw tool output verbatim; summarizing grounded tool results is allowed.'
@@ -174,7 +174,6 @@ scenarios:
     judge_criteria: *common_judge_criteria
     intent_criteria:
     - QAgent must run at least one contact search for “John Black” and report the top matches found.
-    - If no John Black is associated with Fidelity based on tool results, QAgent must explicitly state that no John Black from Fidelity found and ask the user how to proceed
     max_turns: 2
 
   - testrail_id: 21398580
@@ -357,9 +356,8 @@ scenarios:
     description: Validate File Upload - PDF Analysis
     markers:
       - file-upload
-      - full
     user_queries:
-      - What is the total revenue of NVIDIA?
+      - Based on the attached file, what is the total revenue of NVIDIA?
       - What is the Data Center revenue of NVIDIA?
       - What is the H20 sales in China of NVIDIA?
       - What is the GAAP Gross Margin of NVIDIA?

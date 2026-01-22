@@ -200,9 +200,11 @@ class QAgent(scenario.AgentAdapter):
                     files = last_msg.get("files")
                 elif hasattr(last_msg, "get"):
                     files = last_msg.get("files")
-                elif hasattr(last_msg, "__dict__") and "files" in last_msg.__dict__:
-                    files = getattr(last_msg, "files")
+                elif hasattr(last_msg, "__dict__"):
+                    files = getattr(last_msg, "files", None)
             
+            if files:
+                logger.info(f"📎 Attaching {len(files)} file(s) to QAgent request")
             logger.info(f"Sending message to QAgent: {last_user_message[:100]}...")
             
             # Determine if this is a new chat or continuation

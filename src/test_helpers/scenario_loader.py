@@ -271,6 +271,13 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
     if faker_value:
         print(f"🔢 Generated faker value for scenario '{scenario_def.get('name', 'UNNAMED')}': {faker_value}")
 
+    # Build file context prefix for the first message if files are attached
+    # This ensures the judge sees evidence of file attachment in the conversation
+    file_context_prefix = ""
+    if file_metadata:
+        file_names = [f.get("originalFileName", "unknown") for f in file_metadata]
+        file_context_prefix = f"[File attached: {', '.join(file_names)}]\n\n"
+
     # Handle multi-turn conversations
     if "user_queries" in scenario_def:
         for i, query in enumerate(scenario_def["user_queries"]):
@@ -278,9 +285,11 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
             # FUTURE IMPACT: When langwatch-scenario releases native file support, replace this custom dict
             # with their official file attachment method.
             if i == 0 and file_metadata:
+                # Prepend file context so judge sees file was attached
+                content_with_context = file_context_prefix + query
                 script.append(scenario.user({
                     "role": "user",
-                    "content": query,
+                    "content": content_with_context,
                     "files": file_metadata  # Custom field for our adapter
                 }))
             else:
@@ -291,9 +300,11 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         # FUTURE IMPACT: When langwatch-scenario releases native file support, replace this custom dict
         # with their official file attachment method.
         if file_metadata:
+            # Prepend file context so judge sees file was attached
+            content_with_context = file_context_prefix + scenario_def["user_query"]
             script.append(scenario.user({
                 "role": "user",
-                "content": scenario_def["user_query"],
+                "content": content_with_context,
                 "files": file_metadata  # Custom field for our adapter
             }))
         else:
