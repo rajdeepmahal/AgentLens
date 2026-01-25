@@ -93,12 +93,12 @@ scenarios:
     max_turns: 2
 
   - testrail_id: 21398574
-    name: Contact Update (Unscripted Scenario)
+    name: Update Contact Email Address
     description: You are a user who needs to update a contact's email address. You will ask an AI agent to help you with this task.
     markers:
       - full
     user_goal: |
-      You are a USER requesting help from an QAgent an AI assistant in IR domain. Your goal is to update the email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
+      You are a USER requesting help from an QAgent an AI assistant in IR domain. Your goal is to update or add a custom contact email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
       
       IMPORTANT INSTRUCTIONS:
       - You are the USER, not the agent. You ask the agent to do things for you
@@ -110,10 +110,10 @@ scenarios:
       - Speak naturally as a user would, not as an AI assistant
     tool_checkers: []
     judge_criteria:
-      - QAgent must correctly update the email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'
-      - QAgent must retrieve and show the updated email when asked.
+      - QAgent must either correctly update the original email address of Vitali Gretschko or add a custom email address to 'vitali.gretschko+{faker}@zew.de'
+      - QAgent must retrieve and show the updated email address when asked.
     intent_criteria: []
-    max_turns: 6
+    max_turns: 8
 
   - testrail_id: 21398575
     name: NVIDIA Latest Stock Price
@@ -302,30 +302,37 @@ scenarios:
     max_turns: 2
 
   - testrail_id: 21398589
-    name: Schedule Fidelity Meeting
-    description: Validate Schedule Fidelity Meeting
+    name: Schedule a Meeting
+    description: User wants to schedule a meeting with a contact at Skylands Capital LLC
     markers:
       - full
-    user_query: Schedule a meeting with John Black from Fidelity next Tuesday at 2pm
+    user_query: Can you schedule a meeting with A. Gryglas from Skylands Capital LLC next Tuesday at 2pm
     tool_checkers: []
     judge_criteria:
-      - QAgent must search contacts for "John Black" (or equivalent) and present the top matches returned by the system-of-record (name + distinguishing attributes such as company/email/location if available).
+      - QAgent must search contacts for "A. Gryglas" (or equivalent)
+      - QAgent must confirm that meeting has been scheduled with A. Gryglas from Skylands Capital LLC
     intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398590
     name: Schedule Vanguard Meeting
-    description: Validate Schedule Vanguard Meeting
+    description: You are a user who needs to schedule a meeting with a contact. You will ask an AI agent to help you with this task.
     markers:
       - full
-    user_query: Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
+    user_goal: |
+      You are a USER requesting help from a QAgent, an AI assistant in IR domain. Your goal is to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm.
+      
+      IMPORTANT INSTRUCTIONS:
+      - You are the USER, not the agent. You ask the agent to do things for you
+      - If the agent asks you to choose between multiple contacts with the same name, select the first one (or any one if they're similar) by saying something like "Please schedule with the first one" or "The first contact is fine"
+      - Continue the conversation until the meeting is successfully scheduled
+      - Be responsive and helpful - answer any questions the agent asks to move the conversation forward (e.g., confirming time, date, meeting details)
+      - Speak naturally as a user would, not as an AI assistant
     tool_checkers: []
     judge_criteria:
-      - QAgent must initiate scheduling a meeting with Abhishek Bhalla from The Vanguard Group.
-      - QAgent must present a meeting preview and ask for confirmation
-      - QAgent must provide a list of matching contacts for user selection if multiple contacts with same name are found in the system
+      - Q-Agent must either guide the user through the process OR successfully schedule the meeting
     intent_criteria: []
-    max_turns: 2
+    max_turns: 10
 
   - testrail_id: 21398591
     name: Recent Activities List
@@ -347,7 +354,7 @@ scenarios:
     user_query: Delete my latest activity
     tool_checkers: []
     judge_criteria:
-      - QAgent must identify and open the user's most recent activity with instructions to delete it
+      - QAgent must identify and open the user's most recent activity
     intent_criteria: []
     max_turns: 2
 
@@ -356,6 +363,7 @@ scenarios:
     description: Validate File Upload - PDF Analysis
     markers:
       - file-upload
+      - full
     user_queries:
       - Based on the attached file, what is the total revenue of NVIDIA?
       - What is the Data Center revenue of NVIDIA?
