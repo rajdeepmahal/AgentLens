@@ -1,4 +1,4 @@
-# Q-Agent Testing Framework
+# Q-Agent Evaluation Framework
 
 An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
 
@@ -96,8 +96,8 @@ mkdir C:\Users\YourUsername\projects
 cd C:\Users\YourUsername\projects
 
 # Clone the repository
-git clone https://github.com/q4mobile/Q-Agent-Test-Framework.git
-cd Q-Agent-Test-Framework
+git clone https://github.com/q4mobile/Q-Agent-Evaluation-Framework.git
+cd Q-Agent-Evaluation-Framework
 ```
 
 ### 2. Install uv (Fast Python Package Manager)

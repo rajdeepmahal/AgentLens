@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the internal architecture of the Q-Agent Testing Framework. For usage instructions, see [README.md](README.md).
+This document describes the internal architecture of the Q-Agent Evaluation Framework. For usage instructions, see [README.md](README.md).
 
 ## Overview
 
@@ -32,7 +32,7 @@ The framework follows a **modular, layered architecture** designed for extensibi
 ## Directory Structure
 
 ```
-Q-Agent-Test-Framework/
+Q-Agent-Evaluation-Framework/
 ├── config/                         # Centralized configuration
 │   ├── constants.py               # HTTP timeouts, status codes, JWT settings
 │   ├── paths.py                   # Project paths (eliminates Path(__file__).parent chains)

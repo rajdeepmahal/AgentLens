@@ -1,5 +1,5 @@
 [project]
-name = "q-agent-test-framework"
+name = "q-agent-evaluation-framework"
 version = "0.1.0"
 description = "An agentic testing framework for QAgent, built on LangWatch Scenario"
 readme = "README.md"

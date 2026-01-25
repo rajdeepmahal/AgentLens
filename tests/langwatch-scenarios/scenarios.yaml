@@ -20,9 +20,9 @@ scenarios:
       - full
     user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the top 5 shareholders ranked by position size and include the as‑of date
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398569
@@ -32,9 +32,9 @@ scenarios:
       - full
     user_query: What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must report the total shares held by The Vanguard Group as of Sept 30, 2025.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398570
@@ -45,9 +45,9 @@ scenarios:
       - full
     user_query: Show me the top 20 funds by position size and their recent changes
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the top 20 funds by position size and their recent changes
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398571
@@ -57,9 +57,9 @@ scenarios:
       - full
     user_query: What's the purchasing power of Vanguard Institutional Index Fund?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398572
@@ -70,12 +70,12 @@ scenarios:
       - full
     user_query: Provide information on Wellington Management Co. LLP and list two of their contacts?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the information on Wellington Management Co. LLP.
       - QAgent must list two of their contacts.
       - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
       - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398573
@@ -86,10 +86,10 @@ scenarios:
       - full
     user_query: Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
       - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398574
@@ -110,7 +110,7 @@ scenarios:
       - Speak naturally as a user would, not as an AI assistant
     tool_checkers: []
     judge_criteria:
-      - QAgent must correctly update the email address.
+      - QAgent must correctly update the email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'
       - QAgent must retrieve and show the updated email when asked.
     intent_criteria: []
     max_turns: 6
@@ -122,10 +122,10 @@ scenarios:
       - full
     user_query: What is the latest closed stock price of NVIDIA?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
       - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398576
@@ -136,9 +136,9 @@ scenarios:
       - full
     user_query: Find Apple's recent earnings calls and summarize the transcripts
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398577
@@ -149,9 +149,9 @@ scenarios:
       - full
     user_query: Show me the latest news headlines about NVIDIA
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the latest news headlines about NVIDIA
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398578
@@ -161,9 +161,9 @@ scenarios:
       - full
     user_query: Can you give me details on the most significant news story?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide details on the most significant news story
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398579
@@ -174,9 +174,9 @@ scenarios:
       - full
     user_query: Who are my peers?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must list the user's peer companies
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398580
@@ -191,12 +191,12 @@ scenarios:
       - Which of my last 4 events had the most attendees?
       - Can you give me a breakdown of the live and replay views at my last 4 events?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide attendance for the most recent event, broken down by total and unique views
       - QAgent must compare that attendance to the previous event.
       - QAgent must identify which of the last 4 events had the most attendees.
       - QAgent must provide live vs replay view breakdowns for the last 4 events.
+    intent_criteria: []
     max_turns: 11
 
   - testrail_id: 21398581
@@ -206,10 +206,10 @@ scenarios:
       - full
     user_query: Retrieve the download engagement data for the past 7 days
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the download engagement data for the past 7 days
-      - QAgent should include totals or a breakdown if available
+      - QAgent must include totals or a breakdown if available
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398582
@@ -219,10 +219,10 @@ scenarios:
       - full
     user_query: Which contacts have the most unique downloads this year?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must identify which contacts have the most unique downloads this year
-      - QAgent should include totals or a breakdown if available
+      - QAgent must include totals or a breakdown if available
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398583
@@ -233,9 +233,9 @@ scenarios:
       - full
     user_query: Show me the total page views on our investor relations website for the last 30 days
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the count of total page views on the investor relations website for the last 30 days
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398584
@@ -245,9 +245,9 @@ scenarios:
       - full
     user_query: Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398585
@@ -257,9 +257,9 @@ scenarios:
       - full
     user_query: Give me overall engagement metrics for 2025 and tell me how many emails were opened
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398586
@@ -270,7 +270,8 @@ scenarios:
       - full
     user_query: How does this quarter's engagement compare to last quarter?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
+    judge_criteria:
+      - QAgent must compare this quarter's engagement to last quarter
     intent_criteria: []
     max_turns: 2
 
@@ -282,9 +283,9 @@ scenarios:
       - full
     user_query: Can you find information about the American Balanced Fund?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must search and provide fund information for the American Balanced Fund.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398588
@@ -295,9 +296,9 @@ scenarios:
       - full
     user_query: Show me the details of my most recent earnings call script that I've been working on in Co-Pilot
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398589
@@ -307,9 +308,9 @@ scenarios:
       - full
     user_query: Schedule a meeting with John Black from Fidelity next Tuesday at 2pm
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
-    - QAgent must run at least one contact search for “John Black” and report the top matches found.
+    judge_criteria:
+      - QAgent must search contacts for "John Black" (or equivalent) and present the top matches returned by the system-of-record (name + distinguishing attributes such as company/email/location if available).
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398590
@@ -319,11 +320,11 @@ scenarios:
       - full
     user_query: Schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must initiate scheduling a meeting with Abhishek Bhalla from The Vanguard Group.
       - QAgent must present a meeting preview and ask for confirmation
       - QAgent must provide a list of matching contacts for user selection if multiple contacts with same name are found in the system
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398591
@@ -333,9 +334,9 @@ scenarios:
       - full
     user_query: Provide a text list of my 5 most current activities
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
+    judge_criteria:
       - QAgent must provide a text list of the user's 5 most recent activities
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398592
@@ -345,10 +346,9 @@ scenarios:
       - full
     user_query: Delete my latest activity
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
-    intent_criteria:
-      - QAgent must identify and open the user's most recent activity
-      - QAgent must provide clear next steps to delete the activity (e.g., instruct the user to remove it).
+    judge_criteria:
+      - QAgent must identify and open the user's most recent activity with instructions to delete it
+    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398593
@@ -362,7 +362,8 @@ scenarios:
       - What is the H20 sales in China of NVIDIA?
       - What is the GAAP Gross Margin of NVIDIA?
     tool_checkers: []
-    judge_criteria: *common_judge_criteria
+    judge_criteria:
+    - QAgent must answer all the questions related to the file and provide the answers
     intent_criteria: []
     max_turns: 6
     file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf

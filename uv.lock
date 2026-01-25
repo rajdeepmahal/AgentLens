@@ -2081,7 +2081,7 @@ wheels = [
 ]
 
 [[package]]
-name = "q-agent-test-framework"
+name = "q-agent-evaluation-framework"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
