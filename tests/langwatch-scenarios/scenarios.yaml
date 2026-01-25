@@ -321,16 +321,14 @@ scenarios:
       - full
     user_goal: |
       You are a USER requesting help from a QAgent, an AI assistant in IR domain. Your goal is to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm.
-      
       IMPORTANT INSTRUCTIONS:
-      - You are the USER, not the agent. You ask the agent to do things for you
-      - If the agent asks you to choose between multiple contacts with the same name, select the first one (or any one if they're similar) by saying something like "Please schedule with the first one" or "The first contact is fine"
-      - Continue the conversation until the meeting is successfully scheduled
+      - You are the USER, not the Agent. You ask the Agent to do things for you
+      - If the agent asks you to choose between multiple contacts with the same name, choose the one with the most information available
       - Be responsive and helpful - answer any questions the agent asks to move the conversation forward (e.g., confirming time, date, meeting details)
       - Speak naturally as a user would, not as an AI assistant
     tool_checkers: []
     judge_criteria:
-      - Q-Agent must either guide the user through the process OR successfully schedule the meeting
+      - Q-Agent must present the info related to Abhishek Bhalla for user to make a decision to schedule a meeting
     intent_criteria: []
     max_turns: 10
 
