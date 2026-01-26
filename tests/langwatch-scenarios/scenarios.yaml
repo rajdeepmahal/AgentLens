@@ -371,3 +371,21 @@ scenarios:
     intent_criteria: []
     max_turns: 6
     file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf
+
+  - testrail_id: 21398594
+    name: Create Briefing Book for Fidelity International Ltd
+    description: |
+      User wants to create a briefing book for Fidelity International Ltd. located in London, UK.
+      The user is a busy IR professional who speaks concisely and directly.
+      When presented with multiple institution options, the user quickly picks the correct one (Fidelity International Ltd. in London, UK).
+      The user confirms details when asked and expects the agent to complete the briefing book creation.
+    markers:
+      - full
+      - critical
+    unscripted: true
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must search for Fidelity International Ltd. (or equivalent)
+      - QAgent must create or generate a briefing book for Fidelity International Ltd. from London, UK
+    intent_criteria: []
+    max_turns: 10
