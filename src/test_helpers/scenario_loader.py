@@ -316,15 +316,21 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         # to generate the first message based on its instructions (user_goal).
         # Then use scenario.proceed() to allow the conversation to flow automatically
         # for the remaining turns until max_turns is reached.
+        # NOTE: We only add scenario.user() here - proceed() will handle both
+        # user and agent turns automatically for the rest of the conversation.
         script.append(scenario.user())
-        script.append(scenario.agent())
         # Allow the conversation to proceed automatically for multiple turns
         # The exact number will be controlled by max_turns in scenario.run()
+        # proceed() will alternate between user and agent turns automatically
+        # NOTE: For unscripted simulations, we do NOT add scenario.judge() to the script.
+        # The JudgeAgent in the agents list will evaluate at the end of the conversation.
+        # Adding judge() here would cut off the conversation prematurely.
         script.append(scenario.proceed())
+        return script  # Return early - no judge/succeed steps for unscripted scenarios
     else:
         raise ValueError("Scenario must have either 'user_query', 'user_queries' or 'user_goal'")
 
-    # Add tool checkers dynamically
+    # Add tool checkers dynamically (only for scripted scenarios)
     for tool_checker_name in scenario_def.get("tool_checkers", []):
         # Accept either full checker function names or raw tool names.
         if hasattr(tool_checker, tool_checker_name):
@@ -333,7 +339,7 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
             checker_func = tool_checker.make_tool_checker(tool_checker_name)
         script.append(checker_func)
 
-    # Add judge and succeed steps
+    # Add judge and succeed steps (only for scripted scenarios)
     script.extend([
         scenario.judge(),
         scenario.succeed(),
