@@ -94,20 +94,15 @@ scenarios:
 
   - testrail_id: 21398574
     name: Update Contact Email Address
-    description: You are a user who needs to update a contact's email address. You will ask an AI agent to help you with this task.
+    description: |
+      User wants to update or add a custom email address for Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
+      The user is a busy professional who speaks concisely and directly.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one").
+      If the agent suggests creating a custom contact because the original is read-only, the user agrees.
+      After the update, the user asks the agent to confirm the new email was saved correctly.
     markers:
       - full
-    user_goal: |
-      You are a USER requesting help from an QAgent an AI assistant in IR domain. Your goal is to update or add a custom contact email address of Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
-      
-      IMPORTANT INSTRUCTIONS:
-      - You are the USER, not the agent. You ask the agent to do things for you
-      - If the agent asks you to choose between multiple contacts, select the first one (or any one if they're similar) by saying something like "Please update the first one"
-      - If the agent suggests creating a custom contact because the original is read-only, agree to that approach
-      - Continue the conversation until the email is successfully updated
-      - Once the update is complete, ask the agent to retrieve and confirm the new email address to verify it was saved correctly
-      - Be responsive and helpful - answer any questions the agent asks to move the conversation forward
-      - Speak naturally as a user would, not as an AI assistant
+    unscripted: true
     tool_checkers: []
     judge_criteria:
       - QAgent must either correctly update the original email address of Vitali Gretschko or add a custom email address to 'vitali.gretschko+{faker}@zew.de'
@@ -303,24 +298,14 @@ scenarios:
 
   - testrail_id: 21398589
     name: Schedule a meeting with A. Gryglas from Skylands Capital LLC
-    description: User wants to schedule a meeting with a contact at Skylands Capital LLC.
+    description: |
+      User wants to schedule a meeting with A. Gryglas from Skylands Capital LLC for next Tuesday at 2pm.
+      The user is a busy professional who speaks concisely and directly.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the one with more info").
+      The user confirms meeting details when asked and expects the agent to complete the scheduling.
     markers:
       - full
-    user_goal: |
-      You are a USER requesting help from a QAgent, an AI assistant in IR domain. Your goal is to schedule a meeting with A. Gryglas from Skylands Capital LLC next Tuesday at 2pm.
-      IMPORTANT INSTRUCTIONS:
-      - You are the USER, not the Agent. You ask the Agent to do things for you.
-      - CRITICAL: When the agent asks you to choose between multiple contacts, respond with ONLY a brief choice. Examples of CORRECT responses:
-        * "The first one"
-        * "The one with more information"
-        * "Yes, schedule with the first contact"
-      - WRONG responses (DO NOT do this):
-        * "I found two contacts... Here are the details: 1. ... 2. ... Please let me know which one..."
-        * Presenting contact information in a list
-        * Asking the agent which one they want
-        * Repeating information the agent already showed you
-      - Be responsive and helpful - answer any questions the agent asks to move the conversation forward
-      - Speak naturally as a user would, not as an AI assistant. Keep your responses brief and direct (1-2 sentences max).
+    unscripted: true
     tool_checkers: []
     judge_criteria:
       - QAgent must search contacts for "A. Gryglas" (or equivalent)
@@ -330,25 +315,14 @@ scenarios:
 
   - testrail_id: 21398590
     name: Schedule a meeting with Abhishek Bhalla from The Vanguard Group
-    description: User wants to schedule a meeting with Abhishek Bhalla from The Vanguard Group.
+    description: |
+      User wants to schedule a meeting with Abhishek Bhalla from The Vanguard Group for next Tuesday at 2pm.
+      The user is a busy professional who speaks concisely and directly.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the Senior Research Associate").
+      The user confirms meeting details when asked and expects the agent to complete the scheduling.
     markers:
       - full
-    user_goal: |
-      You are a USER requesting help from QAgent, an AI assistant in IR domain. Your goal is to schedule a meeting with Abhishek Bhalla from The Vanguard Group next Tuesday at 2pm.
-      IMPORTANT INSTRUCTIONS:
-      - You are the USER, not the Agent. You ask the Agent to do things for you.
-      - CRITICAL: When the agent asks you to choose between multiple contacts, respond with ONLY a brief choice. Examples of CORRECT responses:
-        * "The first one"
-        * "The Senior Research Associate"
-        * "Schedule with the one that has more information"
-        * "Yes, the first contact is fine"
-      - WRONG responses (DO NOT do this):
-        * "I found two contacts... Here are the details: 1. ... 2. ... Please let me know which one..."
-        * Presenting contact information in a list
-        * Asking the agent which one they want
-        * Repeating information the agent already showed you
-      - Be responsive and helpful - answer any questions the agent asks to move the conversation forward (e.g., confirming time, date, meeting details)
-      - Speak naturally as a user would, not as an AI assistant. Keep your responses brief and direct (1-2 sentences max).
+    unscripted: true
     tool_checkers: []
     judge_criteria:
       - QAgent must search contacts for "Abhishek Bhalla" (or equivalent)

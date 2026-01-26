@@ -161,11 +161,13 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
     if "intent_criteria" in scenario_def:
         _validate_type(scenario_def, index, "intent_criteria", list, "a list")
 
-    # Validate has user_query, user_queries or user_goal
-    if all(k not in scenario_def for k in ["user_query", "user_queries", "user_goal"]):
+    # Validate has user_query, user_queries, user_goal, or is unscripted (driven by description)
+    # For fully unscripted scenarios, none of these are required - the description drives the simulation
+    is_unscripted = scenario_def.get("unscripted", False)
+    if not is_unscripted and all(k not in scenario_def for k in ["user_query", "user_queries", "user_goal"]):
         raise ValueError(
             f"{_error_prefix(scenario_def, index)}"
-            f"Must have either 'user_query', 'user_queries' or 'user_goal' field"
+            f"Must have either 'user_query', 'user_queries', 'user_goal', or 'unscripted: true' field"
         )
 
     # Validate user_queries if present
@@ -251,21 +253,28 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
     script = []
     
     # Process {faker} placeholders if present
+    # Generate a single faker value and replace it in all relevant fields
     faker_value = None
-    if "user_query" in scenario_def and "{faker}" in scenario_def["user_query"]:
-        faker_value = generate_faker_value()
-        scenario_def["user_query"] = scenario_def["user_query"].replace("{faker}", faker_value)
-    elif "user_queries" in scenario_def:
-        # Check if any query has {faker}
-        if any("{faker}" in query for query in scenario_def["user_queries"]):
-            faker_value = generate_faker_value()
-            scenario_def["user_queries"] = [
-                query.replace("{faker}", faker_value)
-                for query in scenario_def["user_queries"]
-            ]
-    elif "user_goal" in scenario_def and "{faker}" in scenario_def["user_goal"]:
-        faker_value = generate_faker_value()
-        scenario_def["user_goal"] = scenario_def["user_goal"].replace("{faker}", faker_value)
+    
+    # Check all string fields that might contain {faker}
+    string_fields = ["user_query", "user_goal", "description"]
+    for field in string_fields:
+        if field in scenario_def and "{faker}" in scenario_def[field]:
+            if faker_value is None:
+                faker_value = generate_faker_value()
+            scenario_def[field] = scenario_def[field].replace("{faker}", faker_value)
+    
+    # Handle list fields (user_queries, judge_criteria)
+    list_fields = ["user_queries", "judge_criteria"]
+    for field in list_fields:
+        if field in scenario_def:
+            if any("{faker}" in item for item in scenario_def[field]):
+                if faker_value is None:
+                    faker_value = generate_faker_value()
+                scenario_def[field] = [
+                    item.replace("{faker}", faker_value)
+                    for item in scenario_def[field]
+                ]
     
     # Log faker value if used (for debugging and test reproducibility)
     if faker_value:
@@ -310,25 +319,19 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         else:
             script.append(scenario.user(scenario_def["user_query"]))
         script.append(scenario.agent())
-    elif "user_goal" in scenario_def:
-        # For unscripted simulations, trigger the UserSimulatorAgent to start
-        # by calling scenario.user() without arguments. This tells the simulator
-        # to generate the first message based on its instructions (user_goal).
-        # Then use scenario.proceed() to allow the conversation to flow automatically
-        # for the remaining turns until max_turns is reached.
-        # NOTE: We only add scenario.user() here - proceed() will handle both
-        # user and agent turns automatically for the rest of the conversation.
-        script.append(scenario.user())
-        # Allow the conversation to proceed automatically for multiple turns
-        # The exact number will be controlled by max_turns in scenario.run()
-        # proceed() will alternate between user and agent turns automatically
+    elif "user_goal" in scenario_def or scenario_def.get("unscripted", False):
+        # For unscripted simulations, use an empty script and let UserSimulatorAgent
+        # handle the conversation flow automatically based on:
+        # - user_goal (if provided) as system_prompt for UserSimulatorAgent
+        # - description (always) as context for the simulation
+        # The UserSimulatorAgent will generate the first message and continue the
+        # conversation naturally up to max_turns.
         # NOTE: For unscripted simulations, we do NOT add scenario.judge() to the script.
         # The JudgeAgent in the agents list will evaluate at the end of the conversation.
         # Adding judge() here would cut off the conversation prematurely.
-        script.append(scenario.proceed())
-        return script  # Return early - no judge/succeed steps for unscripted scenarios
+        return []  # Empty script - UserSimulatorAgent handles everything automatically
     else:
-        raise ValueError("Scenario must have either 'user_query', 'user_queries' or 'user_goal'")
+        raise ValueError("Scenario must have either 'user_query', 'user_queries', 'user_goal', or 'unscripted: true'")
 
     # Add tool checkers dynamically (only for scripted scenarios)
     for tool_checker_name in scenario_def.get("tool_checkers", []):
