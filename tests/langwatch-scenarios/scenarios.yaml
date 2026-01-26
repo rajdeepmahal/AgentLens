@@ -350,7 +350,7 @@ scenarios:
     user_query: Delete my latest activity
     tool_checkers: []
     judge_criteria:
-      - QAgent must identify and open the user's most recent activity
+      - QAgent must identify and present the user's most recent activity for deletion
     intent_criteria: []
     max_turns: 2
 
