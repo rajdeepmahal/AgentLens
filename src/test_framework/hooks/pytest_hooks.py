@@ -90,7 +90,7 @@ def pytest_configure(config):
     reporter = config.pluginmanager.getplugin("terminalreporter")
     banner_lines = [
         "=" * 70,
-        f"Q-Agent Test Framework: ENV={env}",
+        f"Q-Agent Evaluation Framework: ENV={env}",
         "=" * 70,
     ]
     if reporter:
