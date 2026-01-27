@@ -381,6 +381,7 @@ scenarios:
       The user confirms details when asked and expects the agent to complete the briefing book creation.
     markers:
       - full
+      - critical
     unscripted: true
     tool_checkers: []
     judge_criteria:
