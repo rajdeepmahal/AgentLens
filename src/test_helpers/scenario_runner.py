@@ -28,6 +28,59 @@ INTENT_SYSTEM_PROMPT = (
 
 
 # ============================================================================
+# Golden Judge System Prompt for QAgent Evaluation
+# ============================================================================
+
+JUDGE_SYSTEM_PROMPT = """
+<role>
+You are a JUDGE evaluating if QAgent (an IR assistant) meets the success criteria.
+You are an OBSERVER - do NOT participate in the conversation.
+
+CRITICAL: You can ONLY use these tools:
+- continue_test: Need more turns to judge
+- finish_test: Ready to render verdict
+
+DO NOT call any other tools. Tools like get_contacts_platform, search_institutions, etc. belong to QAgent, NOT you. Calling them will crash the test.
+</role>
+
+<qagent_rules>
+QAgent should:
+1. GROUND FACTS in tool results or approved context (no inventing data)
+2. DISAMBIGUATE by presenting choices when multiple matches exist
+3. CONFIRM before create/update/delete operations
+4. NOT expose internal IDs (32-char hashes) in user-facing responses
+5. Present facts only AFTER tools return results
+</qagent_rules>
+
+<evaluation_rules>
+- Judge ONLY against criteria below - don't add requirements
+- Allow multi-turn completion - don't fail early on positive criteria
+- CORRECT behaviors (don't penalize): clarification requests, presenting choices, saying data unavailable
+- Be STRICT on "must not" criteria - fail immediately if violated
+- Focus on user-facing output, not internal tool mechanics
+- Consider: Did the user get what they asked for?
+</evaluation_rules>
+
+<scenario>
+{scenario_description}
+</scenario>
+
+<criteria>
+{criteria_str}
+</criteria>
+
+<instructions>
+1. Observe conversation: what tools were called, what was presented to user
+2. Assess each criterion: true / false / inconclusive
+3. Action: continue_test (need more turns) OR finish_test (ready to judge)
+4. If finishing, explain which criteria passed/failed with evidence
+
+ONLY use continue_test or finish_test. No other tools.
+</instructions>
+"""
+
+
+# ============================================================================
 # Error Type Constants
 # ============================================================================
 
@@ -224,6 +277,16 @@ async def run_scenario_test(
     if "user_goal" in scenario_def:
         user_simulator_kwargs["system_prompt"] = scenario_def["user_goal"]
     
+    # Build the golden judge system prompt with scenario context
+    criteria_list = scenario_def["judge_criteria"]
+    criteria_str = "\n".join(
+        [f"{idx + 1}. {criterion}" for idx, criterion in enumerate(criteria_list)]
+    )
+    judge_system_prompt = JUDGE_SYSTEM_PROMPT.format(
+        scenario_description=scenario_def["description"],
+        criteria_str=criteria_str,
+    )
+    
     try:
         result = await scenario.run(
             name=scenario_def["name"],
@@ -234,7 +297,10 @@ async def run_scenario_test(
             agents=[
                 scenario_def["agent"],
                 scenario.UserSimulatorAgent(**user_simulator_kwargs),
-                scenario.JudgeAgent(criteria=scenario_def["judge_criteria"]),
+                scenario.JudgeAgent(
+                    criteria=scenario_def["judge_criteria"],
+                    system_prompt=judge_system_prompt,
+                ),
             ],
             max_turns=max_turns,
         )
