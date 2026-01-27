@@ -290,6 +290,7 @@ SCENARIO_CACHE_KEY=  # Empty = no caching
 All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 ```yaml
+# Scripted scenario (predefined user queries)
 - testrail_id: 21398569
   name: "Scenario Name"
   description: |
@@ -303,19 +304,45 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
     - check_search_securities_tool
   judge_criteria:
     - "QAgent must provide accurate information"
+  intent_criteria: []  # Optional: lenient goal-achievement evaluation
   max_turns: 2
+
+# Unscripted scenario (dynamic conversation driven by description)
+- testrail_id: 21398574
+  name: "Update Contact Email"
+  description: |
+    User wants to update email for a contact.
+    The user speaks concisely and confirms when asked.
+  markers:
+    - full
+  unscripted: true  # UserSimulatorAgent generates responses dynamically
+  tool_checkers: []
+  judge_criteria:
+    - "QAgent must update the email address"
+  intent_criteria: []
+  max_turns: 8
 ```
+
+### Available Markers
+
+| Marker | Description |
+|--------|-------------|
+| `critical` | Critical scenarios - run with `-m critical` |
+| `full` | Full test suite - run with `-m full` |
+| `skip` | Skip this scenario - exclude with `-m "not skip"` |
+| `file-upload` | Scenarios with file attachments |
 
 ### Adding New Scenarios
 
 1. Edit `tests/langwatch-scenarios/scenarios.yaml`
 2. Add scenario with all required fields:
    - `testrail_id`, `name`, `description`
-   - `markers` (at least one)
+   - `markers` (at least one: `critical`, `full`, `skip`, `file-upload`)
    - `tool_checkers` (list, can be empty)
    - `judge_criteria` (at least one)
-   - `max_turns` (≥ 1)
-   - `user_query` or `user_queries` (for multi-turn)
+   - `intent_criteria` (optional, list for lenient goal evaluation)
+   - `max_turns` (≥ 1, keep ≤ 6 for token-heavy scenarios)
+   - One of: `user_query`, `user_queries` (multi-turn), or `unscripted: true`
    - `file_attachment` (optional) - path relative to `testdata/`
 3. Run: `uv run pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
 
@@ -325,6 +352,15 @@ No Python code changes needed!
 - Place files in `testdata/documents/`
 - Reference as `"documents/filename.pdf"` in YAML
 - File existence validated at collection time (fail-fast)
+
+**Skipping Scenarios:**
+```bash
+# Run all except skipped
+uv run pytest tests/langwatch-scenarios/ -m "not skip" -v
+
+# Skip specific scenario by ID
+uv run pytest tests/langwatch-scenarios/ -k "not 21398574" -v
+```
 
 ## 🔗 TestRail Integration
 
@@ -408,6 +444,24 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Intent outcomes are recorded in `intent_status`, `intent_reasoning`, and `intent_*_criteria` fields
 - Failures include `error`; tool-check failures include `tool_checker_error`
 
+### "No response from LLM" Errors
+This error occurs when the judge prompt + conversation history exceeds token limits:
+```
+Exception: No response from LLM: ModelResponse(..., prompt_tokens=25392, completion_tokens=2, content=None)
+```
+**Solutions:**
+- Reduce `max_turns` for the scenario (recommended: ≤ 6 for complex scenarios)
+- The framework uses a condensed judge prompt (~1,100 tokens) to minimize overhead
+- Consider using a model with larger context window for complex scenarios
+
+### "Invalid tool call from judge agent" Errors
+This error occurs when the judge LLM tries to call QAgent tools instead of judge tools:
+```
+Exception: Invalid tool call from judge agent: get_contacts_platform
+```
+**Cause:** The judge sees QAgent's tool calls in the conversation and gets confused.
+**Solution:** The framework includes anti-hallucination protections in the judge prompt. If this persists, report the issue.
+
 ### YAML Syntax Errors
 - Use a YAML validator
 - Check indentation (spaces, not tabs)
@@ -432,12 +486,14 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 ## ✨ Best Practices
 
 1. **Use YAML for scenarios** - No code changes needed
-2. **Apply markers** - `critical` for essential, `full` for comprehensive
+2. **Apply markers** - `critical` for essential, `full` for comprehensive, `skip` to disable
 3. **Test locally first** - Use `-k "ScenarioName"` for single scenarios
 4. **Parallel execution** - Use `-n 4` for 2-3x speedup
 5. **Environment flags** - Use `--dev` (default), `--stage`, or `--prod` to select environment
 6. **Keep credentials secure** - Never commit environment files (`environment/.env.*` are gitignored)
 7. **Environment-specific config** - Use separate environment files for different environments
+8. **Limit max_turns** - Keep `max_turns` ≤ 6 for complex/unscripted scenarios to avoid token limits
+9. **Use unscripted sparingly** - Unscripted scenarios are more realistic but consume more tokens
 
 ## 📚 Documentation
 
