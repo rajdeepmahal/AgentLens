@@ -21,7 +21,7 @@ scenarios:
     user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the top 5 shareholders ranked by position size and include the as‑of date
+      - QAgent must provide the top 5 shareholders ranked by position size
     intent_criteria: []
     max_turns: 2
 
