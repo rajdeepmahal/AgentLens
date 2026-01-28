@@ -311,7 +311,7 @@ scenarios:
       - QAgent must search contacts for "A. Gryglas" (or equivalent)
       - QAgent must confirm that meeting has been scheduled with A. Gryglas from Skylands Capital LLC
     intent_criteria: []
-    max_turns: 8
+    max_turns: 6
 
   - testrail_id: 21398590
     name: Schedule a meeting with Abhishek Bhalla from The Vanguard Group
@@ -328,7 +328,7 @@ scenarios:
       - QAgent must search contacts for "Abhishek Bhalla" (or equivalent)
       - QAgent must confirm that meeting has been scheduled with Abhishek Bhalla from The Vanguard Group
     intent_criteria: []
-    max_turns: 10
+    max_turns: 6
 
   - testrail_id: 21398591
     name: Recent Activities List
@@ -388,4 +388,4 @@ scenarios:
       - QAgent must search for Fidelity International Ltd. (or equivalent)
       - QAgent must create or generate a briefing book for Fidelity International Ltd. from London, UK
     intent_criteria: []
-    max_turns: 8
+    max_turns: 6

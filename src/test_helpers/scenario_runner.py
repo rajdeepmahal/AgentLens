@@ -70,6 +70,8 @@ QAgent should:
 </criteria>
 
 <instructions>
+Before deciding, think through: What did QAgent do? What data did it present? Does each criterion have evidence for pass/fail?
+
 1. Observe conversation: what tools were called, what was presented to user
 2. Assess each criterion: true / false / inconclusive
 3. Action: continue_test (need more turns) OR finish_test (ready to judge)
