@@ -304,7 +304,6 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
     - check_search_securities_tool
   judge_criteria:
     - "QAgent must provide accurate information"
-  intent_criteria: []  # Optional: lenient goal-achievement evaluation
   max_turns: 2
 
 # Unscripted scenario (dynamic conversation driven by description)
@@ -319,7 +318,6 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
   tool_checkers: []
   judge_criteria:
     - "QAgent must update the email address"
-  intent_criteria: []
   max_turns: 8
 ```
 
@@ -340,7 +338,6 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
    - `markers` (at least one: `critical`, `full`, `skip`, `file-upload`)
    - `tool_checkers` (list, can be empty)
    - `judge_criteria` (at least one)
-   - `intent_criteria` (optional, list for lenient goal evaluation)
    - `max_turns` (≥ 1, keep ≤ 6 for token-heavy scenarios)
    - One of: `user_query`, `user_queries` (multi-turn), or `unscripted: true`
    - `file_attachment` (optional) - path relative to `testdata/`
@@ -439,10 +436,78 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 - Check Playwright is installed: `playwright install chromium`
 - Run with `-s` flag to see detailed logs
 
-### Scenario JSONL Logs
-- Scenario runs are logged to `logs/scenario-jsonl/scenario-results.jsonl`
-- Intent outcomes are recorded in `intent_status`, `intent_reasoning`, and `intent_*_criteria` fields
-- Failures include `error`; tool-check failures include `tool_checker_error`
+### Scenario Logs
+
+**Human-Readable Conversation Logs** (Primary debugging method):
+- Each scenario run creates a detailed log file in `logs/conversations/`
+- Filename format: `{TESTRAIL_ID}_{STATUS}_{TIMESTAMP}.log`
+- Example: `21398594_FAILED_20260126_143022.log`
+- Contains:
+  - Scenario metadata (name, description, status)
+  - Evaluation results (reasoning, passed/failed criteria)
+  - Full turn-by-turn conversation with tool calls and results
+  - Truncated system prompts and long tool outputs for readability
+
+**When a test fails**, simply open the corresponding `.log` file to see exactly what happened.
+
+**Example log file structure:**
+```
+================================================================================
+SCENARIO: 21398594 - Check NVIDIA Stock Price (Unscripted)
+STATUS: FAILED
+TIMESTAMP: 2026-01-26T14:30:22.123Z
+================================================================================
+
+DESCRIPTION:
+User wants to check NVIDIA's stock price using unscripted conversation.
+
+EVALUATION RESULTS:
+--------------------------------------------------------------------------------
+Status: FAILED
+
+Reasoning:
+The agent failed to provide accurate stock price information...
+
+Failed Criteria:
+{
+  "accurate_data": false,
+  "tool_usage": true
+}
+
+FULL CONVERSATION:
+================================================================================
+
+[TURN 1 - USER]
+--------------------------------------------------------------------------------
+Can you check NVIDIA's stock price for me?
+
+[TURN 1 - ASSISTANT]
+--------------------------------------------------------------------------------
+I'll check NVIDIA's stock price for you.
+
+Tool Calls:
+  - get_stock_price
+    {
+      "symbol": "NVDA",
+      "exchange": "NASDAQ"
+    }
+
+[TOOL RESULT - get_stock_price]
+--------------------------------------------------------------------------------
+{"price": 875.43, "currency": "USD", "timestamp": "2026-01-26T14:30:00Z"}
+
+[TURN 2 - USER]
+--------------------------------------------------------------------------------
+...
+================================================================================
+END OF CONVERSATION
+================================================================================
+```
+
+**JSONL Logs** (Machine-readable):
+- Scenario runs are also logged to `logs/scenario-jsonl/scenario-results.jsonl`
+- Contains structured JSON data for programmatic analysis
+- Includes `full_conversation` field with complete message history
 
 ### "No response from LLM" Errors
 This error occurs when the judge prompt + conversation history exceeds token limits:

@@ -157,10 +157,6 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
     # Validate judge_criteria is a non-empty list
     _validate_non_empty_list(scenario_def, index, "judge_criteria", "criterion")
 
-    # Validate intent_criteria if provided (optional field, but must be list if present)
-    if "intent_criteria" in scenario_def:
-        _validate_type(scenario_def, index, "intent_criteria", list, "a list")
-
     # Validate has user_query, user_queries, user_goal, or is unscripted (driven by description)
     # For fully unscripted scenarios, none of these are required - the description drives the simulation
     is_unscripted = scenario_def.get("unscripted", False)

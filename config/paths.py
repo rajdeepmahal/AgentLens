@@ -41,6 +41,9 @@ DOCUMENTS_DIR = TEST_DATA_DIR / "documents"
 # ============================================================================
 SCREENSHOTS_DIR = PROJECT_ROOT / "screenshots"
 TESTRAIL_REPORTS_DIR = PROJECT_ROOT
+LOGS_DIR = PROJECT_ROOT / "logs"
+CONVERSATION_LOGS_DIR = LOGS_DIR / "conversations"
+SCENARIO_JSONL_DIR = LOGS_DIR / "scenario-jsonl"
 
 
 # ============================================================================

@@ -22,7 +22,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the top 5 shareholders ranked by position size
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398569
@@ -34,7 +33,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must report the total shares held by The Vanguard Group as of Sept 30, 2025.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398570
@@ -47,7 +45,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the top 20 funds by position size and their recent changes
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398571
@@ -59,7 +56,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398572
@@ -75,7 +71,6 @@ scenarios:
       - QAgent must list two of their contacts.
       - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
       - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398573
@@ -89,7 +84,6 @@ scenarios:
     judge_criteria:
       - QAgent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
       - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398574
@@ -107,7 +101,6 @@ scenarios:
     judge_criteria:
       - QAgent must either correctly update the original email address of Vitali Gretschko or add a custom email address to 'vitali.gretschko+{faker}@zew.de'
       - QAgent must retrieve and show the updated email address when asked.
-    intent_criteria: []
     max_turns: 8
 
   - testrail_id: 21398575
@@ -120,7 +113,6 @@ scenarios:
     judge_criteria:
       - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
       - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398576
@@ -133,7 +125,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398577
@@ -146,7 +137,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the latest news headlines about NVIDIA
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398578
@@ -158,7 +148,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide details on the most significant news story
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398579
@@ -171,7 +160,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must list the user's peer companies
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398580
@@ -191,7 +179,6 @@ scenarios:
       - QAgent must compare that attendance to the previous event.
       - QAgent must identify which of the last 4 events had the most attendees.
       - QAgent must provide live vs replay view breakdowns for the last 4 events.
-    intent_criteria: []
     max_turns: 11
 
   - testrail_id: 21398581
@@ -204,7 +191,6 @@ scenarios:
     judge_criteria:
       - QAgent must provide the download engagement data for the past 7 days
       - QAgent must include totals or a breakdown if available
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398582
@@ -217,7 +203,6 @@ scenarios:
     judge_criteria:
       - QAgent must identify which contacts have the most unique downloads this year
       - QAgent must include totals or a breakdown if available
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398583
@@ -230,7 +215,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the count of total page views on the investor relations website for the last 30 days
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398584
@@ -242,7 +226,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398585
@@ -254,7 +237,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398586
@@ -267,7 +249,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must compare this quarter's engagement to last quarter
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398587
@@ -280,7 +261,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must search and provide fund information for the American Balanced Fund.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398588
@@ -293,7 +273,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398589
@@ -310,7 +289,6 @@ scenarios:
     judge_criteria:
       - QAgent must search contacts for "A. Gryglas" (or equivalent)
       - QAgent must confirm that meeting has been scheduled with A. Gryglas from Skylands Capital LLC
-    intent_criteria: []
     max_turns: 6
 
   - testrail_id: 21398590
@@ -327,7 +305,6 @@ scenarios:
     judge_criteria:
       - QAgent must search contacts for "Abhishek Bhalla" (or equivalent)
       - QAgent must confirm that meeting has been scheduled with Abhishek Bhalla from The Vanguard Group
-    intent_criteria: []
     max_turns: 6
 
   - testrail_id: 21398591
@@ -339,7 +316,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must provide a text list of the user's 5 most recent activities
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398592
@@ -351,7 +327,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must identify and present the user's most recent activity for deletion
-    intent_criteria: []
     max_turns: 2
 
   - testrail_id: 21398593
@@ -368,24 +343,24 @@ scenarios:
     tool_checkers: []
     judge_criteria:
     - QAgent must answer all the questions related to the file and provide the answers
-    intent_criteria: []
     max_turns: 6
     file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf
 
   - testrail_id: 21398594
     name: Create Briefing Book for Fidelity International Ltd
     description: |
-      User wants to create a briefing book for Fidelity International Ltd. located in London, UK.
-      The user is a busy IR professional who speaks concisely and directly.
-      When presented with multiple institution options, the user quickly picks the correct one (Fidelity International Ltd. in London, UK).
-      The user confirms details when asked and expects the agent to complete the briefing book creation.
+      You are a busy IR professional who needs a briefing book for Fidelity International Ltd. in London, UK.
+      You speak concisely and directly - use short phrases like "create briefing book for fidelity international ltd london".
+      When the agent presents information or asks for confirmation, respond with brief acknowledgments like "yes", "looks good", "proceed", or "save it".
+      If the agent asks you to choose from options, pick the correct one (Fidelity International Ltd. in London, UK) with a simple "yes" or "that's the one".
+      Stay in character as a busy professional - never explain your role or break character.
+      Your goal is to get the briefing book created and saved to the institution profile.
     markers:
-      - full
       - critical
     unscripted: true
     tool_checkers: []
     judge_criteria:
-      - QAgent must search for Fidelity International Ltd. (or equivalent)
-      - QAgent must create or generate a briefing book for Fidelity International Ltd. from London, UK
-    intent_criteria: []
-    max_turns: 6
+      - QAgent must search for and identify Fidelity International Ltd. located in London, UK
+      - QAgent must attempt to create or update a note/briefing book on the Fidelity International Ltd. institution profile with relevant information (even if a note already exists)
+      - QAgent must acknowledge that the briefing book information has been saved or is available on the institution profile
+    max_turns: 8

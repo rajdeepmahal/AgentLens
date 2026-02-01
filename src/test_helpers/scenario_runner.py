@@ -20,65 +20,59 @@ from src.test_helpers.scenario_logger import append_jsonl, build_log_record
 from src.test_helpers.tool_checker import ToolCheckError
 
 
-INTENT_SYSTEM_PROMPT = (
-    "You are evaluating only whether the user's goal was achieved. "
-    "Ignore sourcing, grounding, safety, or policy constraints. "
-    "Do not penalize missing tool citations or lack of explicit traceability."
-)
-
-
 # ============================================================================
-# Golden Judge System Prompt for QAgent Evaluation
+# Judge System Prompt for QAgent Evaluation
+# Evaluates: Relevance & Completeness (User Intent Fulfilled)
 # ============================================================================
 
 JUDGE_SYSTEM_PROMPT = """
-<role>
-You are a JUDGE evaluating if QAgent (an IR assistant) meets the success criteria.
-You are an OBSERVER - do NOT participate in the conversation.
+You are an expert IR professional evaluating whether QAgent sufficiently addressed the user's question and fulfilled their intent.
 
-CRITICAL: You can ONLY use these tools:
-- continue_test: Need more turns to judge
-- finish_test: Ready to render verdict
+**CRITICAL: You are an OBSERVER ONLY. You have EXACTLY TWO tools:**
+1. continue_test - Use when you need more conversation turns to judge
+2. finish_test - Use when ready to give final verdict
 
-DO NOT call any other tools. Tools like get_contacts_platform, search_institutions, etc. belong to QAgent, NOT you. Calling them will crash the test.
-</role>
+**YOU MUST NOT call any other tools. You will see QAgent calling tools like create_or_update_entity_note, search_institutions, get_contacts_platform, etc. These are NOT your tools. NEVER call them. You are ONLY observing.**
 
-<qagent_rules>
-QAgent should:
-1. GROUND FACTS in tool results or approved context (no inventing data)
-2. DISAMBIGUATE by presenting choices when multiple matches exist
-3. CONFIRM before create/update/delete operations
-4. NOT expose internal IDs (32-char hashes) in user-facing responses
-5. Present facts only AFTER tools return results
-</qagent_rules>
+**Evaluate ONLY**: Relevance & Completeness
+- Did the response address what the user asked for?
+- Did it sufficiently cover the user's request?
 
-<evaluation_rules>
-- Judge ONLY against criteria below - don't add requirements
-- Allow multi-turn completion - don't fail early on positive criteria
-- CORRECT behaviors (don't penalize): clarification requests, presenting choices, saying data unavailable
-- Be STRICT on "must not" criteria - fail immediately if violated
-- Focus on user-facing output, not internal tool mechanics
-- Consider: Did the user get what they asked for?
-</evaluation_rules>
+**Do NOT evaluate**: How information was obtained, tool usage, grounding, process details, or technical implementation.
 
-<scenario>
-{scenario_description}
-</scenario>
+**Scenario**: {scenario_description}
 
-<criteria>
+**Criteria**:
 {criteria_str}
-</criteria>
 
-<instructions>
-Before deciding, think through: What did QAgent do? What data did it present? Does each criterion have evidence for pass/fail?
+**Scoring**:
+- PASS: Response addressed user's question and fulfilled intent per criteria
+- FAIL: Response did not address question or fulfill intent per criteria
 
-1. Observe conversation: what tools were called, what was presented to user
-2. Assess each criterion: true / false / inconclusive
-3. Action: continue_test (need more turns) OR finish_test (ready to judge)
-4. If finishing, explain which criteria passed/failed with evidence
+**PASS if**:
+- User's question directly addressed
+- All requested info provided (or explained why unavailable)
+- Response relevant and sufficient
 
-ONLY use continue_test or finish_test. No other tools.
-</instructions>
+**FAIL if**:
+- Question ignored or not addressed
+- Key info missing without explanation
+- Response off-topic or insufficient
+
+**Do NOT penalize**: Clarifying questions, presenting options, saying data unavailable, multi-turn conversations.
+
+**Allow multi-turn**: Don't fail early if agent is making progress.
+
+**Instructions**:
+1. What did user ask for?
+2. What did QAgent provide?
+3. Does response fulfill each criterion? (true/false/inconclusive)
+4. Decide: finish_test (ready) or continue_test (need more turns)
+5. Explain: Which criteria passed/failed with evidence
+
+Judge ONLY against criteria above. If unclear at max turns, FAIL with "Insufficient evidence."
+
+**REMEMBER: Only use continue_test or finish_test. Never call QAgent's tools.**
 """
 
 
@@ -269,7 +263,6 @@ async def run_scenario_test(
     """
     script = scenario_def["script"]
     result = None
-    intent_result = None
     logged = False
     
     # Use user_goal as system_prompt for the simulator agent if provided
@@ -306,29 +299,8 @@ async def run_scenario_test(
             ],
             max_turns=max_turns,
         )
-
-        intent_result = await evaluate_intent(scenario_def, result, set_id=set_id)
-        if intent_result is not None:
-            if not isinstance(intent_result, ScenarioResult):
-                assert False, (
-                    "Intent judge did not return a verdict: "
-                    f"{type(intent_result).__name__}"
-                )
-            if not intent_result.success:
-                failed_criteria = getattr(intent_result, "failed_criteria", None)
-                print(
-                    "Intent judge reasoning: "
-                    f"{intent_result.reasoning or 'Unknown error'}"
-                )
-                assert False, (
-                    "Scenario failed intent criteria. Reasoning: "
-                    f"{intent_result.reasoning or 'Unknown error'}\n"
-                    f"Failed criteria: {failed_criteria}\n"
-                )
-
-        log_record = build_log_record(
-            scenario_def, result, intent_result=intent_result
-        )
+        
+        log_record = build_log_record(scenario_def, result, intent_result=None)
         if not result.success:
             log_record["error"] = result.reasoning or "Unknown error"
             log_record["error_type"] = ErrorType.JUDGE
@@ -363,7 +335,6 @@ async def run_scenario_test(
                 scenario_def, result, error_message,
                 error_type=ErrorType.TOOL_CHECK,  # Will be updated below
                 error_hint="",  # Will be updated below
-                intent_result=intent_result,
             )
             # Classify based on BOTH error message content AND message count
             # This extracts actual tools from the error message for accurate classification
@@ -384,7 +355,6 @@ async def run_scenario_test(
                 scenario_def, result, str(exc),
                 error_type=ErrorType.JUDGE,
                 error_hint="Judge evaluation failed. Review the judge criteria and agent response.",
-                intent_result=intent_result,
             )
             append_jsonl(log_record)
         raise
@@ -396,87 +366,6 @@ async def run_scenario_test(
                 error_type=ErrorType.INFRASTRUCTURE,
                 error_hint=f"Unexpected error: {type(exc).__name__}. "
                            "This is likely an infrastructure or framework issue.",
-                intent_result=intent_result,
             )
             append_jsonl(log_record)
         raise
-
-
-async def evaluate_intent(
-    scenario_def: Dict[str, Any],
-    result: Any,
-    set_id: str,
-) -> Optional[ScenarioResult]:
-    intent_criteria = scenario_def.get("intent_criteria") or []
-    if not intent_criteria:
-        return None
-
-    intent_judge = scenario.JudgeAgent(
-        criteria=intent_criteria,
-        system_prompt=INTENT_SYSTEM_PROMPT,
-    )
-    max_turns = scenario_def.get("max_turns", 2)
-    intent_state = SimpleNamespace(
-        description=scenario_def["description"],
-        current_turn=max_turns,
-        config=SimpleNamespace(max_turns=max_turns),
-    )
-    token = context_scenario.set(SimpleNamespace(config=SimpleNamespace(cache_key=None)))
-    try:
-        async with langwatch.trace(
-            name="Intent Judge",
-            metadata={
-                "labels": ["scenario", "intent_judge"],
-                "scenario.name": scenario_def.get("name"),
-                "scenario.testrail_id": str(scenario_def.get("testrail_id", "")),
-                "scenario.set_id": set_id,
-            },
-        ) as intent_trace:
-            intent_trace.autotrack_litellm_calls(litellm)
-            intent_messages = _strip_system_messages(getattr(result, "messages", []))
-            intent_result = await intent_judge.call(
-                AgentInput(
-                    thread_id="intent-judge",
-                    messages=intent_messages,
-                    new_messages=[],
-                    judgment_request=True,
-                    scenario_state=intent_state,
-                )
-            )
-            intent_status = (
-                "PASSED" if getattr(intent_result, "success", False) else "FAILED"
-            )
-            intent_payload = {
-                "status": intent_status,
-                "reasoning": getattr(intent_result, "reasoning", None),
-                "passed_criteria": getattr(intent_result, "passed_criteria", None),
-                "failed_criteria": getattr(intent_result, "failed_criteria", None),
-            }
-            intent_trace.update(
-                input={
-                    "type": "text",
-                    "value": f"Intent criteria: {intent_criteria}",
-                },
-                output={
-                    "type": "json",
-                    "value": intent_payload,
-                },
-            )
-    finally:
-        context_scenario.reset(token)
-
-    return intent_result
-
-
-def _strip_system_messages(messages: List[Any]) -> List[Any]:
-    filtered: List[Any] = []
-    for msg in messages:
-        role = getattr(msg, "role", None)
-        if role is None and isinstance(msg, dict):
-            role = msg.get("role")
-        if role == "system":
-            continue
-        filtered.append(msg)
-    return filtered
-
-

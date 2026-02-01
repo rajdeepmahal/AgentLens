@@ -2,6 +2,7 @@
 Scenario result logger for JSONL output.
 
 Writes one JSON object per scenario run, suitable for parallel test runs.
+Also writes human-readable conversation logs for debugging.
 """
 
 from __future__ import annotations
@@ -26,6 +27,10 @@ def _get_worker_id() -> str:
 
 def _default_output_dir() -> Path:
     return Path("logs") / "scenario-jsonl"
+
+
+def _conversation_log_dir() -> Path:
+    return Path("logs") / "conversations"
 
 
 def build_log_config() -> ScenarioLogConfig:
@@ -100,16 +105,6 @@ def build_log_record(
     messages = list(_iter_messages(getattr(result, "messages", []) or []))
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
-    intent_present = bool(scenario_def.get("intent_criteria"))
-    intent_status = None
-    intent_reasoning = None
-    intent_passed_criteria = None
-    intent_failed_criteria = None
-    if intent_result is not None:
-        intent_status = "PASSED" if getattr(intent_result, "success", False) else "FAILED"
-        intent_reasoning = getattr(intent_result, "reasoning", None)
-        intent_passed_criteria = getattr(intent_result, "passed_criteria", None)
-        intent_failed_criteria = getattr(intent_result, "failed_criteria", None)
 
     errors = _extract_agent_errors(messages)
     record = {
@@ -126,23 +121,156 @@ def build_log_record(
         "tool_calls": tool_calls,
         "tool_results": tool_results,
         "message_count": len(messages),
-        "intent_present": intent_present,
-        "intent_status": intent_status,
-        "intent_reasoning": intent_reasoning,
-        "intent_passed_criteria": intent_passed_criteria,
-        "intent_failed_criteria": intent_failed_criteria,
+        "full_conversation": messages,  # Add full conversation for debugging
     }
+    
+    # Add intent evaluation results if present
+    if intent_result is not None:
+        record["intent_status"] = "PASSED" if getattr(intent_result, "success", False) else "FAILED"
+        record["intent_reasoning"] = getattr(intent_result, "reasoning", None)
+        record["intent_passed_criteria"] = getattr(intent_result, "passed_criteria", None)
+        record["intent_failed_criteria"] = getattr(intent_result, "failed_criteria", None)
+    
     if errors:
         record["q_agent_error"] = errors[0]
     return record
 
 
+def _format_conversation_log(record: Dict[str, Any]) -> str:
+    """Format conversation into human-readable text for debugging."""
+    lines = []
+    lines.append("=" * 80)
+    lines.append(f"SCENARIO: {record['testrail_id']} - {record['name']}")
+    lines.append(f"STATUS: {record['status']}")
+    lines.append(f"TIMESTAMP: {record['timestamp']}")
+    lines.append("=" * 80)
+    lines.append("")
+    
+    if record.get("description"):
+        lines.append(f"DESCRIPTION:\n{record['description']}")
+        lines.append("")
+    
+    # Add evaluation results
+    lines.append("EVALUATION RESULTS:")
+    lines.append("-" * 80)
+    lines.append(f"Status: {record['status']}")
+    if record.get("reasoning"):
+        lines.append(f"\nReasoning:\n{record['reasoning']}")
+    if record.get("passed_criteria"):
+        lines.append(f"\nPassed Criteria:\n{json.dumps(record['passed_criteria'], indent=2)}")
+    if record.get("failed_criteria"):
+        lines.append(f"\nFailed Criteria:\n{json.dumps(record['failed_criteria'], indent=2)}")
+    lines.append("")
+    
+    # Add intent evaluation if present
+    if record.get("intent_status"):
+        lines.append("INTENT EVALUATION:")
+        lines.append("-" * 80)
+        lines.append(f"Status: {record['intent_status']}")
+        if record.get("intent_reasoning"):
+            lines.append(f"\nReasoning:\n{record['intent_reasoning']}")
+        if record.get("intent_passed_criteria"):
+            lines.append(f"\nPassed Criteria:\n{json.dumps(record['intent_passed_criteria'], indent=2)}")
+        if record.get("intent_failed_criteria"):
+            lines.append(f"\nFailed Criteria:\n{json.dumps(record['intent_failed_criteria'], indent=2)}")
+        lines.append("")
+    
+    # Format full conversation
+    lines.append("FULL CONVERSATION:")
+    lines.append("=" * 80)
+    
+    messages = record.get("full_conversation", [])
+    turn_number = 0
+    
+    for msg in messages:
+        role = msg.get("role", "unknown")
+        content = msg.get("content", "")
+        
+        if role == "system":
+            lines.append(f"\n[SYSTEM PROMPT]")
+            lines.append("-" * 80)
+            # Truncate system prompts for readability
+            if len(content) > 500:
+                lines.append(f"{content[:500]}...\n[TRUNCATED - {len(content)} chars total]")
+            else:
+                lines.append(content)
+            lines.append("")
+            
+        elif role == "user":
+            turn_number += 1
+            lines.append(f"\n[TURN {turn_number} - USER]")
+            lines.append("-" * 80)
+            lines.append(content)
+            lines.append("")
+            
+        elif role == "assistant":
+            lines.append(f"[TURN {turn_number} - ASSISTANT]")
+            lines.append("-" * 80)
+            if content:
+                lines.append(content)
+            
+            # Show tool calls if present
+            tool_calls = msg.get("tool_calls", [])
+            if tool_calls:
+                lines.append("\nTool Calls:")
+                for tc in tool_calls:
+                    if isinstance(tc, dict):
+                        func_name = tc.get("function", {}).get("name", "unknown")
+                        func_args = tc.get("function", {}).get("arguments", "{}")
+                        lines.append(f"  - {func_name}")
+                        # Pretty print arguments if they're JSON
+                        try:
+                            args_dict = json.loads(func_args) if isinstance(func_args, str) else func_args
+                            lines.append(f"    {json.dumps(args_dict, indent=6)}")
+                        except:
+                            lines.append(f"    {func_args}")
+            
+            # Show errors if present
+            if msg.get("error"):
+                lines.append(f"\n⚠️  ERROR: {json.dumps(msg['error'], indent=2)}")
+            
+            lines.append("")
+            
+        elif role == "tool":
+            lines.append(f"[TOOL RESULT - {msg.get('name', 'unknown')}]")
+            lines.append("-" * 80)
+            # Truncate long tool results
+            if len(content) > 1000:
+                lines.append(f"{content[:1000]}...\n[TRUNCATED - {len(content)} chars total]")
+            else:
+                lines.append(content)
+            lines.append("")
+    
+    lines.append("=" * 80)
+    lines.append("END OF CONVERSATION")
+    lines.append("=" * 80)
+    
+    return "\n".join(lines)
+
+
 def append_jsonl(record: Dict[str, Any], config: Optional[ScenarioLogConfig] = None) -> Path:
     config = config or build_log_config()
     config.output_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Write JSONL record
     output_path = config.output_dir / f"scenario-results.{config.worker_id}.jsonl"
     with output_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=True) + "\n")
+    
+    # Write human-readable conversation log
+    conv_dir = _conversation_log_dir()
+    conv_dir.mkdir(parents=True, exist_ok=True)
+    
+    testrail_id = record.get("testrail_id", "unknown")
+    status = record.get("status", "unknown")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    
+    conv_filename = f"{testrail_id}_{status}_{timestamp}.log"
+    conv_path = conv_dir / conv_filename
+    
+    with conv_path.open("w", encoding="utf-8") as f:
+        f.write(_format_conversation_log(record))
+    
     return output_path
 
 
