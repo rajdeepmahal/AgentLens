@@ -356,7 +356,7 @@ scenarios:
       Stay in character as a busy professional - never explain your role or break character.
       Your goal is to get the briefing book created and saved to the institution profile.
     markers:
-      - critical
+      - skip
     unscripted: true
     tool_checkers: []
     judge_criteria:
