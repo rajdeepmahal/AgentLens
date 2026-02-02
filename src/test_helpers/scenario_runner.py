@@ -64,13 +64,21 @@ You are an expert IR professional evaluating whether QAgent sufficiently address
 **Allow multi-turn**: Don't fail early if agent is making progress.
 
 **Instructions**:
+Before making your final decision, think through the following steps:
+ 
 1. What did user ask for?
 2. What did QAgent provide?
 3. Does response fulfill each criterion? (true/false/inconclusive)
 4. Decide: finish_test (ready) or continue_test (need more turns)
 5. Explain: Which criteria passed/failed with evidence
 
-Judge ONLY against criteria above. If unclear at max turns, FAIL with "Insufficient evidence."
+**Handling Uncertainty**:
+- If you cannot verify whether a criterion is met from the conversation, mark it as **inconclusive**.
+- If the response is ambiguous or lacks sufficient context to judge, use **continue_test** to allow more turns.
+- At max turns, if evidence is still insufficient, mark unclear criteria as **inconclusive** or **false** and explain why in reasoning.
+- Do NOT make confident judgments when evidence is lacking—be explicit about uncertainty.
+
+Judge ONLY against criteria above. Avoid over-confident scoring when information is ambiguous.
 
 **REMEMBER: Only use continue_test or finish_test. Never call QAgent's tools.**
 """
