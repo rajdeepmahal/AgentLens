@@ -332,25 +332,116 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 ### Adding New Scenarios
 
+**3 Steps:**
 1. Edit `tests/langwatch-scenarios/scenarios.yaml`
-2. Add scenario with all required fields:
-   - `testrail_id`, `name`, `description`
-   - `markers` (at least one: `critical`, `full`, `skip`, `file-upload`)
-   - `tool_checkers` (list, can be empty)
-   - `judge_criteria` (at least one)
-   - `max_turns` (≥ 1, keep ≤ 6 for token-heavy scenarios)
-   - One of: `user_query`, `user_queries` (multi-turn), or `unscripted: true`
-   - `file_attachment` (optional) - path relative to `testdata/`
-3. Run: `uv run pytest tests/langwatch-scenarios/ -k "TestRailID" --dev -v`
+2. Copy a template below and fill in your values
+3. Run: `uv run pytest tests/langwatch-scenarios/ -k "YOUR_TESTRAIL_ID" --dev -v`
 
 No Python code changes needed!
 
-**File Attachments:**
-- Place files in `testdata/documents/`
-- Reference as `"documents/filename.pdf"` in YAML
-- File existence validated at collection time (fail-fast)
+---
 
-**Skipping Scenarios:**
+#### Template 1: Scripted Scenario (Simple Q&A)
+
+Use when you have a **specific question** to test.
+
+```yaml
+- testrail_id: 12345678
+  name: Your Scenario Name
+  description: Brief description of what this tests
+  markers:
+    - full
+  user_query: Your user's question here?
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must provide X
+    - QAgent must include Y
+  max_turns: 2
+```
+
+---
+
+#### Template 2: Unscripted Scenario (Dynamic Conversation)
+
+Use when testing **multi-step workflows** where user responses depend on agent output.
+
+```yaml
+- testrail_id: 12345678
+  name: Your Scenario Name
+  description: |
+    User wants to accomplish X.
+    The user speaks concisely and directly.
+    When presented with options, the user picks one quickly.
+    After completion, the user asks for confirmation.
+  markers:
+    - full
+  unscripted: true
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must complete action X
+    - QAgent must confirm the result when asked
+  max_turns: 6
+```
+
+---
+
+#### Template 3: With File Attachment
+
+```yaml
+- testrail_id: 12345678
+  name: Your Scenario Name
+  description: Analyze the uploaded document
+  markers:
+    - full
+    - file-upload
+  user_query: Summarize the key points from this document
+  file_attachment: "documents/your-file.pdf"
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must summarize the uploaded document
+  max_turns: 2
+```
+
+Place files in `testdata/documents/` folder.
+
+---
+
+#### Writing Good Judge Criteria
+
+| Good | Bad |
+|------|-----|
+| `QAgent must provide the top 5 shareholders ranked by position` | `Check shareholders` (too vague) |
+| `QAgent must confirm whether John works at Company X` | `Response should be good` (not measurable) |
+| `QAgent must provide a numerical stock price for NVDA` | `Agent calls get_stock_price tool` (tests implementation, not outcome) |
+
+**Tips:**
+- Start with `QAgent must...`
+- Focus on **outcomes**, not how the agent gets there
+- Be specific about what data should be provided
+- Multiple criteria = ALL must pass
+
+---
+
+#### Quick Reference
+
+| Field | Required | Notes |
+|-------|----------|-------|
+| `testrail_id` | Yes | Unique integer |
+| `name` | Yes | Short descriptive name |
+| `description` | Yes | What this tests (also UserSimulator context for unscripted) |
+| `markers` | Yes | At least one: `critical`, `full`, `skip`, `file-upload` |
+| `user_query` | One of these | Single user message |
+| `user_queries` | One of these | List of messages (multi-turn scripted) |
+| `unscripted: true` | One of these | Dynamic conversation |
+| `tool_checkers` | Yes | List (can be empty `[]`) |
+| `judge_criteria` | Yes | At least one criterion |
+| `max_turns` | Yes | Integer ≥1 (use 2 for scripted, 6-8 for unscripted) |
+| `file_attachment` | No | Path relative to `testdata/` |
+
+---
+
+#### Skipping Scenarios
+
 ```bash
 # Run all except skipped
 uv run pytest tests/langwatch-scenarios/ -m "not skip" -v
