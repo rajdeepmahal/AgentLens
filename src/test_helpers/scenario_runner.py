@@ -130,7 +130,6 @@ def _build_failure_log(
     error_message: str,
     error_type: str,
     error_hint: str,
-    intent_result: Optional[Any] = None,
     extra_fields: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
@@ -142,14 +141,13 @@ def _build_failure_log(
         error_message: The error message
         error_type: Type of error (ErrorType constant)
         error_hint: Human-readable hint about the error
-        intent_result: Optional intent evaluation result
         extra_fields: Optional extra fields to add to log record
         
     Returns:
         Log record dict ready for append_jsonl
     """
     fallback_result = _create_fallback_result(result, error_message)
-    log_record = build_log_record(scenario_def, fallback_result, intent_result=intent_result)
+    log_record = build_log_record(scenario_def, fallback_result)
     log_record["error"] = error_message
     log_record["error_type"] = error_type
     log_record["error_hint"] = error_hint
@@ -308,7 +306,7 @@ async def run_scenario_test(
             max_turns=max_turns,
         )
         
-        log_record = build_log_record(scenario_def, result, intent_result=None)
+        log_record = build_log_record(scenario_def, result)
         if not result.success:
             log_record["error"] = result.reasoning or "Unknown error"
             log_record["error_type"] = ErrorType.JUDGE

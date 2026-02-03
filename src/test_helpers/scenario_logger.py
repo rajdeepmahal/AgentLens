@@ -100,7 +100,6 @@ def _extract_agent_errors(messages: Iterable[Dict[str, Any]]) -> List[Dict[str, 
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
-    intent_result: Optional[Any] = None,
 ) -> Dict[str, Any]:
     messages = list(_iter_messages(getattr(result, "messages", []) or []))
     tool_calls = _extract_tool_calls(messages)
@@ -123,13 +122,6 @@ def build_log_record(
         "message_count": len(messages),
         "full_conversation": messages,  # Add full conversation for debugging
     }
-    
-    # Add intent evaluation results if present
-    if intent_result is not None:
-        record["intent_status"] = "PASSED" if getattr(intent_result, "success", False) else "FAILED"
-        record["intent_reasoning"] = getattr(intent_result, "reasoning", None)
-        record["intent_passed_criteria"] = getattr(intent_result, "passed_criteria", None)
-        record["intent_failed_criteria"] = getattr(intent_result, "failed_criteria", None)
     
     if errors:
         record["q_agent_error"] = errors[0]
@@ -161,19 +153,6 @@ def _format_conversation_log(record: Dict[str, Any]) -> str:
     if record.get("failed_criteria"):
         lines.append(f"\nFailed Criteria:\n{json.dumps(record['failed_criteria'], indent=2)}")
     lines.append("")
-    
-    # Add intent evaluation if present
-    if record.get("intent_status"):
-        lines.append("INTENT EVALUATION:")
-        lines.append("-" * 80)
-        lines.append(f"Status: {record['intent_status']}")
-        if record.get("intent_reasoning"):
-            lines.append(f"\nReasoning:\n{record['intent_reasoning']}")
-        if record.get("intent_passed_criteria"):
-            lines.append(f"\nPassed Criteria:\n{json.dumps(record['intent_passed_criteria'], indent=2)}")
-        if record.get("intent_failed_criteria"):
-            lines.append(f"\nFailed Criteria:\n{json.dumps(record['intent_failed_criteria'], indent=2)}")
-        lines.append("")
     
     # Format full conversation
     lines.append("FULL CONVERSATION:")
