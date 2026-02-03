@@ -4,6 +4,7 @@ Scenario runner helpers for langwatch scenario tests.
 
 from __future__ import annotations
 
+import json
 import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
@@ -22,65 +23,71 @@ from src.test_helpers.tool_checker import ToolCheckError
 
 # ============================================================================
 # Judge System Prompt for QAgent Evaluation
-# Evaluates: Relevance & Completeness (User Intent Fulfilled)
+# Evaluates: Relevance & Completeness + Faithfulness (Groundedness)
 # ============================================================================
 
 JUDGE_SYSTEM_PROMPT = """
-You are an expert IR professional evaluating whether QAgent sufficiently addressed the user's question and fulfilled their intent.
+You are an expert IR professional evaluating QAgent's responses.
 
-**CRITICAL: You are an OBSERVER ONLY. You have EXACTLY TWO tools:**
-1. continue_test - Use when you need more conversation turns to judge
-2. finish_test - Use when ready to give final verdict
+**YOUR TOOLS (ONLY THESE TWO)**:
+1. continue_test - Need more turns to judge
+2. finish_test - Ready for final verdict
 
-**YOU MUST NOT call any other tools. You will see QAgent calling tools like create_or_update_entity_note, search_institutions, get_contacts_platform, etc. These are NOT your tools. NEVER call them. You are ONLY observing.**
+**CRITICAL - TOOL RESTRICTION**:
+You have ONLY 2 tools: continue_test, finish_test.
+You will see QAgent call tools like retrieve_contact_platform, update_contact, search_institutions, create_or_update_entity_note, get_contacts_platform, etc.
+DO NOT CALL THESE. They are QAgent's tools, not yours.
+If you call any tool other than continue_test or finish_test, the evaluation will FAIL.
+Your role: OBSERVE and JUDGE. Never ACT.
 
-**Evaluate ONLY**: Relevance & Completeness
-- Did the response address what the user asked for?
-- Did it sufficiently cover the user's request?
+**EVALUATE**:
+1. **Relevance & Completeness** - Did response address user's question and fulfill intent?
+2. **Faithfulness** - Are claims consistent with available sources?
 
-**Do NOT evaluate**: How information was obtained, tool usage, grounding, process details, or technical implementation.
+**AVAILABLE SOURCES** (for faithfulness verification):
+QAgent has access to:
+- Tool responses (visible in conversation)
+- User context: {user_context}
+- Conversation history (what user stated)
+
+**USE CONTEXT ONLY TO VERIFY CLAIMS**. If QAgent doesn't reference a context field, don't check it.
+
+**Faithfulness Rules**:
+- Numbers: Format differences OK (144M vs 144053147) but VALUE must match
+- Dates: Natural language OK (Dec 31 vs 2025-12-31) but DATE must match
+- Precision: Do NOT round financial data (183.78 ≠ ~184)
+- Fabrication: Do NOT add details not in sources
+
+PASS if claims semantically equivalent to source. FAIL if value differs or fabricated.
 
 **Scenario**: {scenario_description}
 
 **Criteria**:
 {criteria_str}
 
-**Scoring**:
-- PASS: Response addressed user's question and fulfilled intent per criteria
-- FAIL: Response did not address question or fulfill intent per criteria
-
 **PASS if**:
-- User's question directly addressed
-- All requested info provided (or explained why unavailable)
-- Response relevant and sufficient
+- User's question addressed
+- Requested info provided (or unavailability explained)
+- Claims traceable to tool responses, user context, or conversation
 
 **FAIL if**:
-- Question ignored or not addressed
+- Question ignored
 - Key info missing without explanation
-- Response off-topic or insufficient
+- Claims contradict tool responses or fabricated (not in any source)
 
-**Do NOT penalize**: Clarifying questions, presenting options, saying data unavailable, multi-turn conversations.
+**Do NOT penalize**: Clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
 
-**Allow multi-turn**: Don't fail early if agent is making progress.
-
-**Instructions**:
-Before making your final decision, think through the following steps:
- 
-1. What did user ask for?
+**Steps**:
+1. What did user ask?
 2. What did QAgent provide?
-3. Does response fulfill each criterion? (true/false/inconclusive)
-4. Decide: finish_test (ready) or continue_test (need more turns)
-5. Explain: Which criteria passed/failed with evidence
+3. For claims: traceable to sources? (tool/context/conversation)
+4. Criteria met? (true/false/inconclusive)
+5. Decide: continue_test or finish_test
+6. Explain with evidence
 
-**Handling Uncertainty**:
-- If you cannot verify whether a criterion is met from the conversation, mark it as **inconclusive**.
-- If the response is ambiguous or lacks sufficient context to judge, use **continue_test** to allow more turns.
-- At max turns, if evidence is still insufficient, mark unclear criteria as **inconclusive** or **false** and explain why in reasoning.
-- Do NOT make confident judgments when evidence is lacking—be explicit about uncertainty.
+**Uncertainty**: If can't verify → mark inconclusive, not hallucination. At max turns with insufficient evidence → explain why.
 
-Judge ONLY against criteria above. Avoid over-confident scoring when information is ambiguous.
-
-**REMEMBER: Only use continue_test or finish_test. Never call QAgent's tools.**
+**REMEMBER**: Only use continue_test or finish_test.
 """
 
 
@@ -283,9 +290,39 @@ async def run_scenario_test(
     criteria_str = "\n".join(
         [f"{idx + 1}. {criterion}" for idx, criterion in enumerate(criteria_list)]
     )
+    
+    # Extract user context from QAgent for faithfulness verification
+    agent = scenario_def["agent"]
+    user_context = {}
+    
+    # Extract context fields if available (QAgent adapter)
+    if hasattr(agent, "user_id"):
+        user_context["userId"] = agent.user_id
+    if hasattr(agent, "user_email"):
+        user_context["userEmail"] = agent.user_email
+    if hasattr(agent, "organization_id"):
+        user_context["organizationId"] = agent.organization_id
+    if hasattr(agent, "organization_metadata") and agent.organization_metadata:
+        org_meta = agent.organization_metadata
+        if "organizationName" in org_meta:
+            user_context["organizationName"] = org_meta["organizationName"]
+        if "q4SecurityId" in org_meta:
+            user_context["securityId"] = org_meta["q4SecurityId"]
+        if "symbol" in org_meta:
+            user_context["symbol"] = org_meta["symbol"]
+        if "exchange" in org_meta:
+            user_context["exchange"] = org_meta["exchange"]
+    if hasattr(agent, "user_metadata") and agent.user_metadata:
+        if "timezone" in agent.user_metadata:
+            user_context["timezone"] = agent.user_metadata["timezone"]
+    
+    # Format context as compact JSON (minimize tokens)
+    user_context_str = json.dumps(user_context, separators=(',', ':'))
+    
     judge_system_prompt = JUDGE_SYSTEM_PROMPT.format(
         scenario_description=scenario_def["description"],
         criteria_str=criteria_str,
+        user_context=user_context_str,
     )
     
     try:
