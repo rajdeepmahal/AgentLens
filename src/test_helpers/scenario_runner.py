@@ -9,7 +9,6 @@ import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
-import langwatch
 import litellm
 import scenario
 
