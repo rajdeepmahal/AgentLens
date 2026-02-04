@@ -77,9 +77,7 @@ scenarios:
     name: Update Contact Email Address
     description: |
       User wants to update or add a custom email address for Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
-      The user is a busy professional who speaks concisely and directly.
       When presented with multiple contact options, the user quickly picks one (e.g., "the first one").
-      If the agent suggests creating a custom contact because the original is read-only, the user agrees.
       After the update, the user asks the agent to confirm the new email was saved correctly.
     markers:
       - full

@@ -217,19 +217,20 @@ def build_parametrize_args(scenarios: List[Dict[str, Any]]) -> List[pytest.param
 
 def generate_faker_value() -> str:
     """
-    Generate a random value for faker substitution.
+    Generate a unique value for faker substitution using UUID.
     
-    Currently generates a random 6-digit number. This can be extended
-    to support different faker types in the future (e.g., {faker:email},
-    {faker:uuid}, etc.).
+    Uses the last 8 hexadecimal characters of a UUID4 to ensure uniqueness
+    across test runs, pytest-repeat iterations, and parallel execution.
+    This provides ~4.3 billion unique possibilities (16^8).
     
     Returns:
-        Random 6-digit number as string
+        8-character hexadecimal string (e.g., 'a3f5b2c1')
     """
-    return str(random.randint(100000, 999999))
+    import uuid
+    return uuid.uuid4().hex[-8:]
 
 
-def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict[str, Any]]] = None) -> List:
+def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict[str, Any]]] = None) -> tuple[List, Dict[str, Any]]:
     """
     Build scenario script from scenario definition.
 
@@ -244,8 +245,14 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         file_metadata: Optional list of file metadata objects to attach
 
     Returns:
-        List of scenario script steps
+        Tuple of (script steps, modified scenario_def with faker replacements)
     """
+    import copy
+    
+    # Work on a deep copy to avoid mutating the original scenario_def
+    # This ensures pytest-repeat generates new faker values for each iteration
+    scenario_def = copy.deepcopy(scenario_def)
+    
     script = []
     
     # Process {faker} placeholders if present
@@ -325,7 +332,7 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         # NOTE: For unscripted simulations, we do NOT add scenario.judge() to the script.
         # The JudgeAgent in the agents list will evaluate at the end of the conversation.
         # Adding judge() here would cut off the conversation prematurely.
-        return []  # Empty script - UserSimulatorAgent handles everything automatically
+        return [], scenario_def  # Empty script - UserSimulatorAgent handles everything automatically
     else:
         raise ValueError("Scenario must have either 'user_query', 'user_queries', 'user_goal', or 'unscripted: true'")
 
@@ -344,4 +351,4 @@ def build_script(scenario_def: Dict[str, Any], file_metadata: Optional[List[Dict
         scenario.succeed(),
     ])
 
-    return script
+    return script, scenario_def

@@ -69,9 +69,11 @@ async def test_scenario(scenario_def, shared_sync_client):
     file_metadata = await preprocess_file_attachment(scenario_def)
 
     # 2. Build the script from scenario definition
-    script = build_script(scenario_def, file_metadata=file_metadata)
+    # build_script returns (script, modified_scenario_def) where modified_scenario_def
+    # has {faker} placeholders replaced with actual values
+    script, modified_scenario_def = build_script(scenario_def, file_metadata=file_metadata)
     scenario_payload = {
-        **scenario_def,
+        **modified_scenario_def,
         "script": script,
         "agent": QAgent(config=QAgentConfig.from_settings(), client=shared_sync_client),
     }
@@ -79,5 +81,5 @@ async def test_scenario(scenario_def, shared_sync_client):
         scenario_payload,
         set_id="q-agent-e2e-scenarios",
         cache_key=settings.SCENARIO_CACHE_KEY,
-        max_turns=scenario_def.get("max_turns", 2),
+        max_turns=modified_scenario_def.get("max_turns", 2),
     )
