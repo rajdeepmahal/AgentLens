@@ -31,6 +31,12 @@ def pytest_addoption(parser):
         help="Use production environment"
     )
     parser.addoption(
+        "--feature-url",
+        action="store",
+        default=None,
+        help="Feature environment URL (e.g., https://sbr-2664.connect.dev.q4inc.com). Sets both BASE_URL and Q_AGENT_API automatically."
+    )
+    parser.addoption(
         "--q-version",
         action="store",
         default=None,
@@ -64,27 +70,41 @@ def pytest_configure(config):
     # This is critical - settings.reload() reads TEST_ENV to determine which .env file to load
     os.environ["TEST_ENV"] = env
     
-    # Handle --q-version flag (set env var before reload)
-    q_version = config.getoption("--q-version")
-    if q_version is not None:
-        if q_version.lower() == "legacy":
-            os.environ["Q_AGENT_VERSION"] = ""
-            logger.info("Using QAgent version: legacy")
-        else:
-            os.environ["Q_AGENT_VERSION"] = q_version
-            logger.info(f"Using QAgent version: {q_version}")
-
-    # Handle --stream flag (set env var before reload)
-    stream = config.getoption("--stream")
-    if stream is not None:
-        stream_bool = stream.lower() in ['true', '1', 'yes']
-        os.environ["IS_STREAM_ENABLED"] = str(stream_bool)
-        logger.info(f"Using stream mode: {stream_bool}")
-    
     # NOW reload settings - this reads TEST_ENV and loads the correct .env file
     # Settings class applies environment-specific URL fallbacks internally
     # This is the key fix: settings are loaded AFTER environment is configured
     settings.reload()
+    
+    # Handle --feature-url flag (set env vars AFTER reload to override .env file)
+    feature_url = config.getoption("--feature-url")
+    if feature_url is not None:
+        # Clean up the URL (remove trailing slashes, /api/ai-partner-api, etc.)
+        base_url = feature_url.rstrip('/')
+        # Remove common suffixes if present
+        for suffix in ['/api/ai-partner-api/chats', '/api/ai-partner-api', '/home']:
+            if base_url.endswith(suffix):
+                base_url = base_url[:-len(suffix)]
+        
+        # Override settings directly (after .env file is loaded)
+        settings.BASE_URL = base_url
+        settings.Q_AGENT_API = f"{base_url}/api/ai-partner-api"
+    
+    # Handle --q-version flag (override settings after reload)
+    q_version = config.getoption("--q-version")
+    if q_version is not None:
+        if q_version.lower() == "legacy":
+            settings.Q_AGENT_VERSION = None
+            logger.info("Using QAgent version: legacy")
+        else:
+            settings.Q_AGENT_VERSION = q_version
+            logger.info(f"Using QAgent version: {q_version}")
+
+    # Handle --stream flag (override settings after reload)
+    stream = config.getoption("--stream")
+    if stream is not None:
+        stream_bool = stream.lower() in ['true', '1', 'yes']
+        settings.IS_STREAM_ENABLED = stream_bool
+        logger.info(f"Using stream mode: {stream_bool}")
     
     # Always show a startup banner in the CLI with resolved environment values
     reporter = config.pluginmanager.getplugin("terminalreporter")
@@ -93,6 +113,16 @@ def pytest_configure(config):
         f"Q-Agent Evaluation Framework: ENV={env}",
         "=" * 70,
     ]
+    
+    # Add feature URL info if present
+    if feature_url is not None:
+        banner_lines.extend([
+            f"🔧 Feature Environment:",
+            f"   BASE_URL: {settings.BASE_URL}",
+            f"   Q_AGENT_API: {settings.Q_AGENT_API}",
+            "=" * 70,
+        ])
+    
     if reporter:
         reporter.write_line("")
         for line in banner_lines:

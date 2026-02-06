@@ -206,6 +206,9 @@ uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
 
 # Specific scenario by TestRail ID
 uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
+
+# Feature environment (automatically sets BASE_URL and Q_AGENT_API)
+uv run pytest tests/langwatch-scenarios/ -m full --feature-url=https://sbr-2664.connect.dev.q4inc.com --dev -v -n 5
 ```
 
 ## 📋 Prerequisites
@@ -224,6 +227,7 @@ uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 | `--dev` | Use dev environment (default if no flag specified) |
 | `--stage` | Use stage environment |
 | `--prod` | Use production environment |
+| `--feature-url=URL` | Override BASE_URL and Q_AGENT_API for feature branches (e.g., `https://sbr-2664.connect.dev.q4inc.com`) |
 | `-m critical` | Run critical tests only |
 | `-m full` | Run full test suite |
 | `-n 4` | Run with 4 parallel workers |
@@ -284,6 +288,32 @@ SCENARIO_CACHE_KEY=  # Empty = no caching
 ```
 
 **Note:** The `Q_AGENT_API` and `BASE_URL` fallback values are set based on the environment flag (`--dev`, `--stage`, `--prod`) only when those variables are not already set. If you copy `.env.example` into `environment/.env.stage` or `environment/.env.prod`, update or remove the dev URLs in that file to avoid using the dev endpoints.
+
+### Testing Feature Branches
+
+Use the `--feature-url` flag to test against feature branch deployments without modifying `.env` files:
+
+```bash
+# Test against feature branch (automatically sets both BASE_URL and Q_AGENT_API)
+uv run pytest tests/langwatch-scenarios/ -m full --feature-url=https://sbr-2664.connect.dev.q4inc.com --dev -v -n 5
+
+# Works with any URL format - the framework automatically strips common suffixes:
+uv run pytest tests/langwatch-scenarios/ --feature-url=https://sbr-2664.connect.dev.q4inc.com/home --dev -v
+uv run pytest tests/langwatch-scenarios/ --feature-url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api --dev -v
+uv run pytest tests/langwatch-scenarios/ --feature-url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api/chats --dev -v
+# All resolve to: BASE_URL=https://sbr-2664.connect.dev.q4inc.com
+#                 Q_AGENT_API=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api
+```
+
+**How it works:**
+- `BASE_URL` → Used for token fetching (login)
+- `Q_AGENT_API` → Used for all Q-Agent API calls (where agent logic runs)
+- Both are automatically derived from the single `--feature-url` parameter
+
+**Use cases:**
+- Testing backend (Agno) changes in feature branches
+- Running tests against localhost (`--feature-url=http://localhost:8000`)
+- QA validation of deployed feature environments
 
 ## 📝 Scenario Configuration
 
