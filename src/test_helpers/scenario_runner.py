@@ -349,13 +349,9 @@ async def run_scenario_test(
             log_record["error_hint"] = (
                 "Judge evaluation failed. Review the judge criteria and agent response."
             )
-            # Only log failures - passes don't need action
-            append_jsonl(log_record)
-            logged = True
-        else:
-            # Success case - mark as logged but don't write to JSONL
-            # This keeps the logged flag consistent for exception handlers
-            logged = True
+        # Log all results (passes and failures) for HTML report generation
+        append_jsonl(log_record)
+        logged = True
 
         if not result.success:
             failed_criteria = getattr(result, "failed_criteria", None)

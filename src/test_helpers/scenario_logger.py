@@ -2,7 +2,6 @@
 Scenario result logger for JSONL output.
 
 Writes one JSON object per scenario run, suitable for parallel test runs.
-Also writes human-readable conversation logs for debugging.
 """
 
 from __future__ import annotations
@@ -27,10 +26,6 @@ def _get_worker_id() -> str:
 
 def _default_output_dir() -> Path:
     return Path("logs") / "scenario-jsonl"
-
-
-def _conversation_log_dir() -> Path:
-    return Path("logs") / "conversations"
 
 
 def build_log_config() -> ScenarioLogConfig:
@@ -128,132 +123,41 @@ def build_log_record(
     return record
 
 
-def _format_conversation_log(record: Dict[str, Any]) -> str:
-    """Format conversation into human-readable text for debugging."""
-    lines = []
-    lines.append("=" * 80)
-    lines.append(f"SCENARIO: {record['testrail_id']} - {record['name']}")
-    lines.append(f"STATUS: {record['status']}")
-    lines.append(f"TIMESTAMP: {record['timestamp']}")
-    lines.append("=" * 80)
-    lines.append("")
-    
-    if record.get("description"):
-        lines.append(f"DESCRIPTION:\n{record['description']}")
-        lines.append("")
-    
-    # Add evaluation results
-    lines.append("EVALUATION RESULTS:")
-    lines.append("-" * 80)
-    lines.append(f"Status: {record['status']}")
-    if record.get("reasoning"):
-        lines.append(f"\nReasoning:\n{record['reasoning']}")
-    if record.get("passed_criteria"):
-        lines.append(f"\nPassed Criteria:\n{json.dumps(record['passed_criteria'], indent=2)}")
-    if record.get("failed_criteria"):
-        lines.append(f"\nFailed Criteria:\n{json.dumps(record['failed_criteria'], indent=2)}")
-    lines.append("")
-    
-    # Format full conversation
-    lines.append("FULL CONVERSATION:")
-    lines.append("=" * 80)
-    
-    messages = record.get("full_conversation", [])
-    turn_number = 0
-    
-    for msg in messages:
-        role = msg.get("role", "unknown")
-        content = msg.get("content", "")
-        
-        if role == "system":
-            lines.append(f"\n[SYSTEM PROMPT]")
-            lines.append("-" * 80)
-            # Truncate system prompts for readability
-            if len(content) > 500:
-                lines.append(f"{content[:500]}...\n[TRUNCATED - {len(content)} chars total]")
-            else:
-                lines.append(content)
-            lines.append("")
-            
-        elif role == "user":
-            turn_number += 1
-            lines.append(f"\n[TURN {turn_number} - USER]")
-            lines.append("-" * 80)
-            lines.append(content)
-            lines.append("")
-            
-        elif role == "assistant":
-            lines.append(f"[TURN {turn_number} - ASSISTANT]")
-            lines.append("-" * 80)
-            if content:
-                lines.append(content)
-            
-            # Show tool calls if present
-            tool_calls = msg.get("tool_calls", [])
-            if tool_calls:
-                lines.append("\nTool Calls:")
-                for tc in tool_calls:
-                    if isinstance(tc, dict):
-                        func_name = tc.get("function", {}).get("name", "unknown")
-                        func_args = tc.get("function", {}).get("arguments", "{}")
-                        lines.append(f"  - {func_name}")
-                        # Pretty print arguments if they're JSON
-                        try:
-                            args_dict = json.loads(func_args) if isinstance(func_args, str) else func_args
-                            lines.append(f"    {json.dumps(args_dict, indent=6)}")
-                        except:
-                            lines.append(f"    {func_args}")
-            
-            # Show errors if present
-            if msg.get("error"):
-                lines.append(f"\n⚠️  ERROR: {json.dumps(msg['error'], indent=2)}")
-            
-            lines.append("")
-            
-        elif role == "tool":
-            lines.append(f"[TOOL RESULT - {msg.get('name', 'unknown')}]")
-            lines.append("-" * 80)
-            # Truncate long tool results
-            if len(content) > 1000:
-                lines.append(f"{content[:1000]}...\n[TRUNCATED - {len(content)} chars total]")
-            else:
-                lines.append(content)
-            lines.append("")
-    
-    lines.append("=" * 80)
-    lines.append("END OF CONVERSATION")
-    lines.append("=" * 80)
-    
-    return "\n".join(lines)
-
-
 def append_jsonl(record: Dict[str, Any], config: Optional[ScenarioLogConfig] = None) -> Path:
+    """
+    Append a scenario result record to the JSONL log file.
+    
+    Args:
+        record: The scenario result record to append
+        config: Optional log configuration (defaults to standard config)
+        
+    Returns:
+        Path to the JSONL file
+    """
     config = config or build_log_config()
     config.output_dir.mkdir(parents=True, exist_ok=True)
     
-    # Write JSONL record
     output_path = config.output_dir / f"scenario-results.{config.worker_id}.jsonl"
     with output_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=True) + "\n")
     
-    # Write human-readable conversation log
-    conv_dir = _conversation_log_dir()
-    conv_dir.mkdir(parents=True, exist_ok=True)
-    
-    testrail_id = record.get("testrail_id", "unknown")
-    status = record.get("status", "unknown")
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    
-    conv_filename = f"{testrail_id}_{status}_{timestamp}.log"
-    conv_path = conv_dir / conv_filename
-    
-    with conv_path.open("w", encoding="utf-8") as f:
-        f.write(_format_conversation_log(record))
-    
     return output_path
 
 
-def merge_worker_logs(output_dir: Optional[Path] = None) -> Optional[Path]:
+def merge_worker_logs(
+    output_dir: Optional[Path] = None,
+    generate_html: bool = True,
+) -> Optional[Path]:
+    """
+    Merge worker JSONL logs into a single file and optionally generate HTML viewer.
+    
+    Args:
+        output_dir: Directory containing worker log files (defaults to logs/scenario-jsonl)
+        generate_html: Whether to generate HTML viewer after merging (default: True)
+        
+    Returns:
+        Path to the merged JSONL file, or None if no worker files found
+    """
     output_dir = output_dir or _default_output_dir()
     if not output_dir.exists():
         return None
@@ -271,5 +175,10 @@ def merge_worker_logs(output_dir: Optional[Path] = None) -> Optional[Path]:
 
     for path in worker_files:
         path.unlink(missing_ok=True)
+
+    # Generate HTML viewer from merged JSONL
+    if generate_html:
+        from src.test_helpers.html_viewer import generate_html_viewer
+        generate_html_viewer(merged_path)
 
     return merged_path
