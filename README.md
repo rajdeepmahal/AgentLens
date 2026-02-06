@@ -200,6 +200,7 @@ uv run pytest tests/langwatch-scenarios/ -m critical -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
 uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m critical --feature -v -n 5
 
 # Full test suite
 uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
@@ -207,9 +208,8 @@ uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
 # Specific scenario by TestRail ID
 uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
 
-# Feature environment (automatically sets BASE_URL and Q_AGENT_API)
-uv run pytest tests/langwatch-scenarios/ -m full --url=https://sbr-2664.connect.dev.q4inc.com --dev -v -n 5
-# Or use the longer form: --feature-url=https://sbr-2664.connect.dev.q4inc.com
+# Feature environment (uses environment/.env.feature)
+uv run pytest tests/langwatch-scenarios/ -m full --feature -v -n 5
 ```
 
 ## 📋 Prerequisites
@@ -228,7 +228,8 @@ uv run pytest tests/langwatch-scenarios/ -m full --url=https://sbr-2664.connect.
 | `--dev` | Use dev environment (default if no flag specified) |
 | `--stage` | Use stage environment |
 | `--prod` | Use production environment |
-| `--url=URL` | Override BASE_URL and Q_AGENT_API for feature branches (e.g., `https://sbr-2664.connect.dev.q4inc.com`) |
+| `--feature` | Use feature environment (loads `environment/.env.feature`) |
+| `--url=URL` | Quick override: sets BASE_URL and Q_AGENT_API from URL (e.g., `https://sbr-2664.connect.dev.q4inc.com`) |
 | `--feature-url=URL` | Alias for `--url` |
 | `-m critical` | Run critical tests only |
 | `-m full` | Run full test suite |
@@ -249,6 +250,7 @@ Environment-specific configuration files are located in the `environment/` direc
 - `environment/.env.dev` - Development environment (default)
 - `environment/.env.stage` - Staging environment
 - `environment/.env.prod` - Production environment
+- `environment/.env.feature` - Feature branch environment (for testing feature deployments)
 
 Each environment file should contain:
 
@@ -293,28 +295,48 @@ SCENARIO_CACHE_KEY=  # Empty = no caching
 
 ### Testing Feature Branches
 
-Use the `--url` flag to test against feature branch deployments without modifying `.env` files:
+**Option 1: Using `.env.feature` file (Recommended)**
+
+1. Update `environment/.env.feature` with your feature branch URLs:
+   ```bash
+   BASE_URL=https://sbr-2664.connect.dev.q4inc.com
+   Q_AGENT_API=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api
+   ```
+
+2. Run tests with `--feature` flag:
+   ```bash
+   # Simple and clean
+   uv run pytest tests/langwatch-scenarios/ -m full --feature -v -n 5
+   
+   # Single scenario
+   uv run pytest tests/langwatch-scenarios/ -k "21398568" --feature -v
+   ```
+
+**Option 2: Quick override with `--url` flag (No file changes needed)**
 
 ```bash
 # Test against feature branch (automatically sets both BASE_URL and Q_AGENT_API)
-uv run pytest tests/langwatch-scenarios/ -m full --url=https://sbr-2664.connect.dev.q4inc.com --dev -v -n 5
+uv run pytest tests/langwatch-scenarios/ -m full --url=https://sbr-2664.connect.dev.q4inc.com -v -n 5
 
 # Works with any URL format - the framework automatically strips common suffixes:
-uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/home --dev -v
-uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api --dev -v
-uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api/chats --dev -v
+uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/home -v
+uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api -v
 # All resolve to: BASE_URL=https://sbr-2664.connect.dev.q4inc.com
 #                 Q_AGENT_API=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api
+
+# Localhost
+uv run pytest tests/langwatch-scenarios/ --url=http://localhost:8000 -v
 ```
 
 **How it works:**
-- `BASE_URL` → Used for token fetching (login)
-- `Q_AGENT_API` → Used for all Q-Agent API calls (where agent logic runs)
-- Both are automatically derived from the single `--feature-url` parameter
+- `BASE_URL` → Used for token fetching (login to frontend)
+- `Q_AGENT_API` → Used for all Q-Agent API calls (where agent/backend logic runs)
+- **`--feature`** loads URLs from `environment/.env.feature`
+- **`--url`** overrides URLs via CLI (uses dev credentials by default)
 
 **Use cases:**
 - Testing backend (Agno) changes in feature branches
-- Running tests against localhost (`--url=http://localhost:8000`)
+- Running tests against localhost
 - QA validation of deployed feature environments
 
 ## 📝 Scenario Configuration

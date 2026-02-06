@@ -31,6 +31,12 @@ def pytest_addoption(parser):
         help="Use production environment"
     )
     parser.addoption(
+        "--feature",
+        action="store_true",
+        default=False,
+        help="Use feature environment (loads environment/.env.feature)"
+    )
+    parser.addoption(
         "--feature-url",
         action="store",
         default=None,
@@ -69,6 +75,9 @@ def pytest_configure(config):
     elif config.getoption("--prod"):
         env = "prod"
         logger.info("Using PRODUCTION environment")
+    elif config.getoption("--feature"):
+        env = "feature"
+        logger.info("Using FEATURE environment")
     else:
         logger.info("No environment flag specified, defaulting to DEV environment")
     
