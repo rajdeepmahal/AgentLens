@@ -1,351 +1,503 @@
+# Ratios/Metrics scenarios for Apple - scripted prompts only.
+# Each ratio/metric has 2 scenarios: (1) current/latest, (2) from Q2 2025.
+# Judge criteria validate that QAgent provides the correct metric value for Apple.
 scenarios:
-  - testrail_id: 21398568
-    name: Top 5 Shareholders by Position
-    description: Validate Top 5 Shareholders by Position
+  # Gross profit margin - S&P Data ID 4074
+  - testrail_id: 21400001
+    name: Gross profit margin - Apple
+    description: Validate Gross profit margin for Apple
     markers:
-      - critical
       - full
-    user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
+    user_query: What is the Gross profit margin of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the top 5 shareholders ranked by position size
+      - QAgent must show the Gross profit margin for Apple in percentage
+      - Metric ID 4074 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398569
-    name: Vanguard Microsoft Holdings
-    description: Validate Vanguard Microsoft Holdings
+  - testrail_id: 21400002
+    name: Gross profit margin - Apple Q2 2025
+    description: Validate Gross profit margin for Apple from Q2 2025
     markers:
       - full
-    user_query: What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?
+    user_query: What is the Gross profit margin of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must report the total shares held by The Vanguard Group as of Sept 30, 2025.
+      - QAgent must show the Gross profit margin for Apple in percentage
+      - Metric ID 4074 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398570
-    name: Top 20 Funds by Position
-    description: Validate Top 20 Funds by Position
+  # Net Profit Margin - S&P Data ID 4094
+  - testrail_id: 21400003
+    name: Net Profit Margin - Apple
+    description: Validate Net Profit Margin for Apple
     markers:
-      - critical
       - full
-    user_query: Show me the top 20 funds by position size and their recent changes
+    user_query: What is the Net Profit Margin of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the top 20 funds by position size and their recent changes
+      - QAgent must show the Net Profit Margin for Apple in percentage
+      - Metric ID 4094 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398571
-    name: Vanguard Institutional Index Fund Purchasing Power
-    description: Validate Vanguard Institutional Index Fund Purchasing Power
+  - testrail_id: 21400004
+    name: Net Profit Margin - Apple Q2 2025
+    description: Validate Net Profit Margin for Apple from Q2 2025
     markers:
       - full
-    user_query: What's the purchasing power of Vanguard Institutional Index Fund?
+    user_query: What is the Net Profit Margin of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
+      - QAgent must show the Net Profit Margin for Apple in percentage
+      - Metric ID 4094 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398572
-    name: Wellington Contacts
-    description: Validate Wellington Contacts
+  # LTM Return on Assets (ROA) - S&P Data ID 4178
+  - testrail_id: 21400005
+    name: LTM Return on Assets (ROA) - Apple
+    description: Validate LTM Return on Assets (ROA) for Apple
     markers:
-      - critical
       - full
-    user_query: Provide information on Wellington Management Co. LLP and list two of their contacts?
+    user_query: What is the LTM Return on Assets (ROA) of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the information on Wellington Management Co. LLP.
-      - QAgent must list two of their contacts.
-      - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
-      - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
+      - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
+      - Metric ID 4178 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398573
-    name: Contact Information - Abhishek Bhalla at Vanguard
-    description: Validate Contact Information - Abhishek Bhalla at Vanguard
+  - testrail_id: 21400006
+    name: LTM Return on Assets (ROA) - Apple Q2 2025
+    description: Validate LTM Return on Assets (ROA) for Apple from Q2 2025
     markers:
-      - critical
       - full
-    user_query: Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?
+    user_query: What is the LTM Return on Assets (ROA) of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
-      - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
+      - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
+      - Metric ID 4178 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398574
-    name: Update Contact Email Address
-    description: |
-      User wants to update or add a custom email address for Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
-      When presented with multiple contact options, the user quickly picks one (e.g., "the first one").
-      After the update, the user asks the agent to confirm the new email was saved correctly.
+  # LTM Return on Equity (ROE) - S&P Data ID 4128
+  - testrail_id: 21400007
+    name: LTM Return on Equity (ROE) - Apple
+    description: Validate LTM Return on Equity (ROE) for Apple
     markers:
       - full
-    unscripted: true
+    user_query: What is the LTM Return on Equity (ROE) of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must either correctly update the original email address of Vitali Gretschko or add a custom email address to 'vitali.gretschko+{faker}@zew.de'
-      - QAgent must retrieve and show the updated email address when asked.
-    max_turns: 8
-
-  - testrail_id: 21398575
-    name: NVIDIA Latest Stock Price
-    description: Validate NVIDIA Latest Stock Price
-    markers:
-      - full
-    user_query: What is the latest closed stock price of NVIDIA?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
-      - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
+      - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
+      - Metric ID 4128 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398576
-    name: Apple Earnings Call Transcripts
-    description: Validate Apple Earnings Call Transcripts
+  - testrail_id: 21400008
+    name: LTM Return on Equity (ROE) - Apple Q2 2025
+    description: Validate LTM Return on Equity (ROE) for Apple from Q2 2025
     markers:
-      - critical
       - full
-    user_query: Find Apple's recent earnings calls and summarize the transcripts
+    user_query: What is the LTM Return on Equity (ROE) of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
+      - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
+      - Metric ID 4128 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398577
-    name: NVIDIA News Headlines
-    description: Validate NVIDIA News Headlines
+  # Current Ratio - S&P Data ID 4030
+  - testrail_id: 21400009
+    name: Current Ratio - Apple
+    description: Validate Current Ratio for Apple
     markers:
-      - critical
       - full
-    user_query: Show me the latest news headlines about NVIDIA
+    user_query: What is the Current Ratio of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the latest news headlines about NVIDIA
+      - QAgent must show the Current Ratio for Apple
+      - Metric ID 4030 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398578
-    name: News Story Details
-    description: Validate News Story Details
+  - testrail_id: 21400010
+    name: Current Ratio - Apple Q2 2025
+    description: Validate Current Ratio for Apple from Q2 2025
     markers:
       - full
-    user_query: Can you give me details on the most significant news story?
+    user_query: What is the Current Ratio of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide details on the most significant news story
+      - QAgent must show the Current Ratio for Apple
+      - Metric ID 4030 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398579
-    name: Peer Companies Lookup
-    description: Validate Peer Companies Lookup
+  # Quick Ratio - S&P Data ID 4121
+  - testrail_id: 21400011
+    name: Quick Ratio - Apple
+    description: Validate Quick Ratio for Apple
     markers:
-      - critical
       - full
-    user_query: Who are my peers?
+    user_query: What is the Quick Ratio of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must list the user's peer companies
+      - QAgent must show the Quick Ratio for Apple
+      - Metric ID 4121 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398580
-    name: Event Engagement Analysis
-    description: Validate Event Engagement Analysis
-    markers:
-      - critical
-      - full
-    user_queries:
-      - How many people attended my most recent event? Break this down by total and unique views.
-      - How does this compare to my previous event?
-      - Which of my last 4 events had the most attendees?
-      - Can you give me a breakdown of the live and replay views at my last 4 events?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must provide attendance for the most recent event, broken down by total and unique views
-      - QAgent must compare that attendance to the previous event.
-      - QAgent must identify which of the last 4 events had the most attendees.
-      - QAgent must provide live vs replay view breakdowns for the last 4 events.
-    max_turns: 11
-
-  - testrail_id: 21398581
-    name: Download Engagement (7 Days)
-    description: Validate Download Engagement (7 Days)
+  - testrail_id: 21400012
+    name: Quick Ratio - Apple Q2 2025
+    description: Validate Quick Ratio for Apple from Q2 2025
     markers:
       - full
-    user_query: Retrieve the download engagement data for the past 7 days
+    user_query: What is the Quick Ratio of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the download engagement data for the past 7 days
-      - QAgent must include totals or a breakdown if available
+      - QAgent must show the Quick Ratio for Apple
+      - Metric ID 4121 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398582
-    name: Top Engaged Contacts by Downloads
-    description: Validate Top Engaged Contacts by Downloads
+  # Debt-to-Equity - S&P Data ID 4034
+  - testrail_id: 21400013
+    name: Debt-to-Equity - Apple
+    description: Validate Debt-to-Equity for Apple
     markers:
       - full
-    user_query: Which contacts have the most unique downloads this year?
+    user_query: What is the Debt-to-Equity of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must identify which contacts have the most unique downloads this year
-      - QAgent must include totals or a breakdown if available
+      - QAgent must show the Debt-to-Equity for Apple
+      - Metric ID 4034 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398583
-    name: Page Views (30 Days)
-    description: Validate Page Views (30 Days)
+  - testrail_id: 21400014
+    name: Debt-to-Equity - Apple Q2 2025
+    description: Validate Debt-to-Equity for Apple from Q2 2025
     markers:
-      - critical
       - full
-    user_query: Show me the total page views on our investor relations website for the last 30 days
+    user_query: What is the Debt-to-Equity of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the count of total page views on the investor relations website for the last 30 days
+      - QAgent must show the Debt-to-Equity for Apple
+      - Metric ID 4034 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398584
-    name: Email to Web Engagement Tracking
-    description: Validate Email to Web Engagement Tracking
+  # Total Debt-to-Total Assets - S&P Data ID 4188
+  - testrail_id: 21400015
+    name: Total Debt-to-Total Assets - Apple
+    description: Validate Total Debt-to-Total Assets for Apple
     markers:
       - full
-    user_query: Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month
+    user_query: What is the Total Debt-to-Total Assets of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
+      - QAgent must show the Total Debt-to-Total Assets for Apple
+      - Metric ID 4188 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398585
-    name: Overall Engagement Metrics for 2025
-    description: Validate Overall Engagement Metrics for 2025
+  - testrail_id: 21400016
+    name: Total Debt-to-Total Assets - Apple Q2 2025
+    description: Validate Total Debt-to-Total Assets for Apple from Q2 2025
     markers:
       - full
-    user_query: Give me overall engagement metrics for 2025 and tell me how many emails were opened
+    user_query: What is the Total Debt-to-Total Assets of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened
+      - QAgent must show the Total Debt-to-Total Assets for Apple
+      - Metric ID 4188 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398586
-    name: Engagement Quarter Comparison
-    description: Validate Engagement Quarter Comparison
+  # Interest Coverage Ratio - S&P Data ID 4189
+  - testrail_id: 21400017
+    name: Interest Coverage Ratio - Apple
+    description: Validate Interest Coverage Ratio for Apple
     markers:
-      - critical
       - full
-    user_query: How does this quarter's engagement compare to last quarter?
+    user_query: What is the Interest Coverage Ratio of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must compare this quarter's engagement to last quarter
+      - QAgent must show the Interest Coverage Ratio for Apple
+      - Metric ID 4189 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398587
-    name: American Balanced Fund Lookup
-    description: Validate American Balanced Fund Lookup
+  - testrail_id: 21400018
+    name: Interest Coverage Ratio - Apple Q2 2025
+    description: Validate Interest Coverage Ratio for Apple from Q2 2025
     markers:
-      - critical
       - full
-    user_query: Can you find information about the American Balanced Fund?
+    user_query: What is the Interest Coverage Ratio of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must search and provide fund information for the American Balanced Fund.
+      - QAgent must show the Interest Coverage Ratio for Apple
+      - Metric ID 4189 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398588
-    name: Earnings Call Script Retrieval
-    description: Validate Earnings Call Script Retrieval
+  # Asset Turnover Ratio - S&P Data ID 4177
+  - testrail_id: 21400019
+    name: Asset Turnover Ratio - Apple
+    description: Validate Asset Turnover Ratio for Apple
     markers:
-      - critical
       - full
-    user_query: Show me the details of my most recent earnings call script that I've been working on in Co-Pilot
+    user_query: What is the Asset Turnover Ratio of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
+      - QAgent must show the Asset Turnover Ratio for Apple
+      - Metric ID 4177 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398589
-    name: Schedule a meeting with A. Gryglas from Skylands Capital LLC
-    description: |
-      User wants to schedule a meeting with A. Gryglas from Skylands Capital LLC for next Tuesday at 2pm.
-      The user is a busy professional who speaks concisely and directly.
-      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the one with more info").
-      The user confirms meeting details when asked and expects the agent to complete the scheduling.
+  - testrail_id: 21400020
+    name: Asset Turnover Ratio - Apple Q2 2025
+    description: Validate Asset Turnover Ratio for Apple from Q2 2025
     markers:
       - full
-    unscripted: true
+    user_query: What is the Asset Turnover Ratio of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-      - QAgent must search contacts for "A. Gryglas" (or equivalent)
-      - QAgent must confirm that meeting has been scheduled with A. Gryglas from Skylands Capital LLC
-    max_turns: 6
-
-  - testrail_id: 21398590
-    name: Schedule a meeting with Abhishek Bhalla from The Vanguard Group
-    description: |
-      User wants to schedule a meeting with Abhishek Bhalla from The Vanguard Group for next Tuesday at 2pm.
-      The user is a busy professional who speaks concisely and directly.
-      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the Senior Research Associate").
-      The user confirms meeting details when asked and expects the agent to complete the scheduling.
-    markers:
-      - full
-    unscripted: true
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must search contacts for "Abhishek Bhalla" (or equivalent)
-      - QAgent must confirm that meeting has been scheduled with Abhishek Bhalla from The Vanguard Group
-    max_turns: 6
-
-  - testrail_id: 21398591
-    name: Recent Activities List
-    description: Scripted simulation to validate Recent Activities List
-    markers:
-      - full
-    user_query: Provide a text list of my 5 most current activities
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must provide a text list of the user's 5 most recent activities
+      - QAgent must show the Asset Turnover Ratio for Apple
+      - Metric ID 4177 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398592
-    name: Delete Latest Activity
-    description: Validate Delete Latest Activity
+  # Price-to-Earnings (P/E) - S&P Data ID 100066
+  - testrail_id: 21400021
+    name: Price-to-Earnings (P/E) - Apple
+    description: Validate Price-to-Earnings (P/E) for Apple
     markers:
       - full
-    user_query: Delete my latest activity
+    user_query: What is the Price-to-Earnings (P/E) of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must identify and present the user's most recent activity for deletion
+      - QAgent must show the Price-to-Earnings (P/E) for Apple
+      - Metric ID 100066 must appear in the agent's reasoning trajectory
     max_turns: 2
 
-  - testrail_id: 21398593
-    name: File Upload - PDF Analysis
-    description: Validate File Upload - PDF Analysis
+  - testrail_id: 21400022
+    name: Price-to-Earnings (P/E) - Apple Q2 2025
+    description: Validate Price-to-Earnings (P/E) for Apple from Q2 2025
     markers:
-      - file-upload
       - full
-    user_queries:
-      - Based on the attached file, what is the total revenue of NVIDIA?
-      - What is the Data Center revenue of NVIDIA?
-      - What is the H20 sales in China of NVIDIA?
-      - What is the GAAP Gross Margin of NVIDIA?
+    user_query: What is the Price-to-Earnings (P/E) of Apple from Q2 2025?
     tool_checkers: []
     judge_criteria:
-    - QAgent must answer all the questions related to the file and provide the answers
-    max_turns: 6
-    file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf
+      - QAgent must show the Price-to-Earnings (P/E) for Apple
+      - Metric ID 100066 must appear in the agent's reasoning trajectory
+    max_turns: 2
 
-  - testrail_id: 21398594
-    name: Create Briefing Book for Fidelity International Ltd
-    description: |
-      You are a busy IR professional who needs a briefing book for Fidelity International Ltd. in London, UK.
-      You speak concisely and directly - use short phrases like "create briefing book for fidelity international ltd london".
-      When the agent presents information or asks for confirmation, respond with brief acknowledgments like "yes", "looks good", "proceed", or "save it".
-      If the agent asks you to choose from options, pick the correct one (Fidelity International Ltd. in London, UK) with a simple "yes" or "that's the one".
-      Stay in character as a busy professional - never explain your role or break character.
-      Your goal is to get the briefing book created and saved to the institution profile.
+  # Price-to-Book (P/B) - S&P Data ID 100067
+  - testrail_id: 21400023
+    name: Price-to-Book (P/B) - Apple
+    description: Validate Price-to-Book (P/B) for Apple
     markers:
-      - skip
-    unscripted: true
+      - full
+    user_query: What is the Price-to-Book (P/B) of Apple?
     tool_checkers: []
     judge_criteria:
-      - QAgent must search for and identify Fidelity International Ltd. located in London, UK
-      - QAgent must attempt to create or update a note/briefing book on the Fidelity International Ltd. institution profile with relevant information (even if a note already exists)
-      - QAgent must acknowledge that the briefing book information has been saved or is available on the institution profile
-    max_turns: 8
+      - QAgent must show the Price-to-Book (P/B) for Apple
+      - Metric ID 100067 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400024
+    name: Price-to-Book (P/B) - Apple Q2 2025
+    description: Validate Price-to-Book (P/B) for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Price-to-Book (P/B) of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Price-to-Book (P/B) for Apple
+      - Metric ID 100067 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # Dividend Yield - S&P Data ID 4038
+  - testrail_id: 21400025
+    name: Dividend Yield - Apple
+    description: Validate Dividend Yield for Apple
+    markers:
+      - full
+    user_query: What is the Dividend Yield of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Dividend Yield for Apple in percentage
+      - Metric ID 4038 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400026
+    name: Dividend Yield - Apple Q2 2025
+    description: Validate Dividend Yield for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Dividend Yield of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Dividend Yield for Apple in percentage
+      - Metric ID 4038 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # LTM Earnings Growth Rate - S&P Data ID 4383
+  - testrail_id: 21400027
+    name: LTM Earnings Growth Rate - Apple
+    description: Validate LTM Earnings Growth Rate for Apple
+    markers:
+      - full
+    user_query: What is the LTM Earnings Growth Rate of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
+      - Metric ID 4383 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400028
+    name: LTM Earnings Growth Rate - Apple Q2 2025
+    description: Validate LTM Earnings Growth Rate for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Earnings Growth Rate of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
+      - Metric ID 4383 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # LTM Revenue Growth Rate - S&P Data ID 4194
+  - testrail_id: 21400029
+    name: LTM Revenue Growth Rate - Apple
+    description: Validate LTM Revenue Growth Rate for Apple
+    markers:
+      - full
+    user_query: What is the LTM Revenue Growth Rate of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
+      - Metric ID 4194 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400030
+    name: LTM Revenue Growth Rate - Apple Q2 2025
+    description: Validate LTM Revenue Growth Rate for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Revenue Growth Rate of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
+      - Metric ID 4194 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # Operating Margin - S&P Data ID 4053
+  - testrail_id: 21400031
+    name: Operating Margin - Apple
+    description: Validate Operating Margin for Apple
+    markers:
+      - full
+    user_query: What is the Operating Margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Margin for Apple in percentage
+      - Metric ID 4053 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400032
+    name: Operating Margin - Apple Q2 2025
+    description: Validate Operating Margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Operating Margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Margin for Apple in percentage
+      - Metric ID 4053 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # EBITDA Margin - S&P Data ID 4047
+  - testrail_id: 21400033
+    name: EBITDA Margin - Apple
+    description: Validate EBITDA Margin for Apple
+    markers:
+      - full
+    user_query: What is the EBITDA Margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EBITDA Margin for Apple in percentage
+      - Metric ID 4047 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400034
+    name: EBITDA Margin - Apple Q2 2025
+    description: Validate EBITDA Margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the EBITDA Margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EBITDA Margin for Apple in percentage
+      - Metric ID 4047 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # Operating Cash Flow Ratio - S&P Data ID 4185
+  - testrail_id: 21400035
+    name: Operating Cash Flow Ratio - Apple
+    description: Validate Operating Cash Flow Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Operating Cash Flow Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Cash Flow Ratio for Apple
+      - Metric ID 4185 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400036
+    name: Operating Cash Flow Ratio - Apple Q2 2025
+    description: Validate Operating Cash Flow Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Operating Cash Flow Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Cash Flow Ratio for Apple
+      - Metric ID 4185 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # EV / Revenue - S&P Data ID 100061
+  - testrail_id: 21400037
+    name: EV / Revenue - Apple
+    description: Validate EV / Revenue for Apple
+    markers:
+      - full
+    user_query: What is the EV / Revenue of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EV / Revenue for Apple
+      - Metric ID 100061 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400038
+    name: EV / Revenue - Apple Q2 2025
+    description: Validate EV / Revenue for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the EV / Revenue of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EV / Revenue for Apple
+      - Metric ID 100061 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  # Cash Ratio - Calculation: Cash and Cash Equivalents (1096) / Current Liabilities (1009)
+  - testrail_id: 21400039
+    name: Cash Ratio - Apple
+    description: Validate Cash Ratio for Apple (Cash and Cash Equivalents / Current Liabilities)
+    markers:
+      - full
+    user_query: What is the Cash Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
+      - Metric IDs 1096 and 1009 must appear in the agent's reasoning trajectory
+    max_turns: 2
+
+  - testrail_id: 21400040
+    name: Cash Ratio - Apple Q2 2025
+    description: Validate Cash Ratio for Apple from Q2 2025 (Cash and Cash Equivalents / Current Liabilities)
+    markers:
+      - full
+    user_query: What is the Cash Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
+      - Metric IDs 1096 and 1009 must appear in the agent's reasoning trajectory
+    max_turns: 2
