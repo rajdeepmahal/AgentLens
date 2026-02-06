@@ -37,6 +37,12 @@ def pytest_addoption(parser):
         help="Feature environment URL (e.g., https://sbr-2664.connect.dev.q4inc.com). Sets both BASE_URL and Q_AGENT_API automatically."
     )
     parser.addoption(
+        "--url",
+        action="store",
+        default=None,
+        help="Alias for --feature-url. Feature environment URL (e.g., https://sbr-2664.connect.dev.q4inc.com)."
+    )
+    parser.addoption(
         "--q-version",
         action="store",
         default=None,
@@ -75,15 +81,25 @@ def pytest_configure(config):
     # This is the key fix: settings are loaded AFTER environment is configured
     settings.reload()
     
-    # Handle --feature-url flag (set env vars AFTER reload to override .env file)
-    feature_url = config.getoption("--feature-url")
+    # Handle --feature-url or --url flag (set env vars AFTER reload to override .env file)
+    feature_url = config.getoption("--feature-url") or config.getoption("--url")
     if feature_url is not None:
-        # Clean up the URL (remove trailing slashes, /api/ai-partner-api, etc.)
+        # Clean up the URL (remove trailing slashes and common suffixes)
         base_url = feature_url.rstrip('/')
-        # Remove common suffixes if present
-        for suffix in ['/api/ai-partner-api/chats', '/api/ai-partner-api', '/home']:
+        
+        # Remove common suffixes to get the base domain
+        # Order matters: check longer suffixes first
+        suffixes_to_strip = [
+            '/api/ai-partner-api/chats',  # Full API path with endpoint
+            '/api/ai-partner-api',         # API base path
+            '/chats',                       # Just the endpoint
+            '/home',                        # Frontend home page
+        ]
+        
+        for suffix in suffixes_to_strip:
             if base_url.endswith(suffix):
                 base_url = base_url[:-len(suffix)]
+                break  # Only strip one suffix
         
         # Override settings directly (after .env file is loaded)
         settings.BASE_URL = base_url
