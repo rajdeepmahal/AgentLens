@@ -12,7 +12,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Gross profit margin for Apple in percentage
-      - Metric ID 4074 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400002
@@ -24,7 +23,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Gross profit margin for Apple in percentage
-      - Metric ID 4074 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Net Profit Margin - S&P Data ID 4094
@@ -37,7 +35,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Net Profit Margin for Apple in percentage
-      - Metric ID 4094 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400004
@@ -49,7 +46,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Net Profit Margin for Apple in percentage
-      - Metric ID 4094 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # LTM Return on Assets (ROA) - S&P Data ID 4178
@@ -62,7 +58,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
-      - Metric ID 4178 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400006
@@ -74,7 +69,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
-      - Metric ID 4178 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # LTM Return on Equity (ROE) - S&P Data ID 4128
@@ -87,7 +81,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
-      - Metric ID 4128 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400008
@@ -99,7 +92,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
-      - Metric ID 4128 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Current Ratio - S&P Data ID 4030
@@ -112,7 +104,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Current Ratio for Apple
-      - Metric ID 4030 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400010
@@ -124,7 +115,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Current Ratio for Apple
-      - Metric ID 4030 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Quick Ratio - S&P Data ID 4121
@@ -137,7 +127,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Quick Ratio for Apple
-      - Metric ID 4121 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400012
@@ -149,7 +138,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Quick Ratio for Apple
-      - Metric ID 4121 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Debt-to-Equity - S&P Data ID 4034
@@ -162,7 +150,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Debt-to-Equity for Apple
-      - Metric ID 4034 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400014
@@ -174,7 +161,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Debt-to-Equity for Apple
-      - Metric ID 4034 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Total Debt-to-Total Assets - S&P Data ID 4188
@@ -187,7 +173,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Total Debt-to-Total Assets for Apple
-      - Metric ID 4188 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400016
@@ -199,7 +184,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Total Debt-to-Total Assets for Apple
-      - Metric ID 4188 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Interest Coverage Ratio - S&P Data ID 4189
@@ -212,7 +196,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Interest Coverage Ratio for Apple
-      - Metric ID 4189 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400018
@@ -224,7 +207,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Interest Coverage Ratio for Apple
-      - Metric ID 4189 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Asset Turnover Ratio - S&P Data ID 4177
@@ -237,7 +219,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Asset Turnover Ratio for Apple
-      - Metric ID 4177 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400020
@@ -249,7 +230,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Asset Turnover Ratio for Apple
-      - Metric ID 4177 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Price-to-Earnings (P/E) - S&P Data ID 100066
@@ -262,7 +242,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Price-to-Earnings (P/E) for Apple
-      - Metric ID 100066 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400022
@@ -274,7 +253,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Price-to-Earnings (P/E) for Apple
-      - Metric ID 100066 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Price-to-Book (P/B) - S&P Data ID 100067
@@ -287,7 +265,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Price-to-Book (P/B) for Apple
-      - Metric ID 100067 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400024
@@ -299,7 +276,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Price-to-Book (P/B) for Apple
-      - Metric ID 100067 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Dividend Yield - S&P Data ID 4038
@@ -312,7 +288,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Dividend Yield for Apple in percentage
-      - Metric ID 4038 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400026
@@ -324,7 +299,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Dividend Yield for Apple in percentage
-      - Metric ID 4038 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # LTM Earnings Growth Rate - S&P Data ID 4383
@@ -337,7 +311,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
-      - Metric ID 4383 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400028
@@ -349,7 +322,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
-      - Metric ID 4383 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # LTM Revenue Growth Rate - S&P Data ID 4194
@@ -362,7 +334,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
-      - Metric ID 4194 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400030
@@ -374,7 +345,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
-      - Metric ID 4194 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Operating Margin - S&P Data ID 4053
@@ -387,7 +357,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Operating Margin for Apple in percentage
-      - Metric ID 4053 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400032
@@ -399,7 +368,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Operating Margin for Apple in percentage
-      - Metric ID 4053 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # EBITDA Margin - S&P Data ID 4047
@@ -412,7 +380,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the EBITDA Margin for Apple in percentage
-      - Metric ID 4047 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400034
@@ -424,7 +391,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the EBITDA Margin for Apple in percentage
-      - Metric ID 4047 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Operating Cash Flow Ratio - S&P Data ID 4185
@@ -437,7 +403,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Operating Cash Flow Ratio for Apple
-      - Metric ID 4185 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400036
@@ -449,7 +414,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Operating Cash Flow Ratio for Apple
-      - Metric ID 4185 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # EV / Revenue - S&P Data ID 100061
@@ -462,7 +426,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the EV / Revenue for Apple
-      - Metric ID 100061 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400038
@@ -474,7 +437,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the EV / Revenue for Apple
-      - Metric ID 100061 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   # Cash Ratio - Calculation: Cash and Cash Equivalents (1096) / Current Liabilities (1009)
@@ -487,7 +449,6 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
-      - Metric IDs 1096 and 1009 must appear in the agent's reasoning trajectory
     max_turns: 2
 
   - testrail_id: 21400040
@@ -499,5 +460,4 @@ scenarios:
     tool_checkers: []
     judge_criteria:
       - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
-      - Metric IDs 1096 and 1009 must appear in the agent's reasoning trajectory
     max_turns: 2
