@@ -1359,7 +1359,8 @@ class HTMLViewer:
                 tool_calls: row.full_record.tool_calls || [],
                 tool_results: row.full_record.tool_results || [],
                 qagent_conversation: qagentConversation,
-                message_count: qagentConversation.length
+                message_count: qagentConversation.length,
+                raw_qagent_response: row.full_record.raw_qagent_response || null
             }};
 
             const jsonStr = JSON.stringify(trajectory, null, 2);
@@ -1402,7 +1403,8 @@ class HTMLViewer:
                 tool_calls: row.full_record.tool_calls || [],
                 tool_results: row.full_record.tool_results || [],
                 qagent_conversation: qagentConversation,
-                message_count: qagentConversation.length
+                message_count: qagentConversation.length,
+                raw_qagent_response: row.full_record.raw_qagent_response || null
             }};
             const jsonStr = JSON.stringify(trajectory, null, 2);
             navigator.clipboard.writeText(jsonStr).then(() => {{

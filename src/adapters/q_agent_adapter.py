@@ -70,6 +70,7 @@ class QAgent(scenario.AgentAdapter):
             self._own_client = True
             
         self.message_history: List[Dict[str, Any]] = []
+        self.raw_api_response: Optional[Dict[str, Any]] = None
 
     async def __aenter__(self):
         return self
@@ -215,6 +216,9 @@ class QAgent(scenario.AgentAdapter):
             else:
                 response = await self._add_message(last_user_message, files=files)
             
+            # Store raw response for debugging/analysis
+            self.raw_api_response = response
+            
             # Extract AI response using centralized parser
             ai_response = QAgentResponseParser.extract_ai_response(response)
 
@@ -237,6 +241,13 @@ class QAgent(scenario.AgentAdapter):
             })
 
             logger.info(f"Received response from QAgent: {ai_content[:100]}...")
+
+            # Attach raw API response to the parsed response for logging
+            # This preserves the complete QAgent response including metadata
+            if isinstance(ai_response, dict):
+                ai_response["_raw_qagent_response"] = response
+            elif isinstance(ai_response, list) and ai_response:
+                ai_response[0]["_raw_qagent_response"] = response
 
             # Return message dict or list (with tool_calls and tool responses if present)
             # This ensures JudgeAgent sees a valid conversation format

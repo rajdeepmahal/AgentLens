@@ -100,6 +100,20 @@ def build_log_record(
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
 
+    # Extract raw QAgent API response if available and clean it from messages
+    raw_qagent_response = None
+    cleaned_messages = []
+    for msg in messages:
+        if isinstance(msg, dict):
+            # Extract raw response if present
+            if "_raw_qagent_response" in msg:
+                raw_qagent_response = msg["_raw_qagent_response"]
+            # Create cleaned copy without the raw response field
+            cleaned_msg = {k: v for k, v in msg.items() if k != "_raw_qagent_response"}
+            cleaned_messages.append(cleaned_msg)
+        else:
+            cleaned_messages.append(msg)
+
     errors = _extract_agent_errors(messages)
     record = {
         "timestamp": _now_iso(),
@@ -114,9 +128,13 @@ def build_log_record(
         "assistant_responses": _extract_text_by_role(messages, "assistant"),
         "tool_calls": tool_calls,
         "tool_results": tool_results,
-        "message_count": len(messages),
-        "full_conversation": messages,  # Add full conversation for debugging
+        "message_count": len(cleaned_messages),
+        "full_conversation": cleaned_messages,  # Use cleaned messages (no _raw_qagent_response nested)
     }
+    
+    # Add raw QAgent response at top level if captured
+    if raw_qagent_response:
+        record["raw_qagent_response"] = raw_qagent_response
     
     if errors:
         record["q_agent_error"] = errors[0]
