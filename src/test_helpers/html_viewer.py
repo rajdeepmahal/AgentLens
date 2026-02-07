@@ -1324,46 +1324,20 @@ class HTMLViewer:
             }});
         }}
 
-        // Show log modal with agent's reasoning trajectory
+        // Show log modal with raw QAgent API response
         function showLog(idx) {{
             const row = scenarioData[idx];
             const modal = document.getElementById('logModal');
             const title = document.getElementById('logModalTitle');
             const body = document.getElementById('logModalBody');
 
-            title.textContent = `Agent Trajectory - ${{row.testrail_id}}`;
+            title.textContent = `Raw QAgent Response - ${{row.testrail_id}}`;
 
-            // Filter full_conversation to exclude Judge Agent's system prompt and evaluation
-            // Keep only: user messages, assistant messages (QAgent), and tool messages
-            const fullConversation = row.full_record.full_conversation || [];
-            const qagentConversation = fullConversation.filter(msg => {{
-                // Exclude system messages (Judge Agent's prompt)
-                if (msg.role === 'system') return false;
-                
-                // Exclude messages with judge-specific content
-                const content = (msg.content || '').toLowerCase();
-                if (content.includes('you are an expert ir professional evaluating') ||
-                    content.includes('continue_test') ||
-                    content.includes('finish_test')) {{
-                    return false;
-                }}
-                
-                // Keep user, assistant (QAgent), and tool messages
-                return ['user', 'assistant', 'tool'].includes(msg.role);
-            }});
+            // Display ONLY the raw, unmodified QAgent API response
+            // This is the exact HTTP response body from QAgent's API
+            const rawResponse = row.full_record.raw_qagent_response || {{}};
 
-            // Build agent trajectory object with only QAgent's reasoning
-            const trajectory = {{
-                user_prompts: row.full_record.user_prompts || [],
-                assistant_responses: row.full_record.assistant_responses || [],
-                tool_calls: row.full_record.tool_calls || [],
-                tool_results: row.full_record.tool_results || [],
-                qagent_conversation: qagentConversation,
-                message_count: qagentConversation.length,
-                raw_qagent_response: row.full_record.raw_qagent_response || null
-            }};
-
-            const jsonStr = JSON.stringify(trajectory, null, 2);
+            const jsonStr = JSON.stringify(rawResponse, null, 2);
             
             body.innerHTML = `
                 <div class="json-viewer">
@@ -1384,29 +1358,9 @@ class HTMLViewer:
         function copyTrajectory(idx) {{
             const row = scenarioData[idx];
             
-            // Filter full_conversation to exclude Judge Agent's system prompt and evaluation
-            const fullConversation = row.full_record.full_conversation || [];
-            const qagentConversation = fullConversation.filter(msg => {{
-                if (msg.role === 'system') return false;
-                const content = (msg.content || '').toLowerCase();
-                if (content.includes('you are an expert ir professional evaluating') ||
-                    content.includes('continue_test') ||
-                    content.includes('finish_test')) {{
-                    return false;
-                }}
-                return ['user', 'assistant', 'tool'].includes(msg.role);
-            }});
-
-            const trajectory = {{
-                user_prompts: row.full_record.user_prompts || [],
-                assistant_responses: row.full_record.assistant_responses || [],
-                tool_calls: row.full_record.tool_calls || [],
-                tool_results: row.full_record.tool_results || [],
-                qagent_conversation: qagentConversation,
-                message_count: qagentConversation.length,
-                raw_qagent_response: row.full_record.raw_qagent_response || null
-            }};
-            const jsonStr = JSON.stringify(trajectory, null, 2);
+            // Copy ONLY the raw, unmodified QAgent API response
+            const rawResponse = row.full_record.raw_qagent_response || {{}};
+            const jsonStr = JSON.stringify(rawResponse, null, 2);
             navigator.clipboard.writeText(jsonStr).then(() => {{
                 // Show brief feedback
                 const btn = event.target.closest('button');
