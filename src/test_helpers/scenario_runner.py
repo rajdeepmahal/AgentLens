@@ -76,17 +76,21 @@ PASS if claims semantically equivalent to source. FAIL if value differs or fabri
 
 **Do NOT penalize**: Clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
 
-**Steps**:
-1. What did user ask?
-2. What did QAgent provide?
-3. For claims: traceable to sources? (tool/context/conversation)
-4. Criteria met? (true/false/inconclusive)
-5. Decide: continue_test or finish_test
-6. Explain with evidence
+**REQUIRED REASONING FORMAT** (you MUST use this exact structure):
+When calling finish_test, your reasoning MUST follow this format:
+
+[Opening sentence summarizing what user asked and QAgent's result]
+
+1. **Relevant & Complete**: [Was the user's question directly addressed? What specific information was provided or why it was unavailable?]
+
+2. **Faithful to Sources**: [Trace the key claims to their sources. For data values, cite the exact tool response showing the value. Example: "The value X is traceable to the SQL query result which returned: [specific data]"]
+
+3. **Criteria Met**: [For each criterion, state whether it was satisfied with a checkmark or X]
+   - "[Criterion text]" - ✓ Satisfied / ✗ Not satisfied (brief reason)
 
 **Uncertainty**: If can't verify → mark inconclusive, not hallucination. At max turns with insufficient evidence → explain why.
 
-**REMEMBER**: Only use continue_test or finish_test.
+**REMEMBER**: Only use continue_test or finish_test. Always use the REQUIRED REASONING FORMAT above.
 """
 
 
