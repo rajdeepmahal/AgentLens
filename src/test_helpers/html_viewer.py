@@ -1165,7 +1165,7 @@ class HTMLViewer:
                     <th>Status</th>
                     <th>Prompt</th>
                     <th>Q-Response</th>
-                    <th>Tooling Result</th>
+                    <th>Tools Called</th>
                     <th>Judge Reasoning</th>
                     <th>Full Log</th>
                     <th>Conversation</th>
