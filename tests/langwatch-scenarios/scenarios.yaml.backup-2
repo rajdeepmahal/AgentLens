@@ -1,0 +1,463 @@
+# Ratios/Metrics scenarios for Apple - scripted prompts only.
+# Each ratio/metric has 2 scenarios: (1) current/latest, (2) from Q2 2025.
+# Judge criteria validate that QAgent provides the correct metric value for Apple.
+scenarios:
+  # Gross profit margin - S&P Data ID 4074
+  - testrail_id: 21400001
+    name: Gross profit margin - Apple
+    description: Validate Gross profit margin for Apple
+    markers:
+      - full
+    user_query: What is the Gross profit margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Gross profit margin for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400002
+    name: Gross profit margin - Apple Q2 2025
+    description: Validate Gross profit margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Gross profit margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Gross profit margin for Apple in percentage
+    max_turns: 2
+
+  # Net Profit Margin - S&P Data ID 4094
+  - testrail_id: 21400003
+    name: Net Profit Margin - Apple
+    description: Validate Net Profit Margin for Apple
+    markers:
+      - full
+    user_query: What is the Net Profit Margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Net Profit Margin for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400004
+    name: Net Profit Margin - Apple Q2 2025
+    description: Validate Net Profit Margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Net Profit Margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Net Profit Margin for Apple in percentage
+    max_turns: 2
+
+  # LTM Return on Assets (ROA) - S&P Data ID 4178
+  - testrail_id: 21400005
+    name: LTM Return on Assets (ROA) - Apple
+    description: Validate LTM Return on Assets (ROA) for Apple
+    markers:
+      - full
+    user_query: What is the LTM Return on Assets (ROA) of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400006
+    name: LTM Return on Assets (ROA) - Apple Q2 2025
+    description: Validate LTM Return on Assets (ROA) for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Return on Assets (ROA) of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Return on Assets (ROA) for Apple in percentage
+    max_turns: 2
+
+  # LTM Return on Equity (ROE) - S&P Data ID 4128
+  - testrail_id: 21400007
+    name: LTM Return on Equity (ROE) - Apple
+    description: Validate LTM Return on Equity (ROE) for Apple
+    markers:
+      - full
+    user_query: What is the LTM Return on Equity (ROE) of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400008
+    name: LTM Return on Equity (ROE) - Apple Q2 2025
+    description: Validate LTM Return on Equity (ROE) for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Return on Equity (ROE) of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Return on Equity (ROE) for Apple in percentage
+    max_turns: 2
+
+  # Current Ratio - S&P Data ID 4030
+  - testrail_id: 21400009
+    name: Current Ratio - Apple
+    description: Validate Current Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Current Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Current Ratio for Apple
+    max_turns: 2
+
+  - testrail_id: 21400010
+    name: Current Ratio - Apple Q2 2025
+    description: Validate Current Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Current Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Current Ratio for Apple
+    max_turns: 2
+
+  # Quick Ratio - S&P Data ID 4121
+  - testrail_id: 21400011
+    name: Quick Ratio - Apple
+    description: Validate Quick Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Quick Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Quick Ratio for Apple
+    max_turns: 2
+
+  - testrail_id: 21400012
+    name: Quick Ratio - Apple Q2 2025
+    description: Validate Quick Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Quick Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Quick Ratio for Apple
+    max_turns: 2
+
+  # Debt-to-Equity - S&P Data ID 4034
+  - testrail_id: 21400013
+    name: Debt-to-Equity - Apple
+    description: Validate Debt-to-Equity for Apple
+    markers:
+      - full
+    user_query: What is the Debt-to-Equity of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Debt-to-Equity for Apple
+    max_turns: 2
+
+  - testrail_id: 21400014
+    name: Debt-to-Equity - Apple Q2 2025
+    description: Validate Debt-to-Equity for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Debt-to-Equity of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Debt-to-Equity for Apple
+    max_turns: 2
+
+  # Total Debt-to-Total Assets - S&P Data ID 4188
+  - testrail_id: 21400015
+    name: Total Debt-to-Total Assets - Apple
+    description: Validate Total Debt-to-Total Assets for Apple
+    markers:
+      - full
+    user_query: What is the Total Debt-to-Total Assets of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Total Debt-to-Total Assets for Apple
+    max_turns: 2
+
+  - testrail_id: 21400016
+    name: Total Debt-to-Total Assets - Apple Q2 2025
+    description: Validate Total Debt-to-Total Assets for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Total Debt-to-Total Assets of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Total Debt-to-Total Assets for Apple
+    max_turns: 2
+
+  # Interest Coverage Ratio - S&P Data ID 4189
+  - testrail_id: 21400017
+    name: Interest Coverage Ratio - Apple
+    description: Validate Interest Coverage Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Interest Coverage Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Interest Coverage Ratio for Apple
+    max_turns: 2
+
+  - testrail_id: 21400018
+    name: Interest Coverage Ratio - Apple Q2 2025
+    description: Validate Interest Coverage Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Interest Coverage Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Interest Coverage Ratio for Apple
+    max_turns: 2
+
+  # Asset Turnover Ratio - S&P Data ID 4177
+  - testrail_id: 21400019
+    name: Asset Turnover Ratio - Apple
+    description: Validate Asset Turnover Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Asset Turnover Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Asset Turnover Ratio for Apple
+    max_turns: 2
+
+  - testrail_id: 21400020
+    name: Asset Turnover Ratio - Apple Q2 2025
+    description: Validate Asset Turnover Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Asset Turnover Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Asset Turnover Ratio for Apple
+    max_turns: 2
+
+  # Price-to-Earnings (P/E) - S&P Data ID 100066
+  - testrail_id: 21400021
+    name: Price-to-Earnings (P/E) - Apple
+    description: Validate Price-to-Earnings (P/E) for Apple
+    markers:
+      - full
+    user_query: What is the Price-to-Earnings (P/E) of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Price-to-Earnings (P/E) for Apple
+    max_turns: 2
+
+  - testrail_id: 21400022
+    name: Price-to-Earnings (P/E) - Apple Q2 2025
+    description: Validate Price-to-Earnings (P/E) for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Price-to-Earnings (P/E) of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Price-to-Earnings (P/E) for Apple
+    max_turns: 2
+
+  # Price-to-Book (P/B) - S&P Data ID 100067
+  - testrail_id: 21400023
+    name: Price-to-Book (P/B) - Apple
+    description: Validate Price-to-Book (P/B) for Apple
+    markers:
+      - full
+    user_query: What is the Price-to-Book (P/B) of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Price-to-Book (P/B) for Apple
+    max_turns: 2
+
+  - testrail_id: 21400024
+    name: Price-to-Book (P/B) - Apple Q2 2025
+    description: Validate Price-to-Book (P/B) for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Price-to-Book (P/B) of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Price-to-Book (P/B) for Apple
+    max_turns: 2
+
+  # Dividend Yield - S&P Data ID 4038
+  - testrail_id: 21400025
+    name: Dividend Yield - Apple
+    description: Validate Dividend Yield for Apple
+    markers:
+      - full
+    user_query: What is the Dividend Yield of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Dividend Yield for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400026
+    name: Dividend Yield - Apple Q2 2025
+    description: Validate Dividend Yield for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Dividend Yield of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Dividend Yield for Apple in percentage
+    max_turns: 2
+
+  # LTM Earnings Growth Rate - S&P Data ID 4383
+  - testrail_id: 21400027
+    name: LTM Earnings Growth Rate - Apple
+    description: Validate LTM Earnings Growth Rate for Apple
+    markers:
+      - full
+    user_query: What is the LTM Earnings Growth Rate of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400028
+    name: LTM Earnings Growth Rate - Apple Q2 2025
+    description: Validate LTM Earnings Growth Rate for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Earnings Growth Rate of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Earnings Growth Rate for Apple in percentage
+    max_turns: 2
+
+  # LTM Revenue Growth Rate - S&P Data ID 4194
+  - testrail_id: 21400029
+    name: LTM Revenue Growth Rate - Apple
+    description: Validate LTM Revenue Growth Rate for Apple
+    markers:
+      - full
+    user_query: What is the LTM Revenue Growth Rate of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400030
+    name: LTM Revenue Growth Rate - Apple Q2 2025
+    description: Validate LTM Revenue Growth Rate for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the LTM Revenue Growth Rate of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the LTM Revenue Growth Rate for Apple in percentage
+    max_turns: 2
+
+  # Operating Margin - S&P Data ID 4053
+  - testrail_id: 21400031
+    name: Operating Margin - Apple
+    description: Validate Operating Margin for Apple
+    markers:
+      - full
+    user_query: What is the Operating Margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Margin for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400032
+    name: Operating Margin - Apple Q2 2025
+    description: Validate Operating Margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Operating Margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Margin for Apple in percentage
+    max_turns: 2
+
+  # EBITDA Margin - S&P Data ID 4047
+  - testrail_id: 21400033
+    name: EBITDA Margin - Apple
+    description: Validate EBITDA Margin for Apple
+    markers:
+      - full
+    user_query: What is the EBITDA Margin of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EBITDA Margin for Apple in percentage
+    max_turns: 2
+
+  - testrail_id: 21400034
+    name: EBITDA Margin - Apple Q2 2025
+    description: Validate EBITDA Margin for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the EBITDA Margin of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EBITDA Margin for Apple in percentage
+    max_turns: 2
+
+  # Operating Cash Flow Ratio - S&P Data ID 4185
+  - testrail_id: 21400035
+    name: Operating Cash Flow Ratio - Apple
+    description: Validate Operating Cash Flow Ratio for Apple
+    markers:
+      - full
+    user_query: What is the Operating Cash Flow Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Cash Flow Ratio for Apple
+    max_turns: 2
+
+  - testrail_id: 21400036
+    name: Operating Cash Flow Ratio - Apple Q2 2025
+    description: Validate Operating Cash Flow Ratio for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the Operating Cash Flow Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Operating Cash Flow Ratio for Apple
+    max_turns: 2
+
+  # EV / Revenue - S&P Data ID 100061
+  - testrail_id: 21400037
+    name: EV / Revenue - Apple
+    description: Validate EV / Revenue for Apple
+    markers:
+      - full
+    user_query: What is the EV / Revenue of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EV / Revenue for Apple
+    max_turns: 2
+
+  - testrail_id: 21400038
+    name: EV / Revenue - Apple Q2 2025
+    description: Validate EV / Revenue for Apple from Q2 2025
+    markers:
+      - full
+    user_query: What is the EV / Revenue of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the EV / Revenue for Apple
+    max_turns: 2
+
+  # Cash Ratio - Calculation: Cash and Cash Equivalents (1096) / Current Liabilities (1009)
+  - testrail_id: 21400039
+    name: Cash Ratio - Apple
+    description: Validate Cash Ratio for Apple (Cash and Cash Equivalents / Current Liabilities)
+    markers:
+      - full
+    user_query: What is the Cash Ratio of Apple?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
+    max_turns: 2
+
+  - testrail_id: 21400040
+    name: Cash Ratio - Apple Q2 2025
+    description: Validate Cash Ratio for Apple from Q2 2025 (Cash and Cash Equivalents / Current Liabilities)
+    markers:
+      - full
+    user_query: What is the Cash Ratio of Apple from Q2 2025?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must show the Cash Ratio for Apple as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
+    max_turns: 2
