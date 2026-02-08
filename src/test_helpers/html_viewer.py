@@ -176,24 +176,31 @@ class HTMLViewer:
         Returns:
             Dict with:
                 - tools_called: list of tool names
+                - tools_with_errors: set of tool names that had errors
                 - has_error: bool indicating if any tool failed
                 - error_message: error message if any
         """
         import json
+        import re
         
         tool_calls = record.get("tool_calls", [])
         tool_results = record.get("tool_results", [])
         full_conversation = record.get("full_conversation", [])
         
         tools_called = []
+        tools_with_errors = set()
         has_error = False
         error_messages = []
         
-        # Extract tool names from tool_calls
+        # Build mapping of tool_call_id to tool name
+        tool_id_to_name = {}
         for tc in tool_calls:
             if isinstance(tc, dict):
                 func = tc.get("function", {})
                 tool_name = func.get("name", "unknown")
+                tool_call_id = tc.get("id", "")
+                if tool_call_id:
+                    tool_id_to_name[tool_call_id] = tool_name
                 if tool_name not in tools_called:
                     tools_called.append(tool_name)
         
@@ -202,6 +209,7 @@ class HTMLViewer:
             if isinstance(tr, dict):
                 content = tr.get("content", "")
                 tool_call_id = tr.get("tool_call_id", "")
+                tool_name = tool_id_to_name.get(tool_call_id, "unknown")
                 
                 # Try to parse content as JSON to check for status field
                 try:
@@ -213,12 +221,14 @@ class HTMLViewer:
                         status = parsed.get("status")
                         if status and status.lower() not in ["ok", "success", "completed"]:
                             has_error = True
+                            tools_with_errors.add(tool_name)
                             error_msg = parsed.get("error") or parsed.get("message") or f"Tool returned status: {status}"
                             error_messages.append(f"Tool execution error: {error_msg}")
                         
                         # Check for explicit error field
                         elif "error" in parsed:
                             has_error = True
+                            tools_with_errors.add(tool_name)
                             error_messages.append(f"Tool error: {parsed['error']}")
                     
                     # List responses are typically valid data, not errors
@@ -230,12 +240,23 @@ class HTMLViewer:
                     content_lower = content.lower()
                     if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
                         has_error = True
+                        tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool execution error: {content[:500]}")
         
         # Check full conversation for tool role messages with errors
+        # Also try to extract tool name from error messages
         for msg in full_conversation:
             if msg.get("role") == "tool":
                 content = msg.get("content", "")
+                tool_call_id = msg.get("tool_call_id", "")
+                tool_name = tool_id_to_name.get(tool_call_id, "unknown")
+                
+                # Try to extract tool name from error message if not found in mapping
+                if tool_name == "unknown" and content:
+                    # Pattern: "Error from MCP tool 'tool-name':"
+                    match = re.search(r"Error from MCP tool '([^']+)':", content)
+                    if match:
+                        tool_name = match.group(1)
                 
                 # Try to parse as JSON first
                 try:
@@ -245,10 +266,12 @@ class HTMLViewer:
                         status = parsed.get("status")
                         if status and status.lower() not in ["ok", "success", "completed"]:
                             has_error = True
+                            tools_with_errors.add(tool_name)
                             error_msg = parsed.get("error") or parsed.get("message") or f"Status: {status}"
                             error_messages.append(f"Tool error: {error_msg}")
                         elif "error" in parsed:
                             has_error = True
+                            tools_with_errors.add(tool_name)
                             error_messages.append(f"Tool error: {parsed['error']}")
                     
                 except (json.JSONDecodeError, TypeError):
@@ -256,6 +279,7 @@ class HTMLViewer:
                     content_lower = content.lower()
                     if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
                         has_error = True
+                        tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool error: {content[:500]}")
         
         # Check for q_agent_error (actual agent execution errors)
@@ -286,6 +310,7 @@ class HTMLViewer:
         
         return {
             "tools_called": tools_called,
+            "tools_with_errors": tools_with_errors,
             "has_error": has_error,
             "error_message": combined_error,
         }
@@ -311,6 +336,9 @@ class HTMLViewer:
             
             conversation = self._build_conversation_data(record)
             tooling_result = self._extract_tooling_result(record)
+            
+            # Convert tools_with_errors set to list for JSON serialization
+            tooling_result["tools_with_errors"] = list(tooling_result.get("tools_with_errors", set()))
             
             # Override status to NEEDS REVIEW if tool errors detected
             if tooling_result["has_error"]:
@@ -446,7 +474,7 @@ class HTMLViewer:
         }}
 
         .app-bar-content {{
-            max-width: 1600px;
+            max-width: 1900px;
             margin: 0 auto;
             display: flex;
             align-items: center;
@@ -474,7 +502,7 @@ class HTMLViewer:
 
         /* Stats Cards */
         .stats-container {{
-            max-width: 1600px;
+            max-width: 1900px;
             margin: 24px auto;
             padding: 0 24px;
             display: grid;
@@ -533,48 +561,128 @@ class HTMLViewer:
         .stat-card.needs-review .stat-value {{ color: #FF9800; }}
         .stat-card.rate .stat-value {{ color: var(--md-sys-color-tertiary); }}
 
-        /* Search */
-        .search-container {{
-            max-width: 1600px;
+        /* Legend */
+        .legend-container {{
+            max-width: 1900px;
             margin: 0 auto 24px;
             padding: 0 24px;
         }}
 
-        .search-field {{
+        .legend-card {{
+            background: var(--md-sys-color-surface-container-low);
+            border-radius: var(--md-sys-shape-corner-large);
+            padding: 20px 24px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+        }}
+
+        .legend-title {{
+            font: var(--md-sys-typescale-title-medium);
+            color: var(--md-sys-color-on-surface);
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
-            background: var(--md-sys-color-surface-container-highest);
-            border-radius: var(--md-sys-shape-corner-extra-large);
-            padding: 8px 16px;
+            gap: 8px;
+        }}
+
+        .legend-title .material-icons {{
+            color: var(--md-sys-color-primary);
+        }}
+
+        .legend-items {{
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+        }}
+
+        .legend-item {{
+            display: flex;
             gap: 12px;
-            transition: background 0.2s;
+            align-items: flex-start;
         }}
 
-        .search-field:focus-within {{
-            background: var(--md-sys-color-surface-container);
-            box-shadow: var(--md-sys-elevation-1);
+        .legend-icon {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: var(--md-sys-shape-corner-full);
+            flex-shrink: 0;
         }}
 
-        .search-field .material-icons {{
-            color: var(--md-sys-color-on-surface-variant);
+        .legend-icon.passed {{
+            background: var(--md-sys-color-success-container);
+            color: var(--md-sys-color-on-success-container);
         }}
 
-        .search-field input {{
+        .legend-icon.failed {{
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+        }}
+
+        .legend-icon.needs-review {{
+            background: #FFF3E0;
+            color: #E65100;
+        }}
+
+        .legend-content {{
             flex: 1;
-            border: none;
-            background: transparent;
+        }}
+
+        .legend-label {{
+            font: var(--md-sys-typescale-title-small);
+            color: var(--md-sys-color-on-surface);
+            margin-bottom: 4px;
+        }}
+
+        .legend-description {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-on-surface-variant);
+            line-height: 1.4;
+        }}
+
+        /* Filter */
+        .search-container {{
+            max-width: 1900px;
+            margin: 0 auto 24px;
+            padding: 0 24px;
+        }}
+
+        .filter-field {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }}
+
+        .filter-field label {{
+            font: var(--md-sys-typescale-title-medium);
+            color: var(--md-sys-color-on-surface);
+        }}
+
+        .filter-field select {{
+            padding: 12px 16px;
+            background: var(--md-sys-color-surface-container-highest);
+            border: 1px solid var(--md-sys-color-outline);
+            border-radius: var(--md-sys-shape-corner-medium);
             font: var(--md-sys-typescale-body-large);
             color: var(--md-sys-color-on-surface);
-            outline: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 200px;
         }}
 
-        .search-field input::placeholder {{
-            color: var(--md-sys-color-on-surface-variant);
+        .filter-field select:hover {{
+            background: var(--md-sys-color-surface-container);
+        }}
+
+        .filter-field select:focus {{
+            outline: 2px solid var(--md-sys-color-primary);
+            outline-offset: 2px;
         }}
 
         /* Table Container */
         .table-container {{
-            max-width: 1600px;
+            max-width: 1900px;
             margin: 0 auto;
             padding: 0 24px 48px;
         }}
@@ -720,15 +828,48 @@ class HTMLViewer:
             color: var(--md-sys-color-on-surface);
         }}
 
+        .cell-tool-errors {{
+            max-width: 450px;
+            min-width: 280px;
+        }}
+
+        .tool-errors-text {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-error);
+            max-height: 180px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            padding-right: 8px;
+        }}
+
+        .tool-errors-text::-webkit-scrollbar {{
+            width: 6px;
+        }}
+
+        .tool-errors-text::-webkit-scrollbar-track {{
+            background: var(--md-sys-color-surface-container);
+            border-radius: 4px;
+        }}
+
+        .tool-errors-text::-webkit-scrollbar-thumb {{
+            background: var(--md-sys-color-primary);
+            border-radius: 4px;
+        }}
+
+        .tool-errors-empty {{
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
+        }}
+
         .cell-reasoning {{
-            max-width: 600px;
-            min-width: 400px;
+            max-width: 800px;
+            min-width: 500px;
         }}
 
         .reasoning-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 200px;
+            max-height: 250px;
             overflow-y: auto;
             white-space: pre-wrap;
             padding-right: 8px;
@@ -773,9 +914,9 @@ class HTMLViewer:
             color: var(--md-sys-color-on-success-container);
         }}
 
-        .tool-chip.neutral {{
-            background: var(--md-sys-color-surface-container);
-            color: var(--md-sys-color-on-surface-variant);
+        .tool-chip.error {{
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
         }}
 
         .tooling-error {{
@@ -1063,7 +1204,7 @@ class HTMLViewer:
 
         /* Footer */
         .footer {{
-            max-width: 1600px;
+            max-width: 1900px;
             margin: 0 auto;
             padding: 24px;
             text-align: center;
@@ -1149,11 +1290,55 @@ class HTMLViewer:
         </div>
     </section>
 
-    <!-- Search -->
+    <!-- Legend -->
+    <section class="legend-container">
+        <div class="legend-card">
+            <div class="legend-title">
+                <span class="material-icons">info</span>
+                Status
+            </div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-icon passed">
+                        <span class="material-icons">check_circle</span>
+                    </div>
+                    <div class="legend-content">
+                        <div class="legend-label">Passed</div>
+                        <div class="legend-description">All tools succeeded and LLM judge approved the response. No action needed.</div>
+                    </div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-icon failed">
+                        <span class="material-icons">cancel</span>
+                    </div>
+                    <div class="legend-content">
+                        <div class="legend-label">Failed</div>
+                        <div class="legend-description">Clean execution but LLM judge rejected the response. Check <strong>LLM Judge Reasoning</strong> to understand why criteria weren't met.</div>
+                    </div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-icon needs-review">
+                        <span class="material-icons">warning</span>
+                    </div>
+                    <div class="legend-content">
+                        <div class="legend-label">Needs Review</div>
+                        <div class="legend-description">Tool errors detected (see <strong>Tool Errors</strong> column). Check <strong>Tools Called</strong> for red chips indicating which tools failed. Can't trust judge evaluation when execution was corrupted.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Filter -->
     <section class="search-container">
-        <div class="search-field">
-            <span class="material-icons">search</span>
-            <input type="text" id="searchInput" placeholder="Search scenarios..." onkeyup="filterTable()">
+        <div class="filter-field">
+            <label for="statusFilter">Filter by Status:</label>
+            <select id="statusFilter" onchange="filterTable()">
+                <option value="all">All</option>
+                <option value="PASSED">Passed</option>
+                <option value="FAILED">Failed</option>
+                <option value="NEEDS REVIEW">Needs Review</option>
+            </select>
         </div>
     </section>
 
@@ -1166,8 +1351,9 @@ class HTMLViewer:
                     <th>Prompt</th>
                     <th>Q-Response</th>
                     <th>Tools Called</th>
-                    <th>Judge Reasoning</th>
-                    <th>Full Log</th>
+                    <th>Tool Errors</th>
+                    <th>LLM Judge Reasoning</th>
+                    <th>Response Log</th>
                     <th>Conversation</th>
                 </tr>
             </thead>
@@ -1221,6 +1407,30 @@ class HTMLViewer:
             return div.innerHTML;
         }}
 
+        // Format reasoning text with bold section headers
+        function formatReasoning(text) {{
+            if (!text) return '';
+            // Escape HTML first
+            let formatted = escapeHtml(text);
+            
+            // Make section headers bold - handle variations the LLM might use
+            // Pattern: **HEADER** or **HEADER**: (with or without colon)
+            
+            // RELEVANT & COMPLETE (various casings)
+            formatted = formatted.replace(/\*\*(RELEVANT &amp; COMPLETE)\*\*:?/gi, '<strong>$1</strong>:');
+            formatted = formatted.replace(/\*\*(Relevant &amp; Complete)\*\*:?/g, '<strong>$1</strong>:');
+            
+            // FAITHFUL TO SOURCES
+            formatted = formatted.replace(/\*\*(FAITHFUL TO SOURCES)\*\*:?/gi, '<strong>$1</strong>:');
+            formatted = formatted.replace(/\*\*(Faithful to Sources)\*\*:?/g, '<strong>$1</strong>:');
+            
+            // CRITERIA MET
+            formatted = formatted.replace(/\*\*(CRITERIA MET)\*\*:?/gi, '<strong>$1</strong>:');
+            formatted = formatted.replace(/\*\*(Criteria Met)\*\*:?/g, '<strong>$1</strong>:');
+            
+            return formatted;
+        }}
+
         // Render table rows
         function renderTable(data) {{
             const tbody = document.getElementById('tableBody');
@@ -1229,7 +1439,7 @@ class HTMLViewer:
             if (data.length === 0) {{
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6">
+                        <td colspan="8">
                             <div class="empty-state">
                                 <span class="material-icons">search_off</span>
                                 <p>No scenarios found</p>
@@ -1261,26 +1471,21 @@ class HTMLViewer:
                 let toolingHtml = '<div class="tooling-content">';
                 if (row.tooling_result.tools_called.length > 0) {{
                     toolingHtml += '<div class="tooling-tools">';
+                    const toolsWithErrors = new Set(row.tooling_result.tools_with_errors || []);
                     row.tooling_result.tools_called.forEach(tool => {{
-                        // Green for success (no errors), neutral otherwise
-                        const chipClass = row.tooling_result.has_error ? 'neutral' : 'success';
+                        // Red for tools that failed, green for tools that succeeded
+                        const chipClass = toolsWithErrors.has(tool) ? 'error' : 'success';
                         toolingHtml += `<span class="tool-chip ${{chipClass}}">${{escapeHtml(tool)}}</span>`;
                     }});
                     toolingHtml += '</div>';
                 }} else {{
                     toolingHtml += '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">No tools called</span>';
                 }}
-                
-                if (row.tooling_result.has_error) {{
-                    const errorMsg = row.tooling_result.error_message || 'Tool error detected';
-                    toolingHtml += `
-                        <div class="tooling-error">
-                            <span class="material-icons">warning</span>
-                            <span class="tooling-error-text">${{escapeHtml(errorMsg)}}</span>
-                        </div>
-                    `;
-                }}
                 toolingHtml += '</div>';
+
+                const toolErrorsHtml = row.tooling_result.error_message
+                    ? `<div class="tool-errors-text">${{escapeHtml(row.tooling_result.error_message)}}</div>`
+                    : '<span class="tool-errors-empty">—</span>';
 
                 tr.innerHTML = `
                     <td>
@@ -1299,8 +1504,11 @@ class HTMLViewer:
                     <td class="cell-tooling">
                         ${{toolingHtml}}
                     </td>
+                    <td class="cell-tool-errors">
+                        ${{toolErrorsHtml}}
+                    </td>
                     <td class="cell-reasoning">
-                        <div class="reasoning-text">${{escapeHtml(row.reasoning || 'No reasoning provided')}}</div>
+                        <div class="reasoning-text">${{formatReasoning(row.reasoning || 'No reasoning provided')}}</div>
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">
@@ -1418,27 +1626,16 @@ class HTMLViewer:
             document.getElementById(modalId).classList.remove('active');
         }}
 
-        // Filter table
+        // Filter table by status
         function filterTable() {{
-            const query = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
             
-            if (!query) {{
+            if (statusFilter === 'all') {{
                 renderTable(scenarioData);
                 return;
             }}
 
-            const filtered = scenarioData.filter(row => {{
-                const searchText = [
-                    row.testrail_id,
-                    row.name,
-                    row.description,
-                    row.final_response,
-                    row.status
-                ].join(' ').toLowerCase();
-                
-                return searchText.includes(query);
-            }});
-
+            const filtered = scenarioData.filter(row => row.status === statusFilter);
             renderTable(filtered);
         }}
 
