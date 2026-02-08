@@ -1240,8 +1240,8 @@ class HTMLViewer:
         }}
 
         .json-content {{
-            background: #1e293b;
-            color: #e2e8f0;
+            background: #FFFDE7;
+            color: #1a1a1a;
             padding: 20px;
             border-radius: var(--md-sys-shape-corner-medium);
             font-family: 'JetBrains Mono', monospace;
@@ -1647,9 +1647,8 @@ class HTMLViewer:
             body.innerHTML = `
                 <div class="json-viewer">
                     <div class="json-toolbar">
-                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}})">
+                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
-                            Copy Trajectory
                         </button>
                     </div>
                     <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
@@ -1660,19 +1659,21 @@ class HTMLViewer:
         }}
 
         // Copy trajectory to clipboard
-        function copyTrajectory(idx) {{
+        function copyTrajectory(idx, event) {{
             const row = scenarioData[idx];
             
             // Copy ONLY the raw, unmodified QAgent API response
             const rawResponse = row.full_record.raw_qagent_response || {{}};
             const jsonStr = JSON.stringify(rawResponse, null, 2);
             navigator.clipboard.writeText(jsonStr).then(() => {{
-                // Show brief feedback
+                // Show brief feedback with checkmark
                 const btn = event.target.closest('button');
-                const originalText = btn.innerHTML;
-                btn.innerHTML = '<span class="material-icons">check</span> Copied!';
+                const icon = btn.querySelector('.material-icons');
+                icon.textContent = 'check';
+                icon.style.color = 'var(--md-sys-color-primary)';
                 setTimeout(() => {{
-                    btn.innerHTML = originalText;
+                    icon.textContent = 'content_copy';
+                    icon.style.color = '';
                 }}, 2000);
             }});
         }}
