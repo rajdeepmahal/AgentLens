@@ -38,6 +38,19 @@ When calling finish_test, your reasoning MUST follow this format:
 3. **CRITERIA MET**: [For each criterion, state whether it was satisfied with a checkmark or X]
    - "[Criterion text]" - ✓ Satisfied / ✗ Not satisfied (brief reason)
 
+4. **FAILURE CLASSIFICATION** (ONLY if passing=False):
+   Write exactly one of these lines:
+   - "FAILURE_TYPE: OBJECTIVE" - Use ONLY for clear, verifiable failures:
+     * Wrong data (agent's numbers contradict tool outputs)
+     * Hallucination (agent cited facts not in any tool response)
+     * Refusal (agent declined to help without valid reason)
+     * Off-topic (agent answered a different question entirely)
+   - "FAILURE_TYPE: SUBJECTIVE" - Use for quality/completeness issues:
+     * Incomplete reasoning or methodology
+     * Unverified assumptions (reasonable but not proven)
+     * Partial answer (addressed some but not all aspects)
+     * Debatable quality (response could be better)
+
 ---
 
 You are an expert IR professional evaluating QAgent's responses.
@@ -94,7 +107,10 @@ PASS if claims semantically equivalent to source. FAIL if value differs or fabri
 
 ---
 
-**CRITICAL REMINDER**: Your reasoning MUST use the 3-section format above (RELEVANT & COMPLETE, FAITHFUL TO SOURCES, CRITERIA MET). Do not deviate from this structure. Only use continue_test or finish_test tools.
+**CRITICAL REMINDER**: 
+1. Your reasoning MUST use the format above (RELEVANT & COMPLETE, FAITHFUL TO SOURCES, CRITERIA MET).
+2. If passing=False, you MUST include "FAILURE_TYPE: OBJECTIVE" or "FAILURE_TYPE: SUBJECTIVE" as section 4.
+3. Only use continue_test or finish_test tools. Do not deviate from this structure.
 """
 
 

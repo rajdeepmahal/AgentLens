@@ -167,6 +167,47 @@ class HTMLViewer:
 
         return conversation
 
+    def _extract_failure_type(self, record: Dict[str, Any]) -> str:
+        """
+        Extract failure type from judge reasoning.
+        
+        Looks for "FAILURE_TYPE: OBJECTIVE" or "FAILURE_TYPE: SUBJECTIVE" in reasoning.
+        Falls back to pattern detection on agent response if not found.
+        
+        Returns:
+            "OBJECTIVE", "SUBJECTIVE", or "UNKNOWN"
+        """
+        import re
+        
+        reasoning = record.get("reasoning", "") or ""
+        
+        # Primary: Look for explicit FAILURE_TYPE in judge reasoning
+        # Handle various formats: "FAILURE_TYPE: OBJECTIVE", "FAILURE_TYPE:OBJECTIVE", etc.
+        objective_match = re.search(r'FAILURE_TYPE\s*:\s*OBJECTIVE', reasoning, re.IGNORECASE)
+        if objective_match:
+            return "OBJECTIVE"
+        
+        subjective_match = re.search(r'FAILURE_TYPE\s*:\s*SUBJECTIVE', reasoning, re.IGNORECASE)
+        if subjective_match:
+            return "SUBJECTIVE"
+        
+        # Fallback: Detect obvious objective failures from agent response
+        # NOTE: We are CONSERVATIVE here - only detect clear-cut cases
+        # Ambiguous cases should go to NEEDS REVIEW (UNKNOWN -> treated as SUBJECTIVE)
+        final_response = self._extract_final_response(record)
+        if final_response:
+            # Empty/minimal response is clearly objective
+            if len(final_response.strip()) < 20:
+                return "OBJECTIVE"
+            
+            # NOTE: We do NOT auto-detect refusals here because:
+            # - "I don't have access" could be true (tool limitation) or false (agent error)
+            # - "I can't help" could be appropriate (out of scope) or inappropriate
+            # These require human judgment, so we leave them as UNKNOWN -> NEEDS REVIEW
+        
+        # Could not determine - default to UNKNOWN (will be treated as SUBJECTIVE)
+        return "UNKNOWN"
+
     def _extract_tooling_result(self, record: Dict[str, Any]) -> Dict[str, Any]:
         """
         Extract tool call information and detect actual tool execution failures.
@@ -204,12 +245,19 @@ class HTMLViewer:
                 if tool_name not in tools_called:
                     tools_called.append(tool_name)
         
+        # Track processed tool_call_ids to avoid duplicates
+        processed_tool_call_ids = set()
+        
         # Check tool results for actual execution errors
         for tr in tool_results:
             if isinstance(tr, dict):
                 content = tr.get("content", "")
                 tool_call_id = tr.get("tool_call_id", "")
                 tool_name = tool_id_to_name.get(tool_call_id, "unknown")
+                
+                # Mark this tool_call_id as processed to avoid duplicates from full_conversation
+                if tool_call_id:
+                    processed_tool_call_ids.add(tool_call_id)
                 
                 # Try to parse content as JSON to check for status field
                 try:
@@ -244,11 +292,16 @@ class HTMLViewer:
                         error_messages.append(f"Tool execution error: {content[:500]}")
         
         # Check full conversation for tool role messages with errors
-        # Also try to extract tool name from error messages
+        # Skip if already processed from tool_results to avoid duplicates
         for msg in full_conversation:
             if msg.get("role") == "tool":
                 content = msg.get("content", "")
                 tool_call_id = msg.get("tool_call_id", "")
+                
+                # Skip if already processed from tool_results
+                if tool_call_id and tool_call_id in processed_tool_call_ids:
+                    continue
+                
                 tool_name = tool_id_to_name.get(tool_call_id, "unknown")
                 
                 # Try to extract tool name from error message if not found in mapping
@@ -340,9 +393,18 @@ class HTMLViewer:
             # Convert tools_with_errors set to list for JSON serialization
             tooling_result["tools_with_errors"] = list(tooling_result.get("tools_with_errors", set()))
             
-            # Override status to NEEDS REVIEW if tool errors detected
+            # Determine final status based on tool errors and failure type
+            # Priority: Tool errors always trigger NEEDS REVIEW
             if tooling_result["has_error"]:
                 status = "NEEDS REVIEW"
+            elif status == "FAILED":
+                # Judge marked as failed - check if objective or subjective
+                failure_type = self._extract_failure_type(record)
+                if failure_type == "OBJECTIVE":
+                    status = "FAILED"  # Keep as FAILED for objective failures
+                else:
+                    # SUBJECTIVE or UNKNOWN -> NEEDS REVIEW
+                    status = "NEEDS REVIEW"
             
             # Store the full raw record for View Log (remove internal _line_number)
             full_record = {k: v for k, v in record.items() if not k.startswith("_")}
@@ -367,7 +429,6 @@ class HTMLViewer:
         passed = sum(1 for r in rows_data if r["status"] == "PASSED")
         failed = sum(1 for r in rows_data if r["status"] == "FAILED")
         needs_review = sum(1 for r in rows_data if r["status"] == "NEEDS REVIEW")
-        success_rate = (passed / total * 100) if total > 0 else 0
 
         rows_json = json.dumps(rows_data, ensure_ascii=False)
 
@@ -539,9 +600,6 @@ class HTMLViewer:
             border-left: 4px solid #FF9800;
         }}
 
-        .stat-card.rate {{
-            border-left: 4px solid var(--md-sys-color-tertiary);
-        }}
 
         .stat-label {{
             font: var(--md-sys-typescale-label-medium);
@@ -559,7 +617,6 @@ class HTMLViewer:
         .stat-card.passed .stat-value {{ color: var(--md-sys-color-success); }}
         .stat-card.failed .stat-value {{ color: var(--md-sys-color-error); }}
         .stat-card.needs-review .stat-value {{ color: #FF9800; }}
-        .stat-card.rate .stat-value {{ color: var(--md-sys-color-tertiary); }}
 
         /* Legend */
         .legend-container {{
@@ -569,76 +626,157 @@ class HTMLViewer:
         }}
 
         .legend-card {{
-            background: var(--md-sys-color-surface-container-low);
-            border-radius: var(--md-sys-shape-corner-large);
-            padding: 20px 24px;
+            background: var(--md-sys-color-surface);
+            border-radius: var(--md-sys-shape-corner-extra-large);
             border: 1px solid var(--md-sys-color-outline-variant);
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
         }}
 
-        .legend-title {{
-            font: var(--md-sys-typescale-title-medium);
-            color: var(--md-sys-color-on-surface);
-            margin-bottom: 16px;
+        .legend-header {{
+            background: linear-gradient(135deg, var(--md-sys-color-primary-container) 0%, var(--md-sys-color-surface-container) 100%);
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 12px;
         }}
 
-        .legend-title .material-icons {{
+        .legend-header .material-icons {{
             color: var(--md-sys-color-primary);
+            font-size: 24px;
+        }}
+
+        .legend-header-text {{
+            font: var(--md-sys-typescale-title-medium);
+            color: var(--md-sys-color-on-surface);
+            font-weight: 600;
         }}
 
         .legend-items {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 16px;
+            display: flex;
+            flex-direction: column;
         }}
 
         .legend-item {{
-            display: flex;
-            gap: 12px;
-            align-items: flex-start;
+            display: grid;
+            grid-template-columns: 160px 1fr;
+            gap: 24px;
+            align-items: start;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--md-sys-color-surface-container-high);
+            transition: background 0.15s ease;
         }}
 
-        .legend-icon {{
+        .legend-item:last-child {{
+            border-bottom: none;
+        }}
+
+        .legend-item:hover {{
+            background: var(--md-sys-color-surface-container-lowest);
+        }}
+
+        .legend-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: var(--md-sys-shape-corner-full);
+            font: var(--md-sys-typescale-label-large);
+            font-weight: 600;
+            justify-content: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }}
+
+        .legend-badge.passed {{
+            background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+            color: #1B5E20;
+        }}
+
+        .legend-badge.failed {{
+            background: linear-gradient(135deg, #FFEBEE 0%, #FFCDD2 100%);
+            color: #B71C1C;
+        }}
+
+        .legend-badge.needs-review {{
+            background: linear-gradient(135deg, #FFF8E1 0%, #FFECB3 100%);
+            color: #E65100;
+        }}
+
+        .legend-badge .material-icons {{
+            font-size: 18px;
+        }}
+
+        .legend-content {{
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }}
+
+        .legend-conditions {{
             display: flex;
             align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: var(--md-sys-shape-corner-full);
-            flex-shrink: 0;
+            gap: 8px;
+            flex-wrap: wrap;
         }}
 
-        .legend-icon.passed {{
-            background: var(--md-sys-color-success-container);
-            color: var(--md-sys-color-on-success-container);
+        .legend-tag {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: var(--md-sys-shape-corner-small);
+            font: var(--md-sys-typescale-label-medium);
+            font-weight: 500;
         }}
 
-        .legend-icon.failed {{
-            background: var(--md-sys-color-error-container);
-            color: var(--md-sys-color-on-error-container);
+        .legend-tag.success {{
+            background: #E8F5E9;
+            color: #2E7D32;
         }}
 
-        .legend-icon.needs-review {{
+        .legend-tag.error {{
+            background: #FFEBEE;
+            color: #C62828;
+        }}
+
+        .legend-tag.warning {{
             background: #FFF3E0;
             color: #E65100;
         }}
 
-        .legend-content {{
-            flex: 1;
+        .legend-tag.any {{
+            background: var(--md-sys-color-surface-container-high);
+            color: var(--md-sys-color-on-surface-variant);
         }}
 
-        .legend-label {{
-            font: var(--md-sys-typescale-title-small);
-            color: var(--md-sys-color-on-surface);
-            margin-bottom: 4px;
+        .legend-tag .material-icons {{
+            font-size: 14px;
+        }}
+
+        .legend-plus {{
+            color: var(--md-sys-color-outline);
+            font-weight: 500;
+            font-size: 14px;
         }}
 
         .legend-description {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface-variant);
-            line-height: 1.4;
+            line-height: 1.6;
+        }}
+
+        .legend-action {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font: var(--md-sys-typescale-label-medium);
+            color: var(--md-sys-color-primary);
+            font-weight: 500;
+        }}
+
+        .legend-action .material-icons {{
+            font-size: 16px;
         }}
 
         /* Filter */
@@ -736,31 +874,32 @@ class HTMLViewer:
         .status-badge {{
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 6px 12px;
-            border-radius: var(--md-sys-shape-corner-small);
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: var(--md-sys-shape-corner-full);
             font: var(--md-sys-typescale-label-medium);
-            font-weight: 500;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            white-space: nowrap;
         }}
 
         .status-badge.passed {{
-            background: var(--md-sys-color-success-container);
-            color: var(--md-sys-color-on-success-container);
+            background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+            color: #1B5E20;
         }}
 
         .status-badge.failed {{
-            background: var(--md-sys-color-error-container);
-            color: var(--md-sys-color-on-error-container);
+            background: linear-gradient(135deg, #FFEBEE 0%, #FFCDD2 100%);
+            color: #B71C1C;
         }}
 
         .status-badge.needs-review {{
-            background: #FFF4E5;
+            background: linear-gradient(135deg, #FFF8E1 0%, #FFECB3 100%);
             color: #E65100;
-            border: 1px solid #FFB74D;
         }}
 
         .status-badge .material-icons {{
-            font-size: 16px;
+            font-size: 18px;
         }}
 
         /* Cell Content */
@@ -780,24 +919,25 @@ class HTMLViewer:
             color: var(--md-sys-color-on-surface);
             white-space: pre-wrap;
             word-break: break-word;
-            max-height: 120px;
+            max-height: 350px;
             overflow-y: auto;
             line-height: 1.5;
+            padding-right: 8px;
         }}
         
         /* Scrollbar for prompt text */
         .prompt-text::-webkit-scrollbar {{
-            width: 6px;
+            width: 8px;
         }}
 
         .prompt-text::-webkit-scrollbar-track {{
             background: var(--md-sys-color-surface-container);
-            border-radius: 3px;
+            border-radius: 4px;
         }}
 
         .prompt-text::-webkit-scrollbar-thumb {{
             background: var(--md-sys-color-primary);
-            border-radius: 3px;
+            border-radius: 4px;
         }}
 
         .prompt-text::-webkit-scrollbar-thumb:hover {{
@@ -813,7 +953,7 @@ class HTMLViewer:
         .response-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 250px;
+            max-height: 350px;
             overflow-y: auto;
             white-space: pre-wrap;
             padding-right: 8px;
@@ -899,14 +1039,14 @@ class HTMLViewer:
         .tool-errors-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-error);
-            max-height: 180px;
+            max-height: 350px;
             overflow-y: auto;
             white-space: pre-wrap;
             padding-right: 8px;
         }}
 
         .tool-errors-text::-webkit-scrollbar {{
-            width: 6px;
+            width: 8px;
         }}
 
         .tool-errors-text::-webkit-scrollbar-track {{
@@ -933,7 +1073,7 @@ class HTMLViewer:
         .reasoning-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 250px;
+            max-height: 350px;
             overflow-y: auto;
             white-space: pre-wrap;
             padding-right: 8px;
@@ -1331,53 +1471,67 @@ class HTMLViewer:
             <div class="stat-label">Needs Review</div>
             <div class="stat-value">{needs_review}</div>
         </div>
-        <div class="stat-card rate">
-            <div class="stat-label">Success Rate</div>
-            <div class="stat-value">{success_rate:.1f}%</div>
-        </div>
     </section>
 
     <!-- Legend -->
     <section class="legend-container">
         <div class="legend-card">
-            <div class="legend-title">
+            <div class="legend-header">
                 <span class="material-icons">info</span>
-                Status Guide
+                <span class="legend-header-text">Status Guide</span>
             </div>
             <div class="legend-items">
                 <div class="legend-item">
-                    <div class="legend-icon passed">
+                    <div class="legend-badge passed">
                         <span class="material-icons">check_circle</span>
+                        Passed
                     </div>
                     <div class="legend-content">
-                        <div class="legend-label">Passed</div>
+                        <div class="legend-conditions">
+                            <span class="legend-tag success"><span class="material-icons">build</span> Tools OK</span>
+                            <span class="legend-plus">+</span>
+                            <span class="legend-tag success"><span class="material-icons">gavel</span> Judge Passed</span>
+                        </div>
                         <div class="legend-description">
-                            <strong>Tool Status:</strong> ✓ Success &nbsp;|&nbsp; <strong>Judge:</strong> ✓ Success<br>
                             All tools executed successfully and the LLM judge approved the response. No action needed.
                         </div>
                     </div>
                 </div>
                 <div class="legend-item">
-                    <div class="legend-icon failed">
+                    <div class="legend-badge failed">
                         <span class="material-icons">cancel</span>
+                        Failed
                     </div>
                     <div class="legend-content">
-                        <div class="legend-label">Failed</div>
+                        <div class="legend-conditions">
+                            <span class="legend-tag success"><span class="material-icons">build</span> Tools OK</span>
+                            <span class="legend-plus">+</span>
+                            <span class="legend-tag error"><span class="material-icons">gavel</span> Objective Failure</span>
+                        </div>
                         <div class="legend-description">
-                            <strong>Tool Status:</strong> ✓ Success &nbsp;|&nbsp; <strong>Judge:</strong> ✗ Failure<br>
-                            Tools worked correctly, but the agent's response didn't meet criteria. This is an <strong>agent logic issue</strong> — check <strong>LLM Judge Reasoning</strong> for details.
+                            Human review required. Tools worked, but the agent has a clear, verifiable failure: wrong data, hallucination, refusal, or off-topic response. Confirm the failure and investigate root cause.
+                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check LLM Judge Reasoning for details</span>
                         </div>
                     </div>
                 </div>
                 <div class="legend-item">
-                    <div class="legend-icon needs-review">
-                        <span class="material-icons">warning</span>
+                    <div class="legend-badge needs-review">
+                        <span class="material-icons">rate_review</span>
+                        Needs Review
                     </div>
                     <div class="legend-content">
-                        <div class="legend-label">Needs Review</div>
+                        <div class="legend-conditions">
+                            <span class="legend-tag error"><span class="material-icons">build</span> Tool Error</span>
+                            <span class="legend-plus">+</span>
+                            <span class="legend-tag any"><span class="material-icons">gavel</span> Any</span>
+                            <span style="margin: 0 8px; color: var(--md-sys-color-outline);">or</span>
+                            <span class="legend-tag success"><span class="material-icons">build</span> Tools OK</span>
+                            <span class="legend-plus">+</span>
+                            <span class="legend-tag warning"><span class="material-icons">gavel</span> Subjective</span>
+                        </div>
                         <div class="legend-description">
-                            <strong>Tool Status:</strong> ✗ Error &nbsp;|&nbsp; <strong>Judge:</strong> Any<br>
-                            One or more tools failed during execution. The judge's verdict cannot be trusted because the agent worked with incomplete/corrupted data. Check <strong>Tool Errors</strong> column and red chips in <strong>Tools Called</strong> to identify failures.
+                            Human review required. Either tools failed (making judge verdict unreliable), or the agent has subjective quality issues like incomplete reasoning, unverified assumptions, or partial answers.
+                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Tool Errors and LLM Judge Reasoning columns</span>
                         </div>
                     </div>
                 </div>
@@ -1476,6 +1630,8 @@ class HTMLViewer:
                                 text = row.final_response || '';
                             }} else if (field === 'reasoning') {{
                                 text = row.reasoning || 'No reasoning provided';
+                            }} else if (field === 'tool_errors') {{
+                                text = row.tooling_result?.error_message || '';
                             }}
                             
                             navigator.clipboard.writeText(text).then(() => {{
@@ -1548,7 +1704,7 @@ class HTMLViewer:
                     statusIcon = 'check_circle';
                     statusClass = 'passed';
                 }} else if (row.status === 'NEEDS REVIEW') {{
-                    statusIcon = 'warning';
+                    statusIcon = 'rate_review';
                     statusClass = 'needs-review';
                 }} else {{
                     statusIcon = 'cancel';
@@ -1572,8 +1728,15 @@ class HTMLViewer:
                 toolingHtml += '</div>';
 
                 const toolErrorsHtml = row.tooling_result.error_message
-                    ? `<div class="tool-errors-text">${{escapeHtml(row.tooling_result.error_message)}}</div>`
+                    ? `<div class="tool-errors-text">${{escapeHtml(row.tooling_result.error_message)}}</div>
+                       <div class="copy-icon" title="Copy to clipboard">
+                           <span class="material-icons">content_copy</span>
+                       </div>`
                     : '<span class="tool-errors-empty">—</span>';
+                
+                const toolErrorsCellClass = row.tooling_result.error_message 
+                    ? 'cell-tool-errors copyable-cell' 
+                    : 'cell-tool-errors';
 
                 tr.innerHTML = `
                     <td>
@@ -1595,7 +1758,7 @@ class HTMLViewer:
                     <td class="cell-tooling">
                         ${{toolingHtml}}
                     </td>
-                    <td class="cell-tool-errors">
+                    <td class="${{toolErrorsCellClass}}" data-copy-idx="${{row.idx}}" data-copy-field="tool_errors">
                         ${{toolErrorsHtml}}
                     </td>
                     <td class="cell-reasoning copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="reasoning">
