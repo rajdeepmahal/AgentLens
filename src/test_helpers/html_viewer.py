@@ -780,10 +780,36 @@ class HTMLViewer:
         }}
 
         /* Filter */
-        .search-container {{
+        .filter-container {{
             max-width: 1900px;
             margin: 0 auto 24px;
             padding: 0 24px;
+        }}
+
+        .filter-card {{
+            display: inline-flex;
+            align-items: center;
+            gap: 16px;
+            background: var(--md-sys-color-surface);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-extra-large);
+            padding: 12px 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }}
+
+        .filter-icon {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            background: var(--md-sys-color-primary-container);
+            border-radius: var(--md-sys-shape-corner-full);
+            color: var(--md-sys-color-on-primary-container);
+        }}
+
+        .filter-icon .material-icons {{
+            font-size: 20px;
         }}
 
         .filter-field {{
@@ -793,29 +819,56 @@ class HTMLViewer:
         }}
 
         .filter-field label {{
-            font: var(--md-sys-typescale-title-medium);
-            color: var(--md-sys-color-on-surface);
+            font: var(--md-sys-typescale-label-large);
+            color: var(--md-sys-color-on-surface-variant);
+            font-weight: 500;
+        }}
+
+        .filter-select-wrapper {{
+            position: relative;
+            display: inline-flex;
+            align-items: center;
         }}
 
         .filter-field select {{
-            padding: 12px 16px;
-            background: var(--md-sys-color-surface-container-highest);
-            border: 1px solid var(--md-sys-color-outline);
-            border-radius: var(--md-sys-shape-corner-medium);
-            font: var(--md-sys-typescale-body-large);
+            appearance: none;
+            -webkit-appearance: none;
+            padding: 10px 40px 10px 16px;
+            background: linear-gradient(135deg, var(--md-sys-color-surface-container-low) 0%, var(--md-sys-color-surface-container) 100%);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-full);
+            font: var(--md-sys-typescale-label-large);
+            font-weight: 500;
             color: var(--md-sys-color-on-surface);
             cursor: pointer;
-            transition: all 0.2s;
-            min-width: 200px;
+            transition: all 0.2s ease;
+            min-width: 160px;
+        }}
+
+        .filter-select-wrapper::after {{
+            content: 'expand_more';
+            font-family: 'Material Icons';
+            position: absolute;
+            right: 12px;
+            pointer-events: none;
+            color: var(--md-sys-color-on-surface-variant);
+            font-size: 20px;
         }}
 
         .filter-field select:hover {{
-            background: var(--md-sys-color-surface-container);
+            background: linear-gradient(135deg, var(--md-sys-color-surface-container) 0%, var(--md-sys-color-surface-container-high) 100%);
+            border-color: var(--md-sys-color-outline);
         }}
 
         .filter-field select:focus {{
-            outline: 2px solid var(--md-sys-color-primary);
-            outline-offset: 2px;
+            outline: none;
+            border-color: var(--md-sys-color-primary);
+            box-shadow: 0 0 0 3px rgba(103, 80, 164, 0.15);
+        }}
+
+        .filter-field select option {{
+            padding: 12px;
+            background: var(--md-sys-color-surface);
         }}
 
         /* Table Container */
@@ -1540,15 +1593,22 @@ class HTMLViewer:
     </section>
 
     <!-- Filter -->
-    <section class="search-container">
-        <div class="filter-field">
-            <label for="statusFilter">Filter by Status:</label>
-            <select id="statusFilter" onchange="filterTable()">
-                <option value="all">All</option>
-                <option value="PASSED">Passed</option>
-                <option value="FAILED">Failed</option>
-                <option value="NEEDS REVIEW">Needs Review</option>
-            </select>
+    <section class="filter-container">
+        <div class="filter-card">
+            <div class="filter-icon">
+                <span class="material-icons">filter_list</span>
+            </div>
+            <div class="filter-field">
+                <label for="statusFilter">Filter by Status</label>
+                <div class="filter-select-wrapper">
+                    <select id="statusFilter" onchange="filterTable()">
+                        <option value="all">All Scenarios</option>
+                        <option value="PASSED">Passed</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="NEEDS REVIEW">Needs Review</option>
+                    </select>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -1671,6 +1731,14 @@ class HTMLViewer:
             // CRITERIA MET
             formatted = formatted.replace(/\*\*(CRITERIA MET)\*\*:?/gi, '<strong>$1</strong>:');
             formatted = formatted.replace(/\*\*(Criteria Met)\*\*:?/g, '<strong>$1</strong>:');
+            
+            // FAILURE_TYPE (for failed scenarios)
+            // Pattern can be: **FAILURE_TYPE: OBJECTIVE** or similar variations
+            formatted = formatted.replace(/\*\*(FAILURE_TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
+            formatted = formatted.replace(/\*\*(FAILURE TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
+            // Also handle if just the label is bolded
+            formatted = formatted.replace(/\*\*(FAILURE_TYPE)\*\*:?/gi, '<strong>$1</strong>:');
+            formatted = formatted.replace(/\*\*(FAILURE TYPE)\*\*:?/gi, '<strong>$1</strong>:');
             
             return formatted;
         }}
