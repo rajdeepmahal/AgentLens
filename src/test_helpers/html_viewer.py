@@ -1342,7 +1342,7 @@ class HTMLViewer:
         <div class="legend-card">
             <div class="legend-title">
                 <span class="material-icons">info</span>
-                Status
+                Status Guide
             </div>
             <div class="legend-items">
                 <div class="legend-item">
@@ -1351,7 +1351,10 @@ class HTMLViewer:
                     </div>
                     <div class="legend-content">
                         <div class="legend-label">Passed</div>
-                        <div class="legend-description">All tools succeeded and LLM judge approved the response. No action needed.</div>
+                        <div class="legend-description">
+                            <strong>Tool Status:</strong> ✓ Success &nbsp;|&nbsp; <strong>Judge:</strong> ✓ Success<br>
+                            All tools executed successfully and the LLM judge approved the response. No action needed.
+                        </div>
                     </div>
                 </div>
                 <div class="legend-item">
@@ -1360,7 +1363,10 @@ class HTMLViewer:
                     </div>
                     <div class="legend-content">
                         <div class="legend-label">Failed</div>
-                        <div class="legend-description">Clean execution but LLM judge rejected the response. Check <strong>LLM Judge Reasoning</strong> to understand why criteria weren't met.</div>
+                        <div class="legend-description">
+                            <strong>Tool Status:</strong> ✓ Success &nbsp;|&nbsp; <strong>Judge:</strong> ✗ Failure<br>
+                            Tools worked correctly, but the agent's response didn't meet criteria. This is an <strong>agent logic issue</strong> — check <strong>LLM Judge Reasoning</strong> for details.
+                        </div>
                     </div>
                 </div>
                 <div class="legend-item">
@@ -1369,7 +1375,10 @@ class HTMLViewer:
                     </div>
                     <div class="legend-content">
                         <div class="legend-label">Needs Review</div>
-                        <div class="legend-description">Tool errors detected (see <strong>Tool Errors</strong> column). Check <strong>Tools Called</strong> for red chips indicating which tools failed. Can't trust judge evaluation when execution was corrupted.</div>
+                        <div class="legend-description">
+                            <strong>Tool Status:</strong> ✗ Error &nbsp;|&nbsp; <strong>Judge:</strong> Any<br>
+                            One or more tools failed during execution. The judge's verdict cannot be trusted because the agent worked with incomplete/corrupted data. Check <strong>Tool Errors</strong> column and red chips in <strong>Tools Called</strong> to identify failures.
+                        </div>
                     </div>
                 </div>
             </div>

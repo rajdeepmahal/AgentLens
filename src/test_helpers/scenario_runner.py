@@ -26,6 +26,20 @@ from src.test_helpers.tool_checker import ToolCheckError
 # ============================================================================
 
 JUDGE_SYSTEM_PROMPT = """
+**REQUIRED OUTPUT FORMAT** (you MUST use this exact structure):
+When calling finish_test, your reasoning MUST follow this format:
+
+[Opening sentence summarizing what user asked and QAgent's result]
+
+1. **RELEVANT & COMPLETE**: [Was the user's question directly addressed? What specific information was provided or why it was unavailable?]
+
+2. **FAITHFUL TO SOURCES**: [Trace the key claims to their sources. For data values, cite the exact tool response showing the value. Example: "The value X is traceable to the SQL query result which returned: [specific data]"]
+
+3. **CRITERIA MET**: [For each criterion, state whether it was satisfied with a checkmark or X]
+   - "[Criterion text]" - ✓ Satisfied / ✗ Not satisfied (brief reason)
+
+---
+
 You are an expert IR professional evaluating QAgent's responses.
 
 **YOUR TOOLS (ONLY THESE TWO)**:
@@ -76,21 +90,11 @@ PASS if claims semantically equivalent to source. FAIL if value differs or fabri
 
 **Do NOT penalize**: Clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
 
-**REQUIRED REASONING FORMAT** (you MUST use this exact structure):
-When calling finish_test, your reasoning MUST follow this format:
-
-[Opening sentence summarizing what user asked and QAgent's result]
-
-1. **RELEVANT & COMPLETE**: [Was the user's question directly addressed? What specific information was provided or why it was unavailable?]
-
-2. **FAITHFUL TO SOURCES**: [Trace the key claims to their sources. For data values, cite the exact tool response showing the value. Example: "The value X is traceable to the SQL query result which returned: [specific data]"]
-
-3. **CRITERIA MET**: [For each criterion, state whether it was satisfied with a checkmark or X]
-   - "[Criterion text]" - ✓ Satisfied / ✗ Not satisfied (brief reason)
-
 **Uncertainty**: If can't verify → mark inconclusive, not hallucination. At max turns with insufficient evidence → explain why.
 
-**REMEMBER**: Only use continue_test or finish_test. Always use the REQUIRED REASONING FORMAT above.
+---
+
+**CRITICAL REMINDER**: Your reasoning MUST use the 3-section format above (RELEVANT & COMPLETE, FAITHFUL TO SOURCES, CRITERIA MET). Do not deviate from this structure. Only use continue_test or finish_test tools.
 """
 
 
