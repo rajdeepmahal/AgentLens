@@ -776,7 +776,7 @@ class HTMLViewer:
         }}
 
         .prompt-text {{
-            font: var(--md-sys-typescale-body-medium);
+            font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
             white-space: pre-wrap;
             word-break: break-word;
@@ -805,17 +805,80 @@ class HTMLViewer:
         }}
 
         .cell-response {{
-            max-width: 500px;
-            min-width: 350px;
+            max-width: 800px;
+            min-width: 500px;
+            position: relative;
         }}
 
         .response-text {{
-            font: var(--md-sys-typescale-body-medium);
+            font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 200px;
+            max-height: 250px;
             overflow-y: auto;
             white-space: pre-wrap;
             padding-right: 8px;
+        }}
+
+        /* Scrollbar styling for response column */
+        .response-text::-webkit-scrollbar {{
+            width: 8px;
+        }}
+
+        .response-text::-webkit-scrollbar-track {{
+            background: var(--md-sys-color-surface-container);
+            border-radius: 4px;
+        }}
+
+        .response-text::-webkit-scrollbar-thumb {{
+            background: var(--md-sys-color-primary);
+            border-radius: 4px;
+        }}
+
+        .response-text::-webkit-scrollbar-thumb:hover {{
+            background: var(--md-sys-color-primary-container);
+        }}
+
+        .copyable-cell {{
+            position: relative;
+        }}
+
+        .copy-icon {{
+            position: absolute;
+            top: 20px;
+            right: 24px;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--md-sys-color-surface-container-highest);
+            border-radius: var(--md-sys-shape-corner-small);
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s, background 0.2s;
+            box-shadow: var(--md-sys-elevation-1);
+            z-index: 10;
+        }}
+
+        .copy-icon .material-icons {{
+            font-size: 16px;
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        .copyable-cell:hover .copy-icon {{
+            opacity: 1;
+        }}
+
+        .copy-icon:hover {{
+            background: var(--md-sys-color-primary-container);
+        }}
+
+        .copy-icon:hover .material-icons {{
+            color: var(--md-sys-color-on-primary-container);
+        }}
+
+        .copy-icon:active {{
+            transform: scale(0.95);
         }}
 
         .cell-tooling {{
@@ -864,6 +927,7 @@ class HTMLViewer:
         .cell-reasoning {{
             max-width: 800px;
             min-width: 500px;
+            position: relative;
         }}
 
         .reasoning-text {{
@@ -1235,23 +1299,6 @@ class HTMLViewer:
         }}
 
         /* Scrollbar for response text cells */
-        .response-text::-webkit-scrollbar {{
-            width: 5px;
-        }}
-
-        .response-text::-webkit-scrollbar-track {{
-            background: rgba(103, 80, 164, 0.08);
-            border-radius: 3px;
-        }}
-
-        .response-text::-webkit-scrollbar-thumb {{
-            background: rgba(103, 80, 164, 0.25);
-            border-radius: 3px;
-        }}
-
-        .response-text::-webkit-scrollbar-thumb:hover {{
-            background: rgba(103, 80, 164, 0.4);
-        }}
     </style>
 </head>
 <body>
@@ -1349,7 +1396,7 @@ class HTMLViewer:
                 <tr>
                     <th>Status</th>
                     <th>Prompt</th>
-                    <th>Q-Response</th>
+                    <th>Q-Agent Output</th>
                     <th>Tools Called</th>
                     <th>Tool Errors</th>
                     <th>LLM Judge Reasoning</th>
@@ -1362,10 +1409,6 @@ class HTMLViewer:
         </table>
     </section>
 
-    <!-- Footer -->
-    <footer class="footer">
-        Q-Agent Evaluation Framework | {self.jsonl_file_path.name}
-    </footer>
 
     <!-- Modal for View Log -->
     <div class="modal-overlay" id="logModal">
@@ -1405,6 +1448,42 @@ class HTMLViewer:
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        }}
+
+        // Setup copy icon click handlers
+        function setupCopyHandlers() {{
+            document.querySelectorAll('.copyable-cell').forEach(cell => {{
+                const copyIcon = cell.querySelector('.copy-icon');
+                if (copyIcon) {{
+                    copyIcon.addEventListener('click', (e) => {{
+                        e.stopPropagation();
+                        const idx = parseInt(cell.getAttribute('data-copy-idx'));
+                        const field = cell.getAttribute('data-copy-field');
+                        const row = scenarioData[idx];
+                        
+                        if (row) {{
+                            let text = '';
+                            if (field === 'response') {{
+                                text = row.final_response || '';
+                            }} else if (field === 'reasoning') {{
+                                text = row.reasoning || 'No reasoning provided';
+                            }}
+                            
+                            navigator.clipboard.writeText(text).then(() => {{
+                                // Visual feedback
+                                const icon = copyIcon.querySelector('.material-icons');
+                                const originalText = icon.textContent;
+                                icon.textContent = 'check';
+                                setTimeout(() => {{
+                                    icon.textContent = originalText;
+                                }}, 1000);
+                            }}).catch(err => {{
+                                console.error('Failed to copy:', err);
+                            }});
+                        }}
+                    }});
+                }}
+            }});
         }}
 
         // Format reasoning text with bold section headers
@@ -1498,8 +1577,11 @@ class HTMLViewer:
                         <div class="prompt-id">${{escapeHtml(row.testrail_id)}}</div>
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
-                    <td class="cell-response">
+                    <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
                         <div class="response-text">${{escapeHtml(row.final_response)}}</div>
+                        <div class="copy-icon" title="Copy to clipboard">
+                            <span class="material-icons">content_copy</span>
+                        </div>
                     </td>
                     <td class="cell-tooling">
                         ${{toolingHtml}}
@@ -1507,8 +1589,11 @@ class HTMLViewer:
                     <td class="cell-tool-errors">
                         ${{toolErrorsHtml}}
                     </td>
-                    <td class="cell-reasoning">
+                    <td class="cell-reasoning copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="reasoning">
                         <div class="reasoning-text">${{formatReasoning(row.reasoning || 'No reasoning provided')}}</div>
+                        <div class="copy-icon" title="Copy to clipboard">
+                            <span class="material-icons">content_copy</span>
+                        </div>
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">
@@ -1530,6 +1615,9 @@ class HTMLViewer:
 
                 tbody.appendChild(tr);
             }});
+
+            // Setup copy handlers after rendering
+            setupCopyHandlers();
         }}
 
         // Show log modal with raw QAgent API response
