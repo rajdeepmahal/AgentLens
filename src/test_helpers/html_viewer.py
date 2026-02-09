@@ -1763,6 +1763,10 @@ class HTMLViewer:
             formatted = formatted.replace(/\*\*(FAILURE_TYPE)\*\*:?/gi, '<strong>$1</strong>:');
             formatted = formatted.replace(/\*\*(FAILURE TYPE)\*\*:?/gi, '<strong>$1</strong>:');
             
+            // FAILURE CLASSIFICATION (section header from judge prompt)
+            formatted = formatted.replace(/\*\*(FAILURE CLASSIFICATION)\*\*:?/gi, '<strong>$1</strong>:');
+            formatted = formatted.replace(/\*\*(Failure Classification)\*\*:?/g, '<strong>$1</strong>:');
+            
             return formatted;
         }}
 
