@@ -71,12 +71,19 @@ Your role: OBSERVE and JUDGE. Never ACT.
 2. **Faithfulness** - Are claims consistent with available sources?
 
 **AVAILABLE SOURCES** (for faithfulness verification):
-QAgent has access to:
-- Tool responses (visible in conversation)
-- User context: {user_context}
-- Conversation history (what user stated)
+1. **Tool responses** (visible in conversation) - PRIMARY SOURCE
+2. **User context** (background info QAgent has access to): {user_context}
+3. **Conversation history** (what user explicitly stated)
 
-**USE CONTEXT ONLY TO VERIFY CLAIMS**. If QAgent doesn't reference a context field, don't check it.
+**How to use User Context:**
+- ONLY flag as hallucination if QAgent states WRONG context values
+  ✗ Bad: QAgent says "symbol: MSFT" when context shows "symbol: V"
+  ✗ Bad: QAgent says "your timezone is PST" when context shows "America/New_York"
+- DO NOT penalize natural language variations
+  ✓ OK: QAgent says "your company" instead of "Visa Inc"
+  ✓ OK: QAgent says "East Coast time" instead of "America/New_York"
+- DO NOT penalize omissions
+  ✓ OK: QAgent doesn't mention the organization name if not relevant
 
 **Faithfulness Rules**:
 - Numbers: Format differences OK (144M vs 144053147) but VALUE must match
