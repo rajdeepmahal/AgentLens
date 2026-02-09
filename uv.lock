@@ -989,7 +989,7 @@ wheels = [
 
 [[package]]
 name = "langwatch-scenario"
-version = "0.7.14"
+version = "0.7.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -997,11 +997,13 @@ dependencies = [
     { name = "langwatch" },
     { name = "litellm" },
     { name = "openai" },
+    { name = "opentelemetry-sdk" },
     { name = "pksuid" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-rerunfailures" },
     { name = "python-dateutil" },
     { name = "python-dotenv" },
     { name = "rich" },
@@ -1009,9 +1011,9 @@ dependencies = [
     { name = "termcolor" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/36/92/e1e4d01cc31f1a2fc63af9e6cfa1fec83285f0ab39e6d627f5716abecb1b/langwatch_scenario-0.7.14.tar.gz", hash = "sha256:f397de7c369c7459ffadb05bdf5ff33d2869d72b0d067bb05a232f0a33f64197", size = 115097, upload-time = "2025-10-21T14:00:14.984Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cc/d9/3998a013149fa40cee336d488ba3fa698a233cf35b2cd67d1c2d8068112e/langwatch_scenario-0.7.15.tar.gz", hash = "sha256:49e0f5a3cbda3af50da14da1aaab1c673c76c8ae4a853deb3a0ecd44d185c8fb", size = 129530, upload-time = "2026-01-15T20:58:25.844Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/ed/fc9039e076ab17879e948ee6f73d70fc13ef654d9dffc3914e6523a6d8f4/langwatch_scenario-0.7.14-py3-none-any.whl", hash = "sha256:b702327223ff6ec405d449999e54c326f0c984cbbaa449a39411e603d355aeb1", size = 276858, upload-time = "2025-10-21T14:00:13.844Z" },
+    { url = "https://files.pythonhosted.org/packages/12/ad/40410eae0984eae95151ebdcd1eb01f919c5cfc2f3acfec714232c296f73/langwatch_scenario-0.7.15-py3-none-any.whl", hash = "sha256:46b061dd6c5b1ae6776514eaf6dd550334f3b6163c15424f76a76dc1b9fc8534", size = 288339, upload-time = "2026-01-15T20:58:24.539Z" },
 ]
 
 [[package]]
@@ -1943,6 +1945,19 @@ wheels = [
 ]
 
 [[package]]
+name = "pytest-rerunfailures"
+version = "16.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging" },
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/de/04/71e9520551fc8fe2cf5c1a1842e4e600265b0815f2016b7c27ec85688682/pytest_rerunfailures-16.1.tar.gz", hash = "sha256:c38b266db8a808953ebd71ac25c381cb1981a78ff9340a14bcb9f1b9bff1899e", size = 30889, upload-time = "2025-10-10T07:06:01.238Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/77/54/60eabb34445e3db3d3d874dc1dfa72751bfec3265bd611cb13c8b290adea/pytest_rerunfailures-16.1-py3-none-any.whl", hash = "sha256:5d11b12c0ca9a1665b5054052fcc1084f8deadd9328962745ef6b04e26382e86", size = 14093, upload-time = "2025-10-10T07:06:00.019Z" },
+]
+
+[[package]]
 name = "pytest-sugar"
 version = "1.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2107,7 +2122,7 @@ dev = [
 requires-dist = [
     { name = "filelock", specifier = ">=3.12.0" },
     { name = "httpx", specifier = ">=0.25.0" },
-    { name = "langwatch-scenario", specifier = "==0.7.14" },
+    { name = "langwatch-scenario", specifier = "==0.7.15" },
     { name = "playwright", specifier = ">=1.27.0" },
     { name = "pytest", specifier = ">=7.4.0" },
     { name = "pytest-asyncio", specifier = ">=0.21.0" },

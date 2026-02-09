@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     # Scenario Testing Framework
-    "langwatch-scenario==0.7.14",
+    "langwatch-scenario==0.7.15",
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
     # HTTP Client for API calls
