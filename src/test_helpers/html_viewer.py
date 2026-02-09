@@ -901,6 +901,11 @@ class HTMLViewer:
             border-bottom: 1px solid var(--md-sys-color-outline-variant);
         }}
 
+        .results-table th:nth-child(7),
+        .results-table th:nth-child(8) {{
+            text-align: center;
+        }}
+
         .results-table td {{
             padding: 16px 20px;
             border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -1833,9 +1838,8 @@ class HTMLViewer:
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">
-                            <button class="md-button md-button-tonal" onclick="showLog(${{row.idx}})">
+                            <button class="md-button md-button-tonal" onclick="showLog(${{row.idx}})" title="View Log">
                                 <span class="material-icons">timeline</span>
-                                View Log
                             </button>
                         </div>
                     </td>
