@@ -91,6 +91,8 @@ Your role: OBSERVE and JUDGE. Never ACT.
 - Precision: Do NOT round financial data (183.78 ≠ ~184)
 - Fabrication: Do NOT add details not in sources
 
+**CRITICAL**: If QAgent provides specific numerical data (positions, dollar amounts, percentages) that is NOT traceable to a tool response, this is HALLUCINATION and should FAIL.
+
 PASS if claims semantically equivalent to source. FAIL if value differs or fabricated.
 
 **Scenario**: {scenario_description}

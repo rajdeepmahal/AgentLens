@@ -47,8 +47,18 @@ class HTMLViewer:
         return str(self.html_file_path)
 
     def _read_jsonl(self) -> List[Dict[str, Any]]:
-        """Read and parse JSONL file."""
-        records = []
+        """
+        Read and parse JSONL file with deduplication.
+        
+        When --reruns is used, the same scenario may appear multiple times.
+        This method keeps only the LAST result for each testrail_id,
+        which represents the final outcome after all retries.
+        """
+        # Use dict to deduplicate by testrail_id (last result wins)
+        records_by_id: Dict[str, Dict[str, Any]] = {}
+        # Track insertion order for scenarios without testrail_id
+        records_without_id: List[Dict[str, Any]] = []
+        
         try:
             with open(self.jsonl_file_path, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
@@ -58,7 +68,14 @@ class HTMLViewer:
                     try:
                         record = json.loads(line)
                         record["_line_number"] = line_num
-                        records.append(record)
+                        
+                        testrail_id = record.get("testrail_id")
+                        if testrail_id:
+                            # Deduplicate by testrail_id - last result wins
+                            records_by_id[testrail_id] = record
+                        else:
+                            # Keep all records without testrail_id
+                            records_without_id.append(record)
                     except json.JSONDecodeError as e:
                         print(f"Skipping invalid JSON at line {line_num}: {e}")
         except FileNotFoundError:
@@ -66,7 +83,12 @@ class HTMLViewer:
         except Exception as e:
             print(f"Error reading JSONL file: {e}")
 
-        return records
+        # Combine deduplicated records with records without ID
+        # Sort by line number to maintain original order
+        all_records = list(records_by_id.values()) + records_without_id
+        all_records.sort(key=lambda r: r.get("_line_number", 0))
+        
+        return all_records
 
     def _extract_final_response(self, record: Dict[str, Any]) -> str:
         """Extract the final assistant response from the conversation."""

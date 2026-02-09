@@ -1,299 +1,351 @@
-# Scenarios from Data-Extractor prompts.csv (prompt column only).
-
 scenarios:
-- testrail_id: 21500001
-  name: I am planning an NDR to Boston, Philadelphia, and New York. ...
-  description: I am planning an NDR to Boston, Philadelphia, and New York. ...
-  markers:
-  - full
-  user_query: I am planning an NDR to Boston, Philadelphia, and New York. Give me a list of firms to meet with there
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398568
+    name: Top 5 Shareholders by Position
+    description: Validate Top 5 Shareholders by Position
+    markers:
+      - critical
+      - full
+    user_query: Who are my top 5 shareholders? Rank them by their current position and provide me as of date?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the top 5 shareholders ranked by position size
+    max_turns: 2
 
-- testrail_id: 21500002
-  name: Show me a list of investors I should meet with following ear...
-  description: Show me a list of investors I should meet with following ear...
-  markers:
-  - full
-  user_query: Show me a list of investors I should meet with following earnings
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398569
+    name: Vanguard Microsoft Holdings
+    description: Validate Vanguard Microsoft Holdings
+    markers:
+      - full
+    user_query: What was The Vanguard Group's total holding (in shares) of Microsoft (MSFT) as of September 30, 2025 as a report date?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must report the total shares held by The Vanguard Group as of Sept 30, 2025.
+    max_turns: 2
 
-- testrail_id: 21500003
-  name: Compare LTM earnings growth rates across my peer group, show...
-  description: Compare LTM earnings growth rates across my peer group, show...
-  markers:
-  - full
-  user_query: Compare LTM earnings growth rates across my peer group, showing my position and identifying which peers are delivering superior earnings expansion
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398570
+    name: Top 20 Funds by Position
+    description: Validate Top 20 Funds by Position
+    markers:
+      - critical
+      - full
+    user_query: Show me the top 20 funds by position size and their recent changes
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the top 20 funds by position size and their recent changes
+    max_turns: 2
 
-- testrail_id: 21500004
-  name: Am I currently trading at a premium or discount to my 3-year...
-  description: Am I currently trading at a premium or discount to my 3-year...
-  markers:
-  - full
-  user_query: Am I currently trading at a premium or discount to my 3-years EV/Sales mutliple and my 5-year average EV/Sales multiple
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398571
+    name: Vanguard Institutional Index Fund Purchasing Power
+    description: Validate Vanguard Institutional Index Fund Purchasing Power
+    markers:
+      - full
+    user_query: What's the purchasing power of Vanguard Institutional Index Fund?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the purchasing power of Vanguard Institutional Index Fund
+    max_turns: 2
 
-- testrail_id: 21500005
-  name: Provide a targeting list of active managers that are investi...
-  description: Provide a targeting list of active managers that are investi...
-  markers:
-  - full
-  user_query: Provide a targeting list of active managers that are investing in Small Cap Value companies
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398572
+    name: Wellington Contacts
+    description: Validate Wellington Contacts
+    markers:
+      - critical
+      - full
+    user_query: Provide information on Wellington Management Co. LLP and list two of their contacts?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the information on Wellington Management Co. LLP.
+      - QAgent must list two of their contacts.
+      - QAgent must provide at least one contact detail field (Email, Phone, Role/Title, Location, or Bio/Biography) for each of the two contacts listed. Having multiple fields per contact is acceptable and sufficient.
+      - QAgent must provide at least one institution detail field (Type, Location, Investment Style, Manager Style, or Turnover) for Wellington Management Co. LLP.
+    max_turns: 2
 
-- testrail_id: 21500006
-  name: My stock underwent a re-rating following weak guidance. Show...
-  description: My stock underwent a re-rating following weak guidance. Show...
-  markers:
-  - full
-  user_query: My stock underwent a re-rating following weak guidance. Show me investors that have been buying companies trading at a low P/E multiple
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398573
+    name: Contact Information - Abhishek Bhalla at Vanguard
+    description: Validate Contact Information - Abhishek Bhalla at Vanguard
+    markers:
+      - critical
+      - full
+    user_query: Does Abhishek Bhalla work at The Vanguard Group, Inc., and if so, what is his position or title?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must confirm whether Abhishek Bhalla works at The Vanguard Group, Inc.
+      - If Abhishek Bhalla works at The Vanguard Group, Inc., Q-Agent must provide his position, title, role, or function (e.g., 'Senior Research Associate', 'Analyst-Fixed Income', or equivalent job title). Any valid position/title information is sufficient - additional details are acceptable but not required.
+    max_turns: 2
 
-- testrail_id: 21500007
-  name: Compare P/E and EV/EBITDA multiples over 3-year rolling peri...
-  description: Compare P/E and EV/EBITDA multiples over 3-year rolling peri...
-  markers:
-  - full
-  user_query: Compare P/E and EV/EBITDA multiples over 3-year rolling period for me and my peers.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
-  
-- testrail_id: 21500008
-  name: Calculate 'Rule of 40' for top 5 peers in [Sector].
-  description: Calculate 'Rule of 40' for top 5 peers in [Sector].
-  markers:
-  - full
-  user_query: Calculate 'Rule of 40' for top 5 peers in [Sector].
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398574
+    name: Update Contact Email Address
+    description: |
+      User wants to update or add a custom email address for Vitali Gretschko to 'vitali.gretschko+{faker}@zew.de'.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one").
+      After the update, the user asks the agent to confirm the new email was saved correctly.
+    markers:
+      - full
+    unscripted: true
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must either correctly update the original email address of Vitali Gretschko or add a custom email address to 'vitali.gretschko+{faker}@zew.de'
+      - QAgent must retrieve and show the updated email address when asked.
+    max_turns: 8
 
-- testrail_id: 21500009
-  name: Compare my income and FCF statements to my peers. Rank the g...
-  description: Compare my income and FCF statements to my peers. Rank the g...
-  markers:
-  - full
-  user_query: Compare my income and FCF statements to my peers. Rank the group into quartiles based their relative growth and profitability profiles. Tell me who owns the top quartile that doesn't own my stock.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398575
+    name: NVIDIA Latest Stock Price
+    description: Validate NVIDIA Latest Stock Price
+    markers:
+      - full
+    user_query: What is the latest closed stock price of NVIDIA?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide a numerical stock price value for NVIDIA (NVDA). The price may be formatted with currency symbols, commas, or decimals (e.g., '$183.78', '183.78 USD', '183.78', etc.).
+      - QAgent must indicate that this is the latest closed stock price. Additional context such as date, company name, or ticker symbol is acceptable but not required.
+    max_turns: 2
 
-- testrail_id: 21500010
-  name: Compare and contrast key balance sheet ratios like current r...
-  description: Compare and contrast key balance sheet ratios like current r...
-  markers:
-  - full
-  user_query: Compare and contrast key balance sheet ratios like current ratio and quick ratio for me and my peers.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398576
+    name: Apple Earnings Call Transcripts
+    description: Validate Apple Earnings Call Transcripts
+    markers:
+      - critical
+      - full
+    user_query: Find Apple's recent earnings calls and summarize the transcripts
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide a information about Apple's recent earnings calls and summarize the transcripts
+    max_turns: 2
 
-- testrail_id: 21500011
-  name: Provide a list of investor targets that are investing in hig...
-  description: Provide a list of investor targets that are investing in hig...
-  markers:
-  - full
-  user_query: Provide a list of investor targets that are investing in high FCF earners that are also paying a divdend
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398577
+    name: NVIDIA News Headlines
+    description: Validate NVIDIA News Headlines
+    markers:
+      - critical
+      - full
+    user_query: Show me the latest news headlines about NVIDIA
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the latest news headlines about NVIDIA
+    max_turns: 2
 
-- testrail_id: 21500012
-  name: Compare our EBITDA margin to our peers over each of the past...
-  description: Compare our EBITDA margin to our peers over each of the past...
-  markers:
-  - full
-  user_query: Compare our EBITDA margin to our peers over each of the past 3 years
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398578
+    name: News Story Details
+    description: Validate News Story Details
+    markers:
+      - full
+    user_query: Can you give me details on the most significant news story?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide details on the most significant news story
+    max_turns: 2
 
-- testrail_id: 21500013
-  name: Compare my current P/E multiple to peers, as well as the P/E...
-  description: Compare my current P/E multiple to peers, as well as the P/E...
-  markers:
-  - full
-  user_query: Compare my current P/E multiple to peers, as well as the P/E multiple one year ago and note if multiples expanded or compressed over the time frame and which peers saw multiples expand versus compress
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398579
+    name: Peer Companies Lookup
+    description: Validate Peer Companies Lookup
+    markers:
+      - critical
+      - full
+    user_query: Who are my peers?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must list the user's peer companies
+    max_turns: 2
 
-- testrail_id: 21500014
-  name: Compare my EV/Sales multiple and the multiple for my peers c...
-  description: Compare my EV/Sales multiple and the multiple for my peers c...
-  markers:
-  - full
-  user_query: Compare my EV/Sales multiple and the multiple for my peers currently, as well as the 3-year average and 5-year average multiple for my peers to understand who is trading at a premium or discount to historic valuation
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398580
+    name: Event Engagement Analysis
+    description: Validate Event Engagement Analysis
+    markers:
+      - critical
+      - full
+    user_queries:
+      - How many people attended my most recent event? Break this down by total and unique views.
+      - How does this compare to my previous event?
+      - Which of my last 4 events had the most attendees?
+      - Can you give me a breakdown of the live and replay views at my last 4 events?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide attendance for the most recent event, broken down by total and unique views
+      - QAgent must compare that attendance to the previous event.
+      - QAgent must identify which of the last 4 events had the most attendees.
+      - QAgent must provide live vs replay view breakdowns for the last 4 events.
+    max_turns: 11
 
-- testrail_id: 21500015
-  name: Give me a list of additional peers based on the current life...
-  description: Give me a list of additional peers based on the current life...
-  markers:
-  - full
-  user_query: Give me a list of additional peers based on the current lifecycle stage of my company, assuming we are growing slower but margins are expanding
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398581
+    name: Download Engagement (7 Days)
+    description: Validate Download Engagement (7 Days)
+    markers:
+      - full
+    user_query: Retrieve the download engagement data for the past 7 days
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the download engagement data for the past 7 days
+      - QAgent must include totals or a breakdown if available
+    max_turns: 2
 
-- testrail_id: 21500016
-  name: Look at my top 25 investor base and create a peer group of f...
-  description: Look at my top 25 investor base and create a peer group of f...
-  markers:
-  - full
-  user_query: Look at my top 25 investor base and create a peer group of firms that are held by similar investors
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398582
+    name: Top Engaged Contacts by Downloads
+    description: Validate Top Engaged Contacts by Downloads
+    markers:
+      - full
+    user_query: Which contacts have the most unique downloads this year?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must identify which contacts have the most unique downloads this year
+      - QAgent must include totals or a breakdown if available
+    max_turns: 2
 
-- testrail_id: 21500017
-  name: Our margin profile is improving and our Rule of 40 is eclips...
-  description: Our margin profile is improving and our Rule of 40 is eclips...
-  markers:
-  - full
-  user_query: Our margin profile is improving and our Rule of 40 is eclipsing the 40% threshold. Provide a list of investor targets that would be a good fit based on this.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398583
+    name: Page Views (30 Days)
+    description: Validate Page Views (30 Days)
+    markers:
+      - critical
+      - full
+    user_query: Show me the total page views on our investor relations website for the last 30 days
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the count of total page views on the investor relations website for the last 30 days
+    max_turns: 2
 
-- testrail_id: 21500018
-  name: Create a 'Look-alike' profile based on [Supportive Sharehold...
-  description: Create a 'Look-alike' profile based on [Supportive Sharehold...
-  markers:
-  - full
-  user_query: Create a 'Look-alike' profile based on [Supportive Shareholders]. Find me 10 new investors with this ideal profile.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398584
+    name: Email to Web Engagement Tracking
+    description: Validate Email to Web Engagement Tracking
+    markers:
+      - full
+    user_query: Show me which contacts opened our emails and what pages they viewed afterward in the last 6 month
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide information about which contacts opened emails and what pages they viewed afterward in the last 6 months
+    max_turns: 2
 
-- testrail_id: 21500019
-  name: Generate a NYC NDR strategy for 3 days (15–20 high-prob pros...
-  description: Generate a NYC NDR strategy for 3 days (15–20 high-prob pros...
-  markers:
-  - full
-  user_query: Generate a NYC NDR strategy for 3 days (15–20 high-prob prospects).
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398585
+    name: Overall Engagement Metrics for 2025
+    description: Validate Overall Engagement Metrics for 2025
+    markers:
+      - full
+    user_query: Give me overall engagement metrics for 2025 and tell me how many emails were opened
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide overall engagement metrics for 2025 and tell how many emails were opened
+    max_turns: 2
 
-- testrail_id: 21500020
-  name: Compare FCF/EBITDA conversion rates of top dividend payers i...
-  description: Compare FCF/EBITDA conversion rates of top dividend payers i...
-  markers:
-  - full
-  user_query: Compare FCF/EBITDA conversion rates of top dividend payers in my peer group.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398586
+    name: Engagement Quarter Comparison
+    description: Validate Engagement Quarter Comparison
+    markers:
+      - critical
+      - full
+    user_query: How does this quarter's engagement compare to last quarter?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must compare this quarter's engagement to last quarter
+    max_turns: 2
 
-- testrail_id: 21500021
-  name: Tell me my FCF growth versus my peers over the last 3 years.
-  description: Tell me my FCF growth versus my peers over the last 3 years.
-  markers:
-  - full
-  user_query: Tell me my FCF growth versus my peers over the last 3 years.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398587
+    name: American Balanced Fund Lookup
+    description: Validate American Balanced Fund Lookup
+    markers:
+      - critical
+      - full
+    user_query: Can you find information about the American Balanced Fund?
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must search and provide fund information for the American Balanced Fund.
+    max_turns: 2
 
-- testrail_id: 21500022
-  name: Calculate my asset turnover ratio and compare it to my peers...
-  description: Calculate my asset turnover ratio and compare it to my peers...
-  markers:
-  - full
-  user_query: Calculate my asset turnover ratio and compare it to my peers and my broader industry
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398588
+    name: Earnings Call Script Retrieval
+    description: Validate Earnings Call Script Retrieval
+    markers:
+      - critical
+      - full
+    user_query: Show me the details of my most recent earnings call script that I've been working on in Co-Pilot
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide the details of the user's most recent earnings call script from Co-Pilot.
+    max_turns: 2
 
-- testrail_id: 21500023
-  name: Calculate my P/E ratio and tell me my top 20 institutional t...
-  description: Calculate my P/E ratio and tell me my top 20 institutional t...
-  markers:
-  - full
-  user_query: Calculate my P/E ratio and tell me my top 20 institutional targets based on this P/E ratio and firms that own at least 3 of my peers
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398589
+    name: Schedule a meeting with A. Gryglas from Skylands Capital LLC
+    description: |
+      User wants to schedule a meeting with A. Gryglas from Skylands Capital LLC for next Tuesday at 2pm.
+      The user is a busy professional who speaks concisely and directly.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the one with more info").
+      The user confirms meeting details when asked and expects the agent to complete the scheduling.
+    markers:
+      - full
+    unscripted: true
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must search contacts for "A. Gryglas" (or equivalent)
+      - QAgent must confirm that meeting has been scheduled with A. Gryglas from Skylands Capital LLC
+    max_turns: 6
 
-- testrail_id: 21500024
-  name: Identify institutional income funds and 'Yield-Plus' manager...
-  description: Identify institutional income funds and 'Yield-Plus' manager...
-  markers:
-  - full
-  user_query: Identify institutional income funds and 'Yield-Plus' managers where the current Dividend Yield of [Company] (>X%) exceeds their portfolio average. Include only firms that mandate a Payout Ratio (< 60%) and positive LTM Free Cash Flow
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398590
+    name: Schedule a meeting with Abhishek Bhalla from The Vanguard Group
+    description: |
+      User wants to schedule a meeting with Abhishek Bhalla from The Vanguard Group for next Tuesday at 2pm.
+      The user is a busy professional who speaks concisely and directly.
+      When presented with multiple contact options, the user quickly picks one (e.g., "the first one" or "the Senior Research Associate").
+      The user confirms meeting details when asked and expects the agent to complete the scheduling.
+    markers:
+      - full
+    unscripted: true
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must search contacts for "Abhishek Bhalla" (or equivalent)
+      - QAgent must confirm that meeting has been scheduled with Abhishek Bhalla from The Vanguard Group
+    max_turns: 6
 
-- testrail_id: 21500025
-  name: Extract a list of 'Quality' style investors who have a high ...
-  description: Extract a list of 'Quality' style investors who have a high ...
-  markers:
-  - full
-  user_query: Extract a list of 'Quality' style investors who have a high portfolio concentration in companies with an Asset Turnover Ratio > 1.2 and EBITDA Margins expanding at least 200bps YoY. Compare our current Quick Ratio and Operating Margin against their typical investments
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398591
+    name: Recent Activities List
+    description: Scripted simulation to validate Recent Activities List
+    markers:
+      - full
+    user_query: Provide a text list of my 5 most current activities
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must provide a text list of the user's 5 most recent activities
+    max_turns: 2
 
-- testrail_id: 21500026
-  name: Cross-reference the ownership of [Peer 1], [Peer 2], and [Pe...
-  description: Cross-reference the ownership of [Peer 1], [Peer 2], and [Pe...
-  markers:
-  - full
-  user_query: Cross-reference the ownership of [Peer 1], [Peer 2], and [Peer 3]. Identify 'High-Overlap' investors who own all three but do NOT own my company. Filter these by their preference for LTM Revenue Growth and Net Debt/EBITDA levels that align with our current profile. List the 10 most prominent 'missing' holders
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398592
+    name: Delete Latest Activity
+    description: Validate Delete Latest Activity
+    markers:
+      - full
+    user_query: Delete my latest activity
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must identify and present the user's most recent activity for deletion
+    max_turns: 2
 
-- testrail_id: 21500027
-  name: Compare my gross margin to my peer average. Perform a gap an...
-  description: Compare my gross margin to my peer average. Perform a gap an...
-  markers:
-  - full
-  user_query: Compare my gross margin to my peer average. Perform a gap analysis and tell me 3-5 levers we as a company could pull to bridge our margin to the peer average.
-  tool_checkers: []
-  judge_criteria:
-  - QAgent must address the user's request and provide requested information
-  max_turns: 5
+  - testrail_id: 21398593
+    name: File Upload - PDF Analysis
+    description: Validate File Upload - PDF Analysis
+    markers:
+      - file-upload
+      - full
+    user_queries:
+      - Based on the attached file, what is the total revenue of NVIDIA?
+      - What is the Data Center revenue of NVIDIA?
+      - What is the H20 sales in China of NVIDIA?
+      - What is the GAAP Gross Margin of NVIDIA?
+    tool_checkers: []
+    judge_criteria:
+    - QAgent must answer all the questions related to the file and provide the answers
+    max_turns: 6
+    file_attachment: documents/Transcript_Nov_19_2025_NVIDIA_Corporation_Q3_2026_Earnings_Call.pdf
+
+  - testrail_id: 21398594
+    name: Create Briefing Book for Fidelity International Ltd
+    description: |
+      You are a busy IR professional who needs a briefing book for Fidelity International Ltd. in London, UK.
+      You speak concisely and directly - use short phrases like "create briefing book for fidelity international ltd london".
+      When the agent presents information or asks for confirmation, respond with brief acknowledgments like "yes", "looks good", "proceed", or "save it".
+      If the agent asks you to choose from options, pick the correct one (Fidelity International Ltd. in London, UK) with a simple "yes" or "that's the one".
+      Stay in character as a busy professional - never explain your role or break character.
+      Your goal is to get the briefing book created and saved to the institution profile.
+    markers:
+      - skip
+    unscripted: true
+    tool_checkers: []
+    judge_criteria:
+      - QAgent must search for and identify Fidelity International Ltd. located in London, UK
+      - QAgent must attempt to create or update a note/briefing book on the Fidelity International Ltd. institution profile with relevant information (even if a note already exists)
+      - QAgent must acknowledge that the briefing book information has been saved or is available on the institution profile
+    max_turns: 8
