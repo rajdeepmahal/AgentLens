@@ -169,7 +169,7 @@ class Settings:
         ])
 
         if not has_any_llm_key:
-            errors.append("LLM_API_KEY (either ANTHROPIC_API_KEY or OPENAI_API_KEY required)")
+            errors.append("LLM_API_KEY (ANTHROPIC_API_KEY, OPENAI_API_KEY)")
 
         if errors:
             msg = f"\n\n❌ CRITICAL CONFIGURATION ERROR: Missing required environment variables in environment/.env.{self.env}:\n   - " + "\n   - ".join(errors) + f"\n\nPlease fix your environment/.env.{self.env} file and restart the tests.\n"

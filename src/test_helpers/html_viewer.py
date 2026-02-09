@@ -1546,7 +1546,7 @@ class HTMLViewer:
                             <span class="legend-tag success"><span class="material-icons">gavel</span> Judge Passed</span>
                         </div>
                         <div class="legend-description">
-                            All tools executed successfully and the LLM judge approved the response. No action needed.
+                            All tools executed successfully with no errors and the LLM judge approved the response. No action needed.
                         </div>
                     </div>
                 </div>
@@ -1562,7 +1562,7 @@ class HTMLViewer:
                             <span class="legend-tag error"><span class="material-icons">gavel</span> Objective Failure</span>
                         </div>
                         <div class="legend-description">
-                            Human review required. Tools worked, but the agent has a clear, verifiable failure: wrong data, hallucination, refusal, or off-topic response. Confirm the failure and investigate root cause.
+                            Agent gave wrong data, hallucinated facts, refused to help, or went off-topic. Human review required.
                             <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check LLM Judge Reasoning for details</span>
                         </div>
                     </div>
@@ -1575,15 +1575,11 @@ class HTMLViewer:
                     <div class="legend-content">
                         <div class="legend-conditions">
                             <span class="legend-tag error"><span class="material-icons">build</span> Tool Error</span>
-                            <span class="legend-plus">+</span>
-                            <span class="legend-tag any"><span class="material-icons">gavel</span> Any</span>
                             <span style="margin: 0 8px; color: var(--md-sys-color-outline);">or</span>
-                            <span class="legend-tag success"><span class="material-icons">build</span> Tools OK</span>
-                            <span class="legend-plus">+</span>
-                            <span class="legend-tag warning"><span class="material-icons">gavel</span> Subjective</span>
+                            <span class="legend-tag warning"><span class="material-icons">gavel</span> Subjective Failure</span>
                         </div>
                         <div class="legend-description">
-                            Human review required. Either tools failed (making judge verdict unreliable), or the agent has subjective quality issues like incomplete reasoning, unverified assumptions, or partial answers.
+                            Tool errors occurred or response has quality issues (incomplete reasoning, unverified assumptions, partial answers). Human review required.
                             <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Tool Errors and LLM Judge Reasoning columns</span>
                         </div>
                     </div>
