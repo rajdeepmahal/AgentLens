@@ -1,0 +1,140 @@
+"""
+Test Run Schemas
+
+Pydantic models for test execution and results.
+"""
+from typing import Optional, List, Any
+from pydantic import BaseModel, Field
+
+
+class StartTestRunRequest(BaseModel):
+    """Request to start a new test run."""
+    scenario_file_id: str
+    
+    # Runtime credentials (not stored)
+    password: str = Field(..., min_length=1)
+    llm_api_key: str = Field(..., min_length=1)
+    
+    # Optional: use saved config or provide inline
+    config_id: Optional[str] = None
+    
+    # Inline config (used if config_id not provided)
+    environment: Optional[str] = None
+    base_url: Optional[str] = None
+    api_url: Optional[str] = None
+    user_email: Optional[str] = None
+    organization_id: Optional[str] = None
+    user_id_q4: Optional[str] = None
+    organization_name: Optional[str] = None
+    symbol: Optional[str] = None
+    exchange: Optional[str] = None
+    q4_security_id: Optional[str] = None
+    llm_model: Optional[str] = "gpt-4o-mini"
+    q_agent_version: Optional[str] = "sidecar-v1"
+    stream_enabled: Optional[bool] = False
+    parallel_workers: Optional[int] = 3
+    max_retries: Optional[int] = 0
+    timeout_seconds: Optional[int] = 300
+    
+    # Scenario filters
+    markers: Optional[List[str]] = None  # Run only scenarios with these markers
+    scenario_ids: Optional[List[int]] = None  # Run only specific testrail_ids
+
+
+class TestRunResponse(BaseModel):
+    """Test run summary response."""
+    id: str
+    status: str
+    environment: str
+    llm_model: str
+    parallel_workers: int
+    total_scenarios: int
+    passed: int
+    failed: int
+    needs_review: int
+    skipped: int
+    started_at: Optional[str]
+    completed_at: Optional[str]
+    duration_seconds: Optional[float]
+    created_at: str
+
+
+class ScenarioResultResponse(BaseModel):
+    """Individual scenario result."""
+    id: str
+    testrail_id: int
+    scenario_name: str
+    status: str
+    judge_verdict: Optional[str]
+    judge_reasoning: Optional[str]
+    failure_type: Optional[str]
+    duration_ms: Optional[int]
+    turn_count: Optional[int]
+    tool_calls: Optional[List[str]]
+    error_message: Optional[str]
+    error_type: Optional[str]
+
+
+class TestRunDetailResponse(BaseModel):
+    """Detailed test run with all results."""
+    run: TestRunResponse
+    results: List[ScenarioResultResponse]
+
+
+# WebSocket event types
+class WSProgressEvent(BaseModel):
+    """WebSocket progress event."""
+    type: str  # run_started, scenario_started, scenario_progress, scenario_completed, run_completed
+    run_id: str
+    data: dict
+
+
+class RunStartedEvent(BaseModel):
+    """Event when test run starts."""
+    run_id: str
+    total_scenarios: int
+    environment: str
+    llm_model: str
+
+
+class ScenarioStartedEvent(BaseModel):
+    """Event when a scenario starts."""
+    run_id: str
+    scenario_index: int
+    testrail_id: int
+    scenario_name: str
+    total_scenarios: int
+
+
+class ScenarioProgressEvent(BaseModel):
+    """Event for scenario progress (turns)."""
+    run_id: str
+    testrail_id: int
+    current_turn: int
+    max_turns: int
+    current_step: Optional[str] = None
+
+
+class ScenarioCompletedEvent(BaseModel):
+    """Event when a scenario completes."""
+    run_id: str
+    testrail_id: int
+    scenario_name: str
+    status: str
+    duration_ms: int
+    judge_verdict: Optional[str]
+    failure_type: Optional[str]
+    completed_count: int
+    total_scenarios: int
+
+
+class RunCompletedEvent(BaseModel):
+    """Event when test run completes."""
+    run_id: str
+    status: str
+    total_scenarios: int
+    passed: int
+    failed: int
+    needs_review: int
+    skipped: int
+    duration_seconds: float

@@ -1,0 +1,25 @@
+# FastAPI Web Framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.9
+
+# WebSocket support
+websockets==12.0
+
+# Validation & Serialization
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# YAML parsing
+pyyaml==6.0.2
+
+# HTTP client
+httpx==0.27.2
+
+# Async support
+anyio==4.6.0
+
+# Test framework (for scenario execution from webapp)
+langwatch-scenario==0.7.15
+pytest-asyncio>=0.21.0
+python-dotenv>=1.0.0

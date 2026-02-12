@@ -1,0 +1,166 @@
+// API Types
+
+export interface ScenarioSummary {
+  testrail_id: number;
+  name: string;
+  description: string;
+  markers: string[];
+  max_turns: number;
+  is_unscripted: boolean;
+  has_file_attachment: boolean;
+}
+
+export interface ValidationError {
+  scenario_index: number;
+  scenario_name?: string;
+  field?: string;
+  message: string;
+  line_number?: number;
+}
+
+export interface ValidationWarning {
+  scenario_index?: number;
+  scenario_name?: string;
+  message: string;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  scenario_count: number;
+  errors: ValidationError[];
+  warnings: ValidationWarning[];
+  scenarios: ScenarioSummary[];
+}
+
+export interface ScenarioFile {
+  id: string;
+  filename: string;
+  scenario_count: number;
+  scenarios: ScenarioSummary[];
+  uploaded_at: string;
+}
+
+export interface EnvironmentInfo {
+  id: string;
+  name: string;
+  base_url: string;
+  api_url: string;
+  is_production: boolean;
+}
+
+export interface LLMModelInfo {
+  id: string;
+  display_name: string;
+  provider: string;
+  description: string;
+}
+
+export interface AvailableOptions {
+  environments: EnvironmentInfo[];
+  llm_models: LLMModelInfo[];
+  q_agent_versions: string[];
+}
+
+export interface TestConfig {
+  id: string;
+  name: string;
+  environment: string;
+  base_url?: string;
+  api_url?: string;
+  user_email?: string;
+  organization_id?: string;
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+  llm_model: string;
+  q_agent_version?: string;
+  stream_enabled: boolean;
+  parallel_workers: number;
+  max_retries: number;
+  timeout_seconds: number;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestRun {
+  id: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+  environment: string;
+  llm_model: string;
+  parallel_workers: number;
+  total_scenarios: number;
+  passed: number;
+  failed: number;
+  needs_review: number;
+  skipped: number;
+  started_at?: string;
+  completed_at?: string;
+  duration_seconds?: number;
+  created_at: string;
+}
+
+export interface ScenarioResult {
+  id: string;
+  testrail_id: number;
+  scenario_name: string;
+  status: 'passed' | 'failed' | 'needs_review' | 'skipped' | 'error';
+  judge_verdict?: string;
+  judge_reasoning?: string;
+  failure_type?: string;
+  duration_ms?: number;
+  turn_count?: number;
+  tool_calls?: string[];
+  error_message?: string;
+  error_type?: string;
+}
+
+export interface TestRunDetail {
+  run: TestRun;
+  results: ScenarioResult[];
+}
+
+// WebSocket Event Types
+export interface WSEvent {
+  type: string;
+  run_id: string;
+  [key: string]: any;
+}
+
+export interface RunStartedEvent extends WSEvent {
+  type: 'run_started';
+  total_scenarios: number;
+  environment: string;
+  llm_model: string;
+}
+
+export interface ScenarioStartedEvent extends WSEvent {
+  type: 'scenario_started';
+  scenario_index: number;
+  testrail_id: number;
+  scenario_name: string;
+  total_scenarios: number;
+}
+
+export interface ScenarioCompletedEvent extends WSEvent {
+  type: 'scenario_completed';
+  testrail_id: number;
+  scenario_name: string;
+  status: string;
+  duration_ms: number;
+  judge_verdict?: string;
+  failure_type?: string;
+  completed_count: number;
+  total_scenarios: number;
+}
+
+export interface RunCompletedEvent extends WSEvent {
+  type: 'run_completed';
+  status: string;
+  total_scenarios: number;
+  passed: number;
+  failed: number;
+  needs_review: number;
+  skipped: number;
+  duration_seconds: number;
+}

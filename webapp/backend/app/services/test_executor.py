@@ -1,0 +1,528 @@
+"""
+Test Executor Service
+
+Handles the actual execution of scenario tests with progress reporting.
+"""
+import asyncio
+import logging
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Any, Set
+import yaml
+
+# Add project root to path for imports
+PROJECT_ROOT = Path(__file__).parent.parent.parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from app.services.progress_manager import progress_manager
+
+logger = logging.getLogger(__name__)
+
+
+class TestExecutor:
+    """
+    Executes scenario tests with parallel support and progress reporting.
+    
+    This service bridges the web app with the existing test framework,
+    running scenarios and reporting progress via WebSocket.
+    """
+    
+    def __init__(self):
+        self._cancelled_runs: Set[str] = set()
+        self._active_runs: Dict[str, asyncio.Task] = {}
+    
+    def cancel_run(self, run_id: str):
+        """Signal a run to be cancelled."""
+        self._cancelled_runs.add(run_id)
+        if run_id in self._active_runs:
+            self._active_runs[run_id].cancel()
+    
+    def is_cancelled(self, run_id: str) -> bool:
+        """Check if a run has been cancelled."""
+        return run_id in self._cancelled_runs
+    
+    async def execute_test_run(
+        self,
+        run_id: str,
+        scenario_file_path: str,
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+        markers: Optional[List[str]] = None,
+        scenario_ids: Optional[List[int]] = None,
+    ):
+        """
+        Execute a test run with all scenarios.
+        
+        This is the main entry point called from the API background task.
+        """
+        from app.core.state import app_state, RunStatus, ScenarioResult, ScenarioStatus
+        
+        logger.info(f"Starting test run {run_id}")
+        
+        try:
+            # Load scenarios from file
+            with open(scenario_file_path, "r") as f:
+                data = yaml.safe_load(f)
+            
+            scenarios = data.get("scenarios", [])
+            
+            # Filter scenarios if needed
+            if markers:
+                scenarios = [
+                    s for s in scenarios
+                    if any(m in s.get("markers", []) for m in markers)
+                ]
+            
+            if scenario_ids:
+                scenarios = [
+                    s for s in scenarios
+                    if s.get("testrail_id") in scenario_ids
+                ]
+            
+            total_scenarios = len(scenarios)
+            
+            # Update run status to running
+            await app_state.update_run(
+                run_id,
+                status=RunStatus.RUNNING,
+                started_at=datetime.utcnow(),
+                total_scenarios=total_scenarios
+            )
+            
+            # Broadcast run started
+            await progress_manager.broadcast(run_id, {
+                "type": "run_started",
+                "run_id": run_id,
+                "total_scenarios": total_scenarios,
+                "environment": config["environment"],
+                "llm_model": config["llm_model"],
+            })
+            
+            # Set up environment for test execution
+            self._setup_environment(config, password, llm_api_key)
+            
+            # Fetch token once before running tests
+            token = await self._fetch_token(config, password)
+            if not token:
+                raise Exception("Failed to fetch authentication token")
+            
+            os.environ["ACCESS_TOKEN"] = token
+            
+            # Execute scenarios
+            results = await self._execute_scenarios(
+                run_id=run_id,
+                scenarios=scenarios,
+                config=config,
+                parallel_workers=config.get("parallel_workers", 3),
+            )
+            
+            # Calculate summary
+            passed = sum(1 for r in results if r["status"] == "passed")
+            failed = sum(1 for r in results if r["status"] == "failed")
+            needs_review = sum(1 for r in results if r["status"] == "needs_review")
+            skipped = sum(1 for r in results if r["status"] == "skipped")
+            
+            # Get test run for duration calculation
+            test_run = await app_state.get_run(run_id)
+            completed_at = datetime.utcnow()
+            duration_seconds = None
+            if test_run and test_run.started_at:
+                duration_seconds = (completed_at - test_run.started_at).total_seconds()
+            
+            # Generate HTML export
+            html_export = await self._generate_html_export(run_id, results, config)
+            
+            # Update run with final results
+            await app_state.update_run(
+                run_id,
+                status=RunStatus.COMPLETED,
+                completed_at=completed_at,
+                passed=passed,
+                failed=failed,
+                needs_review=needs_review,
+                skipped=skipped,
+                duration_seconds=duration_seconds,
+                html_export=html_export
+            )
+            
+            # Broadcast run completed
+            await progress_manager.broadcast(run_id, {
+                "type": "run_completed",
+                "run_id": run_id,
+                "status": "completed",
+                "total_scenarios": total_scenarios,
+                "passed": passed,
+                "failed": failed,
+                "needs_review": needs_review,
+                "skipped": skipped,
+                "duration_seconds": duration_seconds,
+            })
+            
+            logger.info(f"Test run {run_id} completed: {passed}/{total_scenarios} passed")
+            
+        except asyncio.CancelledError:
+            logger.info(f"Test run {run_id} was cancelled")
+            await self._mark_run_cancelled(run_id)
+            
+        except Exception as e:
+            logger.error(f"Test run {run_id} failed: {e}", exc_info=True)
+            await self._mark_run_failed(run_id, str(e))
+            
+        finally:
+            self._cancelled_runs.discard(run_id)
+            self._active_runs.pop(run_id, None)
+    
+    def _setup_environment(
+        self,
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+    ):
+        """Set up environment variables for test execution."""
+        os.environ["TEST_ENV"] = config["environment"]
+        os.environ["BASE_URL"] = config.get("base_url", "")
+        os.environ["Q_AGENT_API"] = config.get("api_url", "")
+        os.environ["USER_EMAIL"] = config.get("user_email", "")
+        os.environ["PASSWORD"] = password
+        os.environ["ORGANIZATION_ID"] = config.get("organization_id", "")
+        os.environ["USER_ID"] = config.get("user_id_q4", "")
+        os.environ["ORGANIZATION_NAME"] = config.get("organization_name", "")
+        os.environ["SYMBOL"] = config.get("symbol", "")
+        os.environ["EXCHANGE"] = config.get("exchange", "")
+        os.environ["Q4_SECURITY_ID"] = config.get("q4_security_id", "")
+        os.environ["Q_AGENT_VERSION"] = config.get("q_agent_version", "") or ""
+        os.environ["IS_STREAM_ENABLED"] = str(config.get("stream_enabled", False)).lower()
+        os.environ["SCENARIO_MODEL"] = config.get("llm_model", "gpt-4o-mini")
+        
+        # Set LLM API key based on model provider
+        llm_model = config.get("llm_model", "gpt-4o-mini")
+        if "claude" in llm_model.lower():
+            os.environ["ANTHROPIC_API_KEY"] = llm_api_key
+        else:
+            os.environ["OPENAI_API_KEY"] = llm_api_key
+    
+    async def _fetch_token(
+        self,
+        config: Dict[str, Any],
+        password: str,
+    ) -> Optional[str]:
+        """
+        Fetch authentication token.
+        
+        Uses the existing token fetcher with caching support.
+        """
+        from app.services.token_manager import token_manager
+        
+        return await token_manager.get_token(
+            base_url=config.get("base_url", ""),
+            email=config.get("user_email", ""),
+            password=password,
+            environment=config["environment"],
+        )
+    
+    async def _execute_scenarios(
+        self,
+        run_id: str,
+        scenarios: List[Dict[str, Any]],
+        config: Dict[str, Any],
+        parallel_workers: int,
+    ) -> List[Dict[str, Any]]:
+        """
+        Execute scenarios with parallel support.
+        
+        Uses asyncio semaphore to limit concurrent executions.
+        """
+        semaphore = asyncio.Semaphore(parallel_workers)
+        results = []
+        completed_count = 0
+        total = len(scenarios)
+        
+        async def run_single(scenario: Dict[str, Any], index: int) -> Dict[str, Any]:
+            nonlocal completed_count
+            
+            async with semaphore:
+                if self.is_cancelled(run_id):
+                    return {
+                        "testrail_id": scenario.get("testrail_id", 0),
+                        "scenario_name": scenario.get("name", "Unknown"),
+                        "status": "skipped",
+                        "error_message": "Run was cancelled",
+                    }
+                
+                # Broadcast scenario started
+                await progress_manager.broadcast(run_id, {
+                    "type": "scenario_started",
+                    "run_id": run_id,
+                    "scenario_index": index,
+                    "testrail_id": scenario.get("testrail_id"),
+                    "scenario_name": scenario.get("name"),
+                    "total_scenarios": total,
+                })
+                
+                start_time = datetime.utcnow()
+                
+                try:
+                    # Execute the scenario using the existing framework
+                    result = await self._run_scenario(scenario, run_id, config)
+                    
+                except Exception as e:
+                    result = {
+                        "testrail_id": scenario.get("testrail_id", 0),
+                        "scenario_name": scenario.get("name", "Unknown"),
+                        "status": "failed",
+                        "error_message": str(e),
+                        "error_type": "infrastructure",
+                    }
+                
+                end_time = datetime.utcnow()
+                duration_ms = int((end_time - start_time).total_seconds() * 1000)
+                result["duration_ms"] = duration_ms
+                
+                completed_count += 1
+                
+                # Broadcast scenario completed
+                await progress_manager.broadcast(run_id, {
+                    "type": "scenario_completed",
+                    "run_id": run_id,
+                    "testrail_id": result["testrail_id"],
+                    "scenario_name": result["scenario_name"],
+                    "status": result["status"],
+                    "duration_ms": duration_ms,
+                    "judge_verdict": result.get("judge_verdict"),
+                    "failure_type": result.get("failure_type"),
+                    "completed_count": completed_count,
+                    "total_scenarios": total,
+                })
+                
+                return result
+        
+        # Run all scenarios with controlled parallelism
+        tasks = [
+            run_single(scenario, i)
+            for i, scenario in enumerate(scenarios)
+        ]
+        
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Convert exceptions to error results
+        final_results = []
+        for i, r in enumerate(results):
+            if isinstance(r, Exception):
+                final_results.append({
+                    "testrail_id": scenarios[i].get("testrail_id", 0),
+                    "scenario_name": scenarios[i].get("name", "Unknown"),
+                    "status": "failed",
+                    "error_message": str(r),
+                    "error_type": "infrastructure",
+                })
+            else:
+                final_results.append(r)
+        
+        return final_results
+    
+    async def _run_scenario(
+        self,
+        scenario: Dict[str, Any],
+        run_id: str,
+        config: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Run a single scenario using the existing test framework.
+        
+        This integrates with the existing scenario_runner.py logic.
+        """
+        # Import the existing framework components
+        try:
+            import scenario as scenario_lib
+            from src.adapters.q_agent_adapter import QAgent
+            from src.adapters.q_agent_config import QAgentConfig
+            from src.test_helpers.scenario_loader import build_script, validate_scenario_def
+            from src.test_helpers.scenario_runner import run_scenario_test, preprocess_file_attachment
+            
+            # Configure scenario framework with the LLM model
+            scenario_lib.configure(
+                default_model=config.get("llm_model", "gpt-4o-mini"),
+                cache_key=None,  # No caching for web app runs
+                debug=False,
+                verbose=True
+            )
+        except ImportError as e:
+            logger.error(f"Failed to import test framework: {e}")
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "error_message": f"Framework import error: {e}",
+                "error_type": "infrastructure",
+            }
+        
+        try:
+            logger.info(f"Running scenario: {scenario.get('name')} (testrail_id: {scenario.get('testrail_id')})")
+            
+            # Validate scenario
+            validate_scenario_def(scenario, 0)
+            
+            # Process file attachment if present
+            file_metadata = await preprocess_file_attachment(scenario)
+            
+            # Build script
+            script, processed_scenario = build_script(scenario, file_metadata)
+            
+            # Create QAgent adapter with config from environment variables
+            # (set by _setup_environment, not using config.settings which has validation issues)
+            q_agent_config = QAgentConfig(
+                base_url=os.environ.get("Q_AGENT_API", ""),
+                organization_id=os.environ.get("ORGANIZATION_ID", ""),
+                user_id=os.environ.get("USER_ID", ""),
+                user_email=os.environ.get("USER_EMAIL", ""),
+                auth_token=os.environ.get("ACCESS_TOKEN", ""),
+                version=os.environ.get("Q_AGENT_VERSION") or None,
+                stream=os.environ.get("IS_STREAM_ENABLED", "false").lower() == "true",
+                organization_metadata={
+                    "organizationName": os.environ.get("ORGANIZATION_NAME", ""),
+                    "q4SecurityId": os.environ.get("Q4_SECURITY_ID", ""),
+                    "symbol": os.environ.get("SYMBOL", ""),
+                    "exchange": os.environ.get("EXCHANGE", ""),
+                }
+            )
+            agent = QAgent(q_agent_config)
+            
+            # Add to scenario def
+            processed_scenario["agent"] = agent
+            processed_scenario["script"] = script
+            
+            # Run the scenario
+            await run_scenario_test(
+                scenario_def=processed_scenario,
+                set_id=run_id,
+                cache_key=None,  # No caching for web app runs
+                max_turns=scenario.get("max_turns", 6),
+            )
+            
+            # If we get here, scenario passed
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "passed",
+                "judge_verdict": "pass",
+            }
+            
+        except AssertionError as e:
+            # Judge failed the scenario
+            error_msg = str(e)
+            failure_type = "unknown"
+            
+            if "FAILURE_TYPE: OBJECTIVE" in error_msg:
+                failure_type = "objective"
+            elif "FAILURE_TYPE: SUBJECTIVE" in error_msg:
+                failure_type = "subjective"
+            
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "judge_verdict": "fail",
+                "judge_reasoning": error_msg,
+                "failure_type": failure_type,
+                "error_type": "judge",
+            }
+            
+        except Exception as e:
+            import traceback
+            logger.error(f"Scenario '{scenario.get('name')}' failed with exception: {e}")
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "error_message": str(e),
+                "error_type": "infrastructure",
+            }
+    
+    async def _mark_run_cancelled(self, run_id: str):
+        """Mark a run as cancelled."""
+        from app.core.state import app_state, RunStatus
+        
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.CANCELLED,
+            completed_at=datetime.utcnow()
+        )
+        
+        await progress_manager.broadcast(run_id, {
+            "type": "run_completed",
+            "run_id": run_id,
+            "status": "cancelled",
+        })
+    
+    async def _mark_run_failed(self, run_id: str, error: str):
+        """Mark a run as failed."""
+        from app.core.state import app_state, RunStatus
+        
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.FAILED,
+            completed_at=datetime.utcnow()
+        )
+        
+        await progress_manager.broadcast(run_id, {
+            "type": "run_completed",
+            "run_id": run_id,
+            "status": "failed",
+            "error": error,
+        })
+    
+    async def _generate_html_export(
+        self,
+        run_id: str,
+        results: List[Dict[str, Any]],
+        config: Dict[str, Any]
+    ) -> str:
+        """
+        Generate HTML export using the existing HTML viewer.
+        
+        This reuses the same HTML template as the CLI tool.
+        """
+        try:
+            from src.test_helpers.html_viewer import HTMLViewer
+            import tempfile
+            import json
+            
+            # Create temporary JSONL file
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.jsonl', delete=False) as f:
+                for result in results:
+                    # Convert to JSONL format expected by HTMLViewer
+                    jsonl_record = {
+                        "testrail_id": result["testrail_id"],
+                        "name": result["scenario_name"],
+                        "status": result["status"],
+                        "judge_verdict": result.get("judge_verdict"),
+                        "judge_reasoning": result.get("judge_reasoning"),
+                        "failure_type": result.get("failure_type"),
+                        "duration_ms": result.get("duration_ms"),
+                        "tool_calls": result.get("tool_calls", []),
+                        "error_message": result.get("error_message"),
+                    }
+                    f.write(json.dumps(jsonl_record) + '\n')
+                temp_jsonl = f.name
+            
+            # Generate HTML
+            viewer = HTMLViewer(temp_jsonl)
+            html_content = viewer.generate()
+            
+            # Clean up temp file
+            import os
+            os.unlink(temp_jsonl)
+            
+            return html_content
+            
+        except Exception as e:
+            logger.error(f"Failed to generate HTML export: {e}")
+            return f"<html><body><h1>Export Error</h1><p>{str(e)}</p></body></html>"
+
+
+# Singleton instance
+test_executor = TestExecutor()
