@@ -344,35 +344,36 @@ uv run pytest tests/langwatch-scenarios/ --url=http://localhost:8000 -v
 All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 ```yaml
-# Scripted scenario (predefined user queries)
-- testrail_id: 21398569
-  name: "Scenario Name"
-  description: |
-    User persona and goals...
-  markers:
-    - critical
-    - full
-  user_query: "User's question"
-  file_attachment: "documents/earnings_transcript.pdf"  # Optional
-  tool_checkers:
-    - check_search_securities_tool
-  judge_criteria:
-    - "QAgent must provide accurate information"
-  max_turns: 2
+scenarios:
+  # Scripted scenario (predefined user queries)
+  - testrail_id: 21398569
+    name: "Scenario Name"
+    description: |
+      User persona and goals...
+    markers:
+      - critical
+      - full
+    user_query: "User's question"
+    file_attachment: "documents/earnings_transcript.pdf"  # Optional
+    tool_checkers:
+      - check_search_securities_tool
+    judge_criteria:
+      - "QAgent must provide accurate information"
+    max_turns: 2
 
-# Unscripted scenario (dynamic conversation driven by description)
-- testrail_id: 21398574
-  name: "Update Contact Email"
-  description: |
-    User wants to update email for a contact.
-    The user speaks concisely and confirms when asked.
-  markers:
-    - full
-  unscripted: true  # UserSimulatorAgent generates responses dynamically
-  tool_checkers: []
-  judge_criteria:
-    - "QAgent must update the email address"
-  max_turns: 8
+  # Unscripted scenario (dynamic conversation driven by description)
+  - testrail_id: 21398574
+    name: "Update Contact Email"
+    description: |
+      User wants to update email for a contact.
+      The user speaks concisely and confirms when asked.
+    markers:
+      - full
+    unscripted: true  # UserSimulatorAgent generates responses dynamically
+    tool_checkers: []
+    judge_criteria:
+      - "QAgent must update the email address"
+    max_turns: 8
 ```
 
 ### Available Markers
@@ -388,7 +389,7 @@ All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
 
 **3 Steps:**
 1. Edit `tests/langwatch-scenarios/scenarios.yaml`
-2. Copy a template below and fill in your values
+2. Copy a template below and add it under the `scenarios:` key (with proper indentation)
 3. Run: `uv run pytest tests/langwatch-scenarios/ -k "YOUR_TESTRAIL_ID" --dev -v`
 
 No Python code changes needed!
@@ -583,76 +584,27 @@ uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
 
 ### Scenario Logs
 
-**Human-Readable Conversation Logs** (Primary debugging method):
-- Each scenario run creates a detailed log file in `logs/conversations/`
-- Filename format: `{TESTRAIL_ID}_{STATUS}_{TIMESTAMP}.log`
-- Example: `21398594_FAILED_20260126_143022.log`
-- Contains:
-  - Scenario metadata (name, description, status)
-  - Evaluation results (reasoning, passed/failed criteria)
-  - Full turn-by-turn conversation with tool calls and results
-  - Truncated system prompts and long tool outputs for readability
+**HTML Report** (Primary debugging method):
+- After test runs complete, an interactive HTML report is generated at `logs/scenario-jsonl/scenario-results.html`
+- Open in any browser for a Material Design 3 dashboard with:
+  - Summary statistics (Total, Passed, Failed, Needs Review)
+  - Status filtering (All, Passed, Failed, Needs Review)
+  - Full conversation viewer for each scenario
+  - Tool call details and error messages
+  - LLM Judge reasoning for pass/fail decisions
+  - Copy-to-clipboard for responses and reasoning
 
-**When a test fails**, simply open the corresponding `.log` file to see exactly what happened.
-
-**Example log file structure:**
-```
-================================================================================
-SCENARIO: 21398594 - Check NVIDIA Stock Price (Unscripted)
-STATUS: FAILED
-TIMESTAMP: 2026-01-26T14:30:22.123Z
-================================================================================
-
-DESCRIPTION:
-User wants to check NVIDIA's stock price using unscripted conversation.
-
-EVALUATION RESULTS:
---------------------------------------------------------------------------------
-Status: FAILED
-
-Reasoning:
-The agent failed to provide accurate stock price information...
-
-Failed Criteria:
-{
-  "accurate_data": false,
-  "tool_usage": true
-}
-
-FULL CONVERSATION:
-================================================================================
-
-[TURN 1 - USER]
---------------------------------------------------------------------------------
-Can you check NVIDIA's stock price for me?
-
-[TURN 1 - ASSISTANT]
---------------------------------------------------------------------------------
-I'll check NVIDIA's stock price for you.
-
-Tool Calls:
-  - get_stock_price
-    {
-      "symbol": "NVDA",
-      "exchange": "NASDAQ"
-    }
-
-[TOOL RESULT - get_stock_price]
---------------------------------------------------------------------------------
-{"price": 875.43, "currency": "USD", "timestamp": "2026-01-26T14:30:00Z"}
-
-[TURN 2 - USER]
---------------------------------------------------------------------------------
-...
-================================================================================
-END OF CONVERSATION
-================================================================================
-```
+**When a test fails**, open the HTML report and:
+1. Filter by "Failed" or "Needs Review" status
+2. Click "Conversation" to see the full user-agent dialogue
+3. Review the "LLM Judge Reasoning" column for failure details
+4. Click "Response Log" to see the raw QAgent API response
 
 **JSONL Logs** (Machine-readable):
-- Scenario runs are also logged to `logs/scenario-jsonl/scenario-results.jsonl`
+- Scenario runs are logged to `logs/scenario-jsonl/scenario-results.jsonl`
 - Contains structured JSON data for programmatic analysis
 - Includes `full_conversation` field with complete message history
+- Each line is a JSON object with: testrail_id, name, status, reasoning, tool_calls, etc.
 
 ### "No response from LLM" Errors
 This error occurs when the judge prompt + conversation history exceeds token limits:

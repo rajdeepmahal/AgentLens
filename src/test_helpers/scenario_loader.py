@@ -6,9 +6,8 @@ scenario test configurations from YAML files.
 """
 import pytest
 import scenario
-import random
 import re
-from typing import List, Dict, Any, Optional, Callable
+from typing import List, Dict, Any, Optional
 from pathlib import Path
 import src.test_helpers.tool_checker as tool_checker
 from config.paths import get_testdata_path

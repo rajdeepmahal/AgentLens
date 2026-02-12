@@ -61,7 +61,10 @@ Q-Agent-Evaluation-Framework/
 │   │
 │   ├── test_helpers/              # Test utilities
 │   │   ├── tool_checker.py       # Tool call verification
-│   │   └── scenario_loader.py    # YAML loader and validator
+│   │   ├── scenario_loader.py    # YAML loader and validator
+│   │   ├── scenario_runner.py    # Scenario execution and error handling
+│   │   ├── scenario_logger.py    # JSONL logging for scenario results
+│   │   └── html_viewer.py        # HTML report generator (Material Design 3)
 │   │
 │   └── test_framework/            # Pytest framework core
 │       ├── fixtures/             # Auth and API fixtures

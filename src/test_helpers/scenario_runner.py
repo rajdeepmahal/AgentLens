@@ -9,11 +9,7 @@ import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
-import litellm
 import scenario
-
-from scenario.cache import context_scenario
-from scenario.types import AgentInput, ScenarioResult
 
 from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_logger import append_jsonl, build_log_record
