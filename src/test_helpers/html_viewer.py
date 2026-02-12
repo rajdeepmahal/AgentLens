@@ -138,30 +138,54 @@ class HTMLViewer:
         Extract the prompt text to display in the PROMPT column.
         
         Priority:
-        1. user_query (scripted scenarios)
+        1. user_query (scripted scenarios, from scenario_def)
         2. First user_prompt with turn indicator (unscripted/multi-turn)
         3. description (fallback)
         """
-        # Try user_query first (scripted scenarios)
+        # Try user_query first (scripted scenarios; set by build_log_record from scenario_def)
         user_query = record.get("user_query")
         if user_query:
             return user_query
-        
+
         # Try user_prompts array (unscripted or multi-turn)
         user_prompts = record.get("user_prompts", [])
         if user_prompts:
             first_prompt = user_prompts[0]
+            if not isinstance(first_prompt, str):
+                first_prompt = str(first_prompt) if first_prompt is not None else ""
+            # If framework stored a full transcript in the first user message, show only the first user line
+            first_prompt = self._first_user_line_from_prompt(first_prompt)
             total_turns = len(user_prompts)
-            
+
             if total_turns > 1:
                 # Multi-turn: show indicator
                 return f"{first_prompt}\n\n(Turn 1 of {total_turns})"
             else:
-                # Single turn
                 return first_prompt
-        
+
         # Fallback to description
         return record.get("description", "")
+
+    def _first_user_line_from_prompt(self, text: str) -> str:
+        """
+        If text looks like a transcript (e.g. <transcript>\\nuser: "..."\\nassistant: ...),
+        return only the first user message so the PROMPT column stays readable.
+        """
+        if not text or "<transcript>" not in text and 'user:' not in text.lower():
+            return text
+        import re
+        # Match user: "..." or user: '...' (first quoted user message)
+        m = re.search(r'user\s*:\s*["\']([^"\']*)["\']', text, re.IGNORECASE | re.DOTALL)
+        if m:
+            return m.group(1).strip()
+        # Fallback: first line after "user:"
+        for line in text.splitlines():
+            line = line.strip()
+            if line.lower().startswith("user:"):
+                rest = line[5:].strip().strip("'\"").strip()
+                if rest:
+                    return rest
+        return text
 
     def _build_conversation_data(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
         """

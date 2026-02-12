@@ -115,11 +115,19 @@ def build_log_record(
             cleaned_messages.append(msg)
 
     errors = _extract_agent_errors(messages)
+    # Clean prompt for display: use scenario definition so PROMPT column shows the actual user query,
+    # not the raw first "user" message (which may be a full transcript from the framework).
+    user_query_display = scenario_def.get("user_query")
+    if user_query_display is None and scenario_def.get("user_queries"):
+        user_queries = scenario_def["user_queries"]
+        user_query_display = user_queries[0] if user_queries else None
+
     record = {
         "timestamp": _now_iso(),
         "testrail_id": str(scenario_def.get("testrail_id", "")),
         "name": scenario_def.get("name"),
         "description": scenario_def.get("description"),
+        "user_query": user_query_display,
         "status": "PASSED" if getattr(result, "success", False) else "FAILED",
         "reasoning": getattr(result, "reasoning", None),
         "passed_criteria": getattr(result, "passed_criteria", None),
