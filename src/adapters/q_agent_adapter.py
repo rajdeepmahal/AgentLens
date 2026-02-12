@@ -5,6 +5,7 @@ Wraps the Q Agent API to work with the Scenario framework
 import httpx
 import scenario
 import anyio
+import time
 from typing import Optional, Dict, Any, List, Union
 import logging
 from config.settings import settings
@@ -82,10 +83,19 @@ class QAgent(scenario.AgentAdapter):
     def _get_is_async(self) -> bool:
         return isinstance(self.client, httpx.AsyncClient)
 
-    async def _post(self, url: str, retry_on_401: bool = True, **kwargs) -> httpx.Response:
-        """Execute a POST request with automatic retry on 401."""
+    async def _post(self, url: str, retry_on_401: bool = True, **kwargs) -> tuple[httpx.Response, float]:
+        """
+        Execute a POST request with automatic retry on 401.
+        
+        Returns:
+            Tuple of (response, e2e_latency_ms) where e2e_latency_ms is the
+            total time from request send to response received in milliseconds.
+        """
         # Ensure latest headers (token might have refreshed)
         kwargs["headers"] = self._build_headers()
+        
+        # Capture start time using monotonic clock (immune to system clock changes)
+        start_time = time.monotonic()
         
         if self._get_is_async():
             resp = await self.client.post(url, **kwargs)
@@ -93,6 +103,10 @@ class QAgent(scenario.AgentAdapter):
             resp = await anyio.to_thread.run_sync(
                 lambda: self.client.post(url, **kwargs)
             )
+        
+        # Capture end time and calculate E2E latency
+        end_time = time.monotonic()
+        e2e_latency_ms = (end_time - start_time) * 1000  # Convert to milliseconds
             
         # Reactive Recovery: If we get a 401, refresh token and retry once
         if resp.status_code == 401 and retry_on_401:
@@ -102,7 +116,7 @@ class QAgent(scenario.AgentAdapter):
             self.auth_token = settings.ACCESS_TOKEN
             return await self._post(url, retry_on_401=False, **kwargs)
             
-        return resp
+        return resp, e2e_latency_ms
 
     def _build_headers(self) -> Dict[str, str]:
         """
@@ -212,9 +226,9 @@ class QAgent(scenario.AgentAdapter):
             is_new_chat = len(self.message_history) == 0
             
             if is_new_chat:
-                response = await self._create_chat(last_user_message, files=files)
+                response, e2e_latency_ms = await self._create_chat(last_user_message, files=files)
             else:
-                response = await self._add_message(last_user_message, files=files)
+                response, e2e_latency_ms = await self._add_message(last_user_message, files=files)
             
             # Store raw response for debugging/analysis
             self.raw_api_response = response
@@ -240,14 +254,16 @@ class QAgent(scenario.AgentAdapter):
                 "content": ai_content
             })
 
-            logger.info(f"Received response from QAgent: {ai_content[:100]}...")
+            logger.info(f"Received response from QAgent: {ai_content[:100]}... (E2E latency: {e2e_latency_ms:.0f}ms)")
 
-            # Attach raw API response to the parsed response for logging
-            # This preserves the complete QAgent response including metadata
+            # Attach raw API response and E2E latency to the parsed response for logging
+            # This preserves the complete QAgent response including metadata and timing
             if isinstance(ai_response, dict):
                 ai_response["_raw_qagent_response"] = response
+                ai_response["_e2e_latency_ms"] = e2e_latency_ms
             elif isinstance(ai_response, list) and ai_response:
                 ai_response[0]["_raw_qagent_response"] = response
+                ai_response[0]["_e2e_latency_ms"] = e2e_latency_ms
 
             # Return message dict or list (with tool_calls and tool responses if present)
             # This ensures JudgeAgent sees a valid conversation format
@@ -278,31 +294,37 @@ class QAgent(scenario.AgentAdapter):
                 },
             }
     
-    async def _create_chat(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    async def _create_chat(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> tuple[Dict[str, Any], float]:
         """
-        Create a new chat conversation
+        Create a new chat conversation.
+        
+        Returns:
+            Tuple of (response_json, e2e_latency_ms)
         """
         url = f"{self.base_url}/chats"
         headers = self._build_headers()
         payload = self._build_base_payload(message, include_chat_id=True, files=files)
 
         logger.debug(f"Creating chat with payload: {payload}")
-        response = await self._post(url, headers=headers, json=payload)
+        response, e2e_latency_ms = await self._post(url, headers=headers, json=payload)
         response.raise_for_status()
-        return response.json()
+        return response.json(), e2e_latency_ms
     
-    async def _add_message(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    async def _add_message(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> tuple[Dict[str, Any], float]:
         """
-        Add a message to an existing chat
+        Add a message to an existing chat.
+        
+        Returns:
+            Tuple of (response_json, e2e_latency_ms)
         """
         url = f"{self.base_url}/chats/{self.chat_id}/messages"
         headers = self._build_headers()
         payload = self._build_base_payload(message, include_chat_id=False, files=files)
 
         logger.debug(f"Adding message to chat {self.chat_id}")
-        response = await self._post(url, headers=headers, json=payload)
+        response, e2e_latency_ms = await self._post(url, headers=headers, json=payload)
         response.raise_for_status()
-        return response.json()
+        return response.json(), e2e_latency_ms
 
     def get_chat_id(self) -> str:
         """Get the current chat ID"""

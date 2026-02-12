@@ -92,6 +92,26 @@ def _extract_agent_errors(messages: Iterable[Dict[str, Any]]) -> List[Dict[str, 
     return errors
 
 
+def _extract_e2e_latencies(messages: Iterable[Dict[str, Any]]) -> List[float]:
+    """
+    Extract E2E latency values from assistant messages.
+    
+    Each QAgent API call captures the time from request send to response received.
+    For multi-turn scenarios, there will be one latency value per turn.
+    
+    Returns:
+        List of E2E latency values in milliseconds
+    """
+    latencies: List[float] = []
+    for msg in messages:
+        if msg.get("role") != "assistant":
+            continue
+        latency = msg.get("_e2e_latency_ms")
+        if latency is not None:
+            latencies.append(float(latency))
+    return latencies
+
+
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
@@ -100,16 +120,20 @@ def build_log_record(
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
 
-    # Extract raw QAgent API response if available and clean it from messages
-    raw_qagent_response = None
+    # Extract E2E latencies before cleaning messages
+    e2e_latencies = _extract_e2e_latencies(messages)
+
+    # Extract raw QAgent API responses if available and clean them from messages
+    # For multi-turn scenarios, collect ALL raw responses (one per turn)
+    raw_qagent_responses: List[Dict[str, Any]] = []
     cleaned_messages = []
     for msg in messages:
         if isinstance(msg, dict):
-            # Extract raw response if present
+            # Extract raw response if present (each assistant message has one)
             if "_raw_qagent_response" in msg:
-                raw_qagent_response = msg["_raw_qagent_response"]
-            # Create cleaned copy without the raw response field
-            cleaned_msg = {k: v for k, v in msg.items() if k != "_raw_qagent_response"}
+                raw_qagent_responses.append(msg["_raw_qagent_response"])
+            # Create cleaned copy without internal fields (_raw_qagent_response, _e2e_latency_ms)
+            cleaned_msg = {k: v for k, v in msg.items() if not k.startswith("_")}
             cleaned_messages.append(cleaned_msg)
         else:
             cleaned_messages.append(msg)
@@ -137,12 +161,23 @@ def build_log_record(
         "tool_calls": tool_calls,
         "tool_results": tool_results,
         "message_count": len(cleaned_messages),
-        "full_conversation": cleaned_messages,  # Use cleaned messages (no _raw_qagent_response nested)
+        "full_conversation": cleaned_messages,  # Use cleaned messages (no internal fields nested)
     }
     
-    # Add raw QAgent response at top level if captured
-    if raw_qagent_response:
-        record["raw_qagent_response"] = raw_qagent_response
+    # Add E2E latency data if captured
+    # e2e_latencies: list of latencies per turn (in ms)
+    # e2e_latency_total_ms: sum of all turn latencies (total API time)
+    if e2e_latencies:
+        record["e2e_latencies_ms"] = e2e_latencies
+        record["e2e_latency_total_ms"] = sum(e2e_latencies)
+    
+    # Add raw QAgent responses at top level if captured
+    # For multi-turn scenarios, this is a list of all API responses (one per turn)
+    # For single-turn scenarios, this is a list with one element
+    if raw_qagent_responses:
+        record["raw_qagent_responses"] = raw_qagent_responses
+        # Keep backward compatibility: also store last response as raw_qagent_response
+        record["raw_qagent_response"] = raw_qagent_responses[-1]
     
     if errors:
         record["q_agent_error"] = errors[0]

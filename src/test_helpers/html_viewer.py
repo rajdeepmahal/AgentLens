@@ -455,6 +455,10 @@ class HTMLViewer:
             # Store the full raw record for View Log (remove internal _line_number)
             full_record = {k: v for k, v in record.items() if not k.startswith("_")}
 
+            # Extract E2E latency data
+            e2e_latencies = record.get("e2e_latencies_ms", [])
+            e2e_latency_total = record.get("e2e_latency_total_ms")
+            
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
@@ -469,6 +473,8 @@ class HTMLViewer:
                 "full_record": full_record,
                 "conversation": conversation,
                 "tooling_result": tooling_result,
+                "e2e_latencies_ms": e2e_latencies,
+                "e2e_latency_total_ms": e2e_latency_total,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -1006,6 +1012,77 @@ class HTMLViewer:
             font-size: 18px;
         }}
 
+        /* E2E Latency Cell */
+        .cell-latency {{
+            min-width: 80px;
+            max-width: 120px;
+            text-align: center;
+            vertical-align: middle;
+        }}
+
+        .latency-display {{
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: var(--md-sys-color-surface-container);
+        }}
+
+        .latency-total {{
+            font: var(--md-sys-typescale-body-small);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }}
+
+        .latency-avg {{
+            font-size: 10px;
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
+        }}
+
+        .latency-turns {{
+            font-size: 10px;
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        .latency-breakdown {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            justify-content: center;
+            margin-top: 2px;
+        }}
+
+        .latency-turn {{
+            font-size: 9px;
+            color: var(--md-sys-color-on-surface-variant);
+            background: var(--md-sys-color-surface);
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-variant-numeric: tabular-nums;
+        }}
+
+        /* Latency color - neutral blue */
+        .latency-good,
+        .latency-moderate,
+        .latency-slow {{
+            background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
+        }}
+
+        .latency-good .latency-total,
+        .latency-moderate .latency-total,
+        .latency-slow .latency-total {{
+            color: #1565C0;
+        }}
+
+        .latency-na {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
+        }}
+
         /* Cell Content */
         .cell-prompt {{
             max-width: 350px;
@@ -1497,6 +1574,45 @@ class HTMLViewer:
             word-break: break-word;
         }}
 
+        /* Multi-turn Response Log */
+        .turn-response {{
+            margin-bottom: 24px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-medium);
+            overflow: hidden;
+        }}
+
+        .turn-response:last-child {{
+            margin-bottom: 0;
+        }}
+
+        .turn-header {{
+            background: var(--md-sys-color-surface-container-high);
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        }}
+
+        .turn-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            padding: 4px 12px;
+            border-radius: 16px;
+            font: var(--md-sys-typescale-label-medium);
+            font-weight: 600;
+        }}
+
+        .turn-response .json-viewer {{
+            gap: 0;
+        }}
+
+        .turn-response .json-content {{
+            border-radius: 0;
+            max-height: 400px;
+        }}
+
         /* Empty State */
         .empty-state {{
             text-align: center;
@@ -1672,6 +1788,7 @@ class HTMLViewer:
                     <th>LLM Judge Reasoning</th>
                     <th>Response Log</th>
                     <th>Conversation</th>
+                    <th style="text-align: center;">E2E Latency</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -1802,7 +1919,7 @@ class HTMLViewer:
             if (data.length === 0) {{
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8">
+                        <td colspan="9">
                             <div class="empty-state">
                                 <span class="material-icons">search_off</span>
                                 <p>No scenarios found</p>
@@ -1857,6 +1974,51 @@ class HTMLViewer:
                     ? 'cell-tool-errors copyable-cell' 
                     : 'cell-tool-errors';
 
+                // Format E2E latency display
+                let latencyHtml = '';
+                if (row.e2e_latency_total_ms !== null && row.e2e_latency_total_ms !== undefined) {{
+                    const totalMs = row.e2e_latency_total_ms;
+                    const latencies = row.e2e_latencies_ms || [];
+                    const turnCount = latencies.length;
+                    
+                    // Format total latency (use seconds if >= 1000ms)
+                    let totalDisplay;
+                    if (totalMs >= 1000) {{
+                        totalDisplay = (totalMs / 1000).toFixed(2) + 's';
+                    }} else {{
+                        totalDisplay = Math.round(totalMs) + 'ms';
+                    }}
+                    
+                    // Determine latency color based on thresholds
+                    // Green: < 5s, Yellow: 5-15s, Red: > 15s
+                    let latencyClass = 'latency-good';
+                    if (totalMs >= 15000) {{
+                        latencyClass = 'latency-slow';
+                    }} else if (totalMs >= 5000) {{
+                        latencyClass = 'latency-moderate';
+                    }}
+                    
+                    latencyHtml = `<div class="latency-display ${{latencyClass}}">`;
+                    latencyHtml += `<span class="latency-total">${{totalDisplay}}</span>`;
+                    
+                    // Show average and per-turn breakdown for multi-turn scenarios
+                    if (turnCount > 1) {{
+                        const avgMs = totalMs / turnCount;
+                        const avgDisplay = avgMs >= 1000 ? (avgMs / 1000).toFixed(2) + 's' : Math.round(avgMs) + 'ms';
+                        latencyHtml += `<span class="latency-avg">avg: ${{avgDisplay}}/turn</span>`;
+                        latencyHtml += `<span class="latency-turns">${{turnCount}} turns</span>`;
+                        latencyHtml += `<div class="latency-breakdown">`;
+                        latencies.forEach((ms, i) => {{
+                            const turnDisplay = ms >= 1000 ? (ms / 1000).toFixed(2) + 's' : Math.round(ms) + 'ms';
+                            latencyHtml += `<span class="latency-turn">T${{i + 1}}: ${{turnDisplay}}</span>`;
+                        }});
+                        latencyHtml += `</div>`;
+                    }}
+                    latencyHtml += `</div>`;
+                }} else {{
+                    latencyHtml = '<span class="latency-na">—</span>';
+                }}
+
                 tr.innerHTML = `
                     <td>
                         <span class="status-badge ${{statusClass}}">
@@ -1901,6 +2063,9 @@ class HTMLViewer:
                             </button>
                         </div>
                     </td>
+                    <td class="cell-latency">
+                        ${{latencyHtml}}
+                    </td>
                 `;
 
                 tbody.appendChild(tr);
@@ -1910,32 +2075,78 @@ class HTMLViewer:
             setupCopyHandlers();
         }}
 
-        // Show log modal with raw QAgent API response
+        // Show log modal with raw QAgent API response(s)
         function showLog(idx) {{
             const row = scenarioData[idx];
             const modal = document.getElementById('logModal');
             const title = document.getElementById('logModalTitle');
             const body = document.getElementById('logModalBody');
 
-            title.textContent = `Raw QAgent Response - ${{row.testrail_id}}`;
-
-            // Display ONLY the raw, unmodified QAgent API response
-            // This is the exact HTTP response body from QAgent's API
-            const rawResponse = row.full_record.raw_qagent_response || {{}};
-
-            const jsonStr = JSON.stringify(rawResponse, null, 2);
+            // For multi-turn scenarios, show all responses; for single-turn, show the one response
+            const rawResponses = row.full_record.raw_qagent_responses || [];
+            const turnCount = rawResponses.length;
             
-            body.innerHTML = `
-                <div class="json-viewer">
-                    <div class="json-toolbar">
-                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+            if (turnCount > 1) {{
+                title.textContent = `Raw QAgent Responses - ${{row.testrail_id}} (${{turnCount}} turns)`;
+            }} else {{
+                title.textContent = `Raw QAgent Response - ${{row.testrail_id}}`;
+            }}
+
+            let contentHtml = '';
+            
+            if (turnCount === 0) {{
+                // Fallback to single response for backward compatibility
+                const rawResponse = row.full_record.raw_qagent_response || {{}};
+                const jsonStr = JSON.stringify(rawResponse, null, 2);
+                contentHtml = `
+                    <div class="json-viewer">
+                        <div class="json-toolbar">
+                            <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+                                <span class="material-icons">content_copy</span>
+                            </button>
+                        </div>
+                        <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                    </div>
+                `;
+            }} else if (turnCount === 1) {{
+                // Single turn - show without turn header
+                const jsonStr = JSON.stringify(rawResponses[0], null, 2);
+                contentHtml = `
+                    <div class="json-viewer">
+                        <div class="json-toolbar">
+                            <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+                                <span class="material-icons">content_copy</span>
+                            </button>
+                        </div>
+                        <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                    </div>
+                `;
+            }} else {{
+                // Multi-turn - show each response with turn header
+                contentHtml = `
+                    <div class="json-toolbar" style="margin-bottom: 16px;">
+                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy all responses">
                             <span class="material-icons">content_copy</span>
+                            Copy All
                         </button>
                     </div>
-                    <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
-                </div>
-            `;
-
+                `;
+                rawResponses.forEach((resp, i) => {{
+                    const jsonStr = JSON.stringify(resp, null, 2);
+                    contentHtml += `
+                        <div class="turn-response">
+                            <div class="turn-header">
+                                <span class="turn-badge">Turn ${{i + 1}}</span>
+                            </div>
+                            <div class="json-viewer">
+                                <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                            </div>
+                        </div>
+                    `;
+                }});
+            }}
+            
+            body.innerHTML = contentHtml;
             modal.classList.add('active');
         }}
 
@@ -1943,17 +2154,27 @@ class HTMLViewer:
         function copyTrajectory(idx, event) {{
             const row = scenarioData[idx];
             
-            // Copy ONLY the raw, unmodified QAgent API response
-            const rawResponse = row.full_record.raw_qagent_response || {{}};
-            const jsonStr = JSON.stringify(rawResponse, null, 2);
+            // Copy all raw QAgent API responses (for multi-turn, this is an array)
+            const rawResponses = row.full_record.raw_qagent_responses || [];
+            let jsonStr;
+            
+            if (rawResponses.length > 0) {{
+                jsonStr = JSON.stringify(rawResponses, null, 2);
+            }} else {{
+                // Fallback for backward compatibility
+                const rawResponse = row.full_record.raw_qagent_response || {{}};
+                jsonStr = JSON.stringify(rawResponse, null, 2);
+            }}
+            
             navigator.clipboard.writeText(jsonStr).then(() => {{
                 // Show brief feedback with checkmark
                 const btn = event.target.closest('button');
                 const icon = btn.querySelector('.material-icons');
+                const originalText = icon.textContent;
                 icon.textContent = 'check';
                 icon.style.color = 'var(--md-sys-color-primary)';
                 setTimeout(() => {{
-                    icon.textContent = 'content_copy';
+                    icon.textContent = originalText;
                     icon.style.color = '';
                 }}, 2000);
             }});
