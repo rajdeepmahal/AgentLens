@@ -486,6 +486,15 @@ class HTMLViewer:
 
         rows_json = json.dumps(rows_data, ensure_ascii=False)
 
+        # Extract run environment metadata from first record (consistent across all records)
+        first = records[0] if records else {}
+        run_env = first.get("run_env", "unknown")
+        q_agent_api = first.get("q_agent_api", "—")
+        scenario_model = first.get("scenario_model", "—")
+        q_agent_version = first.get("q_agent_version", "")
+        run_timestamp = first.get("timestamp", "")
+        env_badge_class = run_env if run_env in ("dev", "stage", "prod", "feature") else "unknown"
+
         html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -833,6 +842,99 @@ class HTMLViewer:
         .legend-action .material-icons {{
             font-size: 16px;
         }}
+
+        /* Run Environment */
+        .env-container {{
+            max-width: 1900px;
+            margin: 0 auto 24px;
+            padding: 0 24px;
+        }}
+
+        .env-card {{
+            background: var(--md-sys-color-surface);
+            border-radius: var(--md-sys-shape-corner-extra-large);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }}
+
+        .env-header {{
+            background: linear-gradient(135deg, var(--md-sys-color-secondary-container) 0%, var(--md-sys-color-surface-container) 100%);
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }}
+
+        .env-header .material-icons {{
+            color: var(--md-sys-color-secondary);
+            font-size: 24px;
+        }}
+
+        .env-header-text {{
+            font: var(--md-sys-typescale-title-medium);
+            color: var(--md-sys-color-on-surface);
+            font-weight: 600;
+        }}
+
+        .env-items {{
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0;
+            padding: 16px 24px;
+        }}
+
+        .env-item {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 20px 8px 0;
+            margin-right: 20px;
+            border-right: 1px solid var(--md-sys-color-outline-variant);
+        }}
+
+        .env-item:last-child {{
+            border-right: none;
+            margin-right: 0;
+        }}
+
+        .env-item .material-icons {{
+            font-size: 18px;
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        .env-item-label {{
+            font: var(--md-sys-typescale-label-medium);
+            color: var(--md-sys-color-on-surface-variant);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-right: 6px;
+        }}
+
+        .env-item-value {{
+            font: var(--md-sys-typescale-body-medium);
+            color: var(--md-sys-color-on-surface);
+            font-weight: 500;
+        }}
+
+        .env-badge {{
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            border-radius: var(--md-sys-shape-corner-full);
+            font: var(--md-sys-typescale-label-large);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }}
+
+        .env-badge.dev    {{ background: #E3F2FD; color: #1565C0; }}
+        .env-badge.stage  {{ background: #FFF3E0; color: #E65100; }}
+        .env-badge.prod   {{ background: #E8F5E9; color: #1B5E20; }}
+        .env-badge.feature {{ background: #EDE7F6; color: #4527A0; }}
+        .env-badge.unknown {{ background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }}
 
         /* Filter */
         .filter-container {{
@@ -1855,6 +1957,43 @@ class HTMLViewer:
                             <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Tool Errors and LLM Judge Reasoning columns</span>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Run Environment -->
+    <section class="env-container">
+        <div class="env-card">
+            <div class="env-header">
+                <span class="material-icons">cloud</span>
+                <span class="env-header-text">Run Environment</span>
+            </div>
+            <div class="env-items">
+                <div class="env-item">
+                    <span class="material-icons">dns</span>
+                    <span class="env-item-label">Environment</span>
+                    <span class="env-badge {env_badge_class}">{run_env}</span>
+                </div>
+                <div class="env-item">
+                    <span class="material-icons">api</span>
+                    <span class="env-item-label">Q-Agent API</span>
+                    <span class="env-item-value">{q_agent_api}</span>
+                </div>
+                <div class="env-item">
+                    <span class="material-icons">psychology</span>
+                    <span class="env-item-label">Judge Model</span>
+                    <span class="env-item-value">{scenario_model}</span>
+                </div>{f'''
+                <div class="env-item">
+                    <span class="material-icons">sell</span>
+                    <span class="env-item-label">Agent Version</span>
+                    <span class="env-item-value">{q_agent_version}</span>
+                </div>''' if q_agent_version else ''}
+                <div class="env-item">
+                    <span class="material-icons">schedule</span>
+                    <span class="env-item-label">Run At</span>
+                    <span class="env-item-value">{run_timestamp}</span>
                 </div>
             </div>
         </div>

@@ -164,12 +164,24 @@ def build_log_record(
         user_queries = scenario_def["user_queries"]
         user_query_display = user_queries[0] if user_queries else None
 
+    # Capture run environment metadata once per record so the HTML dashboard
+    # can show which environment / API / model was used for this test run.
+    from config.settings import settings
+    run_env_meta: Dict[str, Any] = {
+        "run_env": settings.env,
+        "q_agent_api": settings.Q_AGENT_API,
+        "scenario_model": settings.SCENARIO_MODEL,
+    }
+    if settings.Q_AGENT_VERSION:
+        run_env_meta["q_agent_version"] = settings.Q_AGENT_VERSION
+
     record = {
         "timestamp": _now_iso(),
         "testrail_id": str(scenario_def.get("testrail_id", "")),
         "name": scenario_def.get("name"),
         "description": scenario_def.get("description"),
         "user_query": user_query_display,
+        **run_env_meta,
         "status": "PASSED" if getattr(result, "success", False) else "FAILED",
         "reasoning": getattr(result, "reasoning", None),
         "passed_criteria": getattr(result, "passed_criteria", None),
