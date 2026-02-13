@@ -492,6 +492,7 @@ class HTMLViewer:
     <title>Q-Agent Scenario Results</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
     <style>
         /* Material Design 3 CSS Variables */
         :root {{
@@ -1136,8 +1137,62 @@ class HTMLViewer:
             color: var(--md-sys-color-on-surface);
             max-height: 350px;
             overflow-y: auto;
-            white-space: pre-wrap;
             padding-right: 8px;
+        }}
+
+        /* Markdown rendered content inside response cells */
+        .response-text h1,
+        .response-text h2,
+        .response-text h3,
+        .response-text h4 {{
+            font-weight: 600;
+            margin: 8px 0 4px;
+            line-height: 1.4;
+            color: var(--md-sys-color-on-surface);
+        }}
+        .response-text h1 {{ font-size: 15px; }}
+        .response-text h2 {{ font-size: 14px; }}
+        .response-text h3,
+        .response-text h4 {{ font-size: 13px; }}
+        .response-text p {{
+            margin-bottom: 6px;
+            line-height: 1.5;
+        }}
+        .response-text p:last-child {{ margin-bottom: 0; }}
+        .response-text ul,
+        .response-text ol {{
+            padding-left: 18px;
+            margin-bottom: 6px;
+        }}
+        .response-text li {{ margin-bottom: 2px; line-height: 1.5; }}
+        .response-text strong {{ font-weight: 600; }}
+        .response-text em {{ font-style: italic; }}
+        .response-text code {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: var(--md-sys-color-surface-container-high);
+            padding: 1px 4px;
+            border-radius: 4px;
+        }}
+        .response-text pre {{
+            background: var(--md-sys-color-surface-container-high);
+            border-radius: var(--md-sys-shape-corner-small);
+            padding: 10px 12px;
+            overflow-x: auto;
+            margin-bottom: 6px;
+        }}
+        .response-text pre code {{
+            background: none;
+            padding: 0;
+        }}
+        .response-text a {{
+            color: var(--md-sys-color-primary);
+            text-decoration: underline;
+        }}
+        .response-text hr {{
+            border: none;
+            border-top: 1px solid var(--md-sys-color-outline-variant);
+            margin: 8px 0;
         }}
 
         /* Scrollbar styling for response column */
@@ -1534,8 +1589,56 @@ class HTMLViewer:
 
         .message-content {{
             font: var(--md-sys-typescale-body-medium);
-            white-space: pre-wrap;
             word-break: break-word;
+        }}
+
+        /* Markdown rendered content in assistant conversation messages */
+        .message-item.assistant .message-content h1,
+        .message-item.assistant .message-content h2,
+        .message-item.assistant .message-content h3,
+        .message-item.assistant .message-content h4 {{
+            font-weight: 600;
+            margin: 8px 0 4px;
+            line-height: 1.4;
+        }}
+        .message-item.assistant .message-content h1 {{ font-size: 16px; }}
+        .message-item.assistant .message-content h2 {{ font-size: 15px; }}
+        .message-item.assistant .message-content h3,
+        .message-item.assistant .message-content h4 {{ font-size: 14px; }}
+        .message-item.assistant .message-content p {{
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }}
+        .message-item.assistant .message-content p:last-child {{ margin-bottom: 0; }}
+        .message-item.assistant .message-content ul,
+        .message-item.assistant .message-content ol {{
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }}
+        .message-item.assistant .message-content li {{ margin-bottom: 3px; line-height: 1.5; }}
+        .message-item.assistant .message-content strong {{ font-weight: 600; }}
+        .message-item.assistant .message-content em {{ font-style: italic; }}
+        .message-item.assistant .message-content code {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            background: rgba(0,0,0,0.08);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }}
+        .message-item.assistant .message-content pre {{
+            background: rgba(0,0,0,0.06);
+            border-radius: var(--md-sys-shape-corner-small);
+            padding: 12px;
+            overflow-x: auto;
+            margin-bottom: 8px;
+        }}
+        .message-item.assistant .message-content pre code {{
+            background: none;
+            padding: 0;
+        }}
+        /* User messages stay as plain text — they are not markdown */
+        .message-item.user .message-content {{
+            white-space: pre-wrap;
         }}
 
         .message-item.tool_call .message-content,
@@ -1837,6 +1940,21 @@ class HTMLViewer:
             return div.innerHTML;
         }}
 
+        // Render markdown to HTML using marked.js.
+        // Falls back to escapeHtml if marked is not available (e.g. offline with no CDN).
+        function renderMarkdown(text) {{
+            if (!text) return '';
+            if (typeof marked !== 'undefined') {{
+                try {{
+                    return marked.parse(text);
+                }} catch (e) {{
+                    console.warn('marked.parse failed, falling back to plain text:', e);
+                }}
+            }}
+            // Fallback: escape and preserve newlines as plain text
+            return '<pre style="white-space:pre-wrap;margin:0">' + escapeHtml(text) + '</pre>';
+        }}
+
         // Setup copy icon click handlers
         function setupCopyHandlers() {{
             document.querySelectorAll('.copyable-cell').forEach(cell => {{
@@ -2031,7 +2149,7 @@ class HTMLViewer:
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
-                        <div class="response-text">${{escapeHtml(row.final_response)}}</div>
+                        <div class="response-text">${{renderMarkdown(row.final_response)}}</div>
                         <div class="copy-icon" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
                         </div>
@@ -2203,13 +2321,18 @@ class HTMLViewer:
                     const icon = item.type === 'user' ? 'person' : 'smart_toy';
                     const label = item.type === 'user' ? 'User' : 'Assistant';
 
+                    // Render assistant messages as markdown; user messages as plain text
+                    const messageContent = item.type === 'assistant'
+                        ? renderMarkdown(item.content)
+                        : escapeHtml(item.content);
+
                     html += `
                         <div class="message-item ${{item.type}}">
                             <div class="message-label">
                                 <span class="material-icons">${{icon}}</span>
                                 ${{label}}
                             </div>
-                            <div class="message-content">${{escapeHtml(item.content)}}</div>
+                            <div class="message-content">${{messageContent}}</div>
                         </div>
                     `;
                 }});
