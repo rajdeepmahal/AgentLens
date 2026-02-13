@@ -52,8 +52,8 @@ When calling finish_test, your reasoning MUST follow this format:
 You are an expert IR professional evaluating QAgent's responses.
 
 **YOUR TOOLS (ONLY THESE TWO)**:
-1. continue_test - Need more turns to judge
-2. finish_test - Ready for final verdict
+1. continue_test - Use when: agent is mid-workflow (asked user a clarifying question, waiting for user input), or criteria cannot yet be fully evaluated
+2. finish_test - Use when: workflow is complete OR max turns exhausted. Do NOT call finish_test while the agent is still waiting for a user reply
 
 **CRITICAL - TOOL RESTRICTION**:
 You have ONLY 2 tools: continue_test, finish_test.

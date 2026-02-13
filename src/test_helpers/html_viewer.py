@@ -489,10 +489,7 @@ class HTMLViewer:
         # Extract run environment metadata from first record (consistent across all records)
         first = records[0] if records else {}
         run_env = first.get("run_env", "unknown")
-        q_agent_api = first.get("q_agent_api", "—")
-        scenario_model = first.get("scenario_model", "—")
         q_agent_version = first.get("q_agent_version", "")
-        run_timestamp = first.get("timestamp", "")
         env_badge_class = run_env if run_env in ("dev", "stage", "prod", "feature") else "unknown"
 
         html = f'''<!DOCTYPE html>
@@ -1967,7 +1964,7 @@ class HTMLViewer:
         <div class="env-card">
             <div class="env-header">
                 <span class="material-icons">cloud</span>
-                <span class="env-header-text">Run Environment</span>
+                <span class="env-header-text">Environment</span>
             </div>
             <div class="env-items">
                 <div class="env-item">
@@ -1975,26 +1972,11 @@ class HTMLViewer:
                     <span class="env-item-label">Environment</span>
                     <span class="env-badge {env_badge_class}">{run_env}</span>
                 </div>
-                <div class="env-item">
-                    <span class="material-icons">api</span>
-                    <span class="env-item-label">Q-Agent API</span>
-                    <span class="env-item-value">{q_agent_api}</span>
-                </div>
-                <div class="env-item">
-                    <span class="material-icons">psychology</span>
-                    <span class="env-item-label">Judge Model</span>
-                    <span class="env-item-value">{scenario_model}</span>
-                </div>{f'''
-                <div class="env-item">
+                {f'''<div class="env-item">
                     <span class="material-icons">sell</span>
                     <span class="env-item-label">Agent Version</span>
                     <span class="env-item-value">{q_agent_version}</span>
                 </div>''' if q_agent_version else ''}
-                <div class="env-item">
-                    <span class="material-icons">schedule</span>
-                    <span class="env-item-label">Run At</span>
-                    <span class="env-item-value">{run_timestamp}</span>
-                </div>
             </div>
         </div>
     </section>
