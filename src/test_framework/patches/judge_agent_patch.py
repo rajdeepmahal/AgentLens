@@ -28,9 +28,13 @@ def apply_judge_agent_patch():
         def patched_json_loads(s, **kwargs):
             """Patched json.loads that fixes criteria if it's a string"""
             result = original_json_loads(s, **kwargs)
-            
-            # Check if this looks like a finish_test tool call arguments
-            if isinstance(result, dict) and "criteria" in result:
+
+            # Only intercept finish_test tool call arguments.
+            # finish_test has exactly three top-level fields: criteria, reasoning, verdict.
+            # Requiring both "criteria" AND "verdict" uniquely identifies this call site
+            # and avoids corrupting unrelated JSON (e.g. tool responses, conversation
+            # messages) that happen to contain a "criteria" key.
+            if isinstance(result, dict) and "criteria" in result and "verdict" in result:
                 criteria = result.get("criteria")
                 
                 # Fix criteria if it's a string
