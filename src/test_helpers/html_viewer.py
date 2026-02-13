@@ -334,7 +334,7 @@ class HTMLViewer:
                     # Content is not JSON - check for error keywords
                     # Only flag if it's clearly an exception/error message, not just the word "error" in data
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
+                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool execution error: {content[:500]}")
@@ -378,7 +378,7 @@ class HTMLViewer:
                 except (json.JSONDecodeError, TypeError):
                     # Check for actual error indicators (not just data containing "error")
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
+                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool error: {content[:500]}")
