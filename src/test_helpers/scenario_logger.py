@@ -95,10 +95,11 @@ def _extract_agent_errors(messages: Iterable[Dict[str, Any]]) -> List[Dict[str, 
 def _extract_e2e_latencies(messages: Iterable[Dict[str, Any]]) -> List[float]:
     """
     Extract E2E latency values from assistant messages.
-    
-    Each QAgent API call captures the time from request send to response received.
+
+    Each QAgent API call captures the latency of the successful request only.
     For multi-turn scenarios, there will be one latency value per turn.
-    
+    Note: latency does NOT include time spent on failed 401 requests or token refresh.
+
     Returns:
         List of E2E latency values in milliseconds
     """
@@ -112,6 +113,22 @@ def _extract_e2e_latencies(messages: Iterable[Dict[str, Any]]) -> List[float]:
     return latencies
 
 
+def _extract_auth_retries(messages: Iterable[Dict[str, Any]]) -> int:
+    """
+    Count the number of turns where a 401 auth retry occurred.
+
+    Returns:
+        Number of turns that required a token refresh and retry
+    """
+    count = 0
+    for msg in messages:
+        if msg.get("role") != "assistant":
+            continue
+        if msg.get("_auth_retry_occurred"):
+            count += 1
+    return count
+
+
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
@@ -120,8 +137,9 @@ def build_log_record(
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
 
-    # Extract E2E latencies before cleaning messages
+    # Extract E2E latencies and auth retry count before cleaning messages
     e2e_latencies = _extract_e2e_latencies(messages)
+    auth_retry_count = _extract_auth_retries(messages)
 
     # Extract raw QAgent API responses if available and clean them from messages
     # For multi-turn scenarios, collect ALL raw responses (one per turn)
@@ -164,12 +182,18 @@ def build_log_record(
         "full_conversation": cleaned_messages,  # Use cleaned messages (no internal fields nested)
     }
     
-    # Add E2E latency data if captured
-    # e2e_latencies: list of latencies per turn (in ms)
-    # e2e_latency_total_ms: sum of all turn latencies (total API time)
+    # Add E2E latency data if captured.
+    # e2e_latencies: list of latencies per turn (in ms), successful request only.
+    # e2e_latency_total_ms: sum of all turn latencies (does not include 401/refresh time).
     if e2e_latencies:
         record["e2e_latencies_ms"] = e2e_latencies
         record["e2e_latency_total_ms"] = sum(e2e_latencies)
+
+    # Surface auth retries so dashboards can flag scenarios where token refresh occurred.
+    # Latency values are intentionally not inflated by 401/refresh time; this counter
+    # provides the transparency needed to interpret those numbers correctly.
+    if auth_retry_count > 0:
+        record["auth_retry_count"] = auth_retry_count
     
     # Add raw QAgent responses at top level if captured
     # For multi-turn scenarios, this is a list of all API responses (one per turn)
