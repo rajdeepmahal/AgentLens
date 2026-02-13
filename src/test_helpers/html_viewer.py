@@ -136,34 +136,36 @@ class HTMLViewer:
     def _extract_prompt_text(self, record: Dict[str, Any]) -> str:
         """
         Extract the prompt text to display in the PROMPT column.
-        
+
         Priority:
-        1. user_query (scripted scenarios, from scenario_def)
-        2. First user_prompt with turn indicator (unscripted/multi-turn)
-        3. description (fallback)
+        1. user_query (scripted single-turn scenarios)
+        2. description (multi-turn scenarios — more meaningful than "Turn 1 of N")
+        3. First user_prompt (single-turn unscripted fallback)
+        4. description (final fallback)
         """
-        # Try user_query first (scripted scenarios; set by build_log_record from scenario_def)
+        # Try user_query first (scripted single-turn scenarios)
         user_query = record.get("user_query")
         if user_query:
             return user_query
 
-        # Try user_prompts array (unscripted or multi-turn)
+        # For multi-turn scenarios use description — it summarises the full scenario
+        # intent far better than showing just the opening message
         user_prompts = record.get("user_prompts", [])
+        total_turns = len(user_prompts)
+
+        if total_turns > 1:
+            description = record.get("description", "")
+            if description:
+                return description
+
+        # Single-turn unscripted: show the one user message
         if user_prompts:
             first_prompt = user_prompts[0]
             if not isinstance(first_prompt, str):
                 first_prompt = str(first_prompt) if first_prompt is not None else ""
-            # If framework stored a full transcript in the first user message, show only the first user line
-            first_prompt = self._first_user_line_from_prompt(first_prompt)
-            total_turns = len(user_prompts)
+            return self._first_user_line_from_prompt(first_prompt)
 
-            if total_turns > 1:
-                # Multi-turn: show indicator
-                return f"{first_prompt}\n\n(Turn 1 of {total_turns})"
-            else:
-                return first_prompt
-
-        # Fallback to description
+        # Final fallback
         return record.get("description", "")
 
     def _first_user_line_from_prompt(self, text: str) -> str:
