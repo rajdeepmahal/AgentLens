@@ -282,7 +282,34 @@ class TestExecutor:
                 result["duration_ms"] = duration_ms
                 
                 completed_count += 1
-                
+
+                # Store result in app state so detail page can read it
+                from app.core.state import app_state, ScenarioResult, ScenarioStatus
+                status_map = {
+                    "passed": ScenarioStatus.PASSED,
+                    "failed": ScenarioStatus.FAILED,
+                    "needs_review": ScenarioStatus.NEEDS_REVIEW,
+                    "skipped": ScenarioStatus.SKIPPED,
+                    "error": ScenarioStatus.ERROR,
+                }
+                # Prefer tool call names already extracted in _run_scenario;
+                # fall back to raw log_record if needed
+                tool_calls_for_state = result.get("tool_calls") or []
+
+                scenario_result = ScenarioResult(
+                    testrail_id=result["testrail_id"],
+                    scenario_name=result["scenario_name"],
+                    status=status_map.get(result["status"], ScenarioStatus.ERROR),
+                    judge_verdict=result.get("judge_verdict"),
+                    judge_reasoning=result.get("judge_reasoning"),
+                    failure_type=result.get("failure_type"),
+                    duration_ms=result.get("duration_ms"),
+                    tool_calls=tool_calls_for_state,
+                    error_message=result.get("error_message"),
+                    error_type=result.get("error_type"),
+                )
+                await app_state.add_scenario_result(run_id, scenario_result)
+
                 # Broadcast scenario completed
                 await progress_manager.broadcast(run_id, {
                     "type": "scenario_completed",
@@ -359,18 +386,22 @@ class TestExecutor:
                 "error_type": "infrastructure",
             }
         
+        # Capture the rich log record (full conversation, tool calls, reasoning, etc.)
+        captured_records: list = []
+        agent = None  # Set before try so except blocks can safely reference it
+
         try:
             logger.info(f"Running scenario: {scenario.get('name')} (testrail_id: {scenario.get('testrail_id')})")
-            
+
             # Validate scenario
             validate_scenario_def(scenario, 0)
-            
+
             # Process file attachment if present
             file_metadata = await preprocess_file_attachment(scenario)
-            
+
             # Build script
             script, processed_scenario = build_script(scenario, file_metadata)
-            
+
             # Create QAgent adapter with config from environment variables
             # (set by _setup_environment, not using config.settings which has validation issues)
             q_agent_config = QAgentConfig(
@@ -389,57 +420,92 @@ class TestExecutor:
                 }
             )
             agent = QAgent(q_agent_config)
-            
+
             # Add to scenario def
             processed_scenario["agent"] = agent
             processed_scenario["script"] = script
-            
+
             # Run the scenario
             await run_scenario_test(
                 scenario_def=processed_scenario,
                 set_id=run_id,
                 cache_key=None,  # No caching for web app runs
                 max_turns=scenario.get("max_turns", 6),
+                record_sink=captured_records.append,
             )
-            
+
             # If we get here, scenario passed
+            log_record = captured_records[0] if captured_records else None
+
+            # Enrich log_record with Q-Agent adapter data (raw API response
+            # and tool calls).  build_log_record() processes the *judge's*
+            # messages, so it never sees Q-Agent's raw response or tool calls.
+            self._enrich_log_record_from_agent(log_record, agent)
+
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            # tool_calls in log_record are full dicts; extract function names for display
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
             return {
                 "testrail_id": scenario.get("testrail_id", 0),
                 "scenario_name": scenario.get("name", "Unknown"),
                 "status": "passed",
                 "judge_verdict": "pass",
+                "judge_reasoning": log_record.get("reasoning") if log_record else None,
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
             }
-            
+
         except AssertionError as e:
             # Judge failed the scenario
             error_msg = str(e)
             failure_type = "unknown"
-            
+
             if "FAILURE_TYPE: OBJECTIVE" in error_msg:
                 failure_type = "objective"
             elif "FAILURE_TYPE: SUBJECTIVE" in error_msg:
                 failure_type = "subjective"
-            
+
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
+            # Prefer clean judge reasoning from log_record (no "Scenario failed." prefix)
+            judge_reasoning = (
+                log_record.get("reasoning")
+                if log_record and log_record.get("reasoning")
+                else error_msg
+            )
             return {
                 "testrail_id": scenario.get("testrail_id", 0),
                 "scenario_name": scenario.get("name", "Unknown"),
                 "status": "failed",
                 "judge_verdict": "fail",
-                "judge_reasoning": error_msg,
+                "judge_reasoning": judge_reasoning,
                 "failure_type": failure_type,
                 "error_type": "judge",
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
             }
-            
+
         except Exception as e:
             import traceback
             logger.error(f"Scenario '{scenario.get('name')}' failed with exception: {e}")
             logger.error(f"Traceback: {traceback.format_exc()}")
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
             return {
                 "testrail_id": scenario.get("testrail_id", 0),
                 "scenario_name": scenario.get("name", "Unknown"),
                 "status": "failed",
                 "error_message": str(e),
                 "error_type": "infrastructure",
+                "_log_record": log_record,
             }
     
     async def _mark_run_cancelled(self, run_id: str):
@@ -475,6 +541,47 @@ class TestExecutor:
             "error": error,
         })
     
+    @staticmethod
+    def _enrich_log_record_from_agent(
+        log_record: Optional[Dict[str, Any]],
+        agent: Any,
+    ) -> None:
+        """
+        Enrich a log_record in-place with data from the Q-Agent adapter.
+
+        build_log_record() processes the *judge's* messages, so it never sees
+        Q-Agent's raw API response or the tools Q-Agent actually called.
+        This method grabs that data directly from the adapter after the
+        scenario finishes.
+        """
+        if not log_record or not agent:
+            return
+        raw = getattr(agent, "raw_api_response", None)
+        if not raw:
+            return
+
+        # Store raw Q-Agent response (for Response Log modal)
+        if not log_record.get("raw_qagent_response"):
+            log_record["raw_qagent_response"] = raw
+
+        # Extract tool calls from the raw response (for Tools Called column)
+        if not log_record.get("tool_calls"):
+            try:
+                from src.adapters.q_agent_parser import QAgentResponseParser
+
+                messages = QAgentResponseParser._extract_messages_from_response(raw)
+                ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                if ai_message:
+                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                    if tool_calls:
+                        log_record["tool_calls"] = tool_calls
+                    if tool_responses and not log_record.get("tool_results"):
+                        log_record["tool_results"] = [
+                            tr.get("content", "") for tr in tool_responses
+                        ]
+            except Exception as exc:
+                logger.warning(f"Could not extract tool data from agent: {exc}")
+
     async def _generate_html_export(
         self,
         run_id: str,
@@ -491,32 +598,66 @@ class TestExecutor:
             import tempfile
             import json
             
-            # Create temporary JSONL file
+            # Create temporary JSONL file in the exact format HTMLViewer expects.
+            # Prefer the rich _log_record captured during execution (contains full
+            # conversation, tool calls, reasoning, etc.). Fall back to a minimal
+            # record only when no log_record was captured (e.g. infrastructure error
+            # before the scenario even started).
             with tempfile.NamedTemporaryFile(mode='w', suffix='.jsonl', delete=False) as f:
                 for result in results:
-                    # Convert to JSONL format expected by HTMLViewer
-                    jsonl_record = {
-                        "testrail_id": result["testrail_id"],
-                        "name": result["scenario_name"],
-                        "status": result["status"],
-                        "judge_verdict": result.get("judge_verdict"),
-                        "judge_reasoning": result.get("judge_reasoning"),
-                        "failure_type": result.get("failure_type"),
-                        "duration_ms": result.get("duration_ms"),
-                        "tool_calls": result.get("tool_calls", []),
-                        "error_message": result.get("error_message"),
-                    }
+                    log_record = result.get("_log_record")
+                    if log_record:
+                        # Use the rich record as-is; just ensure required top-level
+                        # fields are present and status is in the expected format.
+                        status_upper = result["status"].upper()
+                        if status_upper == "NEEDS_REVIEW":
+                            status_upper = "NEEDS REVIEW"
+                        jsonl_record = dict(log_record)
+                        jsonl_record["status"] = status_upper
+                        jsonl_record.setdefault("testrail_id", str(result["testrail_id"]))
+                        jsonl_record.setdefault("name", result["scenario_name"])
+                        jsonl_record.setdefault("failure_type", result.get("failure_type", ""))
+                        jsonl_record.setdefault("error_message", result.get("error_message", ""))
+                        # Remove internal webapp key before writing
+                        jsonl_record.pop("_log_record", None)
+                    else:
+                        # Fallback minimal record when no log_record captured
+                        status_upper = result["status"].upper()
+                        if status_upper == "NEEDS_REVIEW":
+                            status_upper = "NEEDS REVIEW"
+                        jsonl_record = {
+                            "testrail_id": str(result["testrail_id"]),
+                            "name": result["scenario_name"],
+                            "description": "",
+                            "status": status_upper,
+                            "reasoning": result.get("judge_reasoning", ""),
+                            "passed_criteria": [],
+                            "failed_criteria": [],
+                            "user_prompts": [],
+                            "assistant_responses": [],
+                            "tool_calls": result.get("tool_calls", []),
+                            "tool_results": [],
+                            "full_conversation": [],
+                            "failure_type": result.get("failure_type", ""),
+                            "error_message": result.get("error_message", ""),
+                        }
                     f.write(json.dumps(jsonl_record) + '\n')
                 temp_jsonl = f.name
             
-            # Generate HTML
+            # Generate HTML - generate() writes to file and returns path
             viewer = HTMLViewer(temp_jsonl)
-            html_content = viewer.generate()
-            
-            # Clean up temp file
-            import os
+            html_file_path = viewer.generate()
+
+            # Read the actual HTML content from the generated file
+            html_content = ""
+            if html_file_path:
+                with open(html_file_path, "r", encoding="utf-8") as f:
+                    html_content = f.read()
+                os.unlink(html_file_path)
+
+            # Clean up temp JSONL file
             os.unlink(temp_jsonl)
-            
+
             return html_content
             
         except Exception as e:

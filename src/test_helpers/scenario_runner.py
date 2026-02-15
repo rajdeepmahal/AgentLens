@@ -302,9 +302,15 @@ async def run_scenario_test(
     set_id: str,
     cache_key: Optional[str],
     max_turns: int,
+    record_sink: Optional[Any] = None,
 ) -> None:
     """
     Run a scenario with logging and error capture. Raises on failure.
+
+    Args:
+        record_sink: Optional callable that receives the rich log_record dict
+            before it is written to disk. Used by the webapp to capture full
+            conversation data for HTML export without re-reading JSONL files.
     """
     script = scenario_def["script"]
     result = None
@@ -383,6 +389,8 @@ async def run_scenario_test(
                 "Judge evaluation failed. Review the judge criteria and agent response."
             )
         # Log all results (passes and failures) for HTML report generation
+        if record_sink is not None:
+            record_sink(log_record)
         append_jsonl(log_record)
         logged = True
 
@@ -418,6 +426,8 @@ async def run_scenario_test(
             # This fixes the contradiction where error says tools were called but log shows []
             if actual_tools and not log_record.get("tool_calls"):
                 log_record["tool_calls"] = actual_tools
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise
     except AssertionError as exc:
@@ -427,6 +437,8 @@ async def run_scenario_test(
                 error_type=ErrorType.JUDGE,
                 error_hint="Judge evaluation failed. Review the judge criteria and agent response.",
             )
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise
     except Exception as exc:
@@ -438,5 +450,7 @@ async def run_scenario_test(
                 error_hint=f"Unexpected error: {type(exc).__name__}. "
                            "This is likely an infrastructure or framework issue.",
             )
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise

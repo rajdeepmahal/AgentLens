@@ -92,6 +92,43 @@ def _extract_agent_errors(messages: Iterable[Dict[str, Any]]) -> List[Dict[str, 
     return errors
 
 
+def _extract_e2e_latencies(messages: Iterable[Dict[str, Any]]) -> List[float]:
+    """
+    Extract E2E latency values from assistant messages.
+
+    Each QAgent API call captures the latency of the successful request only.
+    For multi-turn scenarios, there will be one latency value per turn.
+    Note: latency does NOT include time spent on failed 401 requests or token refresh.
+
+    Returns:
+        List of E2E latency values in milliseconds
+    """
+    latencies: List[float] = []
+    for msg in messages:
+        if msg.get("role") != "assistant":
+            continue
+        latency = msg.get("_e2e_latency_ms")
+        if latency is not None:
+            latencies.append(float(latency))
+    return latencies
+
+
+def _extract_auth_retries(messages: Iterable[Dict[str, Any]]) -> int:
+    """
+    Count the number of turns where a 401 auth retry occurred.
+
+    Returns:
+        Number of turns that required a token refresh and retry
+    """
+    count = 0
+    for msg in messages:
+        if msg.get("role") != "assistant":
+            continue
+        if msg.get("_auth_retry_occurred"):
+            count += 1
+    return count
+
+
 def build_log_record(
     scenario_def: Dict[str, Any],
     result: Any,
@@ -100,26 +137,58 @@ def build_log_record(
     tool_calls = _extract_tool_calls(messages)
     tool_results = _extract_tool_results(messages)
 
-    # Extract raw QAgent API response if available and clean it from messages
-    raw_qagent_response = None
+    # Extract E2E latencies and auth retry count before cleaning messages
+    e2e_latencies = _extract_e2e_latencies(messages)
+    auth_retry_count = _extract_auth_retries(messages)
+
+    # Extract raw QAgent API responses if available and clean them from messages
+    # For multi-turn scenarios, collect ALL raw responses (one per turn)
+    raw_qagent_responses: List[Dict[str, Any]] = []
     cleaned_messages = []
     for msg in messages:
         if isinstance(msg, dict):
-            # Extract raw response if present
+            # Extract raw response if present (each assistant message has one)
             if "_raw_qagent_response" in msg:
-                raw_qagent_response = msg["_raw_qagent_response"]
-            # Create cleaned copy without the raw response field
-            cleaned_msg = {k: v for k, v in msg.items() if k != "_raw_qagent_response"}
+                raw_qagent_responses.append(msg["_raw_qagent_response"])
+            # Create cleaned copy without internal fields (_raw_qagent_response, _e2e_latency_ms)
+            cleaned_msg = {k: v for k, v in msg.items() if not k.startswith("_")}
             cleaned_messages.append(cleaned_msg)
         else:
             cleaned_messages.append(msg)
 
     errors = _extract_agent_errors(messages)
+    # Clean prompt for display: use scenario definition so PROMPT column shows the actual user query,
+    # not the raw first "user" message (which may be a full transcript from the framework).
+    user_query_display = scenario_def.get("user_query")
+    if user_query_display is None and scenario_def.get("user_queries"):
+        user_queries = scenario_def["user_queries"]
+        user_query_display = user_queries[0] if user_queries else None
+
+    # Capture run environment metadata once per record so the HTML dashboard
+    # can show which environment / API / model was used for this test run.
+    run_env_meta: Dict[str, Any] = {}
+    try:
+        from config.settings import settings
+        if hasattr(settings, "env"):
+            run_env_meta["run_env"] = settings.env
+            run_env_meta["q_agent_api"] = settings.Q_AGENT_API
+            run_env_meta["scenario_model"] = settings.SCENARIO_MODEL
+            if settings.Q_AGENT_VERSION:
+                run_env_meta["q_agent_version"] = settings.Q_AGENT_VERSION
+    except Exception:
+        # Webapp sets env vars directly; settings singleton may not be loaded
+        import os
+        run_env_meta["run_env"] = os.getenv("TEST_ENV", "")
+        run_env_meta["q_agent_api"] = os.getenv("Q_AGENT_API", "")
+        run_env_meta["scenario_model"] = os.getenv("SCENARIO_MODEL", "")
+
     record = {
         "timestamp": _now_iso(),
         "testrail_id": str(scenario_def.get("testrail_id", "")),
         "name": scenario_def.get("name"),
         "description": scenario_def.get("description"),
+        "user_query": user_query_display,
+        **run_env_meta,
         "status": "PASSED" if getattr(result, "success", False) else "FAILED",
         "reasoning": getattr(result, "reasoning", None),
         "passed_criteria": getattr(result, "passed_criteria", None),
@@ -129,12 +198,29 @@ def build_log_record(
         "tool_calls": tool_calls,
         "tool_results": tool_results,
         "message_count": len(cleaned_messages),
-        "full_conversation": cleaned_messages,  # Use cleaned messages (no _raw_qagent_response nested)
+        "full_conversation": cleaned_messages,  # Use cleaned messages (no internal fields nested)
     }
     
-    # Add raw QAgent response at top level if captured
-    if raw_qagent_response:
-        record["raw_qagent_response"] = raw_qagent_response
+    # Add E2E latency data if captured.
+    # e2e_latencies: list of latencies per turn (in ms), successful request only.
+    # e2e_latency_total_ms: sum of all turn latencies (does not include 401/refresh time).
+    if e2e_latencies:
+        record["e2e_latencies_ms"] = e2e_latencies
+        record["e2e_latency_total_ms"] = sum(e2e_latencies)
+
+    # Surface auth retries so dashboards can flag scenarios where token refresh occurred.
+    # Latency values are intentionally not inflated by 401/refresh time; this counter
+    # provides the transparency needed to interpret those numbers correctly.
+    if auth_retry_count > 0:
+        record["auth_retry_count"] = auth_retry_count
+    
+    # Add raw QAgent responses at top level if captured
+    # For multi-turn scenarios, this is a list of all API responses (one per turn)
+    # For single-turn scenarios, this is a list with one element
+    if raw_qagent_responses:
+        record["raw_qagent_responses"] = raw_qagent_responses
+        # Keep backward compatibility: also store last response as raw_qagent_response
+        record["raw_qagent_response"] = raw_qagent_responses[-1]
     
     if errors:
         record["q_agent_error"] = errors[0]

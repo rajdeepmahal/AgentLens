@@ -21,6 +21,7 @@ interface UploadedFile {
   id: string;
   filename: string;
   scenarios: ScenarioSummary[];
+  selectedScenarioIds: number[] | null;
 }
 
 export default function NewRun() {
@@ -90,6 +91,7 @@ export default function NewRun() {
         parallel_workers: config.parallel_workers,
         max_retries: config.max_retries,
         timeout_seconds: config.timeout_seconds,
+        scenario_ids: uploadedFile.selectedScenarioIds,
       });
 
       setRunId(result.id);
@@ -186,7 +188,10 @@ export default function NewRun() {
                   Configure Test Run
                 </h2>
                 <p className="text-slate-500">
-                  {uploadedFile?.scenarios.length} scenarios from {uploadedFile?.filename}
+                  {uploadedFile?.selectedScenarioIds
+                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length} scenarios selected from ${uploadedFile.filename}`
+                    : `${uploadedFile?.scenarios.length} scenarios from ${uploadedFile?.filename}`
+                  }
                 </p>
               </div>
             </div>
@@ -241,7 +246,10 @@ export default function NewRun() {
                   Test Run in Progress
                 </h2>
                 <p className="text-slate-500">
-                  Running {uploadedFile.scenarios.length} scenarios
+                  Running {uploadedFile.selectedScenarioIds
+                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length}`
+                    : uploadedFile.scenarios.length
+                  } scenarios
                 </p>
               </div>
               <button

@@ -70,7 +70,7 @@ export default function RunDetail() {
     setIsDeleting(true);
     try {
       await runsAPI.delete(runId);
-      navigate('/dashboard');
+      navigate('/new-run');
     } catch (err) {
       console.error('Failed to delete:', err);
       setIsDeleting(false);
@@ -141,7 +141,7 @@ export default function RunDetail() {
         <h2 className="text-xl font-semibold text-slate-900 mb-2">Error Loading Run</h2>
         <p className="text-slate-500 mb-4">{error || 'Test run not found'}</p>
         <Link
-          to="/dashboard"
+          to="/new-run"
           className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -160,7 +160,7 @@ export default function RunDetail() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Link
-            to="/dashboard"
+            to="/new-run"
             className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
           >
             <ArrowLeft className="w-5 h-5 text-slate-500" />
@@ -193,7 +193,7 @@ export default function RunDetail() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link
-          to="/dashboard"
+          to="/new-run"
           className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
         >
           <ArrowLeft className="w-5 h-5 text-slate-500" />

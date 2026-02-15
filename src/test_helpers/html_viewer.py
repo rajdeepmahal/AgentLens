@@ -90,12 +90,52 @@ class HTMLViewer:
         
         return all_records
 
+    def _parse_transcript(self, text: str) -> List[tuple]:
+        """
+        Parse a <transcript>...</transcript> block into (role, content) tuples.
+
+        The langwatch scenario framework wraps the full Q-Agent interaction as a
+        single formatted string passed to the judge.  The format is:
+
+            user: "content with \\n newlines and \\" escaped quotes"
+            assistant: "content..."
+            tool: "content..."
+
+        Returns a list of (role, content) tuples with escape sequences decoded,
+        or an empty list if no <transcript> block is found.
+        """
+        import re
+        transcript_match = re.search(r'<transcript>(.*?)</transcript>', text, re.DOTALL)
+        if not transcript_match:
+            return []
+
+        transcript_body = transcript_match.group(1)
+        messages = []
+        # Match role: "content" where content may contain \" and \n escapes
+        pattern = re.compile(r'(user|assistant|tool): "((?:[^"\\]|\\.)*)"')
+        for m in pattern.finditer(transcript_body):
+            role = m.group(1)
+            raw = m.group(2)
+            # Decode escape sequences used by the transcript formatter
+            content = raw.replace('\\n', '\n').replace('\\"', '"').replace('\\\\', '\\')
+            messages.append((role, content))
+        return messages
+
     def _extract_final_response(self, record: Dict[str, Any]) -> str:
         """Extract the final assistant response from the conversation."""
         assistant_responses = record.get("assistant_responses", [])
         if assistant_responses:
             return assistant_responses[-1]
 
+        # Try parsing transcript from user_prompts (scripted scenarios)
+        for user_prompt in record.get("user_prompts", []):
+            transcript_msgs = self._parse_transcript(user_prompt)
+            if transcript_msgs:
+                for role, content in reversed(transcript_msgs):
+                    if role == "assistant":
+                        return content
+
+        # Fall back to full_conversation direct messages
         full_conversation = record.get("full_conversation", [])
         for msg in reversed(full_conversation):
             if msg.get("role") == "assistant" and msg.get("content"):
@@ -136,56 +176,72 @@ class HTMLViewer:
     def _extract_prompt_text(self, record: Dict[str, Any]) -> str:
         """
         Extract the prompt text to display in the PROMPT column.
-        
+
         Priority:
-        1. user_query (scripted scenarios)
-        2. First user_prompt with turn indicator (unscripted/multi-turn)
-        3. description (fallback)
+        1. user_query (scripted scenarios with explicit user_query field)
+        2. First user: "..." message parsed from transcript (scripted scenarios)
+        3. First user_prompt raw string (unscripted/multi-turn without transcript)
+        4. description (fallback)
         """
-        # Try user_query first (scripted scenarios)
+        # Try user_query first (explicit field on record)
         user_query = record.get("user_query")
         if user_query:
             return user_query
-        
-        # Try user_prompts array (unscripted or multi-turn)
+
+        # Try user_prompts — may contain a transcript-wrapped message
         user_prompts = record.get("user_prompts", [])
         if user_prompts:
             first_prompt = user_prompts[0]
-            total_turns = len(user_prompts)
-            
-            if total_turns > 1:
-                # Multi-turn: show indicator
-                return f"{first_prompt}\n\n(Turn 1 of {total_turns})"
-            else:
-                # Single turn
-                return first_prompt
-        
+
+            # Attempt to parse the transcript to get only the user question(s)
+            transcript_msgs = self._parse_transcript(first_prompt)
+            if transcript_msgs:
+                user_turns = [(r, c) for r, c in transcript_msgs if r == "user"]
+                if user_turns:
+                    total_turns = len(user_turns)
+                    if total_turns > 1:
+                        return f"{user_turns[0][1]}\n\n(Turn 1 of {total_turns})"
+                    return user_turns[0][1]
+
+            # Not a transcript — use as-is
+            total_prompts = len(user_prompts)
+            if total_prompts > 1:
+                return f"{first_prompt}\n\n(Turn 1 of {total_prompts})"
+            return first_prompt
+
         # Fallback to description
         return record.get("description", "")
 
     def _build_conversation_data(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
         """
-        Build the user-agent conversation (no tool calls/results).
-        
-        Shows only the back-and-forth between user and assistant.
+        Build the user-agent conversation (user and assistant turns only).
+
+        For scripted scenarios the full_conversation contains the judge's messages
+        where the entire Q-Agent interaction is wrapped inside a <transcript> block
+        in a single user message.  We parse that block so the Conversation dialog
+        shows the actual back-and-forth between user and Q-Agent.
         """
         conversation = []
         full_conversation = record.get("full_conversation", [])
 
         for msg in full_conversation:
             role = msg.get("role", "unknown")
-            content = msg.get("content", "")
+            content = msg.get("content", "") or ""
 
-            if role == "user":
-                conversation.append({
-                    "type": "user",
-                    "content": content,
-                })
+            if role == "user" and content:
+                # Check if this message contains a transcript block
+                transcript_msgs = self._parse_transcript(content)
+                if transcript_msgs:
+                    # Expand the transcript into individual turns
+                    for t_role, t_content in transcript_msgs:
+                        if t_role in ("user", "assistant") and t_content:
+                            conversation.append({"type": t_role, "content": t_content})
+                else:
+                    # Plain user message
+                    conversation.append({"type": "user", "content": content})
+
             elif role == "assistant" and content:
-                conversation.append({
-                    "type": "assistant",
-                    "content": content,
-                })
+                conversation.append({"type": "assistant", "content": content})
 
         return conversation
 
@@ -411,6 +467,10 @@ class HTMLViewer:
             
             conversation = self._build_conversation_data(record)
             tooling_result = self._extract_tooling_result(record)
+
+            # Extract E2E latency data
+            e2e_latencies = record.get("e2e_latencies_ms", [])
+            e2e_latency_total = record.get("e2e_latency_total_ms")
             
             # Convert tools_with_errors set to list for JSON serialization
             tooling_result["tools_with_errors"] = list(tooling_result.get("tools_with_errors", set()))
@@ -445,6 +505,8 @@ class HTMLViewer:
                 "full_record": full_record,
                 "conversation": conversation,
                 "tooling_result": tooling_result,
+                "e2e_latencies_ms": e2e_latencies,
+                "e2e_latency_total_ms": e2e_latency_total,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -980,6 +1042,77 @@ class HTMLViewer:
 
         .status-badge .material-icons {{
             font-size: 18px;
+        }}
+
+        /* E2E Latency Cell */
+        .cell-latency {{
+            min-width: 80px;
+            max-width: 120px;
+            text-align: center;
+            vertical-align: middle;
+        }}
+
+        .latency-display {{
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: var(--md-sys-color-surface-container);
+        }}
+
+        .latency-total {{
+            font: var(--md-sys-typescale-body-small);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }}
+
+        .latency-avg {{
+            font-size: 10px;
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
+        }}
+
+        .latency-turns {{
+            font-size: 10px;
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        .latency-breakdown {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            justify-content: center;
+            margin-top: 2px;
+        }}
+
+        .latency-turn {{
+            font-size: 9px;
+            color: var(--md-sys-color-on-surface-variant);
+            background: var(--md-sys-color-surface);
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-variant-numeric: tabular-nums;
+        }}
+
+        /* Latency color - neutral blue */
+        .latency-good,
+        .latency-moderate,
+        .latency-slow {{
+            background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
+        }}
+
+        .latency-good .latency-total,
+        .latency-moderate .latency-total,
+        .latency-slow .latency-total {{
+            color: #1565C0;
+        }}
+
+        .latency-na {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
         }}
 
         /* Cell Content */
@@ -1648,6 +1781,7 @@ class HTMLViewer:
                     <th>LLM Judge Reasoning</th>
                     <th>Response Log</th>
                     <th>Conversation</th>
+                    <th style="text-align: center;">E2E Latency</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -1734,6 +1868,26 @@ class HTMLViewer:
             }});
         }}
 
+        // Format markdown text (used for Q-Agent Output)
+        function formatMarkdown(text) {{
+            if (!text) return '';
+            let formatted = escapeHtml(text);
+            // Bold: **text**
+            formatted = formatted.replace(/\*\*([^*\\n]+)\*\*/g, '<strong>$1</strong>');
+            // Headers: ### heading
+            formatted = formatted.replace(/^(#{1,4})\s+(.+)$/gm, function(m, hashes, content) {{
+                const level = hashes.length;
+                return '<strong style="font-size:' + (1.1 - level * 0.05) + 'em">' + content + '</strong>';
+            }});
+            // Bullet lists: - item or * item
+            formatted = formatted.replace(/^[\-\*]\s+(.+)$/gm, '&bull; $1');
+            // Numbered lists: 1. item
+            formatted = formatted.replace(/^(\d+)\.\s+(.+)$/gm, '$1. $2');
+            // Newlines to <br>
+            formatted = formatted.replace(/\\n/g, '<br>');
+            return formatted;
+        }}
+
         // Format reasoning text with bold section headers
         function formatReasoning(text) {{
             if (!text) return '';
@@ -1766,7 +1920,14 @@ class HTMLViewer:
             // FAILURE CLASSIFICATION (section header from judge prompt)
             formatted = formatted.replace(/\*\*(FAILURE CLASSIFICATION)\*\*:?/gi, '<strong>$1</strong>:');
             formatted = formatted.replace(/\*\*(Failure Classification)\*\*:?/g, '<strong>$1</strong>:');
-            
+
+            // Generic fallback: any remaining **text** markdown → <strong>
+            formatted = formatted.replace(/\*\*([^*\\n]+)\*\*/g, '<strong>$1</strong>');
+
+            // Style checkmarks and crosses used by judge criteria output
+            formatted = formatted.replace(/✓/g, '<span style="color:#2E7D32;font-weight:600;">✓</span>');
+            formatted = formatted.replace(/✗/g, '<span style="color:#B71C1C;font-weight:600;">✗</span>');
+
             return formatted;
         }}
 
@@ -1829,9 +1990,53 @@ class HTMLViewer:
                        </div>`
                     : '<span class="tool-errors-empty">—</span>';
                 
-                const toolErrorsCellClass = row.tooling_result.error_message 
-                    ? 'cell-tool-errors copyable-cell' 
+                const toolErrorsCellClass = row.tooling_result.error_message
+                    ? 'cell-tool-errors copyable-cell'
                     : 'cell-tool-errors';
+
+                // Format E2E latency display
+                let latencyHtml = '';
+                if (row.e2e_latency_total_ms !== null && row.e2e_latency_total_ms !== undefined) {{
+                    const totalMs = row.e2e_latency_total_ms;
+                    const latencies = row.e2e_latencies_ms || [];
+                    const turnCount = latencies.length;
+
+                    // Format total latency (use seconds if >= 1000ms)
+                    let totalDisplay;
+                    if (totalMs >= 1000) {{
+                        totalDisplay = (totalMs / 1000).toFixed(2) + 's';
+                    }} else {{
+                        totalDisplay = Math.round(totalMs) + 'ms';
+                    }}
+
+                    // Determine latency color based on thresholds
+                    let latencyClass = 'latency-good';
+                    if (totalMs >= 15000) {{
+                        latencyClass = 'latency-slow';
+                    }} else if (totalMs >= 5000) {{
+                        latencyClass = 'latency-moderate';
+                    }}
+
+                    latencyHtml = `<div class="latency-display ${{latencyClass}}">`;
+                    latencyHtml += `<span class="latency-total">${{totalDisplay}}</span>`;
+
+                    // Show average and per-turn breakdown for multi-turn scenarios
+                    if (turnCount > 1) {{
+                        const avgMs = totalMs / turnCount;
+                        const avgDisplay = avgMs >= 1000 ? (avgMs / 1000).toFixed(2) + 's' : Math.round(avgMs) + 'ms';
+                        latencyHtml += `<span class="latency-avg">avg: ${{avgDisplay}}/turn</span>`;
+                        latencyHtml += `<span class="latency-turns">${{turnCount}} turns</span>`;
+                        latencyHtml += `<div class="latency-breakdown">`;
+                        latencies.forEach((ms, i) => {{
+                            const turnDisplay = ms >= 1000 ? (ms / 1000).toFixed(2) + 's' : Math.round(ms) + 'ms';
+                            latencyHtml += `<span class="latency-turn">T${{i + 1}}: ${{turnDisplay}}</span>`;
+                        }});
+                        latencyHtml += `</div>`;
+                    }}
+                    latencyHtml += `</div>`;
+                }} else {{
+                    latencyHtml = '<span class="latency-na">—</span>';
+                }}
 
                 tr.innerHTML = `
                     <td>
@@ -1845,7 +2050,7 @@ class HTMLViewer:
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
-                        <div class="response-text">${{escapeHtml(row.final_response)}}</div>
+                        <div class="response-text">${{formatMarkdown(row.final_response)}}</div>
                         <div class="copy-icon" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
                         </div>
@@ -1876,6 +2081,9 @@ class HTMLViewer:
                                 Conversation
                             </button>
                         </div>
+                    </td>
+                    <td class="cell-latency">
+                        ${{latencyHtml}}
                     </td>
                 `;
 

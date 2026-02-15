@@ -4,7 +4,7 @@ import { scenariosAPI, APIError } from '../api/client';
 import type { ValidationResult, ScenarioSummary } from '../types';
 
 interface FileUploadProps {
-  onUploadSuccess: (file: { id: string; filename: string; scenarios: ScenarioSummary[] }) => void;
+  onUploadSuccess: (file: { id: string; filename: string; scenarios: ScenarioSummary[]; selectedScenarioIds: number[] | null }) => void;
 }
 
 export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
@@ -14,6 +14,7 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -52,6 +53,10 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
     try {
       const result = await scenariosAPI.validate(selectedFile);
       setValidationResult(result);
+      // Select all scenarios by default
+      if (result.valid && result.scenarios.length > 0) {
+        setSelectedIds(new Set(result.scenarios.map((s: ScenarioSummary) => s.testrail_id)));
+      }
     } catch (err) {
       if (err instanceof APIError) {
         setError(err.message);
@@ -80,7 +85,12 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
     
     try {
       const result = await scenariosAPI.upload(file);
-      onUploadSuccess(result);
+      const allIds = result.scenarios.map((s: ScenarioSummary) => s.testrail_id);
+      const isAllSelected = selectedIds.size === allIds.length;
+      onUploadSuccess({
+        ...result,
+        selectedScenarioIds: isAllSelected ? null : Array.from(selectedIds),
+      });
     } catch (err) {
       if (err instanceof APIError) {
         setError(err.message);
@@ -96,6 +106,24 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
     setFile(null);
     setValidationResult(null);
     setError(null);
+    setSelectedIds(new Set());
+  };
+
+  const toggleScenario = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = (scenarios: ScenarioSummary[]) => {
+    if (selectedIds.size === scenarios.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(scenarios.map(s => s.testrail_id)));
+    }
   };
 
   return (
@@ -263,13 +291,26 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
           {/* Scenarios Preview */}
           {validationResult.valid && validationResult.scenarios.length > 0 && (
             <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
-                <h4 className="font-medium text-slate-800">Scenarios</h4>
+              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <h4 className="font-medium text-slate-800">Scenarios</h4>
+                  <span className="text-xs text-slate-500">
+                    {selectedIds.size} of {validationResult.scenarios.length} selected
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleAll(validationResult.scenarios)}
+                  className="text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
+                >
+                  {selectedIds.size === validationResult.scenarios.length ? 'Clear all' : 'Select all'}
+                </button>
               </div>
               <div className="max-h-64 overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 sticky top-0">
                     <tr>
+                      <th className="px-4 py-2 w-8"></th>
                       <th className="px-4 py-2 text-left font-medium text-slate-600">ID</th>
                       <th className="px-4 py-2 text-left font-medium text-slate-600">Name</th>
                       <th className="px-4 py-2 text-left font-medium text-slate-600">Markers</th>
@@ -278,7 +319,24 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {validationResult.scenarios.map((scenario) => (
-                      <tr key={scenario.testrail_id} className="hover:bg-slate-50">
+                      <tr
+                        key={scenario.testrail_id}
+                        onClick={() => toggleScenario(scenario.testrail_id)}
+                        className={`cursor-pointer transition-colors ${
+                          selectedIds.has(scenario.testrail_id)
+                            ? 'bg-primary-50 hover:bg-primary-100'
+                            : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="px-4 py-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(scenario.testrail_id)}
+                            onChange={() => toggleScenario(scenario.testrail_id)}
+                            onClick={e => e.stopPropagation()}
+                            className="w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500"
+                          />
+                        </td>
                         <td className="px-4 py-2 font-mono text-slate-600">
                           {scenario.testrail_id}
                         </td>
@@ -317,7 +375,7 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
           {validationResult.valid && (
             <button
               onClick={handleUpload}
-              disabled={isUploading}
+              disabled={isUploading || selectedIds.size === 0}
               className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-primary-400 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
             >
               {isUploading ? (
@@ -328,7 +386,10 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
               ) : (
                 <>
                   <Upload className="w-5 h-5" />
-                  Upload and Continue
+                  {selectedIds.size === validationResult.scenarios.length
+                    ? 'Upload and Continue'
+                    : `Upload and Run ${selectedIds.size} Scenario${selectedIds.size !== 1 ? 's' : ''}`
+                  }
                 </>
               )}
             </button>

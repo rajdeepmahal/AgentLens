@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     
     # Environment URLs (pre-configured)
     ENV_URLS: dict = {
-        "local": {
-            "base_url": "http://localhost:3000",
-            "api_url": "http://localhost:3000/api/ai-partner-api",
+        "feature": {
+            "base_url": "",
+            "api_url": "",
         },
         "dev": {
             "base_url": "https://connect.dev.q4inc.com",

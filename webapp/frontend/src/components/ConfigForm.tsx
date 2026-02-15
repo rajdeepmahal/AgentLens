@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ChevronDown, Eye, EyeOff, Info } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { configAPI } from '../api/client';
 import type { AvailableOptions } from '../types';
 
@@ -30,7 +30,7 @@ export interface ConfigFormData {
 }
 
 const defaultConfig: ConfigFormData = {
-  environment: 'dev',
+  environment: 'feature',
   base_url: '',
   api_url: '',
   user_email: '',
@@ -53,6 +53,7 @@ const defaultConfig: ConfigFormData = {
 // Input styles
 const inputClassName = "w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed";
 const selectClassName = "w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed";
+const readOnlyInputClassName = "w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-500 cursor-not-allowed font-mono text-xs";
 
 export default function ConfigForm({ onConfigChange, initialConfig }: ConfigFormProps) {
   const [config, setConfig] = useState<ConfigFormData>(() => {
@@ -96,14 +97,14 @@ export default function ConfigForm({ onConfigChange, initialConfig }: ConfigForm
       const opts = await configAPI.getOptions();
       setOptions(opts);
       
-      // Set default URLs if not already set
-      if (!config.base_url && opts.environments.length > 0) {
-        const defaultEnv = opts.environments.find((e: { id: string }) => e.id === config.environment);
-        if (defaultEnv) {
+      // Always sync URLs to match the selected environment's preset values
+      if (opts.environments.length > 0) {
+        const selectedEnv = opts.environments.find((e: { id: string }) => e.id === config.environment);
+        if (selectedEnv) {
           setConfig(prev => ({
             ...prev,
-            base_url: defaultEnv.base_url,
-            api_url: defaultEnv.api_url,
+            base_url: selectedEnv.base_url,
+            api_url: selectedEnv.api_url,
           }));
         }
       }
@@ -153,6 +154,9 @@ export default function ConfigForm({ onConfigChange, initialConfig }: ConfigForm
   const toggleSection = (section: keyof typeof expandedSections) => {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
+
+  // URLs are auto-set and read-only when a known environment with preset URLs is selected
+  const urlsArePreset = !!(options?.environments.find(e => e.id === config.environment)?.base_url);
 
   return (
     <div className="space-y-4">
@@ -223,7 +227,7 @@ export default function ConfigForm({ onConfigChange, initialConfig }: ConfigForm
                   value: e.id,
                   label: `${e.name}${e.is_production ? ' (Production)' : ''}`,
                 })) || [
-                  { value: 'local', label: 'Local' },
+                  { value: 'feature', label: 'Feature' },
                   { value: 'dev', label: 'Dev' },
                   { value: 'stage', label: 'Stage' },
                   { value: 'prod', label: 'Prod (Production)' },
@@ -235,25 +239,47 @@ export default function ConfigForm({ onConfigChange, initialConfig }: ConfigForm
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Base URL</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium text-slate-700">Base URL</label>
+                  {urlsArePreset && (
+                    <span className="text-xs text-slate-400 flex items-center gap-1">
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                      Auto-set
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={config.base_url}
                   onChange={(e) => updateConfig('base_url', e.target.value)}
-                  placeholder="https://connect.dev.q4inc.com"
+                  placeholder=""
+                  readOnly={urlsArePreset || isLocked}
                   disabled={isLocked}
-                  className={inputClassName}
+                  className={urlsArePreset ? readOnlyInputClassName : inputClassName}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">API URL</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium text-slate-700">API URL</label>
+                  {urlsArePreset && (
+                    <span className="text-xs text-slate-400 flex items-center gap-1">
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                      Auto-set
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={config.api_url}
                   onChange={(e) => updateConfig('api_url', e.target.value)}
-                  placeholder="https://connect.dev.q4inc.com/api/ai-partner-api"
+                  placeholder=""
+                  readOnly={urlsArePreset || isLocked}
                   disabled={isLocked}
-                  className={inputClassName}
+                  className={urlsArePreset ? readOnlyInputClassName : inputClassName}
                 />
               </div>
             </div>
@@ -360,13 +386,6 @@ export default function ConfigForm({ onConfigChange, initialConfig }: ConfigForm
         </button>
         {expandedSections.organization && (
           <div className="p-4 space-y-4 bg-white">
-            <div className="flex items-start gap-2 p-3 bg-blue-50 rounded-lg mb-4">
-              <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-blue-700">
-                Optional metadata used for scenario context. Leave blank if not needed.
-              </p>
-            </div>
-            
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Organization Name</label>
