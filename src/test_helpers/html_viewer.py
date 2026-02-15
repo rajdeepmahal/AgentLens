@@ -2000,6 +2000,8 @@ class HTMLViewer:
                 const level = hashes.length;
                 return '<strong style="font-size:' + (1.1 - level * 0.05) + 'em">' + content + '</strong>';
             }});
+            // Markdown links: [text](url)
+            formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#4f46e5;text-decoration:underline">$1</a>');
             // Bullet lists: - item or * item
             formatted = formatted.replace(/^[\-\*]\s+(.+)$/gm, '&bull; $1');
             // Numbered lists: 1. item

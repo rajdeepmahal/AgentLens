@@ -35,6 +35,10 @@ class TestExecutor:
         # Ensure only one run executes at a time so os.environ (process-global)
         # is never shared between concurrent runs.
         self._run_lock = asyncio.Lock()
+        # Synchronous token refresh callback injected into QAgent adapters so
+        # that 401 retries use the webapp's TokenManager instead of the CLI's
+        # AuthManager (which doesn't work in webapp context).
+        self._token_refresh_fn = None
     
     def cancel_run(self, run_id: str):
         """Signal a run to be cancelled."""
@@ -117,9 +121,15 @@ class TestExecutor:
             token = await self._fetch_token(config, password)
             if not token:
                 raise Exception("Failed to fetch authentication token")
-            
+
+            logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
             os.environ["ACCESS_TOKEN"] = token
-            
+
+            # Build a synchronous token-refresh callback for the QAgent adapter.
+            # When the adapter gets a 401 it calls this instead of the CLI's
+            # AuthManager (which doesn't work in webapp context).
+            self._token_refresh_fn = self._make_token_refresh_fn(config, password)
+
             # Execute scenarios
             results = await self._execute_scenarios(
                 run_id=run_id,
@@ -232,7 +242,51 @@ class TestExecutor:
             password=password,
             environment=config["environment"],
         )
-    
+
+    def _make_token_refresh_fn(
+        self,
+        config: Dict[str, Any],
+        password: str,
+    ):
+        """
+        Build a *synchronous* callback that the QAgent adapter can call on 401.
+
+        The adapter's ``_post`` method is async but calls the refresh callback
+        synchronously.  We bridge async → sync by running ``force_refresh``
+        in a new thread with its own event loop (safe because the token manager
+        is thread-safe via asyncio.Lock).
+        """
+        import asyncio as _asyncio
+        from concurrent.futures import ThreadPoolExecutor
+        from app.services.token_manager import token_manager
+
+        base_url = config.get("base_url", "")
+        email = config.get("user_email", "")
+        environment = config["environment"]
+        # Single-thread pool kept alive for the duration of the run
+        _pool = ThreadPoolExecutor(max_workers=1)
+
+        def _run_in_thread() -> Optional[str]:
+            loop = _asyncio.new_event_loop()
+            try:
+                return loop.run_until_complete(
+                    token_manager.force_refresh(base_url, email, password, environment)
+                )
+            finally:
+                loop.close()
+
+        def refresh() -> str:
+            logger.info("401 received — refreshing token via webapp TokenManager...")
+            future = _pool.submit(_run_in_thread)
+            new_token = future.result(timeout=120)  # generous timeout for browser automation
+            if new_token:
+                os.environ["ACCESS_TOKEN"] = new_token
+                logger.info("Token refreshed successfully via webapp TokenManager")
+                return new_token
+            raise RuntimeError("Token refresh via webapp TokenManager failed after retries")
+
+        return refresh
+
     async def _execute_scenarios(
         self,
         run_id: str,
@@ -427,7 +481,8 @@ class TestExecutor:
                     "q4SecurityId": os.environ.get("Q4_SECURITY_ID", ""),
                     "symbol": os.environ.get("SYMBOL", ""),
                     "exchange": os.environ.get("EXCHANGE", ""),
-                }
+                },
+                token_refresh_fn=self._token_refresh_fn,
             )
             agent = QAgent(q_agent_config)
 
