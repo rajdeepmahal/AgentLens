@@ -1,5 +1,13 @@
 import { useState, useCallback } from 'react';
-import { Upload, FileText, AlertCircle, CheckCircle, X, AlertTriangle } from 'lucide-react';
+import { 
+  Upload, 
+  AlertCircle, 
+  CheckCircle, 
+  X, 
+  AlertTriangle,
+  Sparkles,
+  FileCheck,
+} from 'lucide-react';
 import { scenariosAPI, APIError } from '../api/client';
 import type { ValidationResult, ScenarioSummary } from '../types';
 
@@ -37,11 +45,9 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
   }, []);
 
   const handleFileSelect = async (selectedFile: File) => {
-    // Reset state
     setError(null);
     setValidationResult(null);
     
-    // Check file type
     if (!selectedFile.name.endsWith('.yaml') && !selectedFile.name.endsWith('.yml')) {
       setError('Please select a YAML file (.yaml or .yml)');
       return;
@@ -53,7 +59,6 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
     try {
       const result = await scenariosAPI.validate(selectedFile);
       setValidationResult(result);
-      // Select all scenarios by default
       if (result.valid && result.scenarios.length > 0) {
         setSelectedIds(new Set(result.scenarios.map((s: ScenarioSummary) => s.testrail_id)));
       }
@@ -127,28 +132,32 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Drop Zone */}
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`
-          relative border-2 border-dashed rounded-xl p-8 text-center transition-all
+          relative rounded-xl transition-all duration-200 overflow-hidden border-2 border-dashed
           ${isDragging 
-            ? 'border-primary-500 bg-primary-50' 
-            : 'border-slate-300 hover:border-slate-400 bg-white'
+            ? 'border-primary-400 bg-primary-50' 
+            : file 
+              ? 'border-emerald-300 bg-emerald-50'
+              : 'border-surface-300 hover:border-primary-300 hover:bg-surface-50'
           }
-          ${file ? 'border-solid' : ''}
         `}
       >
         {!file ? (
-          <>
-            <Upload className={`w-12 h-12 mx-auto mb-4 ${isDragging ? 'text-primary-500' : 'text-slate-400'}`} />
-            <p className="text-lg font-medium text-slate-700 mb-1">
-              Drop your scenarios.yaml file here
+          <div className="py-16 px-8 text-center">
+            <Upload className={`
+              w-8 h-8 mx-auto mb-4 transition-colors
+              ${isDragging ? 'text-primary-500' : 'text-surface-400'}
+            `} />
+            <p className="text-surface-700 font-medium mb-1">
+              Drop your YAML file here
             </p>
-            <p className="text-sm text-slate-500 mb-4">
+            <p className="text-sm text-surface-500">
               or click to browse
             </p>
             <input
@@ -157,25 +166,21 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
               onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
-          </>
+          </div>
         ) : (
-          <div className="flex items-center justify-between">
+          <div className="py-6 px-6 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center">
-                <FileText className="w-5 h-5 text-slate-600" />
-              </div>
-              <div className="text-left">
-                <p className="font-medium text-slate-900">{file.name}</p>
-                <p className="text-sm text-slate-500">
-                  {(file.size / 1024).toFixed(1)} KB
-                </p>
+              <FileCheck className="w-5 h-5 text-emerald-600" />
+              <div>
+                <p className="font-medium text-surface-900">{file.name}</p>
+                <p className="text-sm text-surface-500">{(file.size / 1024).toFixed(1)} KB</p>
               </div>
             </div>
             <button
               onClick={handleClear}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-1.5 hover:bg-surface-200 rounded-lg transition-colors"
             >
-              <X className="w-5 h-5 text-slate-500" />
+              <X className="w-4 h-4 text-surface-500" />
             </button>
           </div>
         )}
@@ -183,43 +188,47 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
 
       {/* Validation Status */}
       {isValidating && (
-        <div className="flex items-center gap-3 p-4 bg-slate-50 rounded-lg">
+        <div className="flex items-center gap-3 p-4 bg-surface-50 rounded-xl animate-fade-in">
           <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-slate-600">Validating file...</span>
+          <span className="text-surface-600 font-medium">Validating file...</span>
         </div>
       )}
 
       {/* Error Message */}
       {error && !validationResult && (
-        <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
-          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
+          <AlertCircle className="w-5 h-5 text-danger-500 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="font-medium text-red-800">Validation Failed</p>
-            <p className="text-sm text-red-600">{error}</p>
+            <p className="font-medium text-danger-800">Validation Failed</p>
+            <p className="text-sm text-danger-600 mt-1">{error}</p>
           </div>
         </div>
       )}
 
       {/* Validation Results */}
       {validationResult && (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-fade-in-up">
           {/* Success/Failure Banner */}
           {validationResult.valid ? (
-            <div className="flex items-start gap-3 p-4 bg-green-50 border border-green-200 rounded-lg">
-              <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-4 p-5 bg-gradient-to-r from-success-50 to-success-50/50 border border-success-200 rounded-xl">
+              <div className="w-10 h-10 bg-success-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                <CheckCircle className="w-5 h-5 text-success-600" />
+              </div>
               <div>
-                <p className="font-medium text-green-800">File validated successfully</p>
-                <p className="text-sm text-green-600">
-                  {validationResult.scenario_count} scenario{validationResult.scenario_count !== 1 ? 's' : ''} found
+                <p className="font-semibold text-success-800">File validated successfully</p>
+                <p className="text-sm text-success-600 mt-1">
+                  {validationResult.scenario_count} scenario{validationResult.scenario_count !== 1 ? 's' : ''} ready to run
                 </p>
               </div>
             </div>
           ) : (
-            <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-4 p-5 bg-gradient-to-r from-danger-50 to-danger-50/50 border border-danger-200 rounded-xl">
+              <div className="w-10 h-10 bg-danger-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                <AlertCircle className="w-5 h-5 text-danger-600" />
+              </div>
               <div>
-                <p className="font-medium text-red-800">Validation failed</p>
-                <p className="text-sm text-red-600">
+                <p className="font-semibold text-danger-800">Validation failed</p>
+                <p className="text-sm text-danger-600 mt-1">
                   {validationResult.errors.length} error{validationResult.errors.length !== 1 ? 's' : ''} found
                 </p>
               </div>
@@ -228,31 +237,27 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
 
           {/* Errors */}
           {validationResult.errors.length > 0 && (
-            <div className="bg-white border border-red-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-red-50 border-b border-red-200">
-                <h4 className="font-medium text-red-800">Errors</h4>
+            <div className="card overflow-hidden">
+              <div className="px-5 py-3 bg-danger-50 border-b border-danger-100">
+                <h4 className="font-semibold text-danger-800 text-sm">Errors</h4>
               </div>
-              <ul className="divide-y divide-red-100">
+              <ul className="divide-y divide-surface-100">
                 {validationResult.errors.map((err, i) => (
-                  <li key={i} className="px-4 py-3">
-                    <div className="flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                      <div>
-                        {err.scenario_name && (
-                          <span className="text-xs font-medium text-red-600 bg-red-100 px-2 py-0.5 rounded mr-2">
-                            {err.scenario_name}
-                          </span>
-                        )}
-                        {err.field && (
-                          <span className="text-xs font-mono text-slate-500 mr-2">
-                            {err.field}:
-                          </span>
-                        )}
-                        <span className="text-sm text-slate-700">{err.message}</span>
+                  <li key={i} className="px-5 py-3">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-4 h-4 text-danger-500 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          {err.scenario_name && (
+                            <span className="badge badge-danger">{err.scenario_name}</span>
+                          )}
+                          {err.field && (
+                            <span className="font-mono text-xs text-surface-500">{err.field}</span>
+                          )}
+                        </div>
+                        <span className="text-sm text-surface-700">{err.message}</span>
                         {err.line_number && (
-                          <span className="text-xs text-slate-400 ml-2">
-                            (line {err.line_number})
-                          </span>
+                          <span className="text-xs text-surface-400 ml-2">(line {err.line_number})</span>
                         )}
                       </div>
                     </div>
@@ -264,22 +269,20 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
 
           {/* Warnings */}
           {validationResult.warnings.length > 0 && (
-            <div className="bg-white border border-amber-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-amber-50 border-b border-amber-200">
-                <h4 className="font-medium text-amber-800">Warnings</h4>
+            <div className="card overflow-hidden">
+              <div className="px-5 py-3 bg-warning-50 border-b border-warning-100">
+                <h4 className="font-semibold text-warning-800 text-sm">Warnings</h4>
               </div>
-              <ul className="divide-y divide-amber-100">
+              <ul className="divide-y divide-surface-100">
                 {validationResult.warnings.map((warn, i) => (
-                  <li key={i} className="px-4 py-3">
-                    <div className="flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <li key={i} className="px-5 py-3">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="w-4 h-4 text-warning-500 flex-shrink-0 mt-0.5" />
                       <div>
                         {warn.scenario_name && (
-                          <span className="text-xs font-medium text-amber-600 bg-amber-100 px-2 py-0.5 rounded mr-2">
-                            {warn.scenario_name}
-                          </span>
+                          <span className="badge badge-warning mr-2">{warn.scenario_name}</span>
                         )}
-                        <span className="text-sm text-slate-700">{warn.message}</span>
+                        <span className="text-sm text-surface-700">{warn.message}</span>
                       </div>
                     </div>
                   </li>
@@ -290,77 +293,78 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
 
           {/* Scenarios Preview */}
           {validationResult.valid && validationResult.scenarios.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div className="card overflow-hidden">
+              <div className="px-5 py-4 bg-surface-50 border-b border-surface-200 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <h4 className="font-medium text-slate-800">Scenarios</h4>
-                  <span className="text-xs text-slate-500">
-                    {selectedIds.size} of {validationResult.scenarios.length} selected
+                  <Sparkles className="w-4 h-4 text-primary-500" />
+                  <h4 className="font-semibold text-surface-800">Scenarios</h4>
+                  <span className="badge badge-info">
+                    {selectedIds.size} / {validationResult.scenarios.length}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => toggleAll(validationResult.scenarios)}
-                  className="text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
+                  className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors"
                 >
                   {selectedIds.size === validationResult.scenarios.length ? 'Clear all' : 'Select all'}
                 </button>
               </div>
-              <div className="max-h-64 overflow-y-auto">
+              <div className="max-h-72 overflow-y-auto scrollbar-thin">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 sticky top-0">
+                  <thead className="bg-surface-50 sticky top-0 z-10">
                     <tr>
-                      <th className="px-4 py-2 w-8"></th>
-                      <th className="px-4 py-2 text-left font-medium text-slate-600">ID</th>
-                      <th className="px-4 py-2 text-left font-medium text-slate-600">Name</th>
-                      <th className="px-4 py-2 text-left font-medium text-slate-600">Markers</th>
-                      <th className="px-4 py-2 text-center font-medium text-slate-600">Turns</th>
+                      <th className="px-5 py-3 w-10"></th>
+                      <th className="px-5 py-3 text-left font-semibold text-surface-600 text-xs uppercase tracking-wider">ID</th>
+                      <th className="px-5 py-3 text-left font-semibold text-surface-600 text-xs uppercase tracking-wider">Name</th>
+                      <th className="px-5 py-3 text-left font-semibold text-surface-600 text-xs uppercase tracking-wider">Markers</th>
+                      <th className="px-5 py-3 text-center font-semibold text-surface-600 text-xs uppercase tracking-wider">Turns</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-surface-100">
                     {validationResult.scenarios.map((scenario) => (
                       <tr
                         key={scenario.testrail_id}
                         onClick={() => toggleScenario(scenario.testrail_id)}
-                        className={`cursor-pointer transition-colors ${
+                        className={`cursor-pointer transition-colors duration-150 ${
                           selectedIds.has(scenario.testrail_id)
-                            ? 'bg-primary-50 hover:bg-primary-100'
-                            : 'hover:bg-slate-50'
+                            ? 'bg-primary-50/70 hover:bg-primary-100/70'
+                            : 'hover:bg-surface-50'
                         }`}
                       >
-                        <td className="px-4 py-2">
+                        <td className="px-5 py-3">
                           <input
                             type="checkbox"
                             checked={selectedIds.has(scenario.testrail_id)}
                             onChange={() => toggleScenario(scenario.testrail_id)}
                             onClick={e => e.stopPropagation()}
-                            className="w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500"
+                            className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
                           />
                         </td>
-                        <td className="px-4 py-2 font-mono text-slate-600">
+                        <td className="px-5 py-3 text-surface-500 text-sm">
                           {scenario.testrail_id}
                         </td>
-                        <td className="px-4 py-2 text-slate-900">
+                        <td className="px-5 py-3 text-surface-900 font-medium">
                           {scenario.name}
                         </td>
-                        <td className="px-4 py-2">
-                          <div className="flex flex-wrap gap-1">
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap gap-1.5">
                             {scenario.markers.slice(0, 3).map((marker) => (
                               <span
                                 key={marker}
-                                className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded"
+                                className="badge badge-neutral"
                               >
                                 {marker}
                               </span>
                             ))}
                             {scenario.markers.length > 3 && (
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-surface-400">
                                 +{scenario.markers.length - 3}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-2 text-center text-slate-600">
+                        <td className="px-5 py-3 text-center text-surface-600">
                           {scenario.max_turns}
                         </td>
                       </tr>
@@ -376,20 +380,22 @@ export default function FileUpload({ onUploadSuccess }: FileUploadProps) {
             <button
               onClick={handleUpload}
               disabled={isUploading || selectedIds.size === 0}
-              className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-primary-400 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+              className="w-full flex items-center justify-center gap-2 py-3.5 text-base font-medium rounded-xl bg-gradient-to-b from-primary-500 to-primary-600 text-white shadow-soft hover:from-primary-600 hover:to-primary-700 hover:shadow-glow active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Uploading...
+                  <span>Uploading...</span>
                 </>
               ) : (
                 <>
                   <Upload className="w-5 h-5" />
-                  {selectedIds.size === validationResult.scenarios.length
-                    ? 'Upload and Continue'
-                    : `Upload and Run ${selectedIds.size} Scenario${selectedIds.size !== 1 ? 's' : ''}`
-                  }
+                  <span>
+                    {selectedIds.size === validationResult.scenarios.length
+                      ? 'Continue with All Scenarios'
+                      : `Continue with ${selectedIds.size} Scenario${selectedIds.size !== 1 ? 's' : ''}`
+                    }
+                  </span>
                 </>
               )}
             </button>

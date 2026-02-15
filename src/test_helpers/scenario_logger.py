@@ -169,18 +169,25 @@ def build_log_record(
     run_env_meta: Dict[str, Any] = {}
     try:
         from config.settings import settings
-        if hasattr(settings, "env"):
+        _has_env = hasattr(settings, "env")
+        print(f"[DEBUG scenario_logger] settings import OK, hasattr(env)={_has_env}")
+        if _has_env:
             run_env_meta["run_env"] = settings.env
             run_env_meta["q_agent_api"] = settings.Q_AGENT_API
             run_env_meta["scenario_model"] = settings.SCENARIO_MODEL
             if settings.Q_AGENT_VERSION:
                 run_env_meta["q_agent_version"] = settings.Q_AGENT_VERSION
-    except Exception:
-        # Webapp sets env vars directly; settings singleton may not be loaded
+    except Exception as _e:
+        print(f"[DEBUG scenario_logger] settings import FAILED: {_e}")
+    # Fall back to env vars if settings wasn't loaded (webapp context)
+    if not run_env_meta.get("run_env"):
         import os
-        run_env_meta["run_env"] = os.getenv("TEST_ENV", "")
-        run_env_meta["q_agent_api"] = os.getenv("Q_AGENT_API", "")
-        run_env_meta["scenario_model"] = os.getenv("SCENARIO_MODEL", "")
+        _test_env = os.getenv("TEST_ENV")
+        print(f"[DEBUG scenario_logger] fallback: TEST_ENV={_test_env!r}")
+        run_env_meta["run_env"] = _test_env or "unknown"
+        run_env_meta.setdefault("q_agent_api", os.getenv("Q_AGENT_API", ""))
+        run_env_meta.setdefault("scenario_model", os.getenv("SCENARIO_MODEL", ""))
+    print(f"[DEBUG scenario_logger] final run_env_meta={run_env_meta}")
 
     record = {
         "timestamp": _now_iso(),

@@ -1,13 +1,14 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Upload, 
   Settings, 
-  PlayCircle, 
-  ChevronRight,
-  ChevronLeft,
   Check,
   AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  Rocket,
+  Zap,
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
@@ -24,6 +25,26 @@ interface UploadedFile {
   selectedScenarioIds: number[] | null;
 }
 
+const steps = [
+  { id: 'upload' as const, label: 'Upload', description: 'Add scenarios', icon: Upload },
+  { id: 'config' as const, label: 'Configure', description: 'Set parameters', icon: Settings },
+  { id: 'run' as const, label: 'Execute', description: 'Run tests', icon: Rocket },
+];
+
+// Check if saved config exists with non-sensitive fields populated
+function hasSavedConfig(): boolean {
+  try {
+    const saved = localStorage.getItem('qagent_config');
+    if (!saved) return false;
+    
+    const config = JSON.parse(saved) as Partial<ConfigFormData>;
+    // Check if at least some key fields are saved (excluding password/api key which are never saved)
+    return !!(config.user_email && config.organization_id && config.base_url);
+  } catch {
+    return false;
+  }
+}
+
 export default function NewRun() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState<Step>('upload');
@@ -32,12 +53,14 @@ export default function NewRun() {
   const [runId, setRunId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasSavedSettings, setHasSavedSettings] = useState(false);
 
-  const steps = [
-    { id: 'upload', label: 'Upload Scenarios', icon: Upload },
-    { id: 'config', label: 'Configure', icon: Settings },
-    { id: 'run', label: 'Run Tests', icon: PlayCircle },
-  ] as const;
+  const currentStepIndex = steps.findIndex(s => s.id === currentStep);
+
+  // Check for saved config on mount
+  useEffect(() => {
+    setHasSavedSettings(hasSavedConfig());
+  }, []);
 
   const handleUploadSuccess = (file: UploadedFile) => {
     setUploadedFile(file);
@@ -108,7 +131,6 @@ export default function NewRun() {
   };
 
   const handleRunComplete = (results: RunCompletedEvent) => {
-    // Could show a completion modal or navigate to results
     console.log('Run completed:', results);
   };
 
@@ -124,39 +146,66 @@ export default function NewRun() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      {/* Steps Header */}
+    <div className="max-w-4xl mx-auto animate-fade-in">
+      {/* Modern Step Indicator */}
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        {/* Step Pills */}
+        <div className="flex items-center justify-center gap-2">
           {steps.map((step, index) => {
             const Icon = step.icon;
             const isActive = currentStep === step.id;
-            const isPast = steps.findIndex(s => s.id === currentStep) > index;
+            const isPast = currentStepIndex > index;
+            const isFuture = currentStepIndex < index;
             
             return (
               <div key={step.id} className="flex items-center">
-                <div className="flex items-center gap-3">
-                  <div className={`
-                    w-10 h-10 rounded-full flex items-center justify-center transition-colors
+                {/* Step Pill */}
+                <button
+                  onClick={() => {
+                    if (isPast) {
+                      setCurrentStep(step.id);
+                    }
+                  }}
+                  disabled={isFuture}
+                  className={`
+                    flex items-center gap-3 px-5 py-3 rounded-2xl transition-all duration-300
                     ${isActive 
-                      ? 'bg-primary-600 text-white' 
+                      ? 'bg-primary-600 text-white shadow-glow scale-105' 
                       : isPast 
-                        ? 'bg-green-500 text-white'
-                        : 'bg-slate-200 text-slate-500'
+                        ? 'bg-success-100 text-success-700 hover:bg-success-200 cursor-pointer'
+                        : 'bg-surface-100 text-surface-400 cursor-not-allowed'
+                    }
+                  `}
+                >
+                  <div className={`
+                    w-8 h-8 rounded-xl flex items-center justify-center transition-colors
+                    ${isActive 
+                      ? 'bg-white/20' 
+                      : isPast 
+                        ? 'bg-success-200'
+                        : 'bg-surface-200'
                     }
                   `}>
                     {isPast ? (
-                      <Check className="w-5 h-5" />
+                      <Check className="w-4 h-4" />
                     ) : (
-                      <Icon className="w-5 h-5" />
+                      <Icon className="w-4 h-4" />
                     )}
                   </div>
-                  <span className={`font-medium ${isActive ? 'text-slate-900' : 'text-slate-500'}`}>
-                    {step.label}
-                  </span>
-                </div>
+                  <div className="text-left hidden sm:block">
+                    <div className="text-sm font-semibold">{step.label}</div>
+                    <div className={`text-xs ${isActive ? 'text-white/70' : isPast ? 'text-success-600' : 'text-surface-400'}`}>
+                      {step.description}
+                    </div>
+                  </div>
+                </button>
+
+                {/* Connector */}
                 {index < steps.length - 1 && (
-                  <div className={`w-24 h-0.5 mx-4 ${isPast ? 'bg-green-500' : 'bg-slate-200'}`} />
+                  <div className={`
+                    w-8 h-0.5 mx-1 transition-colors duration-300
+                    ${isPast ? 'bg-success-300' : 'bg-surface-200'}
+                  `} />
                 )}
               </div>
             );
@@ -165,33 +214,37 @@ export default function NewRun() {
       </div>
 
       {/* Step Content */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
+      <div className="card-elevated p-8 animate-fade-in-up">
         {/* Upload Step */}
         {currentStep === 'upload' && (
-          <div>
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">
-              Upload Scenario File
-            </h2>
-            <p className="text-slate-500 mb-6">
-              Upload your scenarios.yaml file to begin
-            </p>
-            <FileUpload onUploadSuccess={handleUploadSuccess} />
-          </div>
+          <FileUpload onUploadSuccess={handleUploadSuccess} />
         )}
 
         {/* Config Step */}
         {currentStep === 'config' && (
-          <div>
-            <div className="flex items-center justify-between mb-6">
+          <div className="space-y-6">
+            {/* Saved Config Notice */}
+            {hasSavedSettings && (
+              <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <Zap className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                <p className="text-sm text-blue-700">
+                  Settings loaded from last session. Enter your <strong>password</strong> and <strong>API key</strong> to continue.
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-xl font-semibold text-slate-900 mb-1">
-                  Configure Test Run
+                <h2 className="text-xl font-semibold text-surface-900 mb-1">
+                  {hasSavedSettings ? 'Review Configuration' : 'Configure Your Run'}
                 </h2>
-                <p className="text-slate-500">
+                <p className="text-sm text-surface-500">
                   {uploadedFile?.selectedScenarioIds
-                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length} scenarios selected from ${uploadedFile.filename}`
-                    : `${uploadedFile?.scenarios.length} scenarios from ${uploadedFile?.filename}`
+                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length} scenarios`
+                    : `${uploadedFile?.scenarios.length} scenarios`
                   }
+                  <span className="text-surface-300 mx-1">•</span>
+                  <span className="text-surface-400">{uploadedFile?.filename}</span>
                 </p>
               </div>
             </div>
@@ -202,34 +255,38 @@ export default function NewRun() {
             />
 
             {error && (
-              <div className="mt-4 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
-                <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                <p className="text-red-700">{error}</p>
+              <div className="flex items-start gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
+                <AlertCircle className="w-5 h-5 text-danger-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-danger-800">Configuration Error</p>
+                  <p className="text-sm text-danger-600 mt-1">{error}</p>
+                </div>
               </div>
             )}
 
-            <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-200">
+            {/* Action Bar */}
+            <div className="flex items-center justify-between pt-6 border-t border-surface-200">
               <button
                 onClick={() => setCurrentStep('upload')}
-                className="flex items-center gap-2 px-4 py-2 text-slate-600 hover:text-slate-900 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-surface-600 hover:text-surface-900 hover:bg-surface-100 rounded-xl font-medium text-sm transition-all"
               >
-                <ChevronLeft className="w-5 h-5" />
-                Back
+                <ArrowLeft className="w-4 h-4 flex-shrink-0" />
+                <span>Back</span>
               </button>
               <button
                 onClick={handleStartRun}
                 disabled={isStarting || !canProceed()}
-                className="flex items-center gap-2 px-6 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-primary-400 text-white font-medium rounded-lg transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-b from-primary-500 to-primary-600 text-white font-medium text-sm rounded-xl shadow-soft hover:from-primary-600 hover:to-primary-700 hover:shadow-glow active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isStarting ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Starting...
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                    <span>Starting...</span>
                   </>
                 ) : (
                   <>
-                    <PlayCircle className="w-5 h-5" />
-                    Start Test Run
+                    <span>Start Test Run</span>
+                    <ArrowRight className="w-4 h-4 flex-shrink-0" />
                   </>
                 )}
               </button>
@@ -239,31 +296,20 @@ export default function NewRun() {
 
         {/* Run Step */}
         {currentStep === 'run' && runId && uploadedFile && (
-          <div>
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-xl font-semibold text-slate-900 mb-1">
-                  Test Run in Progress
-                </h2>
-                <p className="text-slate-500">
-                  Running {uploadedFile.selectedScenarioIds
-                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length}`
-                    : uploadedFile.scenarios.length
-                  } scenarios
-                </p>
-              </div>
+          <div className="space-y-6">
+            <div className="flex items-center justify-end mb-4">
               <button
                 onClick={() => navigate(`/runs/${runId}`)}
-                className="flex items-center gap-2 px-4 py-2 text-primary-600 hover:text-primary-700 font-medium transition-colors"
+                className="btn-secondary"
               >
-                View Details
-                <ChevronRight className="w-5 h-5" />
+                View Full Details
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
             <ProgressTracker
               runId={runId}
-              totalScenarios={uploadedFile.scenarios.length}
+              totalScenarios={uploadedFile.selectedScenarioIds?.length ?? uploadedFile.scenarios.length}
               onComplete={handleRunComplete}
             />
           </div>

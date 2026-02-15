@@ -1,58 +1,71 @@
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { 
-  PlayCircle, 
-  Beaker 
+  Sparkles,
+  Zap,
 } from 'lucide-react';
 
-const navItems = [
-  { to: '/new-run', icon: PlayCircle, label: 'New Run' },
-];
-
 export default function Layout() {
+  const location = useLocation();
+  const isNewRun = location.pathname === '/new-run';
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-surface-50">
+      {/* Subtle background mesh gradient */}
+      <div className="fixed inset-0 bg-mesh-gradient pointer-events-none" />
+      
       {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-50 glass border-b border-surface-200/50">
+        <div className="max-w-6xl mx-auto px-6">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-primary-600 rounded-lg flex items-center justify-center">
-                <Beaker className="w-5 h-5 text-white" />
+            <NavLink to="/new-run" className="flex items-center gap-3 group">
+              <div className="relative">
+                <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-soft group-hover:shadow-glow transition-shadow duration-300">
+                  <Zap className="w-5 h-5 text-white" />
+                </div>
+                <div className="absolute -top-1 -right-1 w-3 h-3 bg-success-400 rounded-full border-2 border-white" />
               </div>
-              <div>
-                <h1 className="text-lg font-semibold text-slate-900">Q-Agent Eval</h1>
-                <p className="text-xs text-slate-500">Evaluation Framework</p>
+              <div className="hidden sm:block">
+                <h1 className="text-base font-semibold text-surface-900 group-hover:text-primary-600 transition-colors">
+                  Q-Agent Eval
+                </h1>
+                <p className="text-xs text-surface-500">Testing Framework</p>
               </div>
-            </div>
+            </NavLink>
 
             {/* Navigation */}
-            <nav className="flex items-center gap-1">
-              {navItems.map(({ to, icon: Icon, label }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                    ${isActive 
-                      ? 'bg-primary-50 text-primary-700' 
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`
-                  }
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </NavLink>
-              ))}
+            <nav className="flex items-center gap-2">
+              <NavLink
+                to="/new-run"
+                className={({ isActive }) =>
+                  `flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200
+                  ${isActive 
+                    ? 'bg-primary-50 text-primary-700 shadow-inner-soft' 
+                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
+                  }`
+                }
+              >
+                <Sparkles className="w-4 h-4" />
+                <span className="hidden sm:inline">New Test Run</span>
+              </NavLink>
             </nav>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Outlet />
+      <main className="relative">
+        <div className={`max-w-6xl mx-auto px-6 ${isNewRun ? 'py-8' : 'py-6'}`}>
+          <Outlet />
+        </div>
       </main>
+
+      {/* Footer - minimal */}
+      <footer className="mt-auto py-6 text-center">
+        <p className="text-xs text-surface-400">
+          Q-Agent Evaluation Framework
+        </p>
+      </footer>
     </div>
   );
 }

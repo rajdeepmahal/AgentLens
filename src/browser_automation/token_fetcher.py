@@ -39,9 +39,18 @@ class Q4TokenFetcher:
         if env_file is not None:
             logger.warning(f"env_file parameter is deprecated. Environment variables are loaded by pytest hooks.")
     
+    def _get_base_url_default(self, env: str) -> str:
+        """Get default base URL for the given environment."""
+        defaults = {
+            "prod": "https://connect.q4inc.com",
+            "stage": "https://connect.stage.q4inc.com",
+            "dev": "https://connect.dev.q4inc.com",
+        }
+        return defaults.get(env, defaults["dev"])
+    
     def _get_credentials(self) -> tuple[str, str, str]:
         """
-        Get credentials from environment variables (loaded by pytest_configure hook)
+        Get credentials from environment variables (loaded by pytest_configure hook or webapp)
         
         Returns:
             Tuple of (base_url, email, password)
@@ -49,22 +58,21 @@ class Q4TokenFetcher:
         Raises:
             ValueError: If required credentials are missing
         """
-        # Import settings here to get BASE_URL with fallbacks already applied
-        from config.settings import settings
-        
-        # Use TEST_ENV as the source of truth (set by pytest_configure)
+        # Use TEST_ENV as the source of truth (set by pytest_configure or webapp)
         env = os.getenv("TEST_ENV", "dev")
         env_prefix = env.upper()
         
         logger.info(f"Using environment: {env}")
         
-        # Get credentials with fallback chain:
+        # Get base_url with fallback chain:
         # 1. Environment-specific vars (Q4_DEV_BASE_URL, Q4_STAGE_BASE_URL, etc.)
-        # 2. settings.BASE_URL (which has environment-specific fallbacks built-in)
+        # 2. Generic BASE_URL env var
+        # 3. Hardcoded defaults based on environment
         base_url = (
             os.getenv(f"Q4_{env_prefix}_BASE_URL") or 
             os.getenv(f"Q4_{env_prefix}_URL") or 
-            settings.BASE_URL  # Use settings which has fallback logic
+            os.getenv("BASE_URL") or
+            self._get_base_url_default(env)
         )
         password = os.getenv(f"Q4_{env_prefix}_PASSWORD") or os.getenv("PASSWORD")
         

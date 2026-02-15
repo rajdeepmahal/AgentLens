@@ -71,7 +71,8 @@ class QAgent(scenario.AgentAdapter):
             self._own_client = True
             
         self.message_history: List[Dict[str, Any]] = []
-        self.raw_api_response: Optional[Dict[str, Any]] = None
+        self.raw_api_responses: List[Dict[str, Any]] = []
+        self.raw_api_response: Optional[Dict[str, Any]] = None  # last turn (backward compat)
 
     async def __aenter__(self):
         return self
@@ -235,7 +236,8 @@ class QAgent(scenario.AgentAdapter):
                 response, e2e_latency_ms, auth_retry_occurred = await self._add_message(last_user_message, files=files)
             
             # Store raw response for debugging/analysis
-            self.raw_api_response = response
+            self.raw_api_responses.append(response)
+            self.raw_api_response = response  # last turn shortcut
             
             # Extract AI response using centralized parser
             ai_response = QAgentResponseParser.extract_ai_response(response)

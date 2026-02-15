@@ -32,6 +32,9 @@ class TestExecutor:
     def __init__(self):
         self._cancelled_runs: Set[str] = set()
         self._active_runs: Dict[str, asyncio.Task] = {}
+        # Ensure only one run executes at a time so os.environ (process-global)
+        # is never shared between concurrent runs.
+        self._run_lock = asyncio.Lock()
     
     def cancel_run(self, run_id: str):
         """Signal a run to be cancelled."""
@@ -61,7 +64,13 @@ class TestExecutor:
         from app.core.state import app_state, RunStatus, ScenarioResult, ScenarioStatus
         
         logger.info(f"Starting test run {run_id}")
-        
+
+        # Acquire run lock — only one run at a time because _setup_environment
+        # writes to process-global os.environ.
+        if self._run_lock.locked():
+            logger.warning(f"Run {run_id} waiting for previous run to finish (env lock)")
+        await self._run_lock.acquire()
+
         try:
             # Load scenarios from file
             with open(scenario_file_path, "r") as f:
@@ -174,6 +183,7 @@ class TestExecutor:
         finally:
             self._cancelled_runs.discard(run_id)
             self._active_runs.pop(run_id, None)
+            self._run_lock.release()
     
     def _setup_environment(
         self,
@@ -556,29 +566,44 @@ class TestExecutor:
         """
         if not log_record or not agent:
             return
-        raw = getattr(agent, "raw_api_response", None)
-        if not raw:
+
+        # Collect all raw responses (multi-turn) or fall back to last single one
+        all_responses = getattr(agent, "raw_api_responses", [])
+        last_raw = getattr(agent, "raw_api_response", None)
+        if not all_responses and last_raw:
+            all_responses = [last_raw]
+        if not all_responses:
             return
 
-        # Store raw Q-Agent response (for Response Log modal)
+        # Store raw Q-Agent responses (for Response Log modal)
+        # Use list for multi-turn, single dict for single-turn (backward compat)
         if not log_record.get("raw_qagent_response"):
-            log_record["raw_qagent_response"] = raw
+            if len(all_responses) == 1:
+                log_record["raw_qagent_response"] = all_responses[0]
+            else:
+                log_record["raw_qagent_response"] = all_responses
 
-        # Extract tool calls from the raw response (for Tools Called column)
+        # Extract tool calls from ALL turns (for Tools Called column)
         if not log_record.get("tool_calls"):
             try:
                 from src.adapters.q_agent_parser import QAgentResponseParser
 
-                messages = QAgentResponseParser._extract_messages_from_response(raw)
-                ai_message = QAgentResponseParser._find_last_ai_message(messages)
-                if ai_message:
-                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
-                    if tool_calls:
-                        log_record["tool_calls"] = tool_calls
-                    if tool_responses and not log_record.get("tool_results"):
-                        log_record["tool_results"] = [
-                            tr.get("content", "") for tr in tool_responses
-                        ]
+                all_tool_calls = []
+                all_tool_results = []
+                for raw in all_responses:
+                    messages = QAgentResponseParser._extract_messages_from_response(raw)
+                    ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                    if ai_message:
+                        tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                        all_tool_calls.extend(tool_calls)
+                        all_tool_results.extend(tool_responses)
+
+                if all_tool_calls:
+                    log_record["tool_calls"] = all_tool_calls
+                if all_tool_results and not log_record.get("tool_results"):
+                    log_record["tool_results"] = [
+                        tr.get("content", "") for tr in all_tool_results
+                    ]
             except Exception as exc:
                 logger.warning(f"Could not extract tool data from agent: {exc}")
 
