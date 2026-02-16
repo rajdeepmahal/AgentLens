@@ -12,6 +12,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -25,7 +28,8 @@ def _get_worker_id() -> str:
 
 
 def _default_output_dir() -> Path:
-    return Path("logs") / "scenario-jsonl"
+    from config.paths import SCENARIO_JSONL_DIR
+    return SCENARIO_JSONL_DIR
 
 
 def build_log_config() -> ScenarioLogConfig:
@@ -170,7 +174,7 @@ def build_log_record(
     try:
         from config.settings import settings
         _has_env = hasattr(settings, "env")
-        print(f"[DEBUG scenario_logger] settings import OK, hasattr(env)={_has_env}")
+        logger.debug(f"settings import OK, hasattr(env)={_has_env}")
         if _has_env:
             run_env_meta["run_env"] = settings.env
             run_env_meta["q_agent_api"] = settings.Q_AGENT_API
@@ -178,16 +182,16 @@ def build_log_record(
             if settings.Q_AGENT_VERSION:
                 run_env_meta["q_agent_version"] = settings.Q_AGENT_VERSION
     except Exception as _e:
-        print(f"[DEBUG scenario_logger] settings import FAILED: {_e}")
+        logger.debug(f"settings import FAILED: {_e}")
     # Fall back to env vars if settings wasn't loaded (webapp context)
     if not run_env_meta.get("run_env"):
         import os
         _test_env = os.getenv("TEST_ENV")
-        print(f"[DEBUG scenario_logger] fallback: TEST_ENV={_test_env!r}")
+        logger.debug(f"fallback: TEST_ENV={_test_env!r}")
         run_env_meta["run_env"] = _test_env or "unknown"
         run_env_meta.setdefault("q_agent_api", os.getenv("Q_AGENT_API", ""))
         run_env_meta.setdefault("scenario_model", os.getenv("SCENARIO_MODEL", ""))
-    print(f"[DEBUG scenario_logger] final run_env_meta={run_env_meta}")
+    logger.debug(f"final run_env_meta={run_env_meta}")
 
     record = {
         "timestamp": _now_iso(),
