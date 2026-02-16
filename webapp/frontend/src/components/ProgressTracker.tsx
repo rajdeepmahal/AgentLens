@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  CheckCircle, 
-  XCircle, 
-  AlertTriangle, 
-  Clock, 
-  Loader2, 
+import {
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  Clock,
+  Loader2,
   RefreshCw,
-  Zap,
   TrendingUp,
+  Wifi,
+  KeyRound,
+  Play,
+  ArrowRight,
 } from 'lucide-react';
 import { connectWebSocket, runsAPI } from '../api/client';
 import type { WSEvent, ScenarioCompletedEvent, RunCompletedEvent } from '../types';
@@ -16,6 +19,7 @@ interface ProgressTrackerProps {
   runId: string;
   totalScenarios: number;
   onComplete?: (results: RunCompletedEvent) => void;
+  onViewDetails?: () => void;
 }
 
 interface ScenarioProgress {
@@ -27,7 +31,49 @@ interface ScenarioProgress {
   failure_type?: string;
 }
 
-export default function ProgressTracker({ runId, totalScenarios, onComplete }: ProgressTrackerProps) {
+// ── Init phase step row ──────────────────────────────────────
+function InitStep({
+  icon: Icon,
+  label,
+  sublabel,
+  state,
+}: {
+  icon: React.ElementType;
+  label: string;
+  sublabel?: string;
+  state: 'done' | 'active' | 'pending';
+}) {
+  return (
+    <div className={`flex items-center gap-3 transition-opacity duration-300 ${state === 'pending' ? 'opacity-35' : 'opacity-100'}`}>
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-surface-50 border border-surface-200">
+        {state === 'done' ? (
+          <CheckCircle className="w-4 h-4 text-success-500" />
+        ) : state === 'active' ? (
+          <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />
+        ) : (
+          <Icon className="w-4 h-4 text-surface-300" />
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-medium leading-tight ${
+          state === 'done' ? 'text-surface-500' :
+          state === 'active' ? 'text-surface-900' :
+          'text-surface-400'
+        }`}>
+          {label}
+        </p>
+        {sublabel && state === 'active' && (
+          <p className="text-xs text-primary-500 mt-0.5 animate-pulse">{sublabel}</p>
+        )}
+      </div>
+      {state === 'done' && (
+        <span className="text-xs text-success-500 font-medium flex-shrink-0">Done</span>
+      )}
+    </div>
+  );
+}
+
+export default function ProgressTracker({ runId, totalScenarios, onComplete, onViewDetails }: ProgressTrackerProps) {
   const [scenarios, setScenarios] = useState<Map<number, ScenarioProgress>>(new Map());
   const [completedCount, setCompletedCount] = useState(0);
   const [runStatus, setRunStatus] = useState<'connecting' | 'running' | 'completed' | 'failed' | 'error'>('connecting');
@@ -64,19 +110,12 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete }: P
       pollIntervalRef.current = setInterval(pollRunStatus, 3000);
     };
 
-    ws.onclose = () => {
-      pollRunStatus();
-    };
-
-    ws.onerror = () => {
-      pollRunStatus();
-    };
+    ws.onclose = () => { pollRunStatus(); };
+    ws.onerror = () => { pollRunStatus(); };
 
     return () => {
       ws.close();
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-      }
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
   }, [runId, pollRunStatus]);
 
@@ -98,7 +137,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete }: P
         });
         break;
 
-      case 'scenario_completed':
+      case 'scenario_completed': {
         const completed = data as ScenarioCompletedEvent;
         setScenarios(prev => {
           const next = new Map(prev);
@@ -114,8 +153,9 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete }: P
         });
         setCompletedCount(completed.completed_count);
         break;
+      }
 
-      case 'run_completed':
+      case 'run_completed': {
         const runCompleted = data as RunCompletedEvent;
         setRunStatus(runCompleted.status === 'completed' ? 'completed' : 'failed');
         setSummary(runCompleted);
@@ -128,44 +168,39 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete }: P
         }
         onComplete?.(runCompleted);
         break;
+      }
     }
   };
 
   const getStatusIcon = (status: ScenarioProgress['status']) => {
     switch (status) {
-      case 'passed':
-        return <CheckCircle className="w-5 h-5 text-emerald-500" />;
-      case 'failed':
-        return <XCircle className="w-5 h-5 text-red-500" />;
-      case 'needs_review':
-        return <AlertTriangle className="w-5 h-5 text-amber-500" />;
-      case 'skipped':
-        return <Clock className="w-5 h-5 text-surface-400" />;
-      case 'running':
-        return <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />;
-      default:
-        return <div className="w-5 h-5 rounded-full border-2 border-surface-300" />;
+      case 'passed':      return <CheckCircle className="w-4 h-4 text-success-500" />;
+      case 'failed':      return <XCircle className="w-4 h-4 text-danger-500" />;
+      case 'needs_review':return <AlertTriangle className="w-4 h-4 text-warning-500" />;
+      case 'skipped':     return <Clock className="w-4 h-4 text-surface-400" />;
+      case 'running':     return <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />;
+      default:            return <div className="w-4 h-4 rounded-full border-2 border-surface-200" />;
     }
   };
 
-  const getStatusStyles = (status: ScenarioProgress['status']) => {
+  const getRowStyles = (status: ScenarioProgress['status']) => {
     switch (status) {
-      case 'passed':
-        return 'bg-emerald-50/70 border-l-4 border-l-emerald-400';
-      case 'failed':
-        return 'bg-red-50/70 border-l-4 border-l-red-400';
-      case 'needs_review':
-        return 'bg-amber-50/70 border-l-4 border-l-amber-400';
-      case 'running':
-        return 'bg-blue-50/70 border-l-4 border-l-blue-400';
-      default:
-        return 'bg-white border-l-4 border-l-surface-200';
+      case 'passed':       return 'border-l-2 border-l-success-400 bg-success-50/40';
+      case 'failed':       return 'border-l-2 border-l-danger-400 bg-danger-50/40';
+      case 'needs_review': return 'border-l-2 border-l-warning-400 bg-warning-50/40';
+      case 'running':      return 'border-l-2 border-l-primary-400 bg-primary-50/40';
+      default:             return 'border-l-2 border-l-surface-100';
     }
   };
 
-  const progressPercent = totalScenarios > 0 
-    ? Math.round((completedCount / totalScenarios) * 100) 
+  const progressPercent = totalScenarios > 0
+    ? Math.round((completedCount / totalScenarios) * 100)
     : 0;
+
+  const isInit = runStatus === 'connecting' || (runStatus === 'running' && scenarios.size === 0);
+  // Keep the indeterminate scan bar until at least one scenario has actually completed.
+  // Without this, the bar goes dead (0% fill) during the "running but nothing done yet" window.
+  const isIndeterminate = isInit || (runStatus === 'running' && completedCount === 0);
 
   const sortedScenarios = Array.from(scenarios.values()).sort((a, b) => {
     if (a.status === 'running' && b.status !== 'running') return -1;
@@ -174,192 +209,176 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete }: P
   });
 
   return (
-    <div className="space-y-6">
-      {/* Error Message */}
+    <div className="space-y-4">
+      {/* Error */}
       {errorMessage && (
-        <div className="flex items-start gap-4 p-5 bg-danger-50 border border-danger-200 rounded-2xl animate-fade-in">
-          <div className="w-10 h-10 bg-danger-100 rounded-xl flex items-center justify-center flex-shrink-0">
-            <XCircle className="w-5 h-5 text-danger-600" />
-          </div>
-          <div className="flex-1">
-            <p className="font-semibold text-danger-800">Test Run Failed</p>
-            <p className="text-sm text-danger-600 mt-1">{errorMessage}</p>
-          </div>
-          <button
-            onClick={pollRunStatus}
-            className="btn-ghost text-danger-600 hover:bg-danger-100"
-            title="Refresh status"
-          >
+        <div className="flex items-center gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
+          <XCircle className="w-5 h-5 text-danger-500 flex-shrink-0" />
+          <p className="text-sm text-danger-700 flex-1">{errorMessage}</p>
+          <button onClick={pollRunStatus} className="btn-ghost text-danger-600 text-sm">
             <RefreshCw className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Progress Header */}
-      <div className="card-elevated p-6">
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className={`
-              w-14 h-14 rounded-2xl flex items-center justify-center
-              ${runStatus === 'completed' 
-                ? 'bg-success-100' 
-                : runStatus === 'failed' || runStatus === 'error'
-                  ? 'bg-danger-100'
-                  : 'bg-primary-100'
+      {/* Progress card */}
+      <div className="bg-white rounded-2xl border border-surface-200 shadow-soft p-5">
+
+        {/* Header row */}
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <p className="text-sm font-semibold text-surface-900">
+              {runStatus === 'connecting' && 'Connecting…'}
+              {runStatus === 'running'    && (isInit ? 'Preparing run…' : 'Running tests')}
+              {runStatus === 'completed'  && 'Completed'}
+              {(runStatus === 'failed' || runStatus === 'error') && 'Failed'}
+            </p>
+            <p className="text-xs text-surface-400 mt-0.5">
+              {isInit
+                ? 'Setting up test environment'
+                : completedCount === 0 && scenarios.size > 0
+                  ? `${scenarios.size} scenario${scenarios.size !== 1 ? 's' : ''} running…`
+                  : `${completedCount} of ${totalScenarios} completed`
               }
-            `}>
-              {runStatus === 'completed' ? (
-                <CheckCircle className="w-7 h-7 text-success-600" />
-              ) : runStatus === 'failed' || runStatus === 'error' ? (
-                <XCircle className="w-7 h-7 text-danger-600" />
-              ) : (
-                <Zap className="w-7 h-7 text-primary-600 animate-pulse" />
-              )}
-            </div>
-            <div>
-              <h3 className="text-xl font-semibold text-surface-900">
-                {runStatus === 'connecting' && 'Connecting...'}
-                {runStatus === 'running' && 'Running Tests'}
-                {runStatus === 'completed' && 'Tests Completed'}
-                {(runStatus === 'failed' || runStatus === 'error') && 'Run Failed'}
-              </h3>
-              <p className="text-surface-500 mt-0.5">
-                {completedCount} of {totalScenarios} scenarios processed
-              </p>
-            </div>
+            </p>
           </div>
-          <div className="text-right">
-            <span className="text-4xl font-bold text-gradient">{progressPercent}%</span>
-          </div>
+          <span className={`text-2xl font-bold tabular-nums ${
+            runStatus === 'completed' ? 'text-success-600' :
+            runStatus === 'failed'    ? 'text-danger-600'  :
+            'text-primary-600'
+          }`}>
+            {isIndeterminate ? '' : `${progressPercent}%`}
+          </span>
         </div>
 
-        {/* Progress Bar */}
-        <div className="relative h-3 bg-surface-100 rounded-full overflow-hidden">
-          <div 
-            className={`
-              absolute inset-y-0 left-0 rounded-full transition-all duration-500 ease-out
-              ${runStatus === 'failed' || runStatus === 'error' 
-                ? 'bg-gradient-to-r from-danger-400 to-danger-500' 
-                : runStatus === 'completed'
-                  ? 'bg-gradient-to-r from-success-400 to-success-500'
-                  : 'bg-gradient-to-r from-primary-400 to-primary-500'
-              }
-            `}
-            style={{ width: `${progressPercent}%` }}
-          />
-          {runStatus === 'running' && (
-            <div 
-              className="absolute inset-y-0 left-0 bg-white/30 animate-shimmer"
+        {/* Progress bar */}
+        <div className="h-2 bg-surface-100 rounded-full overflow-hidden">
+          {isIndeterminate ? (
+            /* Indeterminate — covers both token fetch AND "scenario running, nothing done yet" */
+            <div className="relative h-full w-full">
+              <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 to-transparent animate-scan rounded-full" />
+            </div>
+          ) : (
+            /* Determinate — fills green as each scenario completes */
+            <div
+              className={`h-full rounded-full transition-all duration-500 ease-out ${
+                runStatus === 'failed' || runStatus === 'error'
+                  ? 'bg-gradient-to-r from-danger-400 to-danger-500'
+                  : 'bg-gradient-to-r from-success-400 to-success-500'
+              }`}
               style={{ width: `${progressPercent}%` }}
             />
           )}
         </div>
 
-        {/* Summary Stats */}
+        {/* Completion summary */}
         {summary && (
-          <div className="grid grid-cols-4 gap-3 mt-6 animate-fade-in-up">
-            <div className="text-center p-4 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border-2 border-emerald-200 shadow-sm">
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
-                <span className="text-2xl font-bold text-emerald-700">{summary.passed}</span>
-              </div>
-              <div className="text-sm font-semibold text-emerald-600">Passed</div>
-            </div>
-            <div className="text-center p-4 bg-gradient-to-br from-red-50 to-red-100 rounded-xl border-2 border-red-200 shadow-sm">
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <XCircle className="w-5 h-5 text-red-600" />
-                <span className="text-2xl font-bold text-red-700">{summary.failed}</span>
-              </div>
-              <div className="text-sm font-semibold text-red-600">Failed</div>
-            </div>
-            <div className="text-center p-4 bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl border-2 border-amber-200 shadow-sm">
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <AlertTriangle className="w-5 h-5 text-amber-600" />
-                <span className="text-2xl font-bold text-amber-700">{summary.needs_review}</span>
-              </div>
-              <div className="text-sm font-semibold text-amber-600">Review</div>
-            </div>
-            <div className="text-center p-4 bg-gradient-to-br from-violet-50 to-violet-100 rounded-xl border-2 border-violet-200 shadow-sm">
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <TrendingUp className="w-5 h-5 text-violet-600" />
-                <span className="text-2xl font-bold text-violet-700">
-                  {summary.passed + summary.failed + summary.needs_review > 0 
+          <div className="mt-5 animate-fade-in-up space-y-3">
+            <div className="grid grid-cols-4 gap-3">
+              {[
+                { label: 'Passed',  value: summary.passed,       color: 'text-success-700', bg: 'bg-success-50', border: 'border-success-200' },
+                { label: 'Failed',  value: summary.failed,       color: 'text-danger-700',  bg: 'bg-danger-50',  border: 'border-danger-200' },
+                { label: 'Review',  value: summary.needs_review, color: 'text-warning-700', bg: 'bg-warning-50', border: 'border-warning-200' },
+                {
+                  label: 'Pass rate',
+                  value: `${summary.passed + summary.failed + summary.needs_review > 0
                     ? Math.round((summary.passed / (summary.passed + summary.failed + summary.needs_review)) * 100)
-                    : 0
-                  }%
-                </span>
-              </div>
-              <div className="text-sm font-semibold text-violet-600">Pass Rate</div>
+                    : 0}%`,
+                  color: 'text-primary-700',
+                  bg: 'bg-primary-50',
+                  border: 'border-primary-200',
+                },
+              ].map(({ label, value, color, bg, border }) => (
+                <div key={label} className={`text-center p-3 rounded-xl border ${bg} ${border}`}>
+                  <p className={`text-xl font-bold ${color}`}>{value}</p>
+                  <p className={`text-xs font-medium mt-0.5 ${color} opacity-80`}>{label}</p>
+                </div>
+              ))}
             </div>
+            {onViewDetails && (
+              <button
+                onClick={onViewDetails}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors"
+              >
+                View Full Results
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Scenario List */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-4 bg-surface-50 border-b border-surface-200 flex items-center justify-between">
-          <h4 className="font-semibold text-surface-800">Scenario Progress</h4>
-          <span className="badge badge-neutral">
-            {sortedScenarios.filter(s => s.status === 'running').length} running
-          </span>
+      {/* Scenario list / init steps */}
+      <div className="bg-white rounded-2xl border border-surface-200 shadow-soft overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-surface-100 flex items-center justify-between">
+          <p className="text-sm font-semibold text-surface-800">Scenario Progress</p>
+          {!isInit && (
+            <span className="badge badge-neutral text-xs">
+              {sortedScenarios.filter(s => s.status === 'running').length} running
+            </span>
+          )}
         </div>
-        <div className="max-h-80 overflow-y-auto scrollbar-thin">
-          {sortedScenarios.length === 0 ? (
-            <div className="p-10 text-center">
-              <div className="w-12 h-12 bg-surface-100 rounded-xl flex items-center justify-center mx-auto mb-3">
-                <Loader2 className="w-6 h-6 text-surface-400 animate-spin" />
-              </div>
-              <p className="text-surface-500 font-medium">Waiting for scenarios to start...</p>
+
+        <div className="max-h-72 overflow-y-auto scrollbar-thin">
+          {isInit ? (
+            /* ── Init phase: meaningful step list ── */
+            <div className="px-5 py-5 space-y-4">
+              <InitStep
+                icon={Wifi}
+                label="Establishing connection"
+                state={runStatus === 'connecting' ? 'active' : 'done'}
+              />
+              <InitStep
+                icon={KeyRound}
+                label="Authenticating & fetching access token"
+                sublabel="This can take up to a minute…"
+                state={
+                  runStatus === 'connecting' ? 'pending' :
+                  runStatus === 'running' && scenarios.size === 0 ? 'active' :
+                  'done'
+                }
+              />
+              <InitStep
+                icon={Play}
+                label="Starting scenario execution"
+                state={scenarios.size > 0 ? 'done' : 'pending'}
+              />
             </div>
+          ) : sortedScenarios.length === 0 ? (
+            <div className="p-8 text-center text-sm text-surface-400">No scenarios yet</div>
           ) : (
+            /* ── Running: scenario rows ── */
             <div className="divide-y divide-surface-100">
               {sortedScenarios.map((scenario) => (
-                <div 
+                <div
                   key={scenario.testrail_id}
-                  className={`
-                    px-5 py-4 flex items-center gap-4 transition-all duration-200
-                    ${getStatusStyles(scenario.status)}
-                  `}
+                  className={`px-5 py-3.5 flex items-center gap-3 transition-all duration-200 ${getRowStyles(scenario.status)}`}
                 >
                   {getStatusIcon(scenario.status)}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-xs text-surface-500">
-                        {scenario.testrail_id}
-                      </span>
-                      <span className="font-medium text-surface-900 truncate">
-                        {scenario.scenario_name}
-                      </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-surface-400 flex-shrink-0">{scenario.testrail_id}</span>
+                      <span className="text-sm font-medium text-surface-900 truncate">{scenario.scenario_name}</span>
                     </div>
                     {scenario.failure_type && (
-                      <span className={`
-                        badge text-2xs
-                        ${scenario.failure_type === 'objective' ? 'badge-danger' : 'badge-warning'}
-                      `}>
+                      <span className={`badge text-2xs mt-1 ${scenario.failure_type === 'objective' ? 'badge-danger' : 'badge-warning'}`}>
                         {scenario.failure_type}
                       </span>
                     )}
                   </div>
                   {scenario.duration_ms && (
-                    <div className="flex items-center gap-2">
-                      <span className={`
-                        text-sm font-medium
-                        ${scenario.status === 'passed' ? 'text-emerald-600' : 
-                          scenario.status === 'failed' ? 'text-red-600' : 
-                          scenario.status === 'needs_review' ? 'text-amber-600' : 'text-surface-500'}
-                      `}>
-                        {(scenario.duration_ms / 1000).toFixed(1)}s
-                      </span>
-                      {scenario.status === 'passed' && (
-                        <CheckCircle className="w-4 h-4 text-emerald-500" />
-                      )}
-                      {scenario.status === 'failed' && (
-                        <XCircle className="w-4 h-4 text-red-500" />
-                      )}
-                      {scenario.status === 'needs_review' && (
-                        <AlertTriangle className="w-4 h-4 text-amber-500" />
-                      )}
-                    </div>
+                    <span className={`text-xs font-medium flex-shrink-0 ${
+                      scenario.status === 'passed'       ? 'text-success-600' :
+                      scenario.status === 'failed'       ? 'text-danger-600'  :
+                      scenario.status === 'needs_review' ? 'text-warning-600' :
+                      'text-surface-400'
+                    }`}>
+                      {(scenario.duration_ms / 1000).toFixed(1)}s
+                    </span>
+                  )}
+                  {/* Pass rate icon in summary column */}
+                  {(runStatus === 'completed' || runStatus === 'failed') && summary && scenario.status !== 'running' && (
+                    <TrendingUp className="w-3.5 h-3.5 text-surface-300 flex-shrink-0" />
                   )}
                 </div>
               ))}

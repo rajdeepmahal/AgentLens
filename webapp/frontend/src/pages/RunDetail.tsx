@@ -15,7 +15,6 @@ import {
   Calendar,
   Server,
   Brain,
-  Timer,
   TrendingUp,
 } from 'lucide-react';
 import { runsAPI, APIError } from '../api/client';
@@ -307,20 +306,6 @@ export default function RunDetail() {
         </div>
       </div>
 
-      {/* Duration Card */}
-      {run.duration_seconds && (
-        <div className="card p-4 flex items-center gap-4">
-          <div className="w-10 h-10 bg-surface-100 rounded-xl flex items-center justify-center">
-            <Timer className="w-5 h-5 text-surface-500" />
-          </div>
-          <div>
-            <div className="text-sm text-surface-500">Total Duration</div>
-            <div className="text-lg font-semibold text-surface-900">
-              {Math.round(run.duration_seconds)} seconds
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Results Table */}
       <div className="card overflow-hidden">

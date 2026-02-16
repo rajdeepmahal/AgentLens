@@ -1,22 +1,15 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Upload, 
-  Settings, 
-  Check,
+import {
   AlertCircle,
-  ArrowRight,
-  ArrowLeft,
-  Rocket,
-  Zap,
+  RotateCcw,
+  Play,
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
 import type { ScenarioSummary, RunCompletedEvent } from '../types';
-
-type Step = 'upload' | 'config' | 'run';
 
 interface UploadedFile {
   id: string;
@@ -25,47 +18,60 @@ interface UploadedFile {
   selectedScenarioIds: number[] | null;
 }
 
-const steps = [
-  { id: 'upload' as const, label: 'Upload', description: 'Add scenarios', icon: Upload },
-  { id: 'config' as const, label: 'Configure', description: 'Set parameters', icon: Settings },
-  { id: 'run' as const, label: 'Execute', description: 'Run tests', icon: Rocket },
-];
-
-// Check if saved config exists with non-sensitive fields populated
-function hasSavedConfig(): boolean {
-  try {
-    const saved = localStorage.getItem('qagent_config');
-    if (!saved) return false;
-    
-    const config = JSON.parse(saved) as Partial<ConfigFormData>;
-    // Check if at least some key fields are saved (excluding password/api key which are never saved)
-    return !!(config.user_email && config.organization_id && config.base_url);
-  } catch {
-    return false;
-  }
-}
-
 export default function NewRun() {
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState<Step>('upload');
   const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null);
+  const [currentSelection, setCurrentSelection] = useState<number[] | null>(null);
   const [config, setConfig] = useState<ConfigFormData | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(() =>
+    sessionStorage.getItem('qagent_active_run')
+  );
+  // Restore the scenario count so ProgressTracker works correctly after a page refresh
+  const [storedScenarioCount] = useState<number>(() => {
+    const n = sessionStorage.getItem('qagent_active_run_total');
+    return n ? parseInt(n, 10) : 0;
+  });
+  const [isRunActive, setIsRunActive] = useState(() => !!sessionStorage.getItem('qagent_active_run'));
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasSavedSettings, setHasSavedSettings] = useState(false);
+  const [rememberSettings, setRememberSettings] = useState(() => {
+    return localStorage.getItem('qagent_remember_settings') !== 'false';
+  });
+  const [uploadKey, setUploadKey] = useState(0);
 
-  const currentStepIndex = steps.findIndex(s => s.id === currentStep);
-
-  // Check for saved config on mount
+  // On mount, verify any stored runId is still alive on the backend.
+  // If the run finished or the backend was restarted, clear it so we don't
+  // show a stale tracker on refresh.
   useEffect(() => {
-    setHasSavedSettings(hasSavedConfig());
-  }, []);
+    const storedId = sessionStorage.getItem('qagent_active_run');
+    if (!storedId) return;
+    runsAPI.getStatus(storedId)
+      .then(status => {
+        if (['completed', 'failed', 'cancelled'].includes(status.status)) {
+          clearRunSession();
+        }
+      })
+      .catch(() => {
+        // 404 or network error — run is gone
+        clearRunSession();
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearRunSession = () => {
+    sessionStorage.removeItem('qagent_active_run');
+    sessionStorage.removeItem('qagent_active_run_total');
+    setRunId(null);
+    setIsRunActive(false);
+  };
 
   const handleUploadSuccess = (file: UploadedFile) => {
     setUploadedFile(file);
-    setCurrentStep('config');
+    setCurrentSelection(file.selectedScenarioIds);
   };
+
+  const handleSelectionChange = useCallback((ids: number[] | null) => {
+    setCurrentSelection(ids);
+  }, []);
 
   const handleConfigChange = useCallback((newConfig: ConfigFormData) => {
     setConfig(newConfig);
@@ -84,9 +90,9 @@ export default function NewRun() {
   const handleStartRun = async () => {
     if (!uploadedFile || !config) return;
 
-    const validationError = validateConfig();
-    if (validationError) {
-      setError(validationError);
+    const err = validateConfig();
+    if (err) {
+      setError(err);
       return;
     }
 
@@ -114,11 +120,13 @@ export default function NewRun() {
         parallel_workers: config.parallel_workers,
         max_retries: config.max_retries,
         timeout_seconds: config.timeout_seconds,
-        scenario_ids: uploadedFile.selectedScenarioIds,
+        scenario_ids: currentSelection,
       });
 
       setRunId(result.id);
-      setCurrentStep('run');
+      setIsRunActive(true);
+      sessionStorage.setItem('qagent_active_run', result.id);
+      sessionStorage.setItem('qagent_active_run_total', String(scenarioCount));
     } catch (err) {
       if (err instanceof APIError) {
         setError(err.message);
@@ -132,189 +140,131 @@ export default function NewRun() {
 
   const handleRunComplete = (results: RunCompletedEvent) => {
     console.log('Run completed:', results);
+    setIsRunActive(false);
   };
 
-  const canProceed = () => {
-    switch (currentStep) {
-      case 'upload':
-        return !!uploadedFile;
-      case 'config':
-        return validateConfig() === null;
-      default:
-        return false;
+  const handleReset = () => {
+    setUploadedFile(null);
+    setCurrentSelection(null);
+    setConfig(null);
+    clearRunSession();
+    setError(null);
+    setIsStarting(false);
+    setUploadKey(k => k + 1);
+  };
+
+  const handleRememberChange = (checked: boolean) => {
+    setRememberSettings(checked);
+    localStorage.setItem('qagent_remember_settings', String(checked));
+    if (!checked) {
+      localStorage.removeItem('qagent_config');
     }
   };
 
-  return (
-    <div className="max-w-4xl mx-auto animate-fade-in">
-      {/* Modern Step Indicator */}
-      <div className="mb-8">
-        {/* Step Pills */}
-        <div className="flex items-center justify-center gap-2">
-          {steps.map((step, index) => {
-            const Icon = step.icon;
-            const isActive = currentStep === step.id;
-            const isPast = currentStepIndex > index;
-            const isFuture = currentStepIndex < index;
-            
-            return (
-              <div key={step.id} className="flex items-center">
-                {/* Step Pill */}
-                <button
-                  onClick={() => {
-                    if (isPast) {
-                      setCurrentStep(step.id);
-                    }
-                  }}
-                  disabled={isFuture}
-                  className={`
-                    flex items-center gap-3 px-5 py-3 rounded-2xl transition-all duration-300
-                    ${isActive 
-                      ? 'bg-primary-600 text-white shadow-glow scale-105' 
-                      : isPast 
-                        ? 'bg-success-100 text-success-700 hover:bg-success-200 cursor-pointer'
-                        : 'bg-surface-100 text-surface-400 cursor-not-allowed'
-                    }
-                  `}
-                >
-                  <div className={`
-                    w-8 h-8 rounded-xl flex items-center justify-center transition-colors
-                    ${isActive 
-                      ? 'bg-white/20' 
-                      : isPast 
-                        ? 'bg-success-200'
-                        : 'bg-surface-200'
-                    }
-                  `}>
-                    {isPast ? (
-                      <Check className="w-4 h-4" />
-                    ) : (
-                      <Icon className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div className="text-left hidden sm:block">
-                    <div className="text-sm font-semibold">{step.label}</div>
-                    <div className={`text-xs ${isActive ? 'text-white/70' : isPast ? 'text-success-600' : 'text-surface-400'}`}>
-                      {step.description}
-                    </div>
-                  </div>
-                </button>
+  const scenarioCount = currentSelection?.length ?? uploadedFile?.scenarios.length ?? storedScenarioCount;
+  const validationError = validateConfig();
+  const canRun = !!uploadedFile && scenarioCount > 0 && validationError === null;
 
-                {/* Connector */}
-                {index < steps.length - 1 && (
-                  <div className={`
-                    w-8 h-0.5 mx-1 transition-colors duration-300
-                    ${isPast ? 'bg-success-300' : 'bg-surface-200'}
-                  `} />
-                )}
-              </div>
-            );
-          })}
+  // Total page height = 100vh minus Layout's p-8 padding (2rem top + 2rem bottom = 64px)
+  const PAGE_HEIGHT = 'calc(100vh - 64px)';
+
+  return (
+    <div className="animate-fade-in flex flex-col gap-4" style={{ height: PAGE_HEIGHT }}>
+
+      {/* ── Top bar: title + actions ── */}
+      <div className="flex items-center justify-between gap-4 flex-shrink-0">
+        <h1 className="text-xl font-bold text-surface-900">New Test Run</h1>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Error pill */}
+          {error && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-danger-50 border border-danger-200 rounded-lg text-xs text-danger-600">
+              <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Remember settings */}
+          <label className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-surface-500 hover:bg-white hover:border hover:border-surface-200 cursor-pointer select-none transition-all">
+            <input
+              type="checkbox"
+              checked={rememberSettings}
+              onChange={(e) => handleRememberChange(e.target.checked)}
+              className="w-3.5 h-3.5 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
+            />
+            Remember settings
+          </label>
+
+          {/* Reset */}
+          <button onClick={handleReset} className="btn-ghost text-sm">
+            <RotateCcw className="w-4 h-4" />
+            Reset
+          </button>
+
+          {/* Run */}
+          <button
+            onClick={handleStartRun}
+            disabled={isStarting || isRunActive || !canRun}
+            className="btn-primary text-sm"
+          >
+            {isStarting ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                Starting…
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 flex-shrink-0" />
+                {uploadedFile
+                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}`
+                  : 'Run Tests'
+                }
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Step Content */}
-      <div className="card-elevated p-8 animate-fade-in-up">
-        {/* Upload Step */}
-        {currentStep === 'upload' && (
-          <FileUpload onUploadSuccess={handleUploadSuccess} />
-        )}
+      {/* ── Progress tracker — appears here, above panels, immediately after run starts ── */}
+      {runId && (
+        <div className="flex-shrink-0 animate-fade-in-up">
+          <ProgressTracker
+            key={runId}
+            runId={runId}
+            totalScenarios={scenarioCount}
+            onComplete={handleRunComplete}
+            onViewDetails={() => navigate(`/runs/${runId}`)}
+          />
+        </div>
+      )}
 
-        {/* Config Step */}
-        {currentStep === 'config' && (
-          <div className="space-y-6">
-            {/* Saved Config Notice */}
-            {hasSavedSettings && (
-              <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <Zap className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                <p className="text-sm text-blue-700">
-                  Settings loaded from last session. Enter your <strong>password</strong> and <strong>API key</strong> to continue.
-                </p>
-              </div>
-            )}
+      {/* ── Split panel — fills all remaining height ── */}
+      <div className="flex gap-5 flex-1 min-h-0">
 
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-xl font-semibold text-surface-900 mb-1">
-                  {hasSavedSettings ? 'Review Configuration' : 'Configure Your Run'}
-                </h2>
-                <p className="text-sm text-surface-500">
-                  {uploadedFile?.selectedScenarioIds
-                    ? `${uploadedFile.selectedScenarioIds.length} of ${uploadedFile.scenarios.length} scenarios`
-                    : `${uploadedFile?.scenarios.length} scenarios`
-                  }
-                  <span className="text-surface-300 mx-1">•</span>
-                  <span className="text-surface-400">{uploadedFile?.filename}</span>
-                </p>
-              </div>
-            </div>
+        {/* Left — file upload + scenario list, scrolls independently */}
+        <div className="w-[45%] flex-shrink-0 overflow-y-auto scrollbar-thin">
+          <FileUpload
+            key={uploadKey}
+            onUploadSuccess={handleUploadSuccess}
+            onSelectionChange={handleSelectionChange}
+          />
+        </div>
 
-            <ConfigForm 
+        {/* Right — config, scrolls independently */}
+        <div className="flex-1 bg-white rounded-2xl border border-surface-200 shadow-soft flex flex-col min-h-0">
+          <div className="px-5 py-3.5 border-b border-surface-100 flex-shrink-0">
+            <p className="text-sm font-semibold text-surface-900">Configuration</p>
+          </div>
+          <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-5">
+            <ConfigForm
               onConfigChange={handleConfigChange}
-              initialConfig={config || undefined}
-            />
-
-            {error && (
-              <div className="flex items-start gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
-                <AlertCircle className="w-5 h-5 text-danger-500 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-danger-800">Configuration Error</p>
-                  <p className="text-sm text-danger-600 mt-1">{error}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Action Bar */}
-            <div className="flex items-center justify-between pt-6 border-t border-surface-200">
-              <button
-                onClick={() => setCurrentStep('upload')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-surface-600 hover:text-surface-900 hover:bg-surface-100 rounded-xl font-medium text-sm transition-all"
-              >
-                <ArrowLeft className="w-4 h-4 flex-shrink-0" />
-                <span>Back</span>
-              </button>
-              <button
-                onClick={handleStartRun}
-                disabled={isStarting || !canProceed()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-b from-primary-500 to-primary-600 text-white font-medium text-sm rounded-xl shadow-soft hover:from-primary-600 hover:to-primary-700 hover:shadow-glow active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isStarting ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                    <span>Starting...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Start Test Run</span>
-                    <ArrowRight className="w-4 h-4 flex-shrink-0" />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Run Step */}
-        {currentStep === 'run' && runId && uploadedFile && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-end mb-4">
-              <button
-                onClick={() => navigate(`/runs/${runId}`)}
-                className="btn-secondary"
-              >
-                View Full Details
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <ProgressTracker
-              runId={runId}
-              totalScenarios={uploadedFile.selectedScenarioIds?.length ?? uploadedFile.scenarios.length}
-              onComplete={handleRunComplete}
+              rememberSettings={rememberSettings}
             />
           </div>
-        )}
+        </div>
+
       </div>
+
     </div>
   );
 }

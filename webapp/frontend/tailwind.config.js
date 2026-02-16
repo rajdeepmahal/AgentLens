@@ -7,6 +7,10 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Sidebar background
+        sidebar: '#ffffff',
+        // App background (lavender-gray)
+        app: '#eeeef6',
         // Modern indigo-violet primary palette
         primary: {
           50: '#f5f3ff',
@@ -102,6 +106,7 @@ export default {
         'shimmer': 'shimmer 2s linear infinite',
         'progress': 'progress 1s ease-out forwards',
         'bounce-soft': 'bounceSoft 0.5s ease-out',
+        'scan': 'scan 1.6s ease-in-out infinite',
       },
       keyframes: {
         fadeIn: {
@@ -143,6 +148,10 @@ export default {
         bounceSoft: {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-4px)' },
+        },
+        scan: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(500%)' },
         },
       },
       transitionTimingFunction: {

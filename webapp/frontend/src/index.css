@@ -17,7 +17,7 @@
   }
 
   body {
-    background-color: #fafafa;
+    background-color: #eeeef6;
     color: #18181b;
     margin: 0;
     min-height: 100vh;
@@ -430,6 +430,30 @@
   .divider {
     height: 1px;
     background: linear-gradient(to right, transparent, #e4e4e7, transparent);
+  }
+
+  /* Sidebar Nav Link */
+  .sidebar-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #71717a;
+    transition: all 0.15s ease;
+    text-decoration: none;
+  }
+
+  .sidebar-nav-link:hover {
+    background-color: #f4f4f5;
+    color: #18181b;
+  }
+
+  .sidebar-nav-link.active {
+    background-color: #ede9fe;
+    color: #6d28d9;
   }
 }
 
