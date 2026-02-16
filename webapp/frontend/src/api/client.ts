@@ -4,8 +4,10 @@
  * Centralized API client for communicating with the backend.
  */
 
-const API_BASE = 'http://localhost:8000/api';
-const WS_BASE = 'ws://localhost:8000/ws';
+// Use relative paths so Vite dev proxy handles routing to the backend.
+// This avoids CORS issues and works with any host/port configuration.
+const API_BASE = '/api';
+const WS_BASE = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
 class APIError extends Error {
   constructor(

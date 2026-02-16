@@ -35,19 +35,15 @@ export default function Layout() {
 
             {/* Navigation */}
             <nav className="flex items-center gap-2">
-              <NavLink
-                to="/new-run"
-                className={({ isActive }) =>
-                  `flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200
-                  ${isActive 
-                    ? 'bg-primary-50 text-primary-700 shadow-inner-soft' 
-                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
-                  }`
-                }
-              >
-                <Sparkles className="w-4 h-4" />
-                <span className="hidden sm:inline">New Test Run</span>
-              </NavLink>
+              {!isNewRun && (
+                <NavLink
+                  to="/new-run"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 text-surface-600 hover:bg-surface-100 hover:text-surface-900"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span className="hidden sm:inline">New Test Run</span>
+                </NavLink>
+              )}
             </nav>
           </div>
         </div>
