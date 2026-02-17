@@ -270,6 +270,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         <div className="space-y-3">
           <InputField label="Email" required>
             <input
+              id="config-user_email"
               type="email"
               value={config.user_email}
               onChange={(e) => updateConfig('user_email', e.target.value)}
@@ -281,6 +282,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
           <InputField label="Password" required>
             <div className="relative">
               <input
+                id="config-password"
                 type={showPassword ? 'text' : 'password'}
                 value={config.password}
                 onChange={(e) => updateConfig('password', e.target.value)}
@@ -303,6 +305,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField label="Organization ID" required>
               <input
+                id="config-organization_id"
                 type="text"
                 value={config.organization_id}
                 onChange={(e) => updateConfig('organization_id', e.target.value)}
@@ -311,6 +314,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </InputField>
             <InputField label="User ID" required>
               <input
+                id="config-user_id_q4"
                 type="text"
                 value={config.user_id_q4}
                 onChange={(e) => updateConfig('user_id_q4', e.target.value)}
@@ -403,6 +407,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
           >
             <div className="relative">
               <input
+                id="config-llm_api_key"
                 type={showApiKey ? 'text' : 'password'}
                 value={config.llm_api_key}
                 onChange={(e) => updateConfig('llm_api_key', e.target.value)}

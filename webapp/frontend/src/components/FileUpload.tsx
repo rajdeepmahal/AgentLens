@@ -120,8 +120,8 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
     setSelectedIds(new Set());
     allScenariosRef.current = [];
 
-    if (!selectedFile.name.endsWith('.yaml') && !selectedFile.name.endsWith('.yml')) {
-      setError('Please select a YAML file (.yaml or .yml)');
+    if (!selectedFile.name.endsWith('.yaml') && !selectedFile.name.endsWith('.yml') && !selectedFile.name.endsWith('.csv')) {
+      setError('Please select a YAML (.yaml, .yml) or CSV (.csv) file');
       return;
     }
 
@@ -206,11 +206,11 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
               w-8 h-8 mx-auto mb-4 transition-colors
               ${isDragging ? 'text-primary-500' : 'text-surface-400'}
             `} />
-            <p className="text-surface-700 font-medium mb-1">Drop your YAML file here</p>
+            <p className="text-surface-700 font-medium mb-1">Drop your YAML or CSV file here</p>
             <p className="text-sm text-surface-500">or click to browse</p>
             <input
               type="file"
-              accept=".yaml,.yml"
+              accept=".yaml,.yml,.csv"
               onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />

@@ -4,6 +4,9 @@ import {
   AlertCircle,
   RotateCcw,
   Play,
+  PanelRightClose,
+  PanelRightOpen,
+  Settings2,
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
@@ -27,7 +30,7 @@ function restoreUploadedFile(): UploadedFile | null {
 
 export default function NewRun() {
   const navigate = useNavigate();
-  const [restoredFile] = useState<UploadedFile | null>(restoreUploadedFile);
+  const [restoredFile, setRestoredFile] = useState<UploadedFile | null>(restoreUploadedFile);
   const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(restoredFile);
   const [currentSelection, setCurrentSelection] = useState<number[] | null>(
     restoredFile?.selectedScenarioIds ?? null
@@ -48,6 +51,7 @@ export default function NewRun() {
     return localStorage.getItem('qagent_remember_settings') !== 'false';
   });
   const [uploadKey, setUploadKey] = useState(0);
+  const [configCollapsed, setConfigCollapsed] = useState(false);
 
   // On mount, verify any stored runId is still alive on the backend.
   // If the run finished or the backend was restarted, clear it so we don't
@@ -66,6 +70,14 @@ export default function NewRun() {
         clearRunSession();
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-expand config panel after file upload if required fields are missing
+  useEffect(() => {
+    if (uploadedFile && configCollapsed && validateConfig() !== null) {
+      setConfigCollapsed(false);
+      focusFirstEmptyField();
+    }
+  }, [uploadedFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const clearRunSession = () => {
     sessionStorage.removeItem('qagent_active_run');
@@ -107,12 +119,37 @@ export default function NewRun() {
     return null;
   };
 
+  // Required fields in form order — matches validateConfig checks
+  const REQUIRED_FIELD_IDS = [
+    'config-user_email',
+    'config-password',
+    'config-organization_id',
+    'config-user_id_q4',
+    'config-llm_api_key',
+  ] as const;
+
+  const focusFirstEmptyField = () => {
+    // Small delay to let the panel expand and the form render
+    setTimeout(() => {
+      for (const id of REQUIRED_FIELD_IDS) {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el && !el.value.trim()) {
+          el.focus();
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      }
+    }, 350);
+  };
+
   const handleStartRun = async () => {
     if (!uploadedFile || !config) return;
 
     const err = validateConfig();
     if (err) {
       setError(err);
+      setConfigCollapsed(false);
+      focusFirstEmptyField();
       return;
     }
 
@@ -166,10 +203,9 @@ export default function NewRun() {
   const handleReset = () => {
     setUploadedFile(null);
     setCurrentSelection(null);
-    setConfig(null);
+    setRestoredFile(null);
     clearRunSession();
     sessionStorage.removeItem('qagent_uploaded_file');
-    sessionStorage.removeItem('qagent_config_secrets');
     setError(null);
     setIsStarting(false);
     setUploadKey(k => k + 1);
@@ -218,7 +254,7 @@ export default function NewRun() {
           </label>
 
           {/* Reset */}
-          <button onClick={handleReset} disabled={isRunActive} className="btn-ghost text-sm">
+          <button onClick={handleReset} className="btn-ghost text-sm">
             <RotateCcw className="w-4 h-4" />
             Reset
           </button>
@@ -263,8 +299,8 @@ export default function NewRun() {
       {/* ── Split panel — fills all remaining height ── */}
       <div className={`flex gap-5 flex-1 min-h-0 transition-opacity ${isRunActive ? 'opacity-50 pointer-events-none select-none' : ''}`}>
 
-        {/* Left — file upload + scenario list, scrolls independently */}
-        <div className="w-[40%] xl:w-[45%] flex-shrink-0 overflow-y-auto scrollbar-thin">
+        {/* Left — file upload + scenario list, grows when config is collapsed */}
+        <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
           <FileUpload
             key={uploadKey}
             onUploadSuccess={handleUploadSuccess}
@@ -273,17 +309,48 @@ export default function NewRun() {
           />
         </div>
 
-        {/* Right — config, scrolls independently */}
-        <div className="flex-1 bg-white rounded-2xl border border-surface-200 shadow-soft flex flex-col min-h-0">
-          <div className="px-5 py-3.5 border-b border-surface-100 flex-shrink-0">
-            <p className="text-sm font-semibold text-surface-900">Configuration</p>
+        {/* Right — collapsible config panel */}
+        <div
+          className={`
+            flex-shrink-0 bg-white rounded-2xl border border-surface-200 shadow-soft
+            flex flex-col min-h-0 transition-all duration-300 ease-in-out overflow-hidden
+            ${configCollapsed ? 'w-12' : 'w-[55%] xl:w-[50%]'}
+          `}
+        >
+          {/* Header with collapse toggle */}
+          <div className="px-3 py-3.5 border-b border-surface-100 flex-shrink-0 flex items-center gap-2">
+            {configCollapsed ? (
+              <button
+                onClick={() => setConfigCollapsed(false)}
+                className="w-full flex flex-col items-center gap-2 py-1 text-surface-400 hover:text-primary-600 transition-colors"
+                title="Expand configuration"
+              >
+                <PanelRightOpen className="w-4 h-4" />
+                <Settings2 className="w-4 h-4" />
+              </button>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-surface-900 flex-1">Configuration</p>
+                <button
+                  onClick={() => setConfigCollapsed(true)}
+                  className="p-1 rounded-lg text-surface-400 hover:text-surface-600 hover:bg-surface-100 transition-colors"
+                  title="Collapse configuration"
+                >
+                  <PanelRightClose className="w-4 h-4" />
+                </button>
+              </>
+            )}
           </div>
-          <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-5">
-            <ConfigForm
-              onConfigChange={handleConfigChange}
-              rememberSettings={rememberSettings}
-            />
-          </div>
+
+          {/* Config form — hidden when collapsed */}
+          {!configCollapsed && (
+            <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-5">
+              <ConfigForm
+                onConfigChange={handleConfigChange}
+                rememberSettings={rememberSettings}
+              />
+            </div>
+          )}
         </div>
 
       </div>

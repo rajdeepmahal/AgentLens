@@ -19,6 +19,7 @@ from app.schemas.scenarios import (
     ScenarioFileListItem,
 )
 from app.services.yaml_validator import yaml_validator
+from app.services.csv_validator import csv_validator
 
 router = APIRouter()
 
@@ -42,22 +43,25 @@ async def validate_scenario_file(file: UploadFile = File(...)):
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided")
     
-    if not file.filename.endswith((".yaml", ".yml")):
+    is_csv = file.filename.endswith(".csv")
+    is_yaml = file.filename.endswith((".yaml", ".yml"))
+
+    if not is_csv and not is_yaml:
         raise HTTPException(
             status_code=400,
-            detail="File must be a YAML file (.yaml or .yml extension)"
+            detail="File must be a YAML (.yaml, .yml) or CSV (.csv) file"
         )
-    
+
     # Check file size
     content = await file.read()
     file_size_mb = len(content) / (1024 * 1024)
-    
+
     if file_size_mb > settings.MAX_UPLOAD_SIZE_MB:
         raise HTTPException(
             status_code=400,
             detail=f"File size ({file_size_mb:.2f}MB) exceeds maximum allowed ({settings.MAX_UPLOAD_SIZE_MB}MB)"
         )
-    
+
     # Decode content
     try:
         content_str = content.decode("utf-8")
@@ -66,10 +70,13 @@ async def validate_scenario_file(file: UploadFile = File(...)):
             status_code=400,
             detail="File must be UTF-8 encoded"
         )
-    
+
     # Validate
-    result = yaml_validator.validate(content_str)
-    
+    if is_csv:
+        result, _ = csv_validator.validate(content_str)
+    else:
+        result = yaml_validator.validate(content_str)
+
     return result
 
 
@@ -87,23 +94,26 @@ async def upload_scenario_file(
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided")
     
-    if not file.filename.endswith((".yaml", ".yml")):
+    is_csv = file.filename.endswith(".csv")
+    is_yaml = file.filename.endswith((".yaml", ".yml"))
+
+    if not is_csv and not is_yaml:
         raise HTTPException(
             status_code=400,
-            detail="File must be a YAML file (.yaml or .yml extension)"
+            detail="File must be a YAML (.yaml, .yml) or CSV (.csv) file"
         )
-    
+
     # Read and check size
     content = await file.read()
     file_size = len(content)
     file_size_mb = file_size / (1024 * 1024)
-    
+
     if file_size_mb > settings.MAX_UPLOAD_SIZE_MB:
         raise HTTPException(
             status_code=400,
             detail=f"File size ({file_size_mb:.2f}MB) exceeds maximum allowed ({settings.MAX_UPLOAD_SIZE_MB}MB)"
         )
-    
+
     # Decode content
     try:
         content_str = content.decode("utf-8")
@@ -112,10 +122,14 @@ async def upload_scenario_file(
             status_code=400,
             detail="File must be UTF-8 encoded"
         )
-    
-    # Validate
-    validation_result = yaml_validator.validate(content_str)
-    
+
+    # Validate (and convert CSV to YAML)
+    if is_csv:
+        validation_result, yaml_content = csv_validator.validate(content_str)
+    else:
+        validation_result = yaml_validator.validate(content_str)
+        yaml_content = content_str
+
     if not validation_result.valid:
         raise HTTPException(
             status_code=400,
@@ -125,22 +139,25 @@ async def upload_scenario_file(
                 "warnings": [w.model_dump() for w in validation_result.warnings],
             }
         )
-    
-    # Save file
+
+    # Save file as YAML (CSV is converted, YAML is saved as-is)
     upload_dir = _ensure_upload_dir()
     file_id = str(uuid.uuid4())
-    safe_filename = f"{file_id}_{file.filename}"
+    # Always save as .yaml so the test executor can read it
+    save_filename = file.filename.rsplit(".", 1)[0] + ".yaml" if is_csv else file.filename
+    safe_filename = f"{file_id}_{save_filename}"
     file_path = upload_dir / safe_filename
-    
-    with open(file_path, "wb") as f:
-        f.write(content)
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(yaml_content)
     
     # Store in memory
+    saved_size = file_path.stat().st_size
     uploaded_file = UploadedFile(
         id=file_id,
-        filename=file.filename,
+        filename=save_filename if is_csv else file.filename,
         file_path=str(file_path),
-        file_size=file_size,
+        file_size=saved_size,
         scenario_count=validation_result.scenario_count,
         scenarios_summary=[s.model_dump() for s in validation_result.scenarios],
     )
