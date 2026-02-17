@@ -71,8 +71,8 @@ function SectionHeader({
 }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <div className="w-7 h-7 bg-primary-50 rounded-lg flex items-center justify-center flex-shrink-0">
-        <Icon className="w-3.5 h-3.5 text-primary-600" />
+      <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40">
+        <Icon className="w-3.5 h-3.5 text-white" />
       </div>
       <span className="text-sm font-semibold text-surface-800">{title}</span>
       {required && (
@@ -262,7 +262,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="border-t border-surface-100" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
 
       {/* Platform Credentials */}
       <div>
@@ -325,7 +325,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="border-t border-surface-100" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
 
       {/* Organization Metadata */}
       <div>
@@ -371,7 +371,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="border-t border-surface-100" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
 
       {/* LLM Judge */}
       <div>
@@ -430,7 +430,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="border-t border-surface-100" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
 
       {/* Execution Settings */}
       <div>

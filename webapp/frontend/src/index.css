@@ -17,7 +17,8 @@
   }
 
   body {
-    background-color: #eeeef6;
+    background: linear-gradient(135deg, #f0f0ff 0%, #e8e0ff 30%, #f0f0ff 50%, #dff0ff 80%, #f0f0ff 100%);
+    background-attachment: fixed;
     color: #18181b;
     margin: 0;
     min-height: 100vh;
@@ -50,30 +51,36 @@
 @layer components {
   /* Modern Card Styles */
   .card {
-    background-color: white;
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-radius: 1rem;
-    border: 1px solid rgba(228, 228, 231, 0.8);
+    border: 1px solid rgba(139, 92, 246, 0.1);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.05), 0 4px 16px -4px rgba(0, 0, 0, 0.08);
   }
 
   .card-elevated {
-    background-color: white;
+    background-color: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-radius: 1rem;
-    border: 1px solid #f4f4f5;
+    border: 1px solid rgba(139, 92, 246, 0.12);
     box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.08), 0 8px 32px -8px rgba(0, 0, 0, 0.12);
   }
 
   .card-interactive {
-    background-color: white;
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-radius: 1rem;
-    border: 1px solid rgba(228, 228, 231, 0.8);
+    border: 1px solid rgba(139, 92, 246, 0.1);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.05), 0 4px 16px -4px rgba(0, 0, 0, 0.08);
     transition: all 0.2s;
   }
 
   .card-interactive:hover {
-    box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.08), 0 8px 32px -8px rgba(0, 0, 0, 0.12);
-    border-color: rgba(212, 212, 216, 0.8);
+    box-shadow: 0 4px 16px -4px rgba(139, 92, 246, 0.15), 0 8px 32px -8px rgba(0, 0, 0, 0.12);
+    border-color: rgba(139, 92, 246, 0.2);
     transform: translateY(-2px);
   }
 
@@ -125,9 +132,9 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     white-space: nowrap;
-    background: linear-gradient(to bottom, #8b5cf6, #7c3aed);
+    background: linear-gradient(135deg, #8b5cf6, #6366f1, #7c3aed);
     color: white;
-    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.05), 0 4px 16px -4px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px -2px rgba(124, 58, 237, 0.35);
     transition: all 0.2s;
   }
 
@@ -136,8 +143,9 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(to bottom, #7c3aed, #6d28d9);
-    box-shadow: 0 0 20px -5px rgba(139, 92, 246, 0.3);
+    background: linear-gradient(135deg, #7c3aed, #4f46e5, #6d28d9);
+    box-shadow: 0 6px 20px -4px rgba(124, 58, 237, 0.5);
+    transform: translateY(-1px);
   }
 
   .btn-primary:active:not(:disabled) {
@@ -290,8 +298,8 @@
   }
 
   .input:focus:not(:read-only) {
-    border-color: #a78bfa;
-    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.1);
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
   }
 
   .input:disabled,
@@ -335,8 +343,8 @@
   }
 
   .select:focus {
-    border-color: #a78bfa;
-    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.1);
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
   }
 
   .select:disabled {
@@ -365,28 +373,33 @@
   }
 
   .badge-success {
-    background-color: #d1fae5;
+    background: linear-gradient(135deg, #d1fae5, #a7f3d0);
     color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.2);
   }
 
   .badge-danger {
-    background-color: #fee2e2;
+    background: linear-gradient(135deg, #fee2e2, #fecaca);
     color: #b91c1c;
+    border: 1px solid rgba(239, 68, 68, 0.2);
   }
 
   .badge-warning {
-    background-color: #fef3c7;
+    background: linear-gradient(135deg, #fef3c7, #fde68a);
     color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.2);
   }
 
   .badge-info {
-    background-color: #ede9fe;
+    background: linear-gradient(135deg, #ede9fe, #ddd6fe);
     color: #6d28d9;
+    border: 1px solid rgba(139, 92, 246, 0.2);
   }
 
   .badge-neutral {
     background-color: #f4f4f5;
     color: #52525b;
+    border: 1px solid rgba(0, 0, 0, 0.05);
   }
 
   /* Status Dot */
@@ -441,19 +454,20 @@
     border-radius: 0.5rem;
     font-size: 0.875rem;
     font-weight: 500;
-    color: #71717a;
+    color: rgba(255, 255, 255, 0.6);
     transition: all 0.15s ease;
     text-decoration: none;
   }
 
   .sidebar-nav-link:hover {
-    background-color: #f4f4f5;
-    color: #18181b;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.9);
   }
 
   .sidebar-nav-link.active {
-    background-color: #ede9fe;
-    color: #6d28d9;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: white;
+    box-shadow: 0 2px 8px -2px rgba(124, 58, 237, 0.4);
   }
 }
 

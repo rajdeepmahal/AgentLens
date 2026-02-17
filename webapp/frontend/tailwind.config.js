@@ -8,9 +8,12 @@ export default {
     extend: {
       colors: {
         // Sidebar background
-        sidebar: '#ffffff',
-        // App background (lavender-gray)
-        app: '#eeeef6',
+        sidebar: {
+          DEFAULT: '#1e1b4b',
+          light: '#2e2766',
+        },
+        // App background
+        app: '#f0f0ff',
         // Modern indigo-violet primary palette
         primary: {
           50: '#f5f3ff',
@@ -93,7 +96,8 @@ export default {
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
         'gradient-subtle': 'linear-gradient(135deg, var(--tw-gradient-stops))',
-        'mesh-gradient': 'radial-gradient(at 40% 20%, rgba(139, 92, 246, 0.08) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(124, 58, 237, 0.06) 0px, transparent 50%), radial-gradient(at 0% 50%, rgba(167, 139, 250, 0.05) 0px, transparent 50%)',
+        'mesh-gradient': 'radial-gradient(at 40% 20%, rgba(139, 92, 246, 0.12) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(124, 58, 237, 0.1) 0px, transparent 50%), radial-gradient(at 0% 50%, rgba(167, 139, 250, 0.08) 0px, transparent 50%)',
+        'page-gradient': 'linear-gradient(135deg, #f0f0ff 0%, #e8e0ff 30%, #f0f0ff 50%, #dff0ff 80%, #f0f0ff 100%)',
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',

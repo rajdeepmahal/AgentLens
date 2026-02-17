@@ -222,7 +222,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
       )}
 
       {/* Progress card */}
-      <div className="bg-white rounded-2xl border border-surface-200 shadow-soft p-5">
+      <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 shadow-soft p-5">
 
         {/* Header row */}
         <div className="flex items-center justify-between mb-4">
@@ -309,7 +309,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
       </div>
 
       {/* Scenario list / init steps */}
-      <div className="bg-white rounded-2xl border border-surface-200 shadow-soft overflow-hidden">
+      <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 shadow-soft overflow-hidden">
         <div className="px-5 py-3.5 border-b border-surface-100 flex items-center justify-between">
           <p className="text-sm font-semibold text-surface-800">Scenario Progress</p>
         </div>

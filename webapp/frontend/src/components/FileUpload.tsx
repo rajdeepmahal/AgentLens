@@ -22,10 +22,11 @@ interface RestoredFile {
 interface FileUploadProps {
   onUploadSuccess: (file: { id: string; filename: string; scenarios: ScenarioSummary[]; selectedScenarioIds: number[] | null }) => void;
   onSelectionChange?: (ids: number[] | null) => void;
+  onClear?: () => void;
   restoredFile?: RestoredFile | null;
 }
 
-export default function FileUpload({ onUploadSuccess, onSelectionChange, restoredFile }: FileUploadProps) {
+export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear, restoredFile }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isValidating, setIsValidating] = useState(false);
@@ -164,6 +165,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
     setSelectedIds(new Set());
     setIsUploaded(false);
     allScenariosRef.current = [];
+    onClear?.();
   };
 
   const toggleScenario = (id: number) => {
@@ -193,10 +195,10 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
         className={`
           relative rounded-xl transition-all duration-200 overflow-hidden border-2 border-dashed
           ${isDragging
-            ? 'border-primary-400 bg-primary-50'
+            ? 'border-primary-400 bg-primary-50/80 shadow-lg shadow-primary-200/30'
             : file
-              ? 'border-emerald-300 bg-emerald-50'
-              : 'border-surface-300 hover:border-primary-300 hover:bg-surface-50'
+              ? 'border-emerald-400 bg-gradient-to-br from-emerald-50 to-teal-50/50'
+              : 'border-primary-200/60 bg-white/60 hover:border-primary-300 hover:bg-primary-50/40 hover:shadow-md hover:shadow-primary-100/20'
           }
         `}
       >
@@ -204,7 +206,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
           <div className="py-12 px-8 text-center">
             <Upload className={`
               w-8 h-8 mx-auto mb-4 transition-colors
-              ${isDragging ? 'text-primary-500' : 'text-surface-400'}
+              ${isDragging ? 'text-primary-500' : 'text-primary-300'}
             `} />
             <p className="text-surface-700 font-medium mb-1">Drop your YAML or CSV file here</p>
             <p className="text-sm text-surface-500">or click to browse</p>
@@ -270,16 +272,8 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
       {/* Validation Results */}
       {validationResult && (
         <div className="space-y-3 animate-fade-in-up">
-          {/* Banner */}
-          {validationResult.valid ? (
-            <div className="flex items-center gap-3 p-4 bg-success-50 border border-success-200 rounded-xl">
-              <CheckCircle className="w-4 h-4 text-success-600 flex-shrink-0" />
-              <p className="text-sm text-success-800">
-                <span className="font-semibold">{validationResult.scenario_count} scenario{validationResult.scenario_count !== 1 ? 's' : ''}</span>
-                {' '}validated — select which to run below
-              </p>
-            </div>
-          ) : (
+          {/* Error banner — only shown when validation fails */}
+          {!validationResult.valid && (
             <div className="flex items-start gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl">
               <AlertCircle className="w-4 h-4 text-danger-500 flex-shrink-0 mt-0.5" />
               <div>
@@ -340,7 +334,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, restore
           {/* Scenario Selection Table */}
           {validationResult.valid && validationResult.scenarios.length > 0 && (
             <div className="card overflow-hidden">
-              <div className="px-4 py-3 bg-surface-50 border-b border-surface-200 flex items-center justify-between">
+              <div className="px-4 py-3 bg-gradient-to-r from-primary-50 to-indigo-50 border-b border-primary-100/50 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <Sparkles className="w-4 h-4 text-primary-500" />
                   <span className="font-semibold text-surface-800 text-sm">Scenarios</span>

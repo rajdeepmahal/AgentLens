@@ -21,20 +21,10 @@ interface UploadedFile {
   selectedScenarioIds: number[] | null;
 }
 
-function restoreUploadedFile(): UploadedFile | null {
-  try {
-    const raw = sessionStorage.getItem('qagent_uploaded_file');
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
 export default function NewRun() {
   const navigate = useNavigate();
-  const [restoredFile, setRestoredFile] = useState<UploadedFile | null>(restoreUploadedFile);
-  const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(restoredFile);
-  const [currentSelection, setCurrentSelection] = useState<number[] | null>(
-    restoredFile?.selectedScenarioIds ?? null
-  );
+  const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null);
+  const [currentSelection, setCurrentSelection] = useState<number[] | null>(null);
   const [config, setConfig] = useState<ConfigFormData | null>(null);
   const [runId, setRunId] = useState<string | null>(() =>
     sessionStorage.getItem('qagent_active_run')
@@ -89,24 +79,20 @@ export default function NewRun() {
   const handleUploadSuccess = (file: UploadedFile) => {
     setUploadedFile(file);
     setCurrentSelection(file.selectedScenarioIds);
-    sessionStorage.setItem('qagent_uploaded_file', JSON.stringify(file));
   };
 
   const handleSelectionChange = useCallback((ids: number[] | null) => {
     setCurrentSelection(ids);
-    // Update the stored file with new selection
-    try {
-      const raw = sessionStorage.getItem('qagent_uploaded_file');
-      if (raw) {
-        const stored = JSON.parse(raw);
-        stored.selectedScenarioIds = ids;
-        sessionStorage.setItem('qagent_uploaded_file', JSON.stringify(stored));
-      }
-    } catch { /* ignore */ }
+  }, []);
+
+  const handleFileClear = useCallback(() => {
+    setUploadedFile(null);
+    setCurrentSelection(null);
   }, []);
 
   const handleConfigChange = useCallback((newConfig: ConfigFormData) => {
     setConfig(newConfig);
+    setError(null);
   }, []);
 
   const validateConfig = (): string | null => {
@@ -203,9 +189,7 @@ export default function NewRun() {
   const handleReset = () => {
     setUploadedFile(null);
     setCurrentSelection(null);
-    setRestoredFile(null);
     clearRunSession();
-    sessionStorage.removeItem('qagent_uploaded_file');
     setError(null);
     setIsStarting(false);
     setUploadKey(k => k + 1);
@@ -231,7 +215,7 @@ export default function NewRun() {
 
       {/* ── Top bar: title + actions ── */}
       <div className="flex items-center justify-between gap-2 xl:gap-4 flex-shrink-0">
-        <h1 className="text-xl font-bold text-surface-900">New Test Run</h1>
+        <h1 className="text-xl font-bold bg-gradient-to-r from-primary-700 via-primary-600 to-indigo-600 bg-clip-text text-transparent">New Test Run</h1>
 
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Error pill */}
@@ -305,20 +289,20 @@ export default function NewRun() {
             key={uploadKey}
             onUploadSuccess={handleUploadSuccess}
             onSelectionChange={handleSelectionChange}
-            restoredFile={restoredFile}
+            onClear={handleFileClear}
           />
         </div>
 
         {/* Right — collapsible config panel */}
         <div
           className={`
-            flex-shrink-0 bg-white rounded-2xl border border-surface-200 shadow-soft
+            flex-shrink-0 bg-white/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 shadow-soft
             flex flex-col min-h-0 transition-all duration-300 ease-in-out overflow-hidden
             ${configCollapsed ? 'w-12' : 'w-[55%] xl:w-[50%]'}
           `}
         >
           {/* Header with collapse toggle */}
-          <div className="px-3 py-3.5 border-b border-surface-100 flex-shrink-0 flex items-center gap-2">
+          <div className={`px-3 py-3.5 flex-shrink-0 flex items-center gap-2 ${configCollapsed ? 'border-b border-primary-100/30' : 'bg-gradient-to-r from-primary-600 to-indigo-600'}`}>
             {configCollapsed ? (
               <button
                 onClick={() => setConfigCollapsed(false)}
@@ -330,10 +314,11 @@ export default function NewRun() {
               </button>
             ) : (
               <>
-                <p className="text-sm font-semibold text-surface-900 flex-1">Configuration</p>
+                <Settings2 className="w-4 h-4 text-white/80" />
+                <p className="text-sm font-semibold text-white flex-1">Configuration</p>
                 <button
                   onClick={() => setConfigCollapsed(true)}
-                  className="p-1 rounded-lg text-surface-400 hover:text-surface-600 hover:bg-surface-100 transition-colors"
+                  className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/15 transition-colors"
                   title="Collapse configuration"
                 >
                   <PanelRightClose className="w-4 h-4" />
