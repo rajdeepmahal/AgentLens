@@ -115,15 +115,25 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
 
 export default function ConfigForm({ onConfigChange, initialConfig, rememberSettings = true }: ConfigFormProps) {
   const [config, setConfig] = useState<ConfigFormData>(() => {
+    let base = { ...defaultConfig };
     const saved = localStorage.getItem('qagent_config');
     if (saved) {
       try {
-        return { ...defaultConfig, ...JSON.parse(saved), ...initialConfig };
+        base = { ...base, ...JSON.parse(saved) };
       } catch (e) {
         console.error('Failed to parse saved config:', e);
       }
     }
-    return { ...defaultConfig, ...initialConfig };
+    // Restore password & API key from sessionStorage (tab-scoped, cleared on tab close)
+    const secrets = sessionStorage.getItem('qagent_config_secrets');
+    if (secrets) {
+      try {
+        const parsed = JSON.parse(secrets);
+        if (parsed.password) base.password = parsed.password;
+        if (parsed.llm_api_key) base.llm_api_key = parsed.llm_api_key;
+      } catch { /* ignore */ }
+    }
+    return { ...base, ...initialConfig };
   });
 
   const [options, setOptions] = useState<AvailableOptions | null>(null);
@@ -172,6 +182,11 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
     } else {
       localStorage.removeItem('qagent_config');
     }
+    // Always save secrets to sessionStorage (tab-scoped, cleared on tab close)
+    sessionStorage.setItem('qagent_config_secrets', JSON.stringify({
+      password: config.password,
+      llm_api_key: config.llm_api_key,
+    }));
   }, [config, rememberSettings]);
 
   const handleEnvironmentChange = (envId: string) => {
@@ -212,38 +227,38 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             >
               {(options?.environments.map(e => ({
                 value: e.id,
-                label: `${e.name}${e.is_production ? ' (Production)' : ''}`,
+                label: e.name,
               })) || [
                 { value: 'feature', label: 'Feature' },
-                { value: 'dev', label: 'Dev' },
-                { value: 'stage', label: 'Stage' },
-                { value: 'prod', label: 'Prod (Production)' },
+                { value: 'dev', label: 'Development' },
+                { value: 'stage', label: 'Staging' },
+                { value: 'prod', label: 'Production' },
               ]).map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </InputField>
 
-          <div className="grid grid-cols-2 gap-4">
-            <InputField label="Base URL" required autoSet={urlsArePreset}>
-              <input
-                type="text"
-                value={config.base_url}
-                onChange={(e) => updateConfig('base_url', e.target.value)}
-                readOnly={urlsArePreset}
-                className="input"
-              />
-            </InputField>
-            <InputField label="API URL" required autoSet={urlsArePreset}>
-              <input
-                type="text"
-                value={config.api_url}
-                onChange={(e) => updateConfig('api_url', e.target.value)}
-                readOnly={urlsArePreset}
-                className="input"
-              />
-            </InputField>
-          </div>
+          {!urlsArePreset && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <InputField label="Base URL" required>
+                <input
+                  type="text"
+                  value={config.base_url}
+                  onChange={(e) => updateConfig('base_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+              <InputField label="API URL" required>
+                <input
+                  type="text"
+                  value={config.api_url}
+                  onChange={(e) => updateConfig('api_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+            </div>
+          )}
         </div>
       </div>
 
@@ -285,7 +300,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </div>
           </InputField>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField label="Organization ID" required>
               <input
                 type="text"
@@ -312,7 +327,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       <div>
         <SectionHeader icon={Building2} title="Organization Metadata" required />
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField label="Organization Name" required>
               <input
                 type="text"
@@ -331,7 +346,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </InputField>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField label="Exchange" required>
               <input
                 type="text"
@@ -435,7 +450,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </select>
           </InputField>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <InputField label="Parallel Workers" hint="1–10">
               <input
                 type="number"

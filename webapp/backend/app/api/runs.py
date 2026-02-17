@@ -34,7 +34,7 @@ async def get_config_options():
     for env_id, env_config in settings.ENV_URLS.items():
         environments.append({
             "id": env_id,
-            "name": env_id.capitalize(),
+            "name": {"dev": "Development", "stage": "Staging", "prod": "Production"}.get(env_id, env_id.capitalize()),
             "base_url": env_config["base_url"],
             "api_url": env_config["api_url"],
             "is_production": env_id == "prod",

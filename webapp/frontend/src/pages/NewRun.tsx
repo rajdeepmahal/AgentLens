@@ -18,10 +18,20 @@ interface UploadedFile {
   selectedScenarioIds: number[] | null;
 }
 
+function restoreUploadedFile(): UploadedFile | null {
+  try {
+    const raw = sessionStorage.getItem('qagent_uploaded_file');
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
 export default function NewRun() {
   const navigate = useNavigate();
-  const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null);
-  const [currentSelection, setCurrentSelection] = useState<number[] | null>(null);
+  const [restoredFile] = useState<UploadedFile | null>(restoreUploadedFile);
+  const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(restoredFile);
+  const [currentSelection, setCurrentSelection] = useState<number[] | null>(
+    restoredFile?.selectedScenarioIds ?? null
+  );
   const [config, setConfig] = useState<ConfigFormData | null>(null);
   const [runId, setRunId] = useState<string | null>(() =>
     sessionStorage.getItem('qagent_active_run')
@@ -67,10 +77,20 @@ export default function NewRun() {
   const handleUploadSuccess = (file: UploadedFile) => {
     setUploadedFile(file);
     setCurrentSelection(file.selectedScenarioIds);
+    sessionStorage.setItem('qagent_uploaded_file', JSON.stringify(file));
   };
 
   const handleSelectionChange = useCallback((ids: number[] | null) => {
     setCurrentSelection(ids);
+    // Update the stored file with new selection
+    try {
+      const raw = sessionStorage.getItem('qagent_uploaded_file');
+      if (raw) {
+        const stored = JSON.parse(raw);
+        stored.selectedScenarioIds = ids;
+        sessionStorage.setItem('qagent_uploaded_file', JSON.stringify(stored));
+      }
+    } catch { /* ignore */ }
   }, []);
 
   const handleConfigChange = useCallback((newConfig: ConfigFormData) => {
@@ -148,6 +168,8 @@ export default function NewRun() {
     setCurrentSelection(null);
     setConfig(null);
     clearRunSession();
+    sessionStorage.removeItem('qagent_uploaded_file');
+    sessionStorage.removeItem('qagent_config_secrets');
     setError(null);
     setIsStarting(false);
     setUploadKey(k => k + 1);
@@ -165,14 +187,14 @@ export default function NewRun() {
   const validationError = validateConfig();
   const canRun = !!uploadedFile && scenarioCount > 0 && validationError === null;
 
-  // Total page height = 100vh minus Layout's p-8 padding (2rem top + 2rem bottom = 64px)
+  // Total page height = 100vh minus Layout's padding (uses largest padding to prevent overflow)
   const PAGE_HEIGHT = 'calc(100vh - 64px)';
 
   return (
     <div className="animate-fade-in flex flex-col gap-4" style={{ height: PAGE_HEIGHT }}>
 
       {/* ── Top bar: title + actions ── */}
-      <div className="flex items-center justify-between gap-4 flex-shrink-0">
+      <div className="flex items-center justify-between gap-2 xl:gap-4 flex-shrink-0">
         <h1 className="text-xl font-bold text-surface-900">New Test Run</h1>
 
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -196,7 +218,7 @@ export default function NewRun() {
           </label>
 
           {/* Reset */}
-          <button onClick={handleReset} className="btn-ghost text-sm">
+          <button onClick={handleReset} disabled={isRunActive} className="btn-ghost text-sm">
             <RotateCcw className="w-4 h-4" />
             Reset
           </button>
@@ -239,14 +261,15 @@ export default function NewRun() {
       )}
 
       {/* ── Split panel — fills all remaining height ── */}
-      <div className="flex gap-5 flex-1 min-h-0">
+      <div className={`flex gap-5 flex-1 min-h-0 transition-opacity ${isRunActive ? 'opacity-50 pointer-events-none select-none' : ''}`}>
 
         {/* Left — file upload + scenario list, scrolls independently */}
-        <div className="w-[45%] flex-shrink-0 overflow-y-auto scrollbar-thin">
+        <div className="w-[40%] xl:w-[45%] flex-shrink-0 overflow-y-auto scrollbar-thin">
           <FileUpload
             key={uploadKey}
             onUploadSuccess={handleUploadSuccess}
             onSelectionChange={handleSelectionChange}
+            restoredFile={restoredFile}
           />
         </div>
 

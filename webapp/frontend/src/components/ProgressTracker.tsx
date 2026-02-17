@@ -274,7 +274,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
         {/* Completion summary */}
         {summary && (
           <div className="mt-5 animate-fade-in-up space-y-3">
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
               {[
                 { label: 'Passed',  value: summary.passed,       color: 'text-success-700', bg: 'bg-success-50', border: 'border-success-200' },
                 { label: 'Failed',  value: summary.failed,       color: 'text-danger-700',  bg: 'bg-danger-50',  border: 'border-danger-200' },
@@ -312,11 +312,6 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
       <div className="bg-white rounded-2xl border border-surface-200 shadow-soft overflow-hidden">
         <div className="px-5 py-3.5 border-b border-surface-100 flex items-center justify-between">
           <p className="text-sm font-semibold text-surface-800">Scenario Progress</p>
-          {!isInit && (
-            <span className="badge badge-neutral text-xs">
-              {sortedScenarios.filter(s => s.status === 'running').length} running
-            </span>
-          )}
         </div>
 
         <div className="max-h-72 overflow-y-auto scrollbar-thin">
@@ -330,7 +325,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
               />
               <InitStep
                 icon={KeyRound}
-                label="Authenticating & fetching access token"
+                label="Authentication in progress"
                 sublabel="This can take up to a minute…"
                 state={
                   runStatus === 'connecting' ? 'pending' :

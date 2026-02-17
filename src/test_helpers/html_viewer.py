@@ -2011,47 +2011,63 @@ class HTMLViewer:
             return formatted;
         }}
 
-        // Format reasoning text with bold section headers
+        // Format reasoning text into structured HTML
         function formatReasoning(text) {{
             if (!text) return '';
-            // Escape HTML first
-            let formatted = escapeHtml(text);
-            
-            // Make section headers bold - handle variations the LLM might use
-            // Pattern: **HEADER** or **HEADER**: (with or without colon)
-            
-            // RELEVANT & COMPLETE (various casings)
-            formatted = formatted.replace(/\*\*(RELEVANT &amp; COMPLETE)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Relevant &amp; Complete)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // FAITHFUL TO SOURCES
-            formatted = formatted.replace(/\*\*(FAITHFUL TO SOURCES)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Faithful to Sources)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // CRITERIA MET
-            formatted = formatted.replace(/\*\*(CRITERIA MET)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Criteria Met)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // FAILURE_TYPE (for failed scenarios)
-            // Pattern can be: **FAILURE_TYPE: OBJECTIVE** or similar variations
-            formatted = formatted.replace(/\*\*(FAILURE_TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
-            formatted = formatted.replace(/\*\*(FAILURE TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
-            // Also handle if just the label is bolded
-            formatted = formatted.replace(/\*\*(FAILURE_TYPE)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(FAILURE TYPE)\*\*:?/gi, '<strong>$1</strong>:');
-            
-            // FAILURE CLASSIFICATION (section header from judge prompt)
-            formatted = formatted.replace(/\*\*(FAILURE CLASSIFICATION)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Failure Classification)\*\*:?/g, '<strong>$1</strong>:');
+            const lines = text.split('\\n');
+            let html = '';
+            let inSection = false;
 
-            // Generic fallback: any remaining **text** markdown → <strong>
-            formatted = formatted.replace(/\*\*([^*\\n]+)\*\*/g, '<strong>$1</strong>');
+            for (const line of lines) {{
+                const trimmed = line.trim();
+                if (!trimmed) {{ html += '<br/>'; continue; }}
 
-            // Style checkmarks and crosses used by judge criteria output
-            formatted = formatted.replace(/✓/g, '<span style="color:#2E7D32;font-weight:600;">✓</span>');
-            formatted = formatted.replace(/✗/g, '<span style="color:#B71C1C;font-weight:600;">✗</span>');
+                // Detect numbered section headers: "1. TITLE", "1) TITLE"
+                const secMatch = trimmed.match(/^(\\d+)[.):\\s]+\\s*(.+)/);
+                if (secMatch) {{
+                    const title = secMatch[2].replace(/\\*\\*/g, '').trim();
+                    const isHeading = title.length < 80 && (
+                        title === title.toUpperCase() ||
+                        /^[A-Z][A-Z &]+/.test(title) ||
+                        /^(Relevant|Faithful|Criteria|Failure|Summary|Conclusion)/i.test(title)
+                    );
+                    if (isHeading) {{
+                        if (inSection) html += '</div>';
+                        html += `<div style="margin-top:10px;"><strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#374151;">${{escapeHtml(title)}}</strong><br/>`;
+                        inSection = true;
+                        continue;
+                    }}
+                }}
 
-            return formatted;
+                // FAILURE_TYPE badge
+                const ftMatch = trimmed.match(/FAILURE_TYPE:\\s*(OBJECTIVE|SUBJECTIVE)/i);
+                if (ftMatch) {{
+                    const type = ftMatch[1].toUpperCase();
+                    const color = type === 'OBJECTIVE' ? '#B71C1C' : '#E65100';
+                    const label = type === 'OBJECTIVE' ? 'Objective Failure' : 'Subjective Failure';
+                    html += `<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:${{color}};background:${{type === 'OBJECTIVE' ? '#FFEBEE' : '#FFF3E0'}};border:1px solid ${{color}}33;">${{label}}</span><br/>`;
+                    continue;
+                }}
+
+                // Bullet points
+                const bulletMatch = trimmed.match(/^[-*•]\\s+(.*)/);
+                if (bulletMatch) {{
+                    html += `<div style="padding-left:12px;">• ${{formatInline(escapeHtml(bulletMatch[1]))}}</div>`;
+                    continue;
+                }}
+
+                html += formatInline(escapeHtml(trimmed)) + '<br/>';
+            }}
+            if (inSection) html += '</div>';
+            return html;
+        }}
+
+        // Format inline markdown: **bold**, checkmarks, crosses
+        function formatInline(text) {{
+            let out = text.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+            out = out.replace(/✓/g, '<span style="color:#2E7D32;font-weight:600;">✓</span>');
+            out = out.replace(/✗/g, '<span style="color:#B71C1C;font-weight:600;">✗</span>');
+            return out;
         }}
 
         // Render table rows

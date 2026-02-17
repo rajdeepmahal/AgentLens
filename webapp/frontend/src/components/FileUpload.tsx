@@ -12,21 +12,56 @@ import {
 import { scenariosAPI, APIError } from '../api/client';
 import type { ValidationResult, ScenarioSummary } from '../types';
 
+interface RestoredFile {
+  id: string;
+  filename: string;
+  scenarios: ScenarioSummary[];
+  selectedScenarioIds: number[] | null;
+}
+
 interface FileUploadProps {
   onUploadSuccess: (file: { id: string; filename: string; scenarios: ScenarioSummary[]; selectedScenarioIds: number[] | null }) => void;
   onSelectionChange?: (ids: number[] | null) => void;
+  restoredFile?: RestoredFile | null;
 }
 
-export default function FileUpload({ onUploadSuccess, onSelectionChange }: FileUploadProps) {
+export default function FileUpload({ onUploadSuccess, onSelectionChange, restoredFile }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isUploaded, setIsUploaded] = useState(false);
-  const [validationResult, setValidationResult] = useState<ValidationResult | null>(null);
+  const [isUploaded, setIsUploaded] = useState(() => !!restoredFile);
+  const [validationResult, setValidationResult] = useState<ValidationResult | null>(() => {
+    if (restoredFile) {
+      return { valid: true, scenario_count: restoredFile.scenarios.length, scenarios: restoredFile.scenarios, warnings: [], errors: [] };
+    }
+    return null;
+  });
   const [error, setError] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const allScenariosRef = useRef<ScenarioSummary[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => {
+    if (restoredFile) {
+      if (restoredFile.selectedScenarioIds) {
+        return new Set(restoredFile.selectedScenarioIds);
+      }
+      return new Set(restoredFile.scenarios.map(s => s.testrail_id));
+    }
+    return new Set();
+  });
+  const allScenariosRef = useRef<ScenarioSummary[]>(restoredFile?.scenarios ?? []);
+  const restoredRef = useRef(false);
+
+  // On mount, notify parent of restored state
+  useEffect(() => {
+    if (restoredFile && !restoredRef.current) {
+      restoredRef.current = true;
+      onUploadSuccess({
+        id: restoredFile.id,
+        filename: restoredFile.filename,
+        scenarios: restoredFile.scenarios,
+        selectedScenarioIds: restoredFile.selectedScenarioIds,
+      });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -321,7 +356,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange }: FileU
                   {selectedIds.size === validationResult.scenarios.length ? 'Clear all' : 'Select all'}
                 </button>
               </div>
-              <div className="max-h-72 overflow-y-auto scrollbar-thin">
+              <div className="overflow-y-auto scrollbar-thin">
                 <table className="w-full text-sm">
                   <thead className="bg-surface-50 sticky top-0 z-10">
                     <tr>

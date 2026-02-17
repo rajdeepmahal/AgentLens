@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { runsAPI, APIError } from '../api/client';
 import ProgressTracker from '../components/ProgressTracker';
+import JudgeReasoning from '../components/JudgeReasoning';
 import type { TestRunDetail } from '../types';
 
 export default function RunDetail() {
@@ -271,7 +272,7 @@ export default function RunDetail() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-3 xl:grid-cols-5 gap-3 xl:gap-4">
         <div className="card p-5 text-center">
           <div className="text-3xl font-bold text-surface-900 mb-1">{run.total_scenarios}</div>
           <div className="text-sm text-surface-500">Total</div>
@@ -368,8 +369,8 @@ export default function RunDetail() {
                         <Brain className="w-4 h-4" />
                         Judge Reasoning
                       </h4>
-                      <div className="bg-white rounded-xl border border-surface-200 p-4 text-sm text-surface-600 whitespace-pre-wrap leading-relaxed">
-                        {result.judge_reasoning}
+                      <div className="bg-white rounded-xl border border-surface-200 p-4">
+                        <JudgeReasoning text={result.judge_reasoning} />
                       </div>
                     </div>
                   )}
