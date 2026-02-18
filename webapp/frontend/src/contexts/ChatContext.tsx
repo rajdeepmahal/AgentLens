@@ -78,15 +78,34 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setMessages([]);
   }, [isRunActive]);
 
-  const validateConfig = (): string | null => {
+  const REQUIRED_FIELDS: { key: keyof ConfigFormData; fieldId: string }[] = [
+    { key: 'user_email', fieldId: 'config-user_email' },
+    { key: 'password', fieldId: 'config-password' },
+    { key: 'organization_id', fieldId: 'config-organization_id' },
+    { key: 'user_id_q4', fieldId: 'config-user_id_q4' },
+    { key: 'llm_api_key', fieldId: 'config-llm_api_key' },
+  ];
+
+  const findFirstEmptyField = (): string | null => {
     const c = configRef.current;
-    if (!c) return 'Configuration is required — open Settings first';
-    if (!c.user_email) return 'Email is required';
-    if (!c.password) return 'Password is required';
-    if (!c.organization_id) return 'Organization ID is required';
-    if (!c.user_id_q4) return 'User ID is required';
-    if (!c.llm_api_key) return 'LLM API key is required';
+    if (!c) return REQUIRED_FIELDS[0].fieldId;
+    for (const { key, fieldId } of REQUIRED_FIELDS) {
+      const val = c[key];
+      if (typeof val === 'string' && !val.trim()) return fieldId;
+    }
     return null;
+  };
+
+  const focusConfigField = (fieldId: string) => {
+    openConfig();
+    // Delay to let the slide-over animate open and render
+    setTimeout(() => {
+      const el = document.getElementById(fieldId) as HTMLInputElement | null;
+      if (el) {
+        el.focus();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 350);
   };
 
   const addMessage = useCallback((msg: ChatMessage) => {
@@ -202,18 +221,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     );
     if (!scenariosMsg) return;
 
-    const err = validateConfig();
-    if (err) {
-      openConfig();
-      addMessage({
-        id: msgId(),
-        timestamp: Date.now(),
-        type: 'system_validation_error',
-        filename: '',
-        errorText: err,
-        errors: [],
-        warnings: [],
-      });
+    const emptyFieldId = findFirstEmptyField();
+    if (emptyFieldId) {
+      focusConfigField(emptyFieldId);
       return;
     }
 

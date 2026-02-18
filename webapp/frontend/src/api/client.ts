@@ -116,8 +116,15 @@ export const runsAPI = {
   getStatus: (id: string) => request<any>(`/runs/${id}/status`),
   
   exportHtml: (id: string) => {
-    // Download HTML file
     window.open(`${API_BASE}/runs/${id}/export`, '_blank');
+  },
+
+  getExportHtml: async (id: string): Promise<string> => {
+    const response = await fetch(`${API_BASE}/runs/${id}/export`);
+    if (!response.ok) {
+      throw new APIError('HTML export not available', response.status);
+    }
+    return response.text();
   },
   
   cancel: (id: string) => request<any>(`/runs/${id}/cancel`, { method: 'POST' }),

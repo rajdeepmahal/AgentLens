@@ -310,12 +310,12 @@
   }
 
   .input-error {
-    border-color: #fca5a5;
+    border-color: #f87171;
   }
 
-  .input-error:focus {
-    border-color: #f87171;
-    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
+  .input-error:focus:not(:read-only) {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15);
   }
 
   .select {

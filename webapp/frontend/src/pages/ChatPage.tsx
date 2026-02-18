@@ -13,7 +13,6 @@ export default function ChatPage() {
     handleRun,
     handleRunComplete,
     handleConfigChange,
-    clearMessages,
   } = useChat();
 
   return (
@@ -28,9 +27,7 @@ export default function ChatPage() {
       />
       <ChatInput
         onSendFile={handleSendFile}
-        onClear={clearMessages}
         disabled={isRunActive}
-        hasMessages={messages.length > 0}
       />
       <ConfigSlideOver onConfigChange={handleConfigChange} />
     </div>

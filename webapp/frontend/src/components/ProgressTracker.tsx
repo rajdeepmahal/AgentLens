@@ -7,7 +7,6 @@ import {
   Loader2,
   RefreshCw,
   TrendingUp,
-  Wifi,
   KeyRound,
   Play,
   ArrowRight,
@@ -37,19 +36,25 @@ function InitStep({
   label,
   sublabel,
   state,
+  errorText,
 }: {
   icon: React.ElementType;
   label: string;
   sublabel?: string;
-  state: 'done' | 'active' | 'pending';
+  state: 'done' | 'active' | 'pending' | 'failed';
+  errorText?: string;
 }) {
   return (
     <div className={`flex items-center gap-3 transition-opacity duration-300 ${state === 'pending' ? 'opacity-35' : 'opacity-100'}`}>
-      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-surface-50 border border-surface-200">
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 border ${
+        state === 'failed' ? 'bg-danger-50 border-danger-200' : 'bg-surface-50 border-surface-200'
+      }`}>
         {state === 'done' ? (
           <CheckCircle className="w-4 h-4 text-success-500" />
         ) : state === 'active' ? (
           <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />
+        ) : state === 'failed' ? (
+          <XCircle className="w-4 h-4 text-danger-500" />
         ) : (
           <Icon className="w-4 h-4 text-surface-300" />
         )}
@@ -58,9 +63,10 @@ function InitStep({
         <p className={`text-sm font-medium leading-tight ${
           state === 'done' ? 'text-surface-500' :
           state === 'active' ? 'text-surface-900' :
+          state === 'failed' ? 'text-danger-700' :
           'text-surface-400'
         }`}>
-          {label}
+          {state === 'failed' ? (errorText || 'Failed') : label}
         </p>
         {sublabel && state === 'active' && (
           <p className="text-xs text-primary-500 mt-0.5 animate-pulse">{sublabel}</p>
@@ -68,6 +74,9 @@ function InitStep({
       </div>
       {state === 'done' && (
         <span className="text-xs text-success-500 font-medium flex-shrink-0">Done</span>
+      )}
+      {state === 'failed' && (
+        <span className="text-xs text-danger-500 font-medium flex-shrink-0">Failed</span>
       )}
     </div>
   );
@@ -81,6 +90,8 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  // Track whether any scenario ever started — if not, failure happened during init
+  const hadScenariosRef = useRef(false);
 
   const pollRunStatus = useCallback(async () => {
     try {
@@ -89,7 +100,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
         setRunStatus(status.status === 'completed' ? 'completed' : 'failed');
         setCompletedCount(status.passed + status.failed + status.needs_review + status.skipped);
         if (status.status !== 'completed') {
-          setErrorMessage('Test run failed. Check backend logs for details.');
+          setErrorMessage(prev => prev || 'Test run failed');
         }
         if (pollIntervalRef.current) {
           clearInterval(pollIntervalRef.current);
@@ -126,6 +137,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
         break;
 
       case 'scenario_started':
+        hadScenariosRef.current = true;
         setScenarios(prev => {
           const next = new Map(prev);
           next.set(data.testrail_id, {
@@ -159,8 +171,9 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
         const runCompleted = data as RunCompletedEvent;
         setRunStatus(runCompleted.status === 'completed' ? 'completed' : 'failed');
         setSummary(runCompleted);
-        if (runCompleted.status !== 'completed' && (data as { error?: string }).error) {
-          setErrorMessage((data as { error?: string }).error || null);
+        const wsError = (data as { error?: string }).error;
+        if (runCompleted.status !== 'completed' && wsError) {
+          setErrorMessage(wsError);
         }
         if (pollIntervalRef.current) {
           clearInterval(pollIntervalRef.current);
@@ -197,9 +210,10 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
     ? Math.round((completedCount / totalScenarios) * 100)
     : 0;
 
+  const isFailed = runStatus === 'failed' || runStatus === 'error';
   const isInit = runStatus === 'connecting' || (runStatus === 'running' && scenarios.size === 0);
-  // Keep the indeterminate scan bar until at least one scenario has actually completed.
-  // Without this, the bar goes dead (0% fill) during the "running but nothing done yet" window.
+  // Show init steps also when failed during init (no scenarios ever started)
+  const showInitSteps = isInit || (isFailed && !hadScenariosRef.current && scenarios.size === 0);
   const isIndeterminate = isInit || (runStatus === 'running' && completedCount === 0);
 
   const sortedScenarios = Array.from(scenarios.values()).sort((a, b) => {
@@ -208,10 +222,19 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
     return a.testrail_id - b.testrail_id;
   });
 
+  // Determine init step states — show failure on the right step
+  const authState: 'done' | 'active' | 'pending' | 'failed' =
+    isFailed && scenarios.size === 0 ? 'failed' :
+    runStatus === 'connecting' || (runStatus === 'running' && scenarios.size === 0) ? 'active' :
+    'done';
+
+  const executionState: 'done' | 'active' | 'pending' | 'failed' =
+    scenarios.size > 0 ? 'done' : 'pending';
+
   return (
     <div className="space-y-4">
-      {/* Error */}
-      {errorMessage && (
+      {/* Error — only show when NOT in init phase (init steps show the error inline) */}
+      {errorMessage && !showInitSteps && (
         <div className="flex items-center gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
           <XCircle className="w-5 h-5 text-danger-500 flex-shrink-0" />
           <p className="text-sm text-danger-700 flex-1">{errorMessage}</p>
@@ -231,41 +254,39 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
               {runStatus === 'connecting' && 'Connecting…'}
               {runStatus === 'running'    && (isInit ? 'Preparing run…' : 'Running tests')}
               {runStatus === 'completed'  && 'Completed'}
-              {(runStatus === 'failed' || runStatus === 'error') && 'Failed'}
+              {isFailed && 'Failed'}
             </p>
             <p className="text-xs text-surface-400 mt-0.5">
-              {isInit
-                ? 'Setting up test environment'
-                : completedCount === 0 && scenarios.size > 0
-                  ? `${scenarios.size} scenario${scenarios.size !== 1 ? 's' : ''} running…`
-                  : `${completedCount} of ${totalScenarios} completed`
+              {isFailed && showInitSteps
+                ? (errorMessage || 'Run failed during initialization')
+                : isInit
+                  ? 'Setting up test environment'
+                  : completedCount === 0 && scenarios.size > 0
+                    ? `${scenarios.size} scenario${scenarios.size !== 1 ? 's' : ''} running…`
+                    : `${completedCount} of ${totalScenarios} completed`
               }
             </p>
           </div>
           <span className={`text-2xl font-bold tabular-nums ${
             runStatus === 'completed' ? 'text-success-600' :
-            runStatus === 'failed'    ? 'text-danger-600'  :
+            isFailed               ? 'text-danger-600'  :
             'text-primary-600'
           }`}>
-            {isIndeterminate ? '' : `${progressPercent}%`}
+            {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
           </span>
         </div>
 
         {/* Progress bar */}
         <div className="h-2 bg-surface-100 rounded-full overflow-hidden">
-          {isIndeterminate ? (
-            /* Indeterminate — covers both token fetch AND "scenario running, nothing done yet" */
+          {isFailed ? (
+            <div className="h-full w-full bg-gradient-to-r from-danger-400 to-danger-500 rounded-full" />
+          ) : isIndeterminate ? (
             <div className="relative h-full w-full">
               <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 to-transparent animate-scan rounded-full" />
             </div>
           ) : (
-            /* Determinate — fills green as each scenario completes */
             <div
-              className={`h-full rounded-full transition-all duration-500 ease-out ${
-                runStatus === 'failed' || runStatus === 'error'
-                  ? 'bg-gradient-to-r from-danger-400 to-danger-500'
-                  : 'bg-gradient-to-r from-success-400 to-success-500'
-              }`}
+              className="h-full rounded-full transition-all duration-500 ease-out bg-gradient-to-r from-success-400 to-success-500"
               style={{ width: `${progressPercent}%` }}
             />
           )}
@@ -315,34 +336,24 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
         </div>
 
         <div className="max-h-72 overflow-y-auto scrollbar-thin">
-          {isInit ? (
-            /* ── Init phase: meaningful step list ── */
+          {showInitSteps ? (
             <div className="px-5 py-5 space-y-4">
-              <InitStep
-                icon={Wifi}
-                label="Establishing connection"
-                state={runStatus === 'connecting' ? 'active' : 'done'}
-              />
               <InitStep
                 icon={KeyRound}
                 label="Authentication in progress"
                 sublabel="This can take up to a minute…"
-                state={
-                  runStatus === 'connecting' ? 'pending' :
-                  runStatus === 'running' && scenarios.size === 0 ? 'active' :
-                  'done'
-                }
+                state={authState}
+                errorText={errorMessage || 'Authentication failed'}
               />
               <InitStep
                 icon={Play}
                 label="Starting scenario execution"
-                state={scenarios.size > 0 ? 'done' : 'pending'}
+                state={executionState}
               />
             </div>
           ) : sortedScenarios.length === 0 ? (
             <div className="p-8 text-center text-sm text-surface-400">No scenarios yet</div>
           ) : (
-            /* ── Running: scenario rows ── */
             <div className="divide-y divide-surface-100">
               {sortedScenarios.map((scenario) => (
                 <div
@@ -371,8 +382,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
                       {(scenario.duration_ms / 1000).toFixed(1)}s
                     </span>
                   )}
-                  {/* Pass rate icon in summary column */}
-                  {(runStatus === 'completed' || runStatus === 'failed') && summary && scenario.status !== 'running' && (
+                  {(runStatus === 'completed' || isFailed) && summary && scenario.status !== 'running' && (
                     <TrendingUp className="w-3.5 h-3.5 text-surface-300 flex-shrink-0" />
                   )}
                 </div>

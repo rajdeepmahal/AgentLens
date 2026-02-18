@@ -211,7 +211,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
 
   // Returns 'input' normally, adds red border classes when a required field is empty
   const inputClass = (value: string) =>
-    value.trim() ? 'input' : 'input border-danger-400 focus:ring-danger-400 bg-danger-50/30';
+    value.trim() ? 'input' : 'input input-error';
 
   return (
     <div className="space-y-5">

@@ -10,7 +10,7 @@ const navItems = [
 
 export default function Layout() {
   const { toggle } = useConfigPanel();
-  const { isRunActive } = useChat();
+  const { isRunActive, clearMessages } = useChat();
   const [collapsed, setCollapsed] = useState(false);
 
   const sidebarWidth = collapsed ? 'w-14' : 'w-48 xl:w-60';
@@ -53,6 +53,7 @@ export default function Layout() {
               to={item.to}
               end={item.to === '/chat'}
               title={collapsed ? item.label : undefined}
+              onClick={() => !isRunActive && clearMessages()}
               className={({ isActive }) =>
                 `sidebar-nav-link ${collapsed ? 'justify-center px-0' : ''} ${isActive ? 'active' : ''}`
               }

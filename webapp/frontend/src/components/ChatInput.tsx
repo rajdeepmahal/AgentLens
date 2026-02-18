@@ -1,14 +1,12 @@
 import { useState, useCallback, useRef } from 'react';
-import { Upload, Send, X, FileText, Trash2 } from 'lucide-react';
+import { Upload, Send, X, FileText } from 'lucide-react';
 
 interface ChatInputProps {
   onSendFile: (file: File) => void;
-  onClear?: () => void;
   disabled?: boolean;
-  hasMessages?: boolean;
 }
 
-export default function ChatInput({ onSendFile, onClear, disabled, hasMessages }: ChatInputProps) {
+export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -61,18 +59,6 @@ export default function ChatInput({ onSendFile, onClear, disabled, hasMessages }
       className="border-t border-primary-100/50 bg-white/85 backdrop-blur-sm px-4 py-3"
     >
       <div className="max-w-3xl mx-auto flex items-center gap-2">
-        {/* Clear chat button — only when there are messages and no run active */}
-        {hasMessages && !disabled && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="p-2 text-surface-300 hover:text-danger-500 hover:bg-danger-50 rounded-xl transition-colors flex-shrink-0"
-            title="Clear chat"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        )}
-
         {/* Main input area */}
         <div
           onClick={() => !stagedFile && !disabled && fileInputRef.current?.click()}
