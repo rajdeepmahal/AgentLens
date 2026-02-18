@@ -75,7 +75,7 @@ export default function RunDetail() {
     setIsDeleting(true);
     try {
       await runsAPI.delete(runId);
-      navigate('/new-run');
+      navigate('/chat');
     } catch (err) {
       console.error('Failed to delete:', err);
       setIsDeleting(false);
@@ -149,7 +149,7 @@ export default function RunDetail() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-96 animate-fade-in">
+      <div className="flex flex-col items-center justify-center min-h-96 animate-fade-in p-4 lg:p-6 xl:p-8">
         <div className="w-16 h-16 bg-primary-100 rounded-2xl flex items-center justify-center mb-4">
           <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
         </div>
@@ -160,13 +160,13 @@ export default function RunDetail() {
 
   if (error || !runDetail) {
     return (
-      <div className="text-center py-16 animate-fade-in">
+      <div className="text-center py-16 animate-fade-in p-4 lg:p-6 xl:p-8">
         <div className="w-16 h-16 bg-danger-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <XCircle className="w-8 h-8 text-danger-500" />
         </div>
         <h2 className="text-xl font-semibold text-surface-900 mb-2">Error Loading Run</h2>
         <p className="text-surface-500 mb-6">{error || 'Test run not found'}</p>
-        <Link to="/new-run" className="btn-primary">
+        <Link to="/chat" className="btn-primary">
           <ArrowLeft className="w-4 h-4" />
           Back to Dashboard
         </Link>
@@ -183,10 +183,10 @@ export default function RunDetail() {
   // If running, show progress tracker
   if (isRunning && runId) {
     return (
-      <div className="space-y-6 animate-fade-in">
+      <div className="space-y-6 animate-fade-in p-4 lg:p-6 xl:p-8">
         <div className="flex items-center gap-4">
           <Link
-            to="/new-run"
+            to="/chat"
             className="p-2.5 hover:bg-surface-100 rounded-xl transition-colors"
           >
             <ArrowLeft className="w-5 h-5 text-surface-500" />
@@ -219,11 +219,11 @@ export default function RunDetail() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in p-4 lg:p-6 xl:p-8">
       {/* Header */}
       <div className="flex items-start gap-4">
         <Link
-          to="/new-run"
+          to="/chat"
           className="p-2.5 hover:bg-surface-100 rounded-xl transition-colors mt-1"
         >
           <ArrowLeft className="w-5 h-5 text-surface-500" />

@@ -164,3 +164,63 @@ export interface RunCompletedEvent extends WSEvent {
   skipped: number;
   duration_seconds: number;
 }
+
+// Chat Message Types (discriminated union)
+
+interface ChatMessageBase {
+  id: string;
+  timestamp: number;
+}
+
+export interface UserFileMessage extends ChatMessageBase {
+  type: 'user_file';
+  filename: string;
+  fileSize: number;
+  file: File;
+}
+
+export interface SystemValidatingMessage extends ChatMessageBase {
+  type: 'system_validating';
+  filename: string;
+}
+
+export interface SystemValidationErrorMessage extends ChatMessageBase {
+  type: 'system_validation_error';
+  filename: string;
+  errorText: string;
+  errors: ValidationError[];
+  warnings: ValidationWarning[];
+}
+
+export interface SystemScenariosMessage extends ChatMessageBase {
+  type: 'system_scenarios';
+  fileId: string;
+  filename: string;
+  scenarios: ScenarioSummary[];
+  selectedIds: Set<number>;
+  frozen: boolean;
+}
+
+export interface SystemRunningMessage extends ChatMessageBase {
+  type: 'system_running';
+  runId: string;
+  totalScenarios: number;
+}
+
+export interface SystemCompletedMessage extends ChatMessageBase {
+  type: 'system_completed';
+  runId: string;
+  passed: number;
+  failed: number;
+  needsReview: number;
+  skipped: number;
+  durationSeconds: number;
+}
+
+export type ChatMessage =
+  | UserFileMessage
+  | SystemValidatingMessage
+  | SystemValidationErrorMessage
+  | SystemScenariosMessage
+  | SystemRunningMessage
+  | SystemCompletedMessage;
