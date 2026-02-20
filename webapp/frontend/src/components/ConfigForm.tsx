@@ -155,16 +155,26 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       const opts = await configAPI.getOptions();
       setOptions(opts);
 
-      if (opts.environments.length > 0) {
-        const selectedEnv = opts.environments.find((e: { id: string }) => e.id === config.environment);
-        if (selectedEnv) {
-          setConfig(prev => ({
-            ...prev,
-            base_url: selectedEnv.base_url,
-            api_url: selectedEnv.api_url,
-          }));
+      setConfig(prev => {
+        const updates: Partial<ConfigFormData> = {};
+
+        if (opts.environments.length > 0) {
+          const selectedEnv = opts.environments.find((e: { id: string }) => e.id === prev.environment);
+          if (selectedEnv) {
+            updates.base_url = selectedEnv.base_url;
+            updates.api_url = selectedEnv.api_url;
+          }
         }
-      }
+
+        if (opts.llm_models && opts.llm_models.length > 0) {
+          const validIds = opts.llm_models.map((m: { id: string }) => m.id);
+          if (!validIds.includes(prev.llm_model)) {
+            updates.llm_model = defaultConfig.llm_model;
+          }
+        }
+
+        return Object.keys(updates).length > 0 ? { ...prev, ...updates } : prev;
+      });
     } catch (err: unknown) {
       console.error('Failed to load options:', err);
     }
@@ -389,7 +399,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               })) || [
                 { value: 'gpt-4o-mini', label: 'GPT-4o Mini - Fast and cost-effective' },
                 { value: 'gpt-4o', label: 'GPT-4o - Highest quality judgments' },
-                { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku - Fast and cost-effective' },
+                { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku - Fast and cost-effective' },
                 { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4 - Balanced quality and speed' },
               ]).map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>

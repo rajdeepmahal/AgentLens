@@ -61,9 +61,9 @@ class Settings(BaseSettings):
     
     # LLM Models available for judge
     LLM_MODELS: dict = {
-        "claude-3-5-haiku-20241022": {
+        "claude-haiku-4-5-20251001": {
             "provider": "anthropic",
-            "display_name": "Claude 3.5 Haiku",
+            "display_name": "Claude 4.5 Haiku",
             "description": "Fast and cost-effective",
         },
         "claude-sonnet-4-20250514": {
