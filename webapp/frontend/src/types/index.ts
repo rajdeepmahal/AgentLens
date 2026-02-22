@@ -1,5 +1,42 @@
 // API Types
 
+// ── Ground Truth Types ──────────────────────────────────────
+
+export interface GroundTruthFile {
+  id: string;
+  filename: string;
+  file_type: string;
+  row_count: number;
+  column_count: number;
+  columns: string[];
+  preview_rows: Record<string, any>[];
+  uploaded_at?: string;
+}
+
+export interface GroundingClaimResult {
+  claim_text: string;
+  claim_type: 'numeric' | 'categorical' | 'date' | 'boolean' | 'list' | 'text';
+  extracted_value: any;
+  unit: string | null;
+  attribute: string | null;
+  period_context: string | null;
+  quote: string | null;
+  matched_gt_value: any;
+  delta: number | null;
+  delta_percent: number | null;
+  match_method: string | null;
+  verdict: 'pass' | 'fail' | 'unmatched';
+}
+
+export interface GroundingResult {
+  verdict: 'pass' | 'fail' | 'partial' | 'no_claims';
+  claims: GroundingClaimResult[];
+  total_claims: number;
+  passed_claims: number;
+  failed_claims: number;
+  unmatched_claims: number;
+}
+
 export interface ScenarioSummary {
   testrail_id: number;
   name: string;
@@ -98,6 +135,9 @@ export interface TestRun {
   completed_at?: string;
   duration_seconds?: number;
   created_at: string;
+  has_grounding?: boolean;
+  grounding_passed?: number;
+  grounding_failed?: number;
 }
 
 export interface ScenarioResult {
@@ -113,6 +153,7 @@ export interface ScenarioResult {
   tool_calls?: string[];
   error_message?: string;
   error_type?: string;
+  grounding_result?: GroundingResult;
 }
 
 export interface TestRunDetail {
@@ -152,6 +193,7 @@ export interface ScenarioCompletedEvent extends WSEvent {
   failure_type?: string;
   completed_count: number;
   total_scenarios: number;
+  grounding_verdict?: string;
 }
 
 export interface RunCompletedEvent extends WSEvent {

@@ -24,9 +24,11 @@ interface FileUploadProps {
   onSelectionChange?: (ids: number[] | null) => void;
   onClear?: () => void;
   restoredFile?: RestoredFile | null;
+  /** Slot rendered between the file chip and the scenario table (e.g. Ground Truth upload) */
+  afterUploadSlot?: React.ReactNode;
 }
 
-export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear, restoredFile }: FileUploadProps) {
+export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear, restoredFile, afterUploadSlot }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isValidating, setIsValidating] = useState(false);
@@ -330,6 +332,9 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
               </ul>
             </div>
           )}
+
+          {/* Slot: Ground Truth upload (or other content between file info and scenario table) */}
+          {validationResult.valid && afterUploadSlot}
 
           {/* Scenario Selection Table */}
           {validationResult.valid && validationResult.scenarios.length > 0 && (

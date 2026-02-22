@@ -59,6 +59,10 @@ class TestExecutor:
         llm_api_key: str,
         markers: Optional[List[str]] = None,
         scenario_ids: Optional[List[int]] = None,
+        ground_truth_file_id: Optional[str] = None,
+        data_dictionary_file_id: Optional[str] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
     ):
         """
         Execute a test run with all scenarios.
@@ -130,12 +134,25 @@ class TestExecutor:
             # AuthManager (which doesn't work in webapp context).
             self._token_refresh_fn = self._make_token_refresh_fn(config, password)
 
+            # Load ground truth data if provided
+            gt_data = None
+            synonym_map = None
+            if ground_truth_file_id:
+                gt_data, synonym_map = await self._load_ground_truth(
+                    ground_truth_file_id, data_dictionary_file_id
+                )
+
             # Execute scenarios
             results = await self._execute_scenarios(
                 run_id=run_id,
                 scenarios=scenarios,
                 config=config,
                 parallel_workers=config.get("parallel_workers", 3),
+                gt_data=gt_data,
+                synonym_map=synonym_map,
+                tolerance_value=tolerance_value,
+                tolerance_mode=tolerance_mode,
+                llm_api_key=llm_api_key,
             )
             
             # Calculate summary
@@ -144,6 +161,16 @@ class TestExecutor:
             needs_review = sum(1 for r in results if r["status"] == "needs_review")
             skipped = sum(1 for r in results if r["status"] == "skipped")
             
+            # Calculate grounding summary
+            grounding_passed = sum(
+                1 for r in results
+                if r.get("grounding_result") and r["grounding_result"].verdict == "pass"
+            )
+            grounding_failed = sum(
+                1 for r in results
+                if r.get("grounding_result") and r["grounding_result"].verdict in ("fail", "partial")
+            )
+
             # Get test run for duration calculation
             test_run = await app_state.get_run(run_id)
             completed_at = datetime.utcnow()
@@ -164,7 +191,9 @@ class TestExecutor:
                 needs_review=needs_review,
                 skipped=skipped,
                 duration_seconds=duration_seconds,
-                html_export=html_export
+                html_export=html_export,
+                grounding_passed=grounding_passed,
+                grounding_failed=grounding_failed,
             )
             
             # Broadcast run completed
@@ -293,6 +322,11 @@ class TestExecutor:
         scenarios: List[Dict[str, Any]],
         config: Dict[str, Any],
         parallel_workers: int,
+        gt_data: Optional[Dict[str, Any]] = None,
+        synonym_map: Optional[Dict[str, List[str]]] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
+        llm_api_key: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Execute scenarios with parallel support.
@@ -344,7 +378,30 @@ class TestExecutor:
                 end_time = datetime.utcnow()
                 duration_ms = int((end_time - start_time).total_seconds() * 1000)
                 result["duration_ms"] = duration_ms
-                
+
+                # Run grounded evaluation if GT data is available
+                if gt_data and llm_api_key:
+                    try:
+                        agent_text = self._extract_agent_response_text(result.get("_log_record"))
+                        if agent_text:
+                            from app.services.grounded_evaluator import grounded_evaluator
+                            grounding_result = await grounded_evaluator.evaluate(
+                                agent_response=agent_text,
+                                user_query=scenario.get("steps", [{}])[0].get("user", "") if scenario.get("steps") else "",
+                                gt_rows=gt_data.get("rows", []),
+                                gt_columns=gt_data.get("columns", []),
+                                gt_raw_text=gt_data.get("raw_text"),
+                                content_mode=gt_data.get("content_mode", "structured"),
+                                synonym_map=synonym_map,
+                                tolerance=tolerance_value,
+                                tolerance_mode=tolerance_mode,
+                                llm_model=config.get("llm_model", "gpt-4o-mini"),
+                                llm_api_key=llm_api_key,
+                            )
+                            result["grounding_result"] = grounding_result
+                    except Exception as e:
+                        logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}")
+
                 completed_count += 1
 
                 # Store result in app state so detail page can read it
@@ -371,10 +428,16 @@ class TestExecutor:
                     tool_calls=tool_calls_for_state,
                     error_message=result.get("error_message"),
                     error_type=result.get("error_type"),
+                    grounding_result=result.get("grounding_result"),
                 )
                 await app_state.add_scenario_result(run_id, scenario_result)
 
                 # Broadcast scenario completed
+                grounding_verdict = None
+                gr = result.get("grounding_result")
+                if gr:
+                    grounding_verdict = gr.verdict
+
                 await progress_manager.broadcast(run_id, {
                     "type": "scenario_completed",
                     "run_id": run_id,
@@ -386,6 +449,7 @@ class TestExecutor:
                     "failure_type": result.get("failure_type"),
                     "completed_count": completed_count,
                     "total_scenarios": total,
+                    "grounding_verdict": grounding_verdict,
                 })
                 
                 return result
@@ -662,6 +726,86 @@ class TestExecutor:
             except Exception as exc:
                 logger.warning(f"Could not extract tool data from agent: {exc}")
 
+    async def _load_ground_truth(
+        self,
+        ground_truth_file_id: str,
+        data_dictionary_file_id: Optional[str],
+    ) -> tuple:
+        """Load and parse ground truth data and optional synonym map."""
+        from app.core.state import app_state
+        from app.services.ground_truth_parser import ground_truth_parser
+
+        gt_file = await app_state.get_ground_truth(ground_truth_file_id)
+        if not gt_file:
+            logger.warning(f"Ground truth file {ground_truth_file_id} not found")
+            return None, None
+
+        try:
+            result = ground_truth_parser.parse(gt_file.file_path, gt_file.filename)
+            gt_data = {
+                "rows": result.rows,
+                "columns": result.columns,
+                "raw_text": result.raw_text,
+                "content_mode": result.content_mode,
+            }
+        except Exception as e:
+            logger.error(f"Failed to parse ground truth: {e}")
+            return None, None
+
+        synonym_map = None
+        if data_dictionary_file_id:
+            dd_file = await app_state.get_ground_truth(data_dictionary_file_id)
+            if dd_file:
+                try:
+                    synonym_map = ground_truth_parser.parse_data_dictionary(
+                        dd_file.file_path, dd_file.filename
+                    )
+                except Exception as e:
+                    logger.error(f"Failed to parse data dictionary: {e}")
+
+        return gt_data, synonym_map
+
+    @staticmethod
+    def _extract_agent_response_text(log_record: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Extract the agent's text response from a log record."""
+        if not log_record:
+            return None
+
+        # Try assistant_responses first (list of strings)
+        responses = log_record.get("assistant_responses", [])
+        if responses:
+            return "\n".join(str(r) for r in responses if r)
+
+        # Try raw_qagent_response
+        raw = log_record.get("raw_qagent_response")
+        if raw:
+            if isinstance(raw, list):
+                # Multi-turn: extract text from each response
+                texts = []
+                for resp in raw:
+                    text = _extract_text_from_raw(resp)
+                    if text:
+                        texts.append(text)
+                if texts:
+                    return "\n".join(texts)
+            elif isinstance(raw, dict):
+                text = _extract_text_from_raw(raw)
+                if text:
+                    return text
+
+        # Fallback: full_conversation
+        conversation = log_record.get("full_conversation", [])
+        assistant_texts = []
+        for msg in conversation:
+            if isinstance(msg, dict) and msg.get("role") == "assistant":
+                content = msg.get("content", "")
+                if isinstance(content, str):
+                    assistant_texts.append(content)
+        if assistant_texts:
+            return "\n".join(assistant_texts)
+
+        return None
+
     async def _generate_html_export(
         self,
         run_id: str,
@@ -721,6 +865,17 @@ class TestExecutor:
                             "failure_type": result.get("failure_type", ""),
                             "error_message": result.get("error_message", ""),
                         }
+                    # Serialize grounding_result dataclass if present
+                    grounding = result.get("grounding_result")
+                    if grounding is not None:
+                        import dataclasses
+                        try:
+                            jsonl_record["grounding_result"] = dataclasses.asdict(grounding)
+                        except TypeError:
+                            # Already a dict (e.g. from deserialized data)
+                            if isinstance(grounding, dict):
+                                jsonl_record["grounding_result"] = grounding
+
                     f.write(json.dumps(jsonl_record) + '\n')
                 temp_jsonl = f.name
             
@@ -743,6 +898,34 @@ class TestExecutor:
         except Exception as e:
             logger.error(f"Failed to generate HTML export: {e}")
             return f"<html><body><h1>Export Error</h1><p>{str(e)}</p></body></html>"
+
+
+def _extract_text_from_raw(raw_response: Dict[str, Any]) -> Optional[str]:
+    """Extract text content from a raw Q-Agent API response."""
+    # Try common response structures
+    if isinstance(raw_response, dict):
+        # Direct text field
+        if "text" in raw_response:
+            return raw_response["text"]
+        # Messages array
+        messages = raw_response.get("messages", [])
+        if not messages:
+            messages = raw_response.get("data", {}).get("messages", [])
+        for msg in reversed(messages if isinstance(messages, list) else []):
+            if isinstance(msg, dict):
+                role = msg.get("role", "")
+                if role in ("assistant", "ai"):
+                    content = msg.get("content", "")
+                    if isinstance(content, str) and content.strip():
+                        return content
+                    if isinstance(content, list):
+                        texts = [
+                            c.get("text", "") for c in content
+                            if isinstance(c, dict) and c.get("type") == "text"
+                        ]
+                        if texts:
+                            return "\n".join(texts)
+    return None
 
 
 # Singleton instance

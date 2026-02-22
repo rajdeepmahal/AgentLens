@@ -10,6 +10,52 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 
+# ── Ground Truth Dataclasses ──────────────────────────────────
+
+
+@dataclass
+class UploadedGroundTruth:
+    """Uploaded ground truth file metadata."""
+    id: str
+    filename: str
+    file_path: str
+    file_size: int
+    row_count: int
+    column_count: int
+    columns: List[str]
+    preview_rows: List[Dict[str, Any]]
+    file_type: str  # csv, xlsx, pdf, docx, txt
+    uploaded_at: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass
+class GroundingClaimResult:
+    """Result for a single factual claim extracted from agent response."""
+    claim_text: str                          # What the agent said (human-readable)
+    claim_type: str = "text"                 # numeric, categorical, date, boolean, list, text
+    extracted_value: Optional[Any] = None    # The value (any type)
+    unit: Optional[str] = None               # For numeric: %, USD, etc.
+    attribute: Optional[str] = None          # What fact this is about (e.g., "CEO", "Revenue")
+    period_context: Optional[str] = None     # Time context if applicable
+    quote: Optional[str] = None              # Verbatim quote from response
+    matched_gt_value: Optional[Any] = None   # The GT value it was compared against
+    delta: Optional[float] = None            # For numeric: absolute difference
+    delta_percent: Optional[float] = None    # For numeric: percentage difference
+    match_method: Optional[str] = None       # How it was matched: exact, tolerance, semantic, llm
+    verdict: str = "unmatched"               # pass, fail, unmatched
+
+
+@dataclass
+class GroundingResult:
+    """Aggregate grounding result for a scenario."""
+    verdict: str  # pass, fail, partial, no_claims
+    claims: List[GroundingClaimResult] = field(default_factory=list)
+    total_claims: int = 0
+    passed_claims: int = 0
+    failed_claims: int = 0
+    unmatched_claims: int = 0
+
+
 class RunStatus(str, Enum):
     """Test run status."""
     PENDING = "pending"
@@ -47,6 +93,7 @@ class ScenarioResult:
     error_type: Optional[str] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    grounding_result: Optional[GroundingResult] = None
 
 
 @dataclass
@@ -80,6 +127,17 @@ class TestRun:
     # Scenario results
     results: Dict[int, ScenarioResult] = field(default_factory=dict)
     
+    # Ground truth config
+    ground_truth_file_id: Optional[str] = None
+    data_dictionary_file_id: Optional[str] = None
+    tolerance_value: float = 1.0
+    tolerance_mode: str = "percent"  # "percent" or "absolute"
+
+    # Grounding summary
+    has_grounding: bool = False
+    grounding_passed: int = 0
+    grounding_failed: int = 0
+
     # Export data (HTML content)
     html_export: Optional[str] = None
 
@@ -106,6 +164,7 @@ class AppState:
     def __init__(self):
         self._runs: Dict[str, TestRun] = {}
         self._files: Dict[str, UploadedFile] = {}
+        self._ground_truth: Dict[str, UploadedGroundTruth] = {}
         self._lock = asyncio.Lock()
     
     # Test Runs
@@ -189,6 +248,29 @@ class AppState:
         async with self._lock:
             self._files.pop(file_id, None)
     
+    # Ground Truth Files
+    async def add_ground_truth(self, gt: UploadedGroundTruth):
+        """Add an uploaded ground truth file."""
+        async with self._lock:
+            self._ground_truth[gt.id] = gt
+
+    async def get_ground_truth(self, gt_id: str) -> Optional[UploadedGroundTruth]:
+        """Get a ground truth file by ID."""
+        return self._ground_truth.get(gt_id)
+
+    async def list_ground_truth(self) -> List[UploadedGroundTruth]:
+        """List all uploaded ground truth files, most recent first."""
+        return sorted(
+            self._ground_truth.values(),
+            key=lambda f: f.uploaded_at,
+            reverse=True
+        )
+
+    async def delete_ground_truth(self, gt_id: str):
+        """Delete a ground truth file."""
+        async with self._lock:
+            self._ground_truth.pop(gt_id, None)
+
     # Cleanup
     async def cleanup_completed_runs(self, max_age_hours: int = 24):
         """Remove completed runs older than max_age_hours."""

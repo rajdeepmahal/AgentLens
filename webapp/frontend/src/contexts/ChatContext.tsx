@@ -7,6 +7,7 @@ import type {
   RunCompletedEvent,
 } from '../types';
 import type { ConfigFormData } from '../components/ConfigForm';
+import type { GroundTruthConfig } from '../components/GroundTruthUpload';
 
 let nextId = 1;
 function msgId() {
@@ -17,12 +18,14 @@ interface ChatState {
   messages: ChatMessage[];
   isRunActive: boolean;
   config: ConfigFormData | null;
+  groundTruthConfig: GroundTruthConfig | null;
   handleSendFile: (file: File) => void;
   handleToggleScenario: (messageId: string, scenarioId: number) => void;
   handleToggleAll: (messageId: string) => void;
   handleRun: (messageId: string) => void;
   handleRunComplete: (results: RunCompletedEvent) => void;
   handleConfigChange: (config: ConfigFormData) => void;
+  handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   clearMessages: () => void;
 }
 
@@ -32,13 +35,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isRunActive, setIsRunActive] = useState(false);
   const [config, setConfig] = useState<ConfigFormData | null>(null);
+  const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
+  const groundTruthRef = useRef<GroundTruthConfig | null>(null);
   const configRef = useRef<ConfigFormData | null>(null);
   const { open: openConfig } = useConfigPanel();
 
-  // Keep configRef in sync
+  // Keep refs in sync
   useEffect(() => {
     configRef.current = config;
   }, [config]);
+  useEffect(() => {
+    groundTruthRef.current = groundTruthConfig;
+  }, [groundTruthConfig]);
 
   // On mount, check for restored active run
   useEffect(() => {
@@ -71,6 +79,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const handleConfigChange = useCallback((newConfig: ConfigFormData) => {
     setConfig(newConfig);
+  }, []);
+
+  const handleGroundTruthChange = useCallback((gtConfig: GroundTruthConfig | null) => {
+    setGroundTruthConfig(gtConfig);
   }, []);
 
   const clearMessages = useCallback(() => {
@@ -236,6 +248,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setIsRunActive(true);
 
     try {
+      const gt = groundTruthRef.current;
       const result = await runsAPI.start({
         scenario_file_id: scenariosMsg.fileId,
         password: c.password,
@@ -257,6 +270,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         max_retries: c.max_retries,
         timeout_seconds: c.timeout_seconds,
         scenario_ids: scenarioIds,
+        ...(gt?.datasetFileId ? {
+          ground_truth_file_id: gt.datasetFileId,
+          data_dictionary_file_id: gt.dictionaryFileId,
+          tolerance_value: gt.toleranceValue,
+          tolerance_mode: gt.toleranceMode,
+        } : {}),
       });
 
       sessionStorage.setItem('qagent_active_run', result.id);
@@ -308,12 +327,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       messages,
       isRunActive,
       config,
+      groundTruthConfig,
       handleSendFile,
       handleToggleScenario,
       handleToggleAll,
       handleRun,
       handleRunComplete,
       handleConfigChange,
+      handleGroundTruthChange,
       clearMessages,
     }}>
       {children}

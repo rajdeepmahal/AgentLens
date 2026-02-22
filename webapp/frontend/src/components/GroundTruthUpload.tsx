@@ -1,0 +1,319 @@
+import { useState, useCallback } from 'react';
+import {
+  ChevronRight,
+  ChevronDown,
+  Upload,
+  X,
+  FileCheck,
+  Loader2,
+  Ruler,
+} from 'lucide-react';
+import { groundTruthAPI, APIError } from '../api/client';
+import type { GroundTruthFile } from '../types';
+
+export interface GroundTruthConfig {
+  datasetFileId: string | null;
+  dictionaryFileId: string | null;
+  toleranceValue: number;
+  toleranceMode: 'absolute' | 'percent';
+}
+
+interface GroundTruthUploadProps {
+  visible: boolean;
+  defaultExpanded?: boolean;
+  onGroundTruthChange: (config: GroundTruthConfig | null) => void;
+}
+
+export default function GroundTruthUpload({ visible, defaultExpanded = false, onGroundTruthChange }: GroundTruthUploadProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [datasetFile, setDatasetFile] = useState<GroundTruthFile | null>(null);
+  const [dictionaryFile, setDictionaryFile] = useState<GroundTruthFile | null>(null);
+  const [toleranceValue, setToleranceValue] = useState(1);
+  const [toleranceMode, setToleranceMode] = useState<'absolute' | 'percent'>('percent');
+  const [isUploadingDataset, setIsUploadingDataset] = useState(false);
+  const [isUploadingDict, setIsUploadingDict] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isDraggingDataset, setIsDraggingDataset] = useState(false);
+  const [isDraggingDict, setIsDraggingDict] = useState(false);
+
+  const emitChange = useCallback((
+    dataset: GroundTruthFile | null,
+    dict: GroundTruthFile | null,
+    tol: number,
+    mode: 'absolute' | 'percent',
+  ) => {
+    if (dataset) {
+      onGroundTruthChange({
+        datasetFileId: dataset.id,
+        dictionaryFileId: dict?.id ?? null,
+        toleranceValue: tol,
+        toleranceMode: mode,
+      });
+    } else {
+      onGroundTruthChange(null);
+    }
+  }, [onGroundTruthChange]);
+
+  const handleDatasetUpload = async (file: File) => {
+    setError(null);
+    setIsUploadingDataset(true);
+    try {
+      const result = await groundTruthAPI.uploadDataset(file);
+      setDatasetFile(result);
+      emitChange(result, dictionaryFile, toleranceValue, toleranceMode);
+    } catch (err) {
+      setError(err instanceof APIError ? err.message : 'Failed to upload dataset');
+    } finally {
+      setIsUploadingDataset(false);
+    }
+  };
+
+  const handleDictUpload = async (file: File) => {
+    setError(null);
+    setIsUploadingDict(true);
+    try {
+      const result = await groundTruthAPI.uploadDictionary(file);
+      setDictionaryFile(result);
+      emitChange(datasetFile, result, toleranceValue, toleranceMode);
+    } catch (err) {
+      setError(err instanceof APIError ? err.message : 'Failed to upload dictionary');
+    } finally {
+      setIsUploadingDict(false);
+    }
+  };
+
+  const clearDataset = async () => {
+    if (datasetFile) {
+      try { await groundTruthAPI.delete(datasetFile.id); } catch { /* ignore */ }
+    }
+    setDatasetFile(null);
+    emitChange(null, dictionaryFile, toleranceValue, toleranceMode);
+  };
+
+  const clearDictionary = async () => {
+    if (dictionaryFile) {
+      try { await groundTruthAPI.delete(dictionaryFile.id); } catch { /* ignore */ }
+    }
+    setDictionaryFile(null);
+    emitChange(datasetFile, null, toleranceValue, toleranceMode);
+  };
+
+  const handleToleranceChange = (val: number) => {
+    setToleranceValue(val);
+    emitChange(datasetFile, dictionaryFile, val, toleranceMode);
+  };
+
+  const handleModeChange = (mode: 'absolute' | 'percent') => {
+    setToleranceMode(mode);
+    emitChange(datasetFile, dictionaryFile, toleranceValue, mode);
+  };
+
+  if (!visible) return null;
+
+  const DATASET_EXTS = '.csv,.xlsx,.pdf,.docx,.txt';
+  const DICT_EXTS = '.csv,.xlsx';
+
+  return (
+    <div className="animate-fade-in border-t border-surface-200">
+      {/* Collapse toggle */}
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="flex items-center gap-2 px-5 py-3 w-full text-left bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 transition-colors"
+      >
+        {expanded
+          ? <ChevronDown className="w-4 h-4 text-teal-600" />
+          : <ChevronRight className="w-4 h-4 text-teal-600" />
+        }
+        <Ruler className="w-4 h-4 text-teal-600" />
+        <span className="text-sm font-semibold text-teal-800">
+          {datasetFile ? `Ground Truth: ${datasetFile.filename}` : 'Factual Grounding — Add Ground Truth'}
+        </span>
+        {datasetFile && (
+          <span className="ml-auto text-xs text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full font-medium">Active</span>
+        )}
+      </button>
+
+      {/* Expanded content */}
+      {expanded && (
+        <div className="px-5 py-4 space-y-3 animate-fade-in bg-teal-50/30">
+          {error && (
+            <p className="text-xs text-danger-600 bg-danger-50 px-3 py-2 rounded-lg">{error}</p>
+          )}
+
+          {/* Dataset upload */}
+          {!datasetFile ? (
+            <DropZone
+              label="Ground Truth Dataset"
+              hint="CSV, XLSX, PDF, DOCX, or TXT"
+              accept={DATASET_EXTS}
+              isUploading={isUploadingDataset}
+              isDragging={isDraggingDataset}
+              onDragStateChange={setIsDraggingDataset}
+              onFileSelect={handleDatasetUpload}
+            />
+          ) : (
+            <FileCard file={datasetFile} onClear={clearDataset} showPreview />
+          )}
+
+          {/* Dictionary upload */}
+          {!dictionaryFile ? (
+            <DropZone
+              label="Data Dictionary (optional)"
+              hint="CSV or XLSX — synonym mapping"
+              accept={DICT_EXTS}
+              isUploading={isUploadingDict}
+              isDragging={isDraggingDict}
+              onDragStateChange={setIsDraggingDict}
+              onFileSelect={handleDictUpload}
+            />
+          ) : (
+            <FileCard file={dictionaryFile} onClear={clearDictionary} />
+          )}
+
+          {/* Tolerance */}
+          <div className="flex items-center gap-3 px-1">
+            <label className="text-xs text-surface-500 flex-shrink-0">Tolerance:</label>
+            <input
+              type="number"
+              min={0}
+              step={0.1}
+              value={toleranceValue}
+              onChange={(e) => handleToleranceChange(parseFloat(e.target.value) || 0)}
+              className="w-20 px-2 py-1.5 text-sm border border-surface-200 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+            />
+            <select
+              value={toleranceMode}
+              onChange={(e) => handleModeChange(e.target.value as 'absolute' | 'percent')}
+              className="px-2 py-1.5 text-sm border border-surface-200 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+            >
+              <option value="percent">%</option>
+              <option value="absolute">Absolute</option>
+            </select>
+            <span className="text-xs text-surface-400">
+              {toleranceMode === 'percent'
+                ? `Values within ${toleranceValue}% of ground truth pass`
+                : `Values within ${toleranceValue} of ground truth pass`
+              }
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Sub-components ──────────────────────────────────────── */
+
+function DropZone({
+  label, hint, accept, isUploading, isDragging, onDragStateChange, onFileSelect,
+}: {
+  label: string;
+  hint: string;
+  accept: string;
+  isUploading: boolean;
+  isDragging: boolean;
+  onDragStateChange: (d: boolean) => void;
+  onFileSelect: (f: File) => void;
+}) {
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); onDragStateChange(true); }}
+      onDragLeave={(e) => { e.preventDefault(); onDragStateChange(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDragStateChange(false);
+        const f = e.dataTransfer.files[0];
+        if (f) onFileSelect(f);
+      }}
+      className={`
+        relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
+        ${isDragging
+          ? 'border-primary-400 bg-primary-50/80'
+          : 'border-surface-200 hover:border-primary-300 hover:bg-primary-50/30'
+        }
+      `}
+    >
+      {isUploading ? (
+        <div className="flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+          <span className="text-sm text-surface-500">Uploading...</span>
+        </div>
+      ) : (
+        <>
+          <Upload className="w-5 h-5 mx-auto mb-1 text-surface-300" />
+          <p className="text-sm text-surface-600 font-medium">{label}</p>
+          <p className="text-xs text-surface-400">{hint}</p>
+          <input
+            type="file"
+            accept={accept}
+            onChange={(e) => e.target.files?.[0] && onFileSelect(e.target.files[0])}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function FileCard({
+  file, onClear, showPreview = false,
+}: {
+  file: GroundTruthFile;
+  onClear: () => void;
+  showPreview?: boolean;
+}) {
+  const MAX_COLS = 6;
+  const displayCols = file.columns.slice(0, MAX_COLS);
+  const hiddenCols = file.columns.length - MAX_COLS;
+
+  return (
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50">
+      <div className="flex items-center justify-between px-3 py-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <FileCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <span className="text-sm font-medium text-surface-900 truncate">{file.filename}</span>
+          <span className="text-xs text-surface-400 flex-shrink-0">
+            {file.row_count} rows, {file.column_count} cols
+          </span>
+        </div>
+        <button onClick={onClear} className="p-1 hover:bg-surface-200 rounded transition-colors">
+          <X className="w-3.5 h-3.5 text-surface-500" />
+        </button>
+      </div>
+
+      {showPreview && file.preview_rows.length > 0 && (
+        <div className="border-t border-emerald-200 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-emerald-50">
+                {displayCols.map((col) => (
+                  <th key={col} className="px-2 py-1.5 text-left font-semibold text-surface-500 whitespace-nowrap">
+                    {col}
+                  </th>
+                ))}
+                {hiddenCols > 0 && (
+                  <th className="px-2 py-1.5 text-left font-semibold text-surface-400">
+                    +{hiddenCols} more
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-emerald-100">
+              {file.preview_rows.map((row, i) => (
+                <tr key={i}>
+                  {displayCols.map((col) => (
+                    <td key={col} className="px-2 py-1.5 text-surface-700 whitespace-nowrap max-w-[150px] truncate">
+                      {row[col] != null ? String(row[col]) : '—'}
+                    </td>
+                  ))}
+                  {hiddenCols > 0 && <td className="px-2 py-1.5 text-surface-300">...</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

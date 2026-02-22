@@ -133,6 +133,11 @@ async def start_test_run(
         parallel_workers=config_data["parallel_workers"],
         status=RunStatus.PENDING,
         total_scenarios=scenario_file.scenario_count,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
+        has_grounding=bool(request.ground_truth_file_id),
     )
     
     await app_state.add_run(test_run)
@@ -147,6 +152,10 @@ async def start_test_run(
         llm_api_key=request.llm_api_key,
         markers=request.markers,
         scenario_ids=request.scenario_ids,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
     )
     
     return _run_to_response(test_run)
@@ -290,11 +299,44 @@ def _run_to_response(run: TestRun) -> TestRunResponse:
         completed_at=run.completed_at.isoformat() if run.completed_at else None,
         duration_seconds=run.duration_seconds,
         created_at=run.created_at.isoformat(),
+        has_grounding=run.has_grounding,
+        grounding_passed=run.grounding_passed,
+        grounding_failed=run.grounding_failed,
     )
 
 
 def _result_to_response(result) -> ScenarioResultResponse:
     """Convert ScenarioResult to response schema."""
+    from app.schemas.ground_truth import GroundingResultResponse, GroundingClaimResponse
+
+    grounding_resp = None
+    if result.grounding_result:
+        gr = result.grounding_result
+        grounding_resp = GroundingResultResponse(
+            verdict=gr.verdict,
+            claims=[
+                GroundingClaimResponse(
+                    claim_text=c.claim_text,
+                    claim_type=c.claim_type,
+                    extracted_value=c.extracted_value,
+                    unit=c.unit,
+                    attribute=c.attribute,
+                    period_context=c.period_context,
+                    quote=c.quote,
+                    matched_gt_value=c.matched_gt_value,
+                    delta=c.delta,
+                    delta_percent=c.delta_percent,
+                    match_method=c.match_method,
+                    verdict=c.verdict,
+                )
+                for c in gr.claims
+            ],
+            total_claims=gr.total_claims,
+            passed_claims=gr.passed_claims,
+            failed_claims=gr.failed_claims,
+            unmatched_claims=gr.unmatched_claims,
+        )
+
     return ScenarioResultResponse(
         id=f"{result.testrail_id}",
         testrail_id=result.testrail_id,
@@ -308,4 +350,5 @@ def _result_to_response(result) -> ScenarioResultResponse:
         tool_calls=result.tool_calls,
         error_message=result.error_message,
         error_type=result.error_type,
+        grounding_result=grounding_resp,
     )

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
+import GroundTruthUpload from './GroundTruthUpload';
+import { useChat } from '../contexts/ChatContext';
 import type {
   ChatMessage,
   SystemScenariosMessage,
@@ -140,6 +142,7 @@ function ScenariosBubble({
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
+  const { groundTruthConfig, handleGroundTruthChange } = useChat();
 
   return (
     <SystemWrapper>
@@ -203,6 +206,15 @@ function ScenariosBubble({
           </table>
         </div>
 
+        {/* Ground Truth Upload — between table and Run button */}
+        {!frozen && (
+          <GroundTruthUpload
+            visible
+            defaultExpanded={false}
+            onGroundTruthChange={handleGroundTruthChange}
+          />
+        )}
+
         {/* Run button */}
         {!frozen && (
           <div className="px-5 py-3 border-t border-surface-100">
@@ -213,6 +225,7 @@ function ScenariosBubble({
             >
               <Play className="w-4 h-4" />
               Run {selectedIds.size} Scenario{selectedIds.size !== 1 ? 's' : ''}
+              {groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}
             </button>
           </div>
         )}

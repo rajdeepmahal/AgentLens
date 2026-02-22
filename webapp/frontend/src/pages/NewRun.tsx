@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
+import GroundTruthUpload, { GroundTruthConfig } from '../components/GroundTruthUpload';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
 import type { ScenarioSummary, RunCompletedEvent } from '../types';
@@ -42,6 +43,7 @@ export default function NewRun() {
   });
   const [uploadKey, setUploadKey] = useState(0);
   const [configCollapsed, setConfigCollapsed] = useState(false);
+  const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
 
   // On mount, verify any stored runId is still alive on the backend.
   // If the run finished or the backend was restarted, clear it so we don't
@@ -164,6 +166,12 @@ export default function NewRun() {
         max_retries: config.max_retries,
         timeout_seconds: config.timeout_seconds,
         scenario_ids: currentSelection,
+        ...(groundTruthConfig?.datasetFileId ? {
+          ground_truth_file_id: groundTruthConfig.datasetFileId,
+          data_dictionary_file_id: groundTruthConfig.dictionaryFileId,
+          tolerance_value: groundTruthConfig.toleranceValue,
+          tolerance_mode: groundTruthConfig.toleranceMode,
+        } : {}),
       });
 
       setRunId(result.id);
@@ -189,6 +197,7 @@ export default function NewRun() {
   const handleReset = () => {
     setUploadedFile(null);
     setCurrentSelection(null);
+    setGroundTruthConfig(null);
     clearRunSession();
     setError(null);
     setIsStarting(false);
@@ -258,7 +267,7 @@ export default function NewRun() {
               <>
                 <Play className="w-4 h-4 flex-shrink-0" />
                 {uploadedFile
-                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}`
+                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
                   : 'Run Tests'
                 }
               </>
@@ -290,6 +299,14 @@ export default function NewRun() {
             onUploadSuccess={handleUploadSuccess}
             onSelectionChange={handleSelectionChange}
             onClear={handleFileClear}
+            afterUploadSlot={
+              <GroundTruthUpload
+                key={`gt-${uploadKey}`}
+                visible
+                defaultExpanded
+                onGroundTruthChange={setGroundTruthConfig}
+              />
+            }
           />
         </div>
 

@@ -6,6 +6,8 @@ Pydantic models for test execution and results.
 from typing import Optional, List, Any
 from pydantic import BaseModel, Field
 
+from app.schemas.ground_truth import GroundingResultResponse
+
 
 class StartTestRunRequest(BaseModel):
     """Request to start a new test run."""
@@ -40,6 +42,12 @@ class StartTestRunRequest(BaseModel):
     markers: Optional[List[str]] = None  # Run only scenarios with these markers
     scenario_ids: Optional[List[int]] = None  # Run only specific testrail_ids
 
+    # Ground truth (optional)
+    ground_truth_file_id: Optional[str] = None
+    data_dictionary_file_id: Optional[str] = None
+    tolerance_value: Optional[float] = 1.0
+    tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
+
 
 class TestRunResponse(BaseModel):
     """Test run summary response."""
@@ -57,6 +65,9 @@ class TestRunResponse(BaseModel):
     completed_at: Optional[str]
     duration_seconds: Optional[float]
     created_at: str
+    has_grounding: bool = False
+    grounding_passed: int = 0
+    grounding_failed: int = 0
 
 
 class ScenarioResultResponse(BaseModel):
@@ -73,6 +84,7 @@ class ScenarioResultResponse(BaseModel):
     tool_calls: Optional[List[str]]
     error_message: Optional[str]
     error_type: Optional[str]
+    grounding_result: Optional[GroundingResultResponse] = None
 
 
 class TestRunDetailResponse(BaseModel):
@@ -126,6 +138,7 @@ class ScenarioCompletedEvent(BaseModel):
     failure_type: Optional[str]
     completed_count: int
     total_scenarios: int
+    grounding_verdict: Optional[str] = None
 
 
 class RunCompletedEvent(BaseModel):

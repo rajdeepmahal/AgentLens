@@ -28,6 +28,7 @@ interface ScenarioProgress {
   duration_ms?: number;
   judge_verdict?: string;
   failure_type?: string;
+  grounding_verdict?: string;
 }
 
 // ── Init phase step row ──────────────────────────────────────
@@ -160,6 +161,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
             duration_ms: completed.duration_ms,
             judge_verdict: completed.judge_verdict,
             failure_type: completed.failure_type,
+            grounding_verdict: completed.grounding_verdict,
           });
           return next;
         });
@@ -366,11 +368,26 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
                       <span className="text-xs text-surface-400 flex-shrink-0">{scenario.testrail_id}</span>
                       <span className="text-sm font-medium text-surface-900 truncate">{scenario.scenario_name}</span>
                     </div>
-                    {scenario.failure_type && (
-                      <span className={`badge text-2xs mt-1 ${scenario.failure_type === 'objective' ? 'badge-danger' : 'badge-warning'}`}>
-                        {scenario.failure_type}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {scenario.failure_type && (
+                        <span className={`badge text-2xs ${scenario.failure_type === 'objective' ? 'badge-danger' : 'badge-warning'}`}>
+                          {scenario.failure_type}
+                        </span>
+                      )}
+                      {scenario.grounding_verdict && (
+                        <span className={`inline-flex items-center gap-0.5 text-2xs font-medium px-1.5 py-0.5 rounded-full ${
+                          scenario.grounding_verdict === 'pass' ? 'bg-emerald-100 text-emerald-700' :
+                          scenario.grounding_verdict === 'fail' ? 'bg-red-100 text-red-700' :
+                          scenario.grounding_verdict === 'partial' ? 'bg-amber-100 text-amber-700' :
+                          'bg-surface-100 text-surface-500'
+                        }`}>
+                          {scenario.grounding_verdict === 'pass' ? '\u2713' :
+                           scenario.grounding_verdict === 'fail' ? '\u2717' :
+                           scenario.grounding_verdict === 'partial' ? '~' : ''}
+                          {' GT'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {scenario.duration_ms && (
                     <span className={`text-xs font-medium flex-shrink-0 ${
