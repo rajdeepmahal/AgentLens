@@ -41,7 +41,8 @@ Rules:
   - For booleans: normalize to true/false.
   - For lists: return as JSON array of strings.
   - Set "attribute" to what the fact is about (e.g., "CEO", "Revenue", "Headquarters").
-  - Set "period_context" if a time period is mentioned.
+  - Set "period_context" if a time period is mentioned (e.g., "Q2 2025", "LTM", "FY2025", "as of 2025-10-26").
+    Include the period type (quarterly/LTM/annual), quarter number, and year when available.
   - Set "quote" to the exact verbatim text from the response.
   - Do NOT extract meta-commentary, hedging, or opinions — only stated facts.
   - If there are NO verifiable claims, return {"claims": []}.
@@ -67,8 +68,8 @@ Agent response:
 # ── Semantic verification prompt (for unstructured GT) ───────
 
 SEMANTIC_VERIFY_SYSTEM = """You are a precise fact-checking assistant.
-Given a claim from an agent and a reference ground truth document, determine
-whether the claim is SUPPORTED by the ground truth.
+Given a LIST of claims from an agent and a reference ground truth document,
+determine whether EACH claim is SUPPORTED by the ground truth.
 
 Rules:
 - "pass": The ground truth clearly supports this claim (values match, facts align).
@@ -79,8 +80,30 @@ Rules:
 - For dates, match within reasonable precision (year matches if day isn't in GT).
 - Be strict about factual accuracy but lenient about phrasing.
 
-Return ONLY valid JSON:
-{"verdict": "pass"|"fail"|"unmatched", "matched_gt_value": <the GT value if found, null otherwise>, "reasoning": "brief explanation"}"""
+Return ONLY valid JSON — an array with one result per claim (same order):
+{"results": [
+  {"claim_index": 0, "verdict": "pass"|"fail"|"unmatched", "matched_gt_value": <GT value or null>, "reasoning": "brief explanation"},
+  {"claim_index": 1, "verdict": "unmatched", "matched_gt_value": null, "reasoning": "..."},
+  ...
+]}"""
+
+
+# ── Metric resolution prompt (dictionary→GT mapping) ──────
+
+METRIC_RESOLUTION_SYSTEM = """You are a data matching expert.
+
+Your task: match each dictionary entry to its semantically equivalent ground truth (GT) field name.
+
+Rules:
+- Match entries that refer to the SAME concept, even if named differently.
+- Use the SYNONYMS provided — if any synonym is semantically equivalent to a GT name, that's a match.
+- Do NOT match entries that refer to DIFFERENT concepts, even if they share words.
+- Do NOT match a derived/computed measure to a raw/absolute value of a different kind.
+- If a dictionary entry has NO equivalent in the GT list, map it to null.
+- Each GT field can be matched to at most ONE dictionary entry.
+
+Return ONLY valid JSON — a flat object mapping each dictionary entry to its GT match or null:
+{"Dictionary Entry 1": "GT Field Name", "Dictionary Entry 2": null, ...}"""
 
 
 class GroundedEvaluator:
@@ -143,6 +166,21 @@ class GroundedEvaluator:
                 "When possible, use attribute names that align with the ground truth."
             )
 
+        # Build LLM-powered metric resolution map (one call, covers all metrics)
+        metric_resolution_map: Dict[str, Optional[str]] = {}
+        logger.info(
+            f"Grounding evaluate: gt_metric_names={len(gt_metric_names)}, "
+            f"synonym_map={'None' if synonym_map is None else len(synonym_map)}, "
+            f"content_mode={content_mode}"
+        )
+        if gt_metric_names and synonym_map:
+            metric_resolution_map = await self._build_metric_resolution_map(
+                synonym_map, gt_metric_names, llm_model, llm_api_key,
+            )
+            logger.info(f"Resolution map: {metric_resolution_map}")
+        else:
+            logger.info("Skipping resolution map (no GT metrics or no synonym map)")
+
         # Extract claims
         claims_raw = await self._extract_claims(
             agent_response, user_query, llm_model, llm_api_key,
@@ -152,25 +190,47 @@ class GroundedEvaluator:
         if not claims_raw:
             return GroundingResult(verdict="no_claims")
 
-        # Evaluate each claim
+        # Evaluate each claim (structured first, then batch semantic)
         claim_results: List[GroundingClaimResult] = []
         for claim in claims_raw:
             result = await self._evaluate_claim(
                 claim=claim,
                 gt_rows=gt_rows,
                 gt_columns=gt_columns,
-                gt_raw_text=gt_raw_text,
                 content_mode=content_mode,
                 synonym_map=synonym_map or {},
+                metric_resolution_map=metric_resolution_map,
                 tolerance=tolerance,
                 tolerance_mode=tolerance_mode,
                 is_pivoted=is_pivoted,
                 metric_col=metric_col,
                 value_col=value_col,
-                llm_model=llm_model,
-                llm_api_key=llm_api_key,
             )
             claim_results.append(result)
+
+        # Batch semantic verification for unmatched claims (ONE LLM call)
+        needs_semantic = (
+            gt_raw_text
+            and content_mode in ("unstructured", "mixed")
+            and any(r.verdict == "unmatched" for r in claim_results)
+        )
+        if needs_semantic:
+            # Collect unmatched claims with their indices
+            unmatched_indices = [
+                i for i, r in enumerate(claim_results) if r.verdict == "unmatched"
+            ]
+            unmatched_claims = [claims_raw[i] for i in unmatched_indices]
+
+            semantic_results = await self._verify_semantic_batch(
+                unmatched_claims, gt_raw_text, llm_model, llm_api_key,
+            )
+
+            # Apply semantic results back
+            for idx, sem_result in zip(unmatched_indices, semantic_results):
+                if sem_result:
+                    claim_results[idx].matched_gt_value = sem_result.get("matched_gt_value")
+                    claim_results[idx].verdict = sem_result["verdict"]
+                    claim_results[idx].match_method = "semantic"
 
         # Aggregate
         passed = sum(1 for c in claim_results if c.verdict == "pass")
@@ -230,6 +290,65 @@ class GroundedEvaluator:
             logger.error(f"Claim extraction failed: {e}")
             return []
 
+    # ── Metric resolution map (one LLM call per run) ───────
+
+    async def _build_metric_resolution_map(
+        self,
+        synonym_map: Dict[str, List[str]],
+        gt_metric_names: List[str],
+        llm_model: str,
+        llm_api_key: str,
+    ) -> Dict[str, Optional[str]]:
+        """
+        Use one LLM call to map ALL dictionary canonical names to their
+        best-matching GT metric names. This replaces fragile string heuristics
+        with semantic understanding.
+
+        Returns: {"Cash Ratio": null, "Operating Cash Flow Ratio": "Operating Cash Flow to Current Liabilities", ...}
+        """
+        if not synonym_map or not gt_metric_names:
+            return {}
+
+        # Build the user prompt — show ALL synonyms so the LLM can match properly
+        dict_lines = []
+        for i, (canonical, syns) in enumerate(synonym_map.items(), 1):
+            syn_str = ", ".join(f'"{s}"' for s in syns)
+            dict_lines.append(f'{i}. "{canonical}" (synonyms: {syn_str})')
+
+        gt_lines = "\n".join(f'- "{name}"' for name in gt_metric_names)
+
+        user_prompt = (
+            f"Dictionary metrics ({len(synonym_map)} entries):\n"
+            + "\n".join(dict_lines)
+            + f"\n\nGround truth metric names ({len(gt_metric_names)} entries):\n"
+            + gt_lines
+            + "\n\nMap each dictionary metric to its GT equivalent or null."
+        )
+
+        try:
+            if "claude" in llm_model.lower():
+                result = await self._call_anthropic(
+                    llm_api_key, llm_model, METRIC_RESOLUTION_SYSTEM, user_prompt
+                )
+            else:
+                result = await self._call_openai(
+                    llm_api_key, llm_model, METRIC_RESOLUTION_SYSTEM, user_prompt
+                )
+
+            parsed = json.loads(result)
+            if isinstance(parsed, dict):
+                logger.info(
+                    f"Metric resolution map built: "
+                    f"{sum(1 for v in parsed.values() if v)} matched, "
+                    f"{sum(1 for v in parsed.values() if not v)} unmatched"
+                )
+                return parsed
+            return {}
+
+        except Exception as e:
+            logger.error(f"Metric resolution map failed: {e}")
+            return {}
+
     # ── Per-claim evaluation ─────────────────────────────────
 
     async def _evaluate_claim(
@@ -237,18 +356,20 @@ class GroundedEvaluator:
         claim: Dict[str, Any],
         gt_rows: List[Dict[str, Any]],
         gt_columns: List[str],
-        gt_raw_text: Optional[str],
         content_mode: str,
         synonym_map: Dict[str, List[str]],
+        metric_resolution_map: Dict[str, Optional[str]],
         tolerance: float,
         tolerance_mode: str,
         is_pivoted: bool,
         metric_col: Optional[str],
         value_col: Optional[str],
-        llm_model: str,
-        llm_api_key: str,
     ) -> GroundingClaimResult:
-        """Evaluate a single claim using the appropriate method."""
+        """
+        Evaluate a single claim using structured verification only.
+        Semantic verification (for unstructured GT) is done in batch after all
+        claims are evaluated, to minimize LLM calls.
+        """
         claim_type = claim.get("claim_type", "text")
         attribute = claim.get("attribute", "")
         extracted_value = claim.get("value")
@@ -275,8 +396,7 @@ class GroundedEvaluator:
             result.verdict = "unmatched"
             return result
 
-        # Try structured verification first (if we have tabular GT)
-        structured_done = False
+        # Try structured verification (if we have tabular GT)
         if content_mode in ("structured", "mixed") and gt_rows:
             structured_result = self._verify_structured(
                 claim_type=claim_type,
@@ -286,6 +406,7 @@ class GroundedEvaluator:
                 gt_rows=gt_rows,
                 gt_columns=gt_columns,
                 synonym_map=synonym_map,
+                metric_resolution_map=metric_resolution_map,
                 tolerance=tolerance,
                 tolerance_mode=tolerance_mode,
                 is_pivoted=is_pivoted,
@@ -298,21 +419,6 @@ class GroundedEvaluator:
                 result.match_method = structured_result["match_method"]
                 result.delta = structured_result.get("delta")
                 result.delta_percent = structured_result.get("delta_percent")
-                structured_done = True
-
-        # If structured didn't match (or we have unstructured GT), try semantic
-        if not structured_done or (result.verdict == "unmatched" and content_mode in ("unstructured", "mixed")):
-            if gt_raw_text:
-                semantic_result = await self._verify_semantic(
-                    claim=claim,
-                    gt_raw_text=gt_raw_text,
-                    llm_model=llm_model,
-                    llm_api_key=llm_api_key,
-                )
-                if semantic_result:
-                    result.matched_gt_value = semantic_result.get("matched_gt_value")
-                    result.verdict = semantic_result["verdict"]
-                    result.match_method = "semantic"
 
         return result
 
@@ -327,6 +433,7 @@ class GroundedEvaluator:
         gt_rows: List[Dict[str, Any]],
         gt_columns: List[str],
         synonym_map: Dict[str, List[str]],
+        metric_resolution_map: Dict[str, Optional[str]],
         tolerance: float,
         tolerance_mode: str,
         is_pivoted: bool,
@@ -346,9 +453,13 @@ class GroundedEvaluator:
                 str(row.get(metric_col, "")).strip()
                 for row in gt_rows if row.get(metric_col)
             })
-            resolved = self._resolve_synonym(attribute, synonym_map, metric_values)
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, metric_values, metric_resolution_map,
+            )
         else:
-            resolved = self._resolve_synonym(attribute, synonym_map, gt_columns)
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, gt_columns, metric_resolution_map,
+            )
 
         if not resolved:
             return None
@@ -376,15 +487,21 @@ class GroundedEvaluator:
 
     # ── Semantic verification (unstructured GT) ──────────────
 
-    async def _verify_semantic(
+    async def _verify_semantic_batch(
         self,
-        claim: Dict[str, Any],
+        claims: List[Dict[str, Any]],
         gt_raw_text: str,
         llm_model: str,
         llm_api_key: str,
-    ) -> Optional[Dict[str, Any]]:
-        """Verify a claim against unstructured GT text using LLM."""
-        # Truncate GT text if too long (keep first + last portions for context)
+    ) -> List[Optional[Dict[str, Any]]]:
+        """
+        Verify ALL claims against unstructured GT text in ONE LLM call.
+        Returns a list of results (same order as input claims).
+        """
+        if not claims:
+            return []
+
+        # Truncate GT text if too long
         max_gt_len = 6000
         if len(gt_raw_text) > max_gt_len:
             half = max_gt_len // 2
@@ -392,13 +509,21 @@ class GroundedEvaluator:
         else:
             gt_text_trimmed = gt_raw_text
 
+        # Build claims list
+        claims_text = []
+        for i, claim in enumerate(claims):
+            claims_text.append(
+                f"Claim {i}:\n"
+                f"  Type: {claim.get('claim_type', 'text')}\n"
+                f"  Attribute: {claim.get('attribute', 'N/A')}\n"
+                f"  Value: {claim.get('value')}\n"
+                f"  Quote: \"{claim.get('quote', 'N/A')}\""
+            )
+
         user_prompt = (
-            f"Claim to verify:\n"
-            f"  Type: {claim.get('claim_type', 'text')}\n"
-            f"  Attribute: {claim.get('attribute', 'N/A')}\n"
-            f"  Value: {claim.get('value')}\n"
-            f"  Quote: \"{claim.get('quote', 'N/A')}\"\n\n"
-            f"Ground truth document:\n{gt_text_trimmed}"
+            f"Claims to verify ({len(claims)} total):\n\n"
+            + "\n\n".join(claims_text)
+            + f"\n\nGround truth document:\n{gt_text_trimmed}"
         )
 
         try:
@@ -412,18 +537,26 @@ class GroundedEvaluator:
                 )
 
             parsed = json.loads(raw)
-            verdict = parsed.get("verdict", "unmatched")
-            if verdict not in ("pass", "fail", "unmatched"):
-                verdict = "unmatched"
+            results_list = parsed.get("results", [])
 
-            return {
-                "verdict": verdict,
-                "matched_gt_value": parsed.get("matched_gt_value"),
-            }
+            # Build indexed results
+            indexed: Dict[int, Dict[str, Any]] = {}
+            for item in results_list:
+                idx = item.get("claim_index", -1)
+                verdict = item.get("verdict", "unmatched")
+                if verdict not in ("pass", "fail", "unmatched"):
+                    verdict = "unmatched"
+                indexed[idx] = {
+                    "verdict": verdict,
+                    "matched_gt_value": item.get("matched_gt_value"),
+                }
+
+            # Return in order, None for any missing
+            return [indexed.get(i) for i in range(len(claims))]
 
         except Exception as e:
-            logger.error(f"Semantic verification failed: {e}")
-            return None
+            logger.error(f"Semantic batch verification failed: {e}")
+            return [None] * len(claims)
 
     # ── Type-aware comparators ───────────────────────────────
 
@@ -699,21 +832,30 @@ class GroundedEvaluator:
         attribute: str,
         synonym_map: Dict[str, List[str]],
         gt_names: List[str],
+        metric_resolution_map: Optional[Dict[str, Optional[str]]] = None,
     ) -> Optional[str]:
-        """Resolve agent's attribute name to canonical GT column/value."""
+        """
+        Resolve agent's attribute name to a GT column/metric name.
+
+        Resolution order:
+        1. Exact match against GT names
+        2. Normalized match against GT names
+        3. Dictionary lookup → canonical name → LLM resolution map → GT name
+        4. Guarded fuzzy substring (no dictionary)
+        """
         attr_norm = GroundedEvaluator._normalize_metric_name(attribute)
 
-        # Exact
+        # 1. Exact match
         for gt in gt_names:
             if gt.lower().strip() == attribute.lower().strip():
                 return gt
 
-        # Normalized
+        # 2. Normalized match
         for gt in gt_names:
             if GroundedEvaluator._normalize_metric_name(gt) == attr_norm:
                 return gt
 
-        # Dictionary
+        # 3. Dictionary → canonical → LLM resolution map
         resolved_canonical = None
         for canonical, synonyms in synonym_map.items():
             if GroundedEvaluator._normalize_metric_name(canonical) == attr_norm:
@@ -727,42 +869,49 @@ class GroundedEvaluator:
                 break
 
         if resolved_canonical:
-            # Try matching the canonical name against GT
+            logger.info(f"_resolve_synonym: '{attribute}' → canonical '{resolved_canonical}'")
+
+            # Try exact/normalized match of canonical against GT
             rc_norm = GroundedEvaluator._normalize_metric_name(resolved_canonical)
             for gt in gt_names:
                 if GroundedEvaluator._normalize_metric_name(gt) == rc_norm:
+                    logger.info(f"  → exact/normalized match to GT '{gt}'")
                     return gt
-            # Also try matching each synonym against GT names
-            # (e.g. canonical "Net Profit Margin" with synonym "Net income margin"
-            #  should match GT "Net Income Margin %")
+
+            # Use LLM resolution map (built once per run)
+            if metric_resolution_map:
+                gt_match = metric_resolution_map.get(resolved_canonical)
+                logger.info(f"  → resolution map lookup: '{resolved_canonical}' → {gt_match}")
+                if gt_match:
+                    # Verify the mapped GT name actually exists
+                    for gt in gt_names:
+                        if gt.lower().strip() == gt_match.lower().strip():
+                            return gt
+                    # Normalized fallback
+                    gt_match_norm = GroundedEvaluator._normalize_metric_name(gt_match)
+                    for gt in gt_names:
+                        if GroundedEvaluator._normalize_metric_name(gt) == gt_match_norm:
+                            return gt
+                # Map says null → metric doesn't exist in GT
+                return resolved_canonical
+
+            # No resolution map — try basic substring matching
             all_names = [resolved_canonical] + list(synonym_map.get(resolved_canonical, []))
             for name in all_names:
                 name_norm = GroundedEvaluator._normalize_metric_name(name)
                 for gt in gt_names:
                     gt_norm = GroundedEvaluator._normalize_metric_name(gt)
-                    # Exact normalized
                     if name_norm == gt_norm:
                         return gt
-                    # Substring containment
                     if name_norm and gt_norm:
-                        if name_norm in gt_norm or gt_norm in name_norm:
-                            return gt
-                    # Token overlap: if >50% of meaningful tokens overlap
-                    if name_norm and gt_norm:
-                        name_tokens = set(name_norm.split())
-                        gt_tokens = set(gt_norm.split())
-                        # Remove very common filler words
-                        stop = {"the", "a", "an", "of", "to", "and", "for", "in", "on", "is"}
-                        name_tokens -= stop
-                        gt_tokens -= stop
-                        if name_tokens and gt_tokens:
-                            overlap = name_tokens & gt_tokens
-                            smaller = min(len(name_tokens), len(gt_tokens))
-                            if smaller > 0 and len(overlap) / smaller >= 0.5:
+                        shorter = min(len(name_norm), len(gt_norm))
+                        longer = max(len(name_norm), len(gt_norm))
+                        if shorter > 0 and shorter / longer >= 0.5:
+                            if name_norm in gt_norm or gt_norm in name_norm:
                                 return gt
             return resolved_canonical
 
-        # Guarded fuzzy substring
+        # 4. Guarded fuzzy substring (no dictionary available)
         for gt in gt_names:
             gt_norm = GroundedEvaluator._normalize_metric_name(gt)
             if not gt_norm or not attr_norm:
@@ -789,20 +938,36 @@ class GroundedEvaluator:
         metric_col: Optional[str],
         value_col: Optional[str],
     ) -> Optional[Any]:
-        """Find ground truth value — returns raw value (any type)."""
+        """Find ground truth value — picks the best-matching row by period."""
         if is_pivoted and metric_col and value_col:
-            for row in gt_rows:
-                row_metric = str(row.get(metric_col, "")).strip()
-                if row_metric.lower() == resolved.lower():
-                    if period_context and not GroundedEvaluator._period_matches(row, period_context):
-                        continue
-                    return row.get(value_col)
+            # Collect ALL rows matching this metric
+            matching_rows = [
+                row for row in gt_rows
+                if str(row.get(metric_col, "")).strip().lower() == resolved.lower()
+            ]
+            if not matching_rows:
+                return None
 
+            # Single row — no ambiguity
+            if len(matching_rows) == 1:
+                return matching_rows[0].get(value_col)
+
+            # Multiple rows (e.g., Quarterly + LTM) — score by period
             if period_context:
-                for row in gt_rows:
-                    row_metric = str(row.get(metric_col, "")).strip()
-                    if row_metric.lower() == resolved.lower():
-                        return row.get(value_col)
+                parsed = GroundedEvaluator._parse_period_context(period_context)
+                if parsed:
+                    scored = [
+                        (GroundedEvaluator._period_score(row, parsed), i, row)
+                        for i, row in enumerate(matching_rows)
+                    ]
+                    scored.sort(key=lambda x: (-x[0], x[1]))
+                    best_score = scored[0][0]
+                    if best_score > 0:
+                        return scored[0][2].get(value_col)
+                    # All scores ≤ 0: no good period match, fall through
+
+            # No period context or no good match — return first row
+            return matching_rows[0].get(value_col)
         else:
             for row in gt_rows:
                 val = row.get(resolved)
@@ -810,38 +975,125 @@ class GroundedEvaluator:
                     return val
         return None
 
-    _PERIOD_COL_KEYWORDS = {
-        "year", "quarter", "period", "date", "fiscal", "fy", "fq",
-        "month", "semester", "half", "ytd", "ttm", "ltm",
-        "as_of", "reporting", "time", "interval", "term",
-        "calendar", "cy", "cq", "annual", "quarterly",
-    }
+    # ── Period parsing & scoring ──────────────────────────────
 
     @staticmethod
-    def _period_matches(row: Dict[str, Any], period_context: str) -> bool:
-        period_lower = period_context.lower().strip()
-        if not period_lower:
-            return False
+    def _parse_period_context(period_context: str) -> Dict[str, Any]:
+        """
+        Parse free-text period context into structured components.
+        E.g., "Q2 2025" → {period_type: "quarterly", quarter: 2, year: 2025}
+              "LTM"     → {period_type: "ltm"}
+        """
+        ctx = period_context.lower().strip()
+        parsed: Dict[str, Any] = {}
+
+        # Detect period type
+        if any(kw in ctx for kw in ("ltm", "ttm", "trailing", "last twelve", "rolling twelve")):
+            parsed["period_type"] = "ltm"
+        elif any(kw in ctx for kw in ("annual", "full year", "yearly")):
+            parsed["period_type"] = "annual"
+        elif re.search(r'q[1-4]', ctx) or "quarter" in ctx or "quarterly" in ctx:
+            parsed["period_type"] = "quarterly"
+
+        # Extract quarter number
+        q_match = re.search(r'q([1-4])', ctx)
+        if q_match:
+            parsed["quarter"] = int(q_match.group(1))
+
+        # Extract fiscal year
+        fy_match = re.search(r'fy\s*(\d{4})', ctx)
+        if fy_match:
+            parsed["year"] = int(fy_match.group(1))
+        else:
+            year_matches = re.findall(r'\b((?:19|20)\d{2})\b', ctx)
+            if year_matches:
+                parsed["year"] = int(year_matches[-1])
+
+        # Extract date
+        date_match = re.search(r'(\d{4})-(\d{2})-(\d{2})', ctx)
+        if date_match:
+            parsed["date"] = date_match.group(0)
+
+        return parsed
+
+    # Column classification keywords
+    _PERIOD_TYPE_COLS = {"period_type", "period_type_name", "periodtype", "type"}
+    _QUARTER_COLS = {"quarter", "fiscal_quarter", "fq", "qtr"}
+    _YEAR_COLS = {"year", "fiscal_year", "fy", "fyear"}
+    _DATE_COLS = {"date", "period_end_date", "period_date", "end_date", "as_of"}
+
+    @staticmethod
+    def _period_score(row: Dict[str, Any], parsed: Dict[str, Any]) -> int:
+        """
+        Score how well a GT row matches parsed period context.
+        Positive = good match, negative = mismatch, 0 = neutral.
+        """
+        score = 0
 
         for col, val in row.items():
-            col_norm = col.lower().replace("-", "_").replace(" ", "_")
-            col_tokens = set(col_norm.split("_"))
-            if not col_tokens & GroundedEvaluator._PERIOD_COL_KEYWORDS:
-                continue
-
+            col_norm = col.lower().strip().replace(" ", "_").replace("-", "_")
             val_str = str(val).lower().strip()
-            if not val_str or val_str in ("nan", "none"):
+            if not val_str or val_str in ("nan", "none", ""):
                 continue
 
-            if val_str in period_lower or period_lower in val_str:
-                return True
+            # ── Period type (Quarterly vs LTM) ──
+            if any(kw in col_norm for kw in ("period_type", "periodtype")):
+                if "period_type" in parsed:
+                    pt = parsed["period_type"]
+                    if pt == "ltm" and "ltm" in val_str:
+                        score += 10
 
-            period_years = set(re.findall(r'\b(19|20)\d{2}\b', period_lower))
-            val_years = set(re.findall(r'\b(19|20)\d{2}\b', val_str))
-            if period_years and val_years and period_years & val_years:
-                return True
+                    elif pt == "ltm" and "quarterly" in val_str:
+                        score -= 10  # wrong period type
+                    elif pt == "quarterly" and "quarterly" in val_str:
+                        score += 10
 
-        return False
+                    elif pt == "quarterly" and "ltm" in val_str:
+                        score -= 10  # wrong period type
+                    elif pt == "annual" and "annual" in val_str:
+                        score += 10
+
+                continue
+
+            # ── Fiscal quarter ──
+            if any(kw in col_norm for kw in ("fiscal_quarter", "quarter", "fq")):
+                if "quarter" in parsed:
+                    try:
+                        row_q = int(float(val_str))
+                        if row_q == parsed["quarter"]:
+                            score += 5
+    
+                        else:
+                            score -= 5
+                    except (ValueError, TypeError):
+                        pass
+                continue
+
+            # ── Fiscal year ──
+            if any(kw in col_norm for kw in ("fiscal_year", "fy")):
+                if "year" in parsed:
+                    try:
+                        row_y = int(float(val_str))
+                        if row_y == parsed["year"]:
+                            score += 5
+    
+                        else:
+                            score -= 3
+                    except (ValueError, TypeError):
+                        pass
+                continue
+
+            # ── Period end date ──
+            if any(kw in col_norm for kw in ("period_end", "end_date", "period_date", "date")):
+                if "date" in parsed and parsed["date"] in val_str:
+                    score += 8
+                elif "year" in parsed:
+                    val_years = re.findall(r'\b((?:19|20)\d{2})\b', val_str)
+                    if val_years and int(val_years[0]) == parsed["year"]:
+                        score += 2
+
+
+        return score
 
     @staticmethod
     def _to_float(val: Any) -> Optional[float]:
