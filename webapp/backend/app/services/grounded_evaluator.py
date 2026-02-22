@@ -462,6 +462,15 @@ class GroundedEvaluator:
             )
 
         if not resolved:
+            # Fallback: for pivoted data, check if the claim matches a metadata
+            # column value (e.g., dates, period types, fiscal quarters).
+            # The agent may claim "fiscal quarter ending 2024-07-28" which is
+            # PERIOD_END_DATE, not a metric name.
+            if is_pivoted and gt_rows:
+                return self._verify_metadata_claim(
+                    attribute, extracted_value, claim_type, gt_rows,
+                    metric_col, value_col,
+                )
             return None
 
         # Lookup the GT value
@@ -484,6 +493,148 @@ class GroundedEvaluator:
         else:
             # categorical, text — string comparison
             return self._compare_string(extracted_value, gt_value_raw)
+
+    # ── Metadata claim verification (dates, periods, etc.) ──
+
+    @staticmethod
+    def _verify_metadata_claim(
+        attribute: str,
+        extracted_value: Any,
+        claim_type: str,
+        gt_rows: List[Dict[str, Any]],
+        metric_col: Optional[str],
+        value_col: Optional[str],
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Verify a claim against metadata columns in pivoted GT data.
+
+        Two-step approach:
+        1. Match the claim's attribute to a specific GT column by name similarity
+        2. Compare the claim's value against that column's values only
+
+        This prevents false positives like "2" matching "2025" in an unrelated column.
+        """
+        if not gt_rows or extracted_value is None:
+            return None
+
+        # Skip the metric name and value columns
+        skip_cols = set()
+        if metric_col:
+            skip_cols.add(metric_col)
+        if value_col:
+            skip_cols.add(value_col)
+
+        extracted_str = str(extracted_value).strip()
+        if not extracted_str:
+            return None
+
+        # Metadata columns available (excluding metric name/value)
+        metadata_cols = [
+            c for c in gt_rows[0].keys() if c not in skip_cols
+        ] if gt_rows else []
+
+        if not metadata_cols:
+            return None
+
+        # Step 1: Match attribute name to a specific metadata column
+        attr_norm = GroundedEvaluator._normalize_metric_name(attribute)
+        attr_tokens = set(attr_norm.split()) - {"the", "a", "an", "of", "to", "and", "for", "in", "on", "is"}
+
+        matched_col = None
+        best_score = 0
+
+        for col in metadata_cols:
+            col_norm = col.lower().strip().replace("_", " ").replace("-", " ")
+            col_norm = re.sub(r'\s+', ' ', col_norm).strip()
+            col_tokens = set(col_norm.split()) - {"the", "a", "an", "of", "to", "and", "for", "in", "on", "is"}
+
+            if not col_tokens or not attr_tokens:
+                continue
+
+            overlap = attr_tokens & col_tokens
+            if not overlap:
+                continue
+
+            # Score: fraction of attribute tokens that match column tokens
+            score = len(overlap) / len(attr_tokens)
+            if score > best_score:
+                best_score = score
+                matched_col = col
+
+        # Require at least 50% token overlap to match a column
+        if not matched_col or best_score < 0.5:
+            return None
+
+        # Step 2: Compare extracted value against the matched column's values
+        extracted_lower = extracted_str.lower()
+
+        for row in gt_rows:
+            gt_val = row.get(matched_col)
+            if gt_val is None:
+                continue
+            gt_str = str(gt_val).strip()
+            gt_lower = gt_str.lower()
+            if not gt_lower or gt_lower in ("nan", "none", ""):
+                continue
+
+            # Exact match
+            if extracted_lower == gt_lower:
+                return {
+                    "verdict": "pass",
+                    "matched_gt_value": gt_str,
+                    "match_method": "metadata",
+                }
+
+            # Date containment: "2024-07-28" in "2024-07-28 00:00:00.000"
+            # Only if extracted value is specific enough (≥ 8 chars for dates)
+            if len(extracted_str) >= 8:
+                if extracted_lower in gt_lower or gt_lower in extracted_lower:
+                    return {
+                        "verdict": "pass",
+                        "matched_gt_value": gt_str,
+                        "match_method": "metadata",
+                    }
+
+            # Numeric exact match (e.g., fiscal quarter 2 vs 2.0)
+            if claim_type == "numeric":
+                try:
+                    if float(extracted_str) == float(gt_str):
+                        return {
+                            "verdict": "pass",
+                            "matched_gt_value": gt_str,
+                            "match_method": "metadata",
+                        }
+                except (ValueError, TypeError):
+                    pass
+
+            # Date normalization: extract date portion from both sides
+            if claim_type == "date":
+                ext_date = re.search(r'(\d{4}-\d{2}-\d{2})', extracted_str)
+                gt_date = re.search(r'(\d{4}-\d{2}-\d{2})', gt_str)
+                if ext_date and gt_date and ext_date.group(1) == gt_date.group(1):
+                    return {
+                        "verdict": "pass",
+                        "matched_gt_value": gt_str,
+                        "match_method": "metadata",
+                    }
+
+        # Value not found in matched column — it's a verifiable FAIL, not unmatched
+        # (we found the right column but the value doesn't match any row)
+        # Collect unique values in this column for reporting
+        col_values = sorted({
+            str(row.get(matched_col, "")).strip()
+            for row in gt_rows
+            if str(row.get(matched_col, "")).strip()
+            and str(row.get(matched_col, "")).strip().lower() not in ("nan", "none", "")
+        })
+        if col_values:
+            return {
+                "verdict": "fail",
+                "matched_gt_value": f"Column '{matched_col}' has: {', '.join(col_values[:5])}",
+                "match_method": "metadata",
+            }
+
+        return None
 
     # ── Semantic verification (unstructured GT) ──────────────
 
