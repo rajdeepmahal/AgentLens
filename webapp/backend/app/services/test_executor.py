@@ -141,6 +141,9 @@ class TestExecutor:
                 gt_data, synonym_map = await self._load_ground_truth(
                     ground_truth_file_id, data_dictionary_file_id
                 )
+                logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries)")
+            else:
+                logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
 
             # Execute scenarios
             results = await self._execute_scenarios(
@@ -383,6 +386,7 @@ class TestExecutor:
                 if gt_data and llm_api_key:
                     try:
                         agent_text = self._extract_agent_response_text(result.get("_log_record"))
+                        logger.info(f"Grounding check: gt_data keys={list(gt_data.keys())}, agent_text={'YES' if agent_text else 'NO'} (len={len(agent_text) if agent_text else 0})")
                         if agent_text:
                             from app.services.grounded_evaluator import grounded_evaluator
                             grounding_result = await grounded_evaluator.evaluate(
@@ -399,8 +403,9 @@ class TestExecutor:
                                 llm_api_key=llm_api_key,
                             )
                             result["grounding_result"] = grounding_result
+                            logger.info(f"Grounding result for {result.get('scenario_name')}: verdict={grounding_result.verdict}, passed={grounding_result.passed_claims}, failed={grounding_result.failed_claims}, unmatched={grounding_result.unmatched_claims}")
                     except Exception as e:
-                        logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}")
+                        logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}", exc_info=True)
 
                 completed_count += 1
 
@@ -867,6 +872,7 @@ class TestExecutor:
                         }
                     # Serialize grounding_result dataclass if present
                     grounding = result.get("grounding_result")
+                    logger.info(f"HTML export: scenario={result.get('scenario_name', result.get('testrail_id', '?'))}, grounding={'present' if grounding else 'MISSING'}")
                     if grounding is not None:
                         import dataclasses
                         try:

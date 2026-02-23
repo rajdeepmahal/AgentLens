@@ -1043,10 +1043,11 @@ class GroundedEvaluator:
                     for gt in gt_names:
                         if GroundedEvaluator._normalize_metric_name(gt) == gt_match_norm:
                             return gt
-                # Map says null → metric doesn't exist in GT
-                return resolved_canonical
+                # LLM map said null or mapped name not found in GT —
+                # don't bail out yet, fall through to substring matching
+                # as a safety net (LLM may have incorrectly returned null).
 
-            # No resolution map — try basic substring matching
+            # Substring matching: try canonical + all synonyms against GT
             all_names = [resolved_canonical] + list(synonym_map.get(resolved_canonical, []))
             for name in all_names:
                 name_norm = GroundedEvaluator._normalize_metric_name(name)
@@ -1140,39 +1141,49 @@ class GroundedEvaluator:
         """
         Score how well a GT row matches the claim's context string.
 
-        Domain-agnostic: instead of hardcoding column semantics (fiscal quarter,
-        period type, etc.), we extract tokens and values from the context string
-        and check how many appear in the row's non-metric columns.
+        Domain-agnostic: extracts tokens, compound values, and numbers from
+        the context string and checks how many appear in the row's non-metric
+        columns.
 
         This works for any dataset:
-        - Financial: "Q2 2025 Quarterly" matches rows with those values
-        - Medical:   "Phase 3 2024" matches rows with study_phase=3, year=2024
+        - Financial: "Q2 2025 Quarterly" matches rows with quarter=2, year=2025
+        - Medical:   "Phase 3 2024" matches rows with phase=3, year=2024
         - Retail:    "Store 42 January" matches rows with store_id=42, month=January
-
-        Scoring:
-        - Each matching token/value in a row cell:  +3
-        - Each contradicting value in same column:  -5  (strong negative)
-        - Numeric exact match in a cell:            +5  (higher weight)
-        - Date substring match:                     +8  (highest weight)
         """
         if not context:
             return 0
 
         ctx_lower = context.lower().strip()
 
-        # Extract meaningful tokens from context
-        ctx_tokens = set(re.findall(r'[a-z]+', ctx_lower))
-        # Remove very common stop words
-        ctx_tokens -= {
-            "the", "a", "an", "of", "to", "and", "for", "in", "on", "is",
+        # ── Extract context signals ──
+
+        # 1. Compound alphanumeric tokens: "q2", "fy2025", "phase3", "h1"
+        #    These are treated as atomic values that must match cell content.
+        ctx_compounds = set(re.findall(r'[a-z]+\d+|\d+[a-z]+', ctx_lower))
+
+        # 2. Pure word tokens (excluding stop words)
+        ctx_words = set(re.findall(r'\b[a-z]{2,}\b', ctx_lower))
+        ctx_words -= {
+            "the", "an", "of", "to", "and", "for", "in", "on", "is",
             "as", "at", "by", "or", "it", "be", "was", "from", "with",
         }
+        # Remove words that are part of compounds (e.g., "fy" from "fy2025")
+        for c in ctx_compounds:
+            word_part = re.match(r'[a-z]+', c)
+            if word_part:
+                ctx_words.discard(word_part.group())
 
-        # Extract numbers from context
-        ctx_numbers = set(re.findall(r'\b\d+(?:\.\d+)?\b', ctx_lower))
-
-        # Extract dates from context (YYYY-MM-DD)
+        # 3. Standalone numbers (not part of dates or compounds)
         ctx_dates = set(re.findall(r'\d{4}-\d{2}-\d{2}', ctx_lower))
+        # Remove date components from the string before extracting numbers
+        ctx_no_dates = ctx_lower
+        for d in ctx_dates:
+            ctx_no_dates = ctx_no_dates.replace(d, "")
+        # Remove compound tokens before extracting standalone numbers
+        ctx_no_compounds = ctx_no_dates
+        for c in ctx_compounds:
+            ctx_no_compounds = ctx_no_compounds.replace(c, "")
+        ctx_numbers = set(re.findall(r'\b\d+(?:\.\d+)?\b', ctx_no_compounds))
 
         score = 0
 
@@ -1185,48 +1196,67 @@ class GroundedEvaluator:
             if not val_lower or val_lower in ("nan", "none", ""):
                 continue
 
-            val_tokens = set(re.findall(r'[a-z]+', val_lower))
-            val_numbers = set(re.findall(r'\b\d+(?:\.\d+)?\b', val_lower))
-
-            # Date match (highest priority)
+            # ── Date match (highest priority: +8) ──
             for d in ctx_dates:
                 if d in val_lower:
                     score += 8
 
-            # Numeric matches
-            common_nums = ctx_numbers & val_numbers
-            if common_nums:
-                # Check for contradictions: column has a number but it's
-                # different from what context expects.
-                # Only apply contradiction penalty for columns with a single
-                # numeric value (avoids penalizing date columns with partial
-                # matches like year-only).
-                if len(val_numbers) == 1 and len(common_nums) == 0:
-                    # Context has numbers, this column has a different single
-                    # number. Only penalize if at least one context number
-                    # is "close in kind" (same magnitude) to the column value.
-                    pass
-                else:
-                    score += 5 * len(common_nums)
+            # ── Compound match (e.g., "q2" in cell "2", "phase3" in cell "Phase 3") ──
+            for compound in ctx_compounds:
+                # Extract the numeric part of the compound
+                num_part = re.search(r'\d+', compound)
+                word_part = re.search(r'[a-z]+', compound)
+                if not num_part:
+                    continue
 
-            # Token matches (word overlap between context and cell value)
-            common_tokens = ctx_tokens & val_tokens
-            if common_tokens:
-                score += 3 * len(common_tokens)
-            elif val_tokens and ctx_tokens:
-                # If context mentions tokens and this column has text but no
-                # overlap, it might be a contradicting categorical column.
-                # E.g., context says "quarterly" but row has "ltm".
-                # Only penalize if there's reason to believe this column is
-                # relevant (at least one other row DOES match context tokens).
+                # Direct containment: "q2" in "q2 2025" or cell value
+                if compound in val_lower:
+                    score += 8
+                    continue
+
+                # Check if the cell is a single numeric value matching the
+                # compound's number (e.g., compound "q2" → number "2",
+                # cell FISCAL_QUARTER=2)
+                try:
+                    cell_num = float(val_lower)
+                    compound_num = float(num_part.group())
+                    if cell_num == compound_num:
+                        # Only match if this looks like the right kind of column
+                        # (cell is a small number, not a year or large ID)
+                        if compound_num < 100:
+                            score += 6
+                except (ValueError, TypeError):
+                    pass
+
+            # ── Standalone number match ──
+            # Match context numbers against cell values. Two modes:
+            # (a) Cell is a pure number (e.g., FISCAL_YEAR=2025): +5
+            # (b) Cell is a string containing the number (e.g., "Phase 3"): +4
+            val_is_pure_number = False
+            try:
+                float(val_lower)
+                val_is_pure_number = True
+            except (ValueError, TypeError):
                 pass
 
-        # Contradiction detection: for columns where SOME context value should
-        # match but doesn't, apply penalty. This is done by checking if the
-        # context contains a number that exists in OTHER rows' same column
-        # but not in this row.
-        # (Kept lightweight — full contradiction analysis would require
-        # cross-row comparison which is done at the caller level.)
+            for num in ctx_numbers:
+                if val_is_pure_number:
+                    try:
+                        if float(num) == float(val_lower):
+                            score += 5
+                    except (ValueError, TypeError):
+                        pass
+                else:
+                    # Check if the number appears as a word boundary in the string
+                    # e.g., "3" in "Phase 3" but not "3" in "NCT3001"
+                    if re.search(r'\b' + re.escape(num) + r'\b', val_lower):
+                        score += 4
+
+            # ── Word token match (+3 per matching word) ──
+            val_words = set(re.findall(r'\b[a-z]{2,}\b', val_lower))
+            common_words = ctx_words & val_words
+            if common_words:
+                score += 3 * len(common_words)
 
         return score
 
