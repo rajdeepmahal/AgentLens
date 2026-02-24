@@ -246,7 +246,7 @@ class QAgent(scenario.AgentAdapter):
             # Store raw response for debugging/analysis
             self.raw_api_responses.append(response)
             self.raw_api_response = response  # last turn shortcut
-            
+
             # Extract AI response using centralized parser
             ai_response = QAgentResponseParser.extract_ai_response(response)
 

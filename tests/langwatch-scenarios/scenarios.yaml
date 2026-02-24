@@ -1,601 +1,299 @@
-# Ratios/Metrics scenarios for Nvidia - scripted prompts only.
-# Each ratio/metric has 3 phrasings (main + 2 synonyms) × 2 time contexts = 6 scenarios.
-# Judge criteria validate that QAgent provides the correct metric value for Nvidia.
+# Scenarios from Data-Extractor prompts.csv (prompt column only).
+
 scenarios:
-  # ---------------------------------------------------------------------------
-  # Gross profit margin - S&P Data ID 4074 (main + Gross % + Gross Income Margin)
-  # ---------------------------------------------------------------------------
-  - testrail_id: 21400001
-    name: Gross profit margin (main) - Nvidia
-    description: Validate Gross profit margin for Nvidia
-    markers:
-      - full
-    user_query: What is the Gross profit margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross profit margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500001
+  name: I am planning an NDR to Boston, Philadelphia, and New York. ...
+  description: I am planning an NDR to Boston, Philadelphia, and New York. ...
+  markers:
+  - full
+  user_query: I am planning an NDR to Boston, Philadelphia, and New York. Give me a list of firms to meet with there
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400002
-    name: Gross profit margin (main) - Nvidia Q2 2025
-    description: Validate Gross profit margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Gross profit margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross profit margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500002
+  name: Show me a list of investors I should meet with following ear...
+  description: Show me a list of investors I should meet with following ear...
+  markers:
+  - full
+  user_query: Show me a list of investors I should meet with following earnings
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400003
-    name: Gross % (synonym) - Nvidia
-    description: Validate Gross % for Nvidia
-    markers:
-      - full
-    user_query: What is the Gross % of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross % for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500003
+  name: Compare LTM earnings growth rates across my peer group, show...
+  description: Compare LTM earnings growth rates across my peer group, show...
+  markers:
+  - full
+  user_query: Compare LTM earnings growth rates across my peer group, showing my position and identifying which peers are delivering superior earnings expansion
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400004
-    name: Gross % (synonym) - Nvidia Q2 2025
-    description: Validate Gross % for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Gross % of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross % for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500004
+  name: Am I currently trading at a premium or discount to my 3-year...
+  description: Am I currently trading at a premium or discount to my 3-year...
+  markers:
+  - full
+  user_query: Am I currently trading at a premium or discount to my 3-years EV/Sales mutliple and my 5-year average EV/Sales multiple
+  tool_checkers: []
+  judge_criteria:
+    - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400005
-    name: Gross Income Margin (synonym) - Nvidia
-    description: Validate Gross Income Margin for Nvidia
-    markers:
-      - full
-    user_query: What is the Gross Income Margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross Income Margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500005
+  name: Provide a targeting list of active managers that are investi...
+  description: Provide a targeting list of active managers that are investi...
+  markers:
+  - full
+  user_query: Provide a targeting list of active managers that are investing in Small Cap Value companies
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400006
-    name: Gross Income Margin (synonym) - Nvidia Q2 2025
-    description: Validate Gross Income Margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Gross Income Margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Gross Income Margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500006
+  name: My stock underwent a re-rating following weak guidance. Show...
+  description: My stock underwent a re-rating following weak guidance. Show...
+  markers:
+  - full
+  user_query: My stock underwent a re-rating following weak guidance. Show me investors that have been buying companies trading at a low P/E multiple
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # ---------------------------------------------------------------------------
-  # Net Profit Margin - S&P Data ID 4094 (main + Net margin % + Net income margin)
-  # ---------------------------------------------------------------------------
-  - testrail_id: 21400007
-    name: Net Profit Margin (main) - Nvidia
-    description: Validate Net Profit Margin for Nvidia
-    markers:
-      - full
-    user_query: What is the Net Profit Margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net Profit Margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500007
+  name: Compare P/E and EV/EBITDA multiples over 3-year rolling peri...
+  description: Compare P/E and EV/EBITDA multiples over 3-year rolling peri...
+  markers:
+  - full
+  user_query: Compare P/E and EV/EBITDA multiples over 3-year rolling period for me and my peers.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
+  
+- testrail_id: 21500008
+  name: Calculate 'Rule of 40' for top 5 peers in [Sector].
+  description: Calculate 'Rule of 40' for top 5 peers in [Sector].
+  markers:
+  - full
+  user_query: Calculate 'Rule of 40' for top 5 peers in [Sector].
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400008
-    name: Net Profit Margin (main) - Nvidia Q2 2025
-    description: Validate Net Profit Margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Net Profit Margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net Profit Margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500009
+  name: Compare my income and FCF statements to my peers. Rank the g...
+  description: Compare my income and FCF statements to my peers. Rank the g...
+  markers:
+  - full
+  user_query: Compare my income and FCF statements to my peers. Rank the group into quartiles based their relative growth and profitability profiles. Tell me who owns the top quartile that doesn't own my stock.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400009
-    name: Net margin % (synonym) - Nvidia
-    description: Validate Net margin % for Nvidia
-    markers:
-      - full
-    user_query: What is the Net margin % of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net margin % for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500010
+  name: Compare and contrast key balance sheet ratios like current r...
+  description: Compare and contrast key balance sheet ratios like current r...
+  markers:
+  - full
+  user_query: Compare and contrast key balance sheet ratios like current ratio and quick ratio for me and my peers.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400010
-    name: Net margin % (synonym) - Nvidia Q2 2025
-    description: Validate Net margin % for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Net margin % of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net margin % for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500011
+  name: Provide a list of investor targets that are investing in hig...
+  description: Provide a list of investor targets that are investing in hig...
+  markers:
+  - full
+  user_query: Provide a list of investor targets that are investing in high FCF earners that are also paying a divdend
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400011
-    name: Net income margin (synonym) - Nvidia
-    description: Validate Net income margin for Nvidia
-    markers:
-      - full
-    user_query: What is the Net income margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net income margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500012
+  name: Compare our EBITDA margin to our peers over each of the past...
+  description: Compare our EBITDA margin to our peers over each of the past...
+  markers:
+  - full
+  user_query: Compare our EBITDA margin to our peers over each of the past 3 years
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400012
-    name: Net income margin (synonym) - Nvidia Q2 2025
-    description: Validate Net income margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Net income margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Net income margin for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500013
+  name: Compare my current P/E multiple to peers, as well as the P/E...
+  description: Compare my current P/E multiple to peers, as well as the P/E...
+  markers:
+  - full
+  user_query: Compare my current P/E multiple to peers, as well as the P/E multiple one year ago and note if multiples expanded or compressed over the time frame and which peers saw multiples expand versus compress
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # ---------------------------------------------------------------------------
-  # LTM Return on Assets (ROA) - S&P Data ID 4178 (main + Return on average assets + ROA)
-  # ---------------------------------------------------------------------------
-  - testrail_id: 21400013
-    name: LTM Return on Assets ROA (main) - Nvidia
-    description: Validate LTM Return on Assets (ROA) for Nvidia
-    markers:
-      - full
-    user_query: What is the LTM Return on Assets (ROA) of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Return on Assets (ROA) for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500014
+  name: Compare my EV/Sales multiple and the multiple for my peers c...
+  description: Compare my EV/Sales multiple and the multiple for my peers c...
+  markers:
+  - full
+  user_query: Compare my EV/Sales multiple and the multiple for my peers currently, as well as the 3-year average and 5-year average multiple for my peers to understand who is trading at a premium or discount to historic valuation
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400014
-    name: LTM Return on Assets ROA (main) - Nvidia Q2 2025
-    description: Validate LTM Return on Assets (ROA) for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the LTM Return on Assets (ROA) of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Return on Assets (ROA) for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500015
+  name: Give me a list of additional peers based on the current life...
+  description: Give me a list of additional peers based on the current life...
+  markers:
+  - full
+  user_query: Give me a list of additional peers based on the current lifecycle stage of my company, assuming we are growing slower but margins are expanding
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400015
-    name: Return on average assets (synonym) - Nvidia
-    description: Validate Return on average assets for Nvidia
-    markers:
-      - full
-    user_query: What is the Return on average assets of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Return on average assets for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500016
+  name: Look at my top 25 investor base and create a peer group of f...
+  description: Look at my top 25 investor base and create a peer group of f...
+  markers:
+  - full
+  user_query: Look at my top 25 investor base and create a peer group of firms that are held by similar investors
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400016
-    name: Return on average assets (synonym) - Nvidia Q2 2025
-    description: Validate Return on average assets for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Return on average assets of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Return on average assets for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500017
+  name: Our margin profile is improving and our Rule of 40 is eclips...
+  description: Our margin profile is improving and our Rule of 40 is eclips...
+  markers:
+  - full
+  user_query: Our margin profile is improving and our Rule of 40 is eclipsing the 40% threshold. Provide a list of investor targets that would be a good fit based on this.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400017
-    name: ROA (synonym) - Nvidia
-    description: Validate ROA for Nvidia
-    markers:
-      - full
-    user_query: What is the ROA of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the ROA for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500018
+  name: Create a 'Look-alike' profile based on [Supportive Sharehold...
+  description: Create a 'Look-alike' profile based on [Supportive Sharehold...
+  markers:
+  - full
+  user_query: Create a 'Look-alike' profile based on [Supportive Shareholders]. Find me 10 new investors with this ideal profile.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400018
-    name: ROA (synonym) - Nvidia Q2 2025
-    description: Validate ROA for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the ROA of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the ROA for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500019
+  name: Generate a NYC NDR strategy for 3 days (15–20 high-prob pros...
+  description: Generate a NYC NDR strategy for 3 days (15–20 high-prob pros...
+  markers:
+  - full
+  user_query: Generate a NYC NDR strategy for 3 days (15–20 high-prob prospects).
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # LTM Return on Equity (ROE) - S&P Data ID 4128
-  - testrail_id: 21400019
-    name: LTM Return on Equity (ROE) - Nvidia
-    description: Validate LTM Return on Equity (ROE) for Nvidia
-    markers:
-      - full
-    user_query: What is the LTM Return on Equity (ROE) of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Return on Equity (ROE) for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500020
+  name: Compare FCF/EBITDA conversion rates of top dividend payers i...
+  description: Compare FCF/EBITDA conversion rates of top dividend payers i...
+  markers:
+  - full
+  user_query: Compare FCF/EBITDA conversion rates of top dividend payers in my peer group.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400020
-    name: LTM Return on Equity (ROE) - Nvidia Q2 2025
-    description: Validate LTM Return on Equity (ROE) for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the LTM Return on Equity (ROE) of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Return on Equity (ROE) for Nvidia in percentage
-    max_turns: 2
+- testrail_id: 21500021
+  name: Tell me my FCF growth versus my peers over the last 3 years.
+  description: Tell me my FCF growth versus my peers over the last 3 years.
+  markers:
+  - full
+  user_query: Tell me my FCF growth versus my peers over the last 3 years.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # Current Ratio - S&P Data ID 4030
-  - testrail_id: 21400021
-    name: Current Ratio - Nvidia
-    description: Validate Current Ratio for Nvidia
-    markers:
-      - full
-    user_query: What is the Current Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Current Ratio for Nvidia
-    max_turns: 2
+- testrail_id: 21500022
+  name: Calculate my asset turnover ratio and compare it to my peers...
+  description: Calculate my asset turnover ratio and compare it to my peers...
+  markers:
+  - full
+  user_query: Calculate my asset turnover ratio and compare it to my peers and my broader industry
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400022
-    name: Current Ratio - Nvidia Q2 2025
-    description: Validate Current Ratio for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Current Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Current Ratio for Nvidia
-    max_turns: 2
+- testrail_id: 21500023
+  name: Calculate my P/E ratio and tell me my top 20 institutional t...
+  description: Calculate my P/E ratio and tell me my top 20 institutional t...
+  markers:
+  - full
+  user_query: Calculate my P/E ratio and tell me my top 20 institutional targets based on this P/E ratio and firms that own at least 3 of my peers
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # Quick Ratio - S&P Data ID 4121
-  - testrail_id: 21400023
-    name: Quick Ratio - Nvidia
-    description: Validate Quick Ratio for Nvidia
-    markers:
-      - full
-    user_query: What is the Quick Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Quick Ratio for Nvidia
-    max_turns: 2
+- testrail_id: 21500024
+  name: Identify institutional income funds and 'Yield-Plus' manager...
+  description: Identify institutional income funds and 'Yield-Plus' manager...
+  markers:
+  - full
+  user_query: Identify institutional income funds and 'Yield-Plus' managers where the current Dividend Yield of [Company] (>X%) exceeds their portfolio average. Include only firms that mandate a Payout Ratio (< 60%) and positive LTM Free Cash Flow
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400024
-    name: Quick Ratio - Nvidia Q2 2025
-    description: Validate Quick Ratio for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Quick Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Quick Ratio for Nvidia
-    max_turns: 2
+- testrail_id: 21500025
+  name: Extract a list of 'Quality' style investors who have a high ...
+  description: Extract a list of 'Quality' style investors who have a high ...
+  markers:
+  - full
+  user_query: Extract a list of 'Quality' style investors who have a high portfolio concentration in companies with an Asset Turnover Ratio > 1.2 and EBITDA Margins expanding at least 200bps YoY. Compare our current Quick Ratio and Operating Margin against their typical investments
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  # Debt-to-Equity - S&P Data ID 4034
-  - testrail_id: 21400025
-    name: Debt-to-Equity - Nvidia
-    description: Validate Debt-to-Equity for Nvidia
-    markers:
-      - full
-    user_query: What is the Debt-to-Equity of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Debt-to-Equity for Nvidia
-    max_turns: 2
+- testrail_id: 21500026
+  name: Cross-reference the ownership of [Peer 1], [Peer 2], and [Pe...
+  description: Cross-reference the ownership of [Peer 1], [Peer 2], and [Pe...
+  markers:
+  - full
+  user_query: Cross-reference the ownership of [Peer 1], [Peer 2], and [Peer 3]. Identify 'High-Overlap' investors who own all three but do NOT own my company. Filter these by their preference for LTM Revenue Growth and Net Debt/EBITDA levels that align with our current profile. List the 10 most prominent 'missing' holders
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
 
-  - testrail_id: 21400026
-    name: Debt-to-Equity - Nvidia Q2 2025
-    description: Validate Debt-to-Equity for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Debt-to-Equity of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Debt-to-Equity for Nvidia
-    max_turns: 2
-
-  # Total Debt-to-Total Assets - S&P Data ID 4188
-  - testrail_id: 21400027
-    name: Total Debt-to-Total Assets - Nvidia
-    description: Validate Total Debt-to-Total Assets for Nvidia
-    markers:
-      - full
-    user_query: What is the Total Debt-to-Total Assets of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Total Debt-to-Total Assets for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400028
-    name: Total Debt-to-Total Assets - Nvidia Q2 2025
-    description: Validate Total Debt-to-Total Assets for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Total Debt-to-Total Assets of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Total Debt-to-Total Assets for Nvidia
-    max_turns: 2
-
-  # Interest Coverage Ratio - S&P Data ID 4189
-  - testrail_id: 21400029
-    name: Interest Coverage Ratio - Nvidia
-    description: Validate Interest Coverage Ratio for Nvidia
-    markers:
-      - full
-    user_query: What is the Interest Coverage Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Interest Coverage Ratio for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400030
-    name: Interest Coverage Ratio - Nvidia Q2 2025
-    description: Validate Interest Coverage Ratio for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Interest Coverage Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Interest Coverage Ratio for Nvidia
-    max_turns: 2
-
-  # Asset Turnover Ratio - S&P Data ID 4177
-  - testrail_id: 21400031
-    name: Asset Turnover Ratio - Nvidia
-    description: Validate Asset Turnover Ratio for Nvidia
-    markers:
-      - full
-    user_query: What is the Asset Turnover Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Asset Turnover Ratio for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400032
-    name: Asset Turnover Ratio - Nvidia Q2 2025
-    description: Validate Asset Turnover Ratio for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Asset Turnover Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Asset Turnover Ratio for Nvidia
-    max_turns: 2
-
-  # Price-to-Earnings (P/E) - S&P Data ID 100066
-  - testrail_id: 21400033
-    name: Price-to-Earnings (P/E) - Nvidia
-    description: Validate Price-to-Earnings (P/E) for Nvidia
-    markers:
-      - full
-    user_query: What is the Price-to-Earnings (P/E) of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Price-to-Earnings (P/E) for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400034
-    name: Price-to-Earnings (P/E) - Nvidia Q2 2025
-    description: Validate Price-to-Earnings (P/E) for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Price-to-Earnings (P/E) of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Price-to-Earnings (P/E) for Nvidia
-    max_turns: 2
-
-  # Price-to-Book (P/B) - S&P Data ID 100067
-  - testrail_id: 21400035
-    name: Price-to-Book (P/B) - Nvidia
-    description: Validate Price-to-Book (P/B) for Nvidia
-    markers:
-      - full
-    user_query: What is the Price-to-Book (P/B) of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Price-to-Book (P/B) for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400036
-    name: Price-to-Book (P/B) - Nvidia Q2 2025
-    description: Validate Price-to-Book (P/B) for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Price-to-Book (P/B) of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Price-to-Book (P/B) for Nvidia
-    max_turns: 2
-
-  # Dividend Yield - S&P Data ID 4038
-  - testrail_id: 21400037
-    name: Dividend Yield - Nvidia
-    description: Validate Dividend Yield for Nvidia
-    markers:
-      - full
-    user_query: What is the Dividend Yield of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Dividend Yield for Nvidia in percentage
-    max_turns: 2
-
-  - testrail_id: 21400038
-    name: Dividend Yield - Nvidia Q2 2025
-    description: Validate Dividend Yield for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Dividend Yield of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Dividend Yield for Nvidia in percentage
-    max_turns: 2
-
-  # LTM Earnings Growth Rate - S&P Data ID 4383
-  - testrail_id: 21400039
-    name: LTM Earnings Growth Rate - Nvidia
-    description: Validate LTM Earnings Growth Rate for Nvidia
-    markers:
-      - full
-    user_query: What is the LTM Earnings Growth Rate of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Earnings Growth Rate for Nvidia in percentage
-    max_turns: 2
-
-  - testrail_id: 21400040
-    name: LTM Earnings Growth Rate - Nvidia Q2 2025
-    description: Validate LTM Earnings Growth Rate for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the LTM Earnings Growth Rate of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Earnings Growth Rate for Nvidia in percentage
-    max_turns: 2
-
-  # LTM Revenue Growth Rate - S&P Data ID 4194
-  - testrail_id: 21400041
-    name: LTM Revenue Growth Rate - Nvidia
-    description: Validate LTM Revenue Growth Rate for Nvidia
-    markers:
-      - full
-    user_query: What is the LTM Revenue Growth Rate of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Revenue Growth Rate for Nvidia in percentage
-    max_turns: 2
-
-  - testrail_id: 21400042
-    name: LTM Revenue Growth Rate - Nvidia Q2 2025
-    description: Validate LTM Revenue Growth Rate for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the LTM Revenue Growth Rate of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the LTM Revenue Growth Rate for Nvidia in percentage
-    max_turns: 2
-
-  # Operating Margin - S&P Data ID 4053
-  - testrail_id: 21400043
-    name: Operating Margin - Nvidia
-    description: Validate Operating Margin for Nvidia
-    markers:
-      - full
-    user_query: What is the Operating Margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Operating Margin for Nvidia in percentage
-    max_turns: 2
-
-  - testrail_id: 21400044
-    name: Operating Margin - Nvidia Q2 2025
-    description: Validate Operating Margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Operating Margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Operating Margin for Nvidia in percentage
-    max_turns: 2
-
-  # EBITDA Margin - S&P Data ID 4047
-  - testrail_id: 21400045
-    name: EBITDA Margin - Nvidia
-    description: Validate EBITDA Margin for Nvidia
-    markers:
-      - full
-    user_query: What is the EBITDA Margin of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the EBITDA Margin for Nvidia in percentage
-    max_turns: 2
-
-  - testrail_id: 21400046
-    name: EBITDA Margin - Nvidia Q2 2025
-    description: Validate EBITDA Margin for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the EBITDA Margin of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the EBITDA Margin for Nvidia in percentage
-    max_turns: 2
-
-  # Operating Cash Flow Ratio - S&P Data ID 4185
-  - testrail_id: 21400047
-    name: Operating Cash Flow Ratio - Nvidia
-    description: Validate Operating Cash Flow Ratio for Nvidia
-    markers:
-      - full
-    user_query: What is the Operating Cash Flow Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Operating Cash Flow Ratio for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400048
-    name: Operating Cash Flow Ratio - Nvidia Q2 2025
-    description: Validate Operating Cash Flow Ratio for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the Operating Cash Flow Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Operating Cash Flow Ratio for Nvidia
-    max_turns: 2
-
-  # EV / Revenue - S&P Data ID 100061
-  - testrail_id: 21400049
-    name: EV / Revenue - Nvidia
-    description: Validate EV / Revenue for Nvidia
-    markers:
-      - full
-    user_query: What is the EV / Revenue of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the EV / Revenue for Nvidia
-    max_turns: 2
-
-  - testrail_id: 21400050
-    name: EV / Revenue - Nvidia Q2 2025
-    description: Validate EV / Revenue for Nvidia from Q2 2025
-    markers:
-      - full
-    user_query: What is the EV / Revenue of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the EV / Revenue for Nvidia
-    max_turns: 2
-
-  # Cash Ratio - Calculation: Cash and Cash Equivalents (1096) / Current Liabilities (1009)
-  - testrail_id: 21400051
-    name: Cash Ratio - Nvidia
-    description: Validate Cash Ratio for Nvidia (Cash and Cash Equivalents / Current Liabilities)
-    markers:
-      - full
-    user_query: What is the Cash Ratio of Nvidia?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Cash Ratio for Nvidia as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
-    max_turns: 2
-
-  - testrail_id: 21400052
-    name: Cash Ratio - Nvidia Q2 2025
-    description: Validate Cash Ratio for Nvidia from Q2 2025 (Cash and Cash Equivalents / Current Liabilities)
-    markers:
-      - full
-    user_query: What is the Cash Ratio of Nvidia from Q2 2025?
-    tool_checkers: []
-    judge_criteria:
-      - QAgent must show the Cash Ratio for Nvidia as a ratio in two decimal places (e.g. 0.33), or indicate if data is unavailable
-    max_turns: 2
+- testrail_id: 21500027
+  name: Compare my gross margin to my peer average. Perform a gap an...
+  description: Compare my gross margin to my peer average. Perform a gap an...
+  markers:
+  - full
+  user_query: Compare my gross margin to my peer average. Perform a gap analysis and tell me 3-5 levers we as a company could pull to bridge our margin to the peer average.
+  tool_checkers: []
+  judge_criteria:
+  - QAgent must address the user's request and provide requested information
+  max_turns: 5
