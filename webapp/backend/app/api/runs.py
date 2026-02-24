@@ -156,8 +156,9 @@ async def start_test_run(
         data_dictionary_file_id=request.data_dictionary_file_id,
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
+        run_count=request.run_count or 1,
     )
-    
+
     return _run_to_response(test_run)
 
 
@@ -189,8 +190,8 @@ async def get_test_run(run_id: str):
         for result in test_run.results.values()
     ]
     
-    # Sort by testrail_id
-    results.sort(key=lambda r: r.testrail_id)
+    # Sort by testrail_id, then iteration
+    results.sort(key=lambda r: (r.testrail_id, r.iteration))
     
     return TestRunDetailResponse(
         run=_run_to_response(test_run),
@@ -338,8 +339,9 @@ def _result_to_response(result) -> ScenarioResultResponse:
         )
 
     return ScenarioResultResponse(
-        id=f"{result.testrail_id}",
+        id=f"{result.testrail_id}_{result.iteration}",
         testrail_id=result.testrail_id,
+        iteration=result.iteration,
         scenario_name=result.scenario_name,
         status=result.status.value,
         judge_verdict=result.judge_verdict,

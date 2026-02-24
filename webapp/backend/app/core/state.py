@@ -81,6 +81,7 @@ class ScenarioResult:
     """Individual scenario result."""
     testrail_id: int
     scenario_name: str
+    iteration: int = 1
     status: ScenarioStatus = ScenarioStatus.PENDING
     judge_verdict: Optional[str] = None
     judge_reasoning: Optional[str] = None
@@ -124,8 +125,8 @@ class TestRun:
     completed_at: Optional[datetime] = None
     duration_seconds: Optional[float] = None
     
-    # Scenario results
-    results: Dict[int, ScenarioResult] = field(default_factory=dict)
+    # Scenario results — keyed by "{testrail_id}_{iteration}"
+    results: Dict[str, ScenarioResult] = field(default_factory=dict)
     
     # Ground truth config
     ground_truth_file_id: Optional[str] = None
@@ -212,17 +213,19 @@ class AppState:
         """Add or update a scenario result."""
         async with self._lock:
             if run_id in self._runs:
-                self._runs[run_id].results[result.testrail_id] = result
-    
+                key = f"{result.testrail_id}_{result.iteration}"
+                self._runs[run_id].results[key] = result
+
     async def get_scenario_result(
-        self, 
-        run_id: str, 
-        testrail_id: int
+        self,
+        run_id: str,
+        testrail_id: int,
+        iteration: int = 1,
     ) -> Optional[ScenarioResult]:
         """Get a specific scenario result."""
         run = self._runs.get(run_id)
         if run:
-            return run.results.get(testrail_id)
+            return run.results.get(f"{testrail_id}_{iteration}")
         return None
     
     # Uploaded Files

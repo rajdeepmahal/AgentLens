@@ -269,6 +269,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         parallel_workers: c.parallel_workers,
         max_retries: c.max_retries,
         timeout_seconds: c.timeout_seconds,
+        run_count: c.run_count,
         scenario_ids: scenarioIds,
         ...(gt?.datasetFileId ? {
           ground_truth_file_id: gt.datasetFileId,
@@ -278,15 +279,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         } : {}),
       });
 
+      const runCount = configRef.current?.run_count || 1;
+      const expandedTotal = selectedIds.length * runCount;
       sessionStorage.setItem('qagent_active_run', result.id);
-      sessionStorage.setItem('qagent_active_run_total', String(selectedIds.length));
+      sessionStorage.setItem('qagent_active_run_total', String(expandedTotal));
 
       addMessage({
         id: msgId(),
         timestamp: Date.now(),
         type: 'system_running',
         runId: result.id,
-        totalScenarios: selectedIds.length,
+        totalScenarios: expandedTotal,
       });
     } catch (err) {
       const errorText = err instanceof APIError ? err.message : 'Failed to start run';

@@ -49,16 +49,17 @@ class HTMLViewer:
     def _read_jsonl(self) -> List[Dict[str, Any]]:
         """
         Read and parse JSONL file with deduplication.
-        
+
         When --reruns is used, the same scenario may appear multiple times.
-        This method keeps only the LAST result for each testrail_id,
-        which represents the final outcome after all retries.
+        This method keeps only the LAST result for each (testrail_id, iteration)
+        pair, which represents the final outcome after all retries.
+        Multiple iterations of the same scenario are preserved as separate rows.
         """
-        # Use dict to deduplicate by testrail_id (last result wins)
+        # Use dict to deduplicate by (testrail_id, iteration) — last result wins
         records_by_id: Dict[str, Dict[str, Any]] = {}
         # Track insertion order for scenarios without testrail_id
         records_without_id: List[Dict[str, Any]] = []
-        
+
         try:
             with open(self.jsonl_file_path, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
@@ -68,11 +69,12 @@ class HTMLViewer:
                     try:
                         record = json.loads(line)
                         record["_line_number"] = line_num
-                        
+
                         testrail_id = record.get("testrail_id")
                         if testrail_id:
-                            # Deduplicate by testrail_id - last result wins
-                            records_by_id[testrail_id] = record
+                            iteration = record.get("iteration", 1)
+                            dedup_key = f"{testrail_id}_{iteration}"
+                            records_by_id[dedup_key] = record
                         else:
                             # Keep all records without testrail_id
                             records_without_id.append(record)
@@ -87,7 +89,7 @@ class HTMLViewer:
         # Sort by line number to maintain original order
         all_records = list(records_by_id.values()) + records_without_id
         all_records.sort(key=lambda r: r.get("_line_number", 0))
-        
+
         return all_records
 
     def _parse_transcript(self, text: str) -> List[tuple]:
@@ -497,6 +499,7 @@ class HTMLViewer:
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
+                "iteration": record.get("iteration", 1),
                 "name": name,
                 "description": description,
                 "prompt_text": prompt_text,
@@ -517,6 +520,9 @@ class HTMLViewer:
         passed = sum(1 for r in rows_data if r["status"] == "PASSED")
         failed = sum(1 for r in rows_data if r["status"] == "FAILED")
         needs_review = sum(1 for r in rows_data if r["status"] == "NEEDS REVIEW")
+
+        # Iteration stats — show iteration badges when any scenario ran more than once
+        has_iterations = any(r.get("iteration", 1) > 1 for r in rows_data)
 
         # Grounding stats
         has_grounding = any(r.get("grounding") for r in rows_data)
@@ -2237,12 +2243,16 @@ class HTMLViewer:
                     }}
                 }}
 
-                // FAILURE_TYPE badge
+                // FAILURE_TYPE badge — render any text before the tag, then the badge
                 const ftMatch = trimmed.match(/FAILURE_TYPE:\\s*(OBJECTIVE|SUBJECTIVE)/i);
                 if (ftMatch) {{
                     const type = ftMatch[1].toUpperCase();
                     const color = type === 'OBJECTIVE' ? '#B71C1C' : '#E65100';
                     const label = type === 'OBJECTIVE' ? 'Objective Failure' : 'Subjective Failure';
+                    const before = trimmed.substring(0, ftMatch.index).trim();
+                    if (before) {{
+                        html += formatInline(escapeHtml(before)) + '<br/>';
+                    }}
                     html += `<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:${{color}};background:${{type === 'OBJECTIVE' ? '#FFEBEE' : '#FFF3E0'}};border:1px solid ${{color}}33;">${{label}}</span><br/>`;
                     continue;
                 }}
@@ -2439,7 +2449,7 @@ class HTMLViewer:
                         </span>
                     </td>
                     <td class="cell-prompt">
-                        <div class="prompt-id">${{escapeHtml(row.testrail_id)}}</div>
+                        <div class="prompt-id">${{escapeHtml(row.testrail_id)}}${{row.iteration > 1 ? ' <span style="color:var(--md-sys-color-primary);font-weight:600;font-size:0.75rem;">#' + row.iteration + '</span>' : ''}}</div>
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">

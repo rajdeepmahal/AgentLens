@@ -63,6 +63,7 @@ class TestExecutor:
         data_dictionary_file_id: Optional[str] = None,
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
+        run_count: int = 1,
     ):
         """
         Execute a test run with all scenarios.
@@ -98,7 +99,18 @@ class TestExecutor:
                     s for s in scenarios
                     if s.get("testrail_id") in scenario_ids
                 ]
-            
+
+            # Expand scenarios by run_count — each copy gets an _iteration tag.
+            # When run_count == 1 (default) this produces the same list with _iteration=1.
+            run_count = max(1, min(run_count, 10))  # clamp 1-10
+            expanded_scenarios = []
+            for s in scenarios:
+                for iteration in range(1, run_count + 1):
+                    copy = dict(s)
+                    copy["_iteration"] = iteration
+                    expanded_scenarios.append(copy)
+            scenarios = expanded_scenarios
+
             total_scenarios = len(scenarios)
             
             # Update run status to running
@@ -343,12 +355,14 @@ class TestExecutor:
         
         async def run_single(scenario: Dict[str, Any], index: int) -> Dict[str, Any]:
             nonlocal completed_count
-            
+            iteration = scenario.get("_iteration", 1)
+
             async with semaphore:
                 if self.is_cancelled(run_id):
                     return {
                         "testrail_id": scenario.get("testrail_id", 0),
                         "scenario_name": scenario.get("name", "Unknown"),
+                        "iteration": iteration,
                         "status": "skipped",
                         "error_message": "Run was cancelled",
                     }
@@ -359,6 +373,7 @@ class TestExecutor:
                     "run_id": run_id,
                     "scenario_index": index,
                     "testrail_id": scenario.get("testrail_id"),
+                    "iteration": iteration,
                     "scenario_name": scenario.get("name"),
                     "total_scenarios": total,
                 })
@@ -368,11 +383,13 @@ class TestExecutor:
                 try:
                     # Execute the scenario using the existing framework
                     result = await self._run_scenario(scenario, run_id, config)
-                    
+                    result["iteration"] = iteration
+
                 except Exception as e:
                     result = {
                         "testrail_id": scenario.get("testrail_id", 0),
                         "scenario_name": scenario.get("name", "Unknown"),
+                        "iteration": iteration,
                         "status": "failed",
                         "error_message": str(e),
                         "error_type": "infrastructure",
@@ -425,6 +442,7 @@ class TestExecutor:
                 scenario_result = ScenarioResult(
                     testrail_id=result["testrail_id"],
                     scenario_name=result["scenario_name"],
+                    iteration=result.get("iteration", 1),
                     status=status_map.get(result["status"], ScenarioStatus.ERROR),
                     judge_verdict=result.get("judge_verdict"),
                     judge_reasoning=result.get("judge_reasoning"),
@@ -447,6 +465,7 @@ class TestExecutor:
                     "type": "scenario_completed",
                     "run_id": run_id,
                     "testrail_id": result["testrail_id"],
+                    "iteration": result.get("iteration", 1),
                     "scenario_name": result["scenario_name"],
                     "status": result["status"],
                     "duration_ms": duration_ms,
@@ -474,6 +493,7 @@ class TestExecutor:
                 final_results.append({
                     "testrail_id": scenarios[i].get("testrail_id", 0),
                     "scenario_name": scenarios[i].get("name", "Unknown"),
+                    "iteration": scenarios[i].get("_iteration", 1),
                     "status": "failed",
                     "error_message": str(r),
                     "error_type": "infrastructure",
@@ -847,6 +867,12 @@ class TestExecutor:
                         jsonl_record.setdefault("name", result["scenario_name"])
                         jsonl_record.setdefault("failure_type", result.get("failure_type", ""))
                         jsonl_record.setdefault("error_message", result.get("error_message", ""))
+                        jsonl_record["iteration"] = result.get("iteration", 1)
+                        # Ensure judge reasoning is preserved in the JSONL.
+                        # build_log_record() may capture None/empty reasoning even
+                        # when the judge provided reasoning via AssertionError.
+                        if not jsonl_record.get("reasoning") and result.get("judge_reasoning"):
+                            jsonl_record["reasoning"] = result["judge_reasoning"]
                         # Remove internal webapp key before writing
                         jsonl_record.pop("_log_record", None)
                     else:
@@ -856,6 +882,7 @@ class TestExecutor:
                             status_upper = "NEEDS REVIEW"
                         jsonl_record = {
                             "testrail_id": str(result["testrail_id"]),
+                            "iteration": result.get("iteration", 1),
                             "name": result["scenario_name"],
                             "description": "",
                             "status": status_upper,

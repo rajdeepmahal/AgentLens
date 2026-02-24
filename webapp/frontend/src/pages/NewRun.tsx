@@ -165,6 +165,7 @@ export default function NewRun() {
         parallel_workers: config.parallel_workers,
         max_retries: config.max_retries,
         timeout_seconds: config.timeout_seconds,
+        run_count: config.run_count,
         scenario_ids: currentSelection,
         ...(groundTruthConfig?.datasetFileId ? {
           ground_truth_file_id: groundTruthConfig.datasetFileId,
@@ -174,10 +175,11 @@ export default function NewRun() {
         } : {}),
       });
 
+      const totalWithRunCount = scenarioCount * (config.run_count || 1);
       setRunId(result.id);
       setIsRunActive(true);
       sessionStorage.setItem('qagent_active_run', result.id);
-      sessionStorage.setItem('qagent_active_run_total', String(scenarioCount));
+      sessionStorage.setItem('qagent_active_run_total', String(totalWithRunCount));
     } catch (err) {
       if (err instanceof APIError) {
         setError(err.message);
@@ -267,7 +269,7 @@ export default function NewRun() {
               <>
                 <Play className="w-4 h-4 flex-shrink-0" />
                 {uploadedFile
-                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
+                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
                   : 'Run Tests'
                 }
               </>
@@ -282,7 +284,7 @@ export default function NewRun() {
           <ProgressTracker
             key={runId}
             runId={runId}
-            totalScenarios={scenarioCount}
+            totalScenarios={scenarioCount * (config?.run_count || 1)}
             onComplete={handleRunComplete}
             onViewDetails={() => navigate(`/runs/${runId}`)}
           />

@@ -38,6 +38,9 @@ class StartTestRunRequest(BaseModel):
     max_retries: Optional[int] = 0
     timeout_seconds: Optional[int] = 300
     
+    # Execution
+    run_count: Optional[int] = 1  # How many times to run each scenario (1-10)
+
     # Scenario filters
     markers: Optional[List[str]] = None  # Run only scenarios with these markers
     scenario_ids: Optional[List[int]] = None  # Run only specific testrail_ids
@@ -74,6 +77,7 @@ class ScenarioResultResponse(BaseModel):
     """Individual scenario result."""
     id: str
     testrail_id: int
+    iteration: int = 1
     scenario_name: str
     status: str
     judge_verdict: Optional[str]

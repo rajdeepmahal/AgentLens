@@ -83,9 +83,12 @@ function InitStep({
   );
 }
 
-export default function ProgressTracker({ runId, totalScenarios, onComplete, onViewDetails }: ProgressTrackerProps) {
-  const [scenarios, setScenarios] = useState<Map<number, ScenarioProgress>>(new Map());
+export default function ProgressTracker({ runId, totalScenarios: initialTotal, onComplete, onViewDetails }: ProgressTrackerProps) {
+  const [scenarios, setScenarios] = useState<Map<string, ScenarioProgress>>(new Map());
   const [completedCount, setCompletedCount] = useState(0);
+  // Backend broadcasts the definitive total (after run_count expansion) in run_started.
+  // Use the prop as a starting estimate, then override with the backend value.
+  const [totalScenarios, setTotalScenarios] = useState(initialTotal);
   const [runStatus, setRunStatus] = useState<'connecting' | 'running' | 'completed' | 'failed' | 'error'>('connecting');
   const [summary, setSummary] = useState<RunCompletedEvent | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -97,6 +100,10 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
   const pollRunStatus = useCallback(async () => {
     try {
       const status = await runsAPI.getStatus(runId);
+      // Always sync total from backend (handles run_count expansion)
+      if (status.total_scenarios > 0) {
+        setTotalScenarios(status.total_scenarios);
+      }
       if (status.status === 'failed' || status.status === 'completed' || status.status === 'cancelled') {
         setRunStatus(status.status === 'completed' ? 'completed' : 'failed');
         setCompletedCount(status.passed + status.failed + status.needs_review + status.skipped);
@@ -135,15 +142,21 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
     switch (data.type) {
       case 'run_started':
         setRunStatus('running');
+        // Backend sends the definitive total after run_count expansion
+        if (data.total_scenarios) {
+          setTotalScenarios(data.total_scenarios);
+        }
         break;
 
       case 'scenario_started':
         hadScenariosRef.current = true;
         setScenarios(prev => {
           const next = new Map(prev);
-          next.set(data.testrail_id, {
+          const iteration = data.iteration || 1;
+          const key = `${data.testrail_id}_${iteration}`;
+          next.set(key, {
             testrail_id: data.testrail_id,
-            scenario_name: data.scenario_name,
+            scenario_name: iteration > 1 ? `${data.scenario_name} #${iteration}` : data.scenario_name,
             status: 'running',
           });
           return next;
@@ -152,11 +165,13 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
 
       case 'scenario_completed': {
         const completed = data as ScenarioCompletedEvent;
+        const iteration = completed.iteration || 1;
+        const key = `${completed.testrail_id}_${iteration}`;
         setScenarios(prev => {
           const next = new Map(prev);
-          next.set(completed.testrail_id, {
+          next.set(key, {
             testrail_id: completed.testrail_id,
-            scenario_name: completed.scenario_name,
+            scenario_name: iteration > 1 ? `${completed.scenario_name} #${iteration}` : completed.scenario_name,
             status: completed.status as ScenarioProgress['status'],
             duration_ms: completed.duration_ms,
             judge_verdict: completed.judge_verdict,
@@ -218,11 +233,13 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
   const showInitSteps = isInit || (isFailed && !hadScenariosRef.current && scenarios.size === 0);
   const isIndeterminate = isInit || (runStatus === 'running' && completedCount === 0);
 
-  const sortedScenarios = Array.from(scenarios.values()).sort((a, b) => {
-    if (a.status === 'running' && b.status !== 'running') return -1;
-    if (b.status === 'running' && a.status !== 'running') return 1;
-    return a.testrail_id - b.testrail_id;
-  });
+  const sortedScenarios = Array.from(scenarios.entries())
+    .map(([key, val]) => ({ ...val, _key: key }))
+    .sort((a, b) => {
+      if (a.status === 'running' && b.status !== 'running') return -1;
+      if (b.status === 'running' && a.status !== 'running') return 1;
+      return a._key.localeCompare(b._key, undefined, { numeric: true });
+    });
 
   // Determine init step states — show failure on the right step
   const authState: 'done' | 'active' | 'pending' | 'failed' =
@@ -359,7 +376,7 @@ export default function ProgressTracker({ runId, totalScenarios, onComplete, onV
             <div className="divide-y divide-surface-100">
               {sortedScenarios.map((scenario) => (
                 <div
-                  key={scenario.testrail_id}
+                  key={scenario._key}
                   className={`px-5 py-3.5 flex items-center gap-3 transition-all duration-200 ${getRowStyles(scenario.status)}`}
                 >
                   {getStatusIcon(scenario.status)}

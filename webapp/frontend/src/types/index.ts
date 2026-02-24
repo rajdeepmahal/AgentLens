@@ -143,6 +143,7 @@ export interface TestRun {
 export interface ScenarioResult {
   id: string;
   testrail_id: number;
+  iteration: number;
   scenario_name: string;
   status: 'passed' | 'failed' | 'needs_review' | 'skipped' | 'error';
   judge_verdict?: string;
@@ -179,6 +180,7 @@ export interface ScenarioStartedEvent extends WSEvent {
   type: 'scenario_started';
   scenario_index: number;
   testrail_id: number;
+  iteration?: number;
   scenario_name: string;
   total_scenarios: number;
 }
@@ -186,6 +188,7 @@ export interface ScenarioStartedEvent extends WSEvent {
 export interface ScenarioCompletedEvent extends WSEvent {
   type: 'scenario_completed';
   testrail_id: number;
+  iteration?: number;
   scenario_name: string;
   status: string;
   duration_ms: number;

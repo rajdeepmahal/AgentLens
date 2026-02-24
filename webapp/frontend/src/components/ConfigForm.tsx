@@ -37,6 +37,7 @@ export interface ConfigFormData {
   parallel_workers: number;
   max_retries: number;
   timeout_seconds: number;
+  run_count: number;
 }
 
 const defaultConfig: ConfigFormData = {
@@ -58,6 +59,7 @@ const defaultConfig: ConfigFormData = {
   parallel_workers: 3,
   max_retries: 0,
   timeout_seconds: 300,
+  run_count: 1,
 };
 
 function SectionHeader({
@@ -493,6 +495,19 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 onChange={(e) => updateConfig('timeout_seconds', parseInt(e.target.value) || 300)}
                 min={60}
                 max={1800}
+                className="input"
+              />
+            </InputField>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <InputField label="Run Count" hint="Repeat each scenario 1–10 times">
+              <input
+                type="number"
+                value={config.run_count}
+                onChange={(e) => updateConfig('run_count', parseInt(e.target.value) || 1)}
+                min={1}
+                max={10}
                 className="input"
               />
             </InputField>
