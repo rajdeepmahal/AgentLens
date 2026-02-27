@@ -232,6 +232,9 @@ def _classify_tool_check_error(
 
 async def preprocess_file_attachment(
     scenario_def: Dict[str, Any],
+    *,
+    eds_base_url: Optional[str] = None,
+    eds_auth_token: Optional[str] = None,
 ) -> Optional[List[Dict[str, Any]]]:
     if "file_attachment" not in scenario_def:
         return None
@@ -239,7 +242,7 @@ async def preprocess_file_attachment(
     file_path = scenario_def["file_attachment"]
     print(f"\n📂 Processing file attachment: {file_path}")
 
-    async with EDSClient() as client:
+    async with EDSClient(base_url=eds_base_url, auth_token=eds_auth_token) as client:
         processor = EDSFileProcessor(client)
         metadata = await processor.process_file(file_path)
 

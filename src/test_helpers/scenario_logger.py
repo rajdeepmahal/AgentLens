@@ -191,6 +191,9 @@ def build_log_record(
         run_env_meta["run_env"] = _test_env or "unknown"
         run_env_meta.setdefault("q_agent_api", os.getenv("Q_AGENT_API", ""))
         run_env_meta.setdefault("scenario_model", os.getenv("SCENARIO_MODEL", ""))
+        _version = os.getenv("Q_AGENT_VERSION", "")
+        if _version:
+            run_env_meta.setdefault("q_agent_version", _version)
     logger.debug(f"final run_env_meta={run_env_meta}")
 
     record = {

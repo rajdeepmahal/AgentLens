@@ -132,7 +132,7 @@ class TestExecutor:
             
             # Set up environment for test execution
             self._setup_environment(config, password, llm_api_key)
-            
+
             # Fetch token once before running tests
             token = await self._fetch_token(config, password)
             if not token:
@@ -549,8 +549,15 @@ class TestExecutor:
             # Validate scenario
             validate_scenario_def(scenario, 0)
 
-            # Process file attachment if present
-            file_metadata = await preprocess_file_attachment(scenario)
+            # Process file attachment if present — pass explicit credentials
+            # so EDSClient doesn't fall back to the CLI settings singleton.
+            eds_base_url = f"{os.environ.get('BASE_URL', '')}/api/eds"
+            eds_token = os.environ.get("ACCESS_TOKEN", "")
+            file_metadata = await preprocess_file_attachment(
+                scenario,
+                eds_base_url=eds_base_url,
+                eds_auth_token=eds_token,
+            )
 
             # Build script
             script, processed_scenario = build_script(scenario, file_metadata)
