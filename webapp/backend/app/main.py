@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import scenarios, runs, websocket, ground_truth
+from app.api import scenarios, runs, websocket, ground_truth, attachments
 from app.core.config import settings
 
 # Configure logging
@@ -58,6 +58,7 @@ app.include_router(scenarios.router, prefix="/api/scenarios", tags=["Scenarios"]
 app.include_router(runs.router, prefix="/api/runs", tags=["Test Runs"])
 app.include_router(websocket.router, prefix="/ws", tags=["WebSocket"])
 app.include_router(ground_truth.router, prefix="/api/ground-truth", tags=["Ground Truth"])
+app.include_router(attachments.router, prefix="/api/attachments", tags=["Attachments"])
 
 
 @app.get("/api/health")

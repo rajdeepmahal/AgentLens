@@ -56,6 +56,17 @@ class GroundingResult:
     unmatched_claims: int = 0
 
 
+@dataclass
+class UploadedAttachment:
+    """Uploaded file attachment metadata."""
+    id: str
+    filename: str
+    file_path: str
+    file_size: int
+    content_type: str
+    uploaded_at: datetime = field(default_factory=datetime.utcnow)
+
+
 class RunStatus(str, Enum):
     """Test run status."""
     PENDING = "pending"
@@ -166,6 +177,7 @@ class AppState:
         self._runs: Dict[str, TestRun] = {}
         self._files: Dict[str, UploadedFile] = {}
         self._ground_truth: Dict[str, UploadedGroundTruth] = {}
+        self._attachments: Dict[str, UploadedAttachment] = {}
         self._lock = asyncio.Lock()
     
     # Test Runs
@@ -273,6 +285,21 @@ class AppState:
         """Delete a ground truth file."""
         async with self._lock:
             self._ground_truth.pop(gt_id, None)
+
+    # File Attachments
+    async def add_attachment(self, attachment: UploadedAttachment):
+        """Add an uploaded file attachment."""
+        async with self._lock:
+            self._attachments[attachment.id] = attachment
+
+    async def get_attachment(self, attachment_id: str) -> Optional[UploadedAttachment]:
+        """Get a file attachment by ID."""
+        return self._attachments.get(attachment_id)
+
+    async def remove_attachment(self, attachment_id: str):
+        """Remove a file attachment."""
+        async with self._lock:
+            self._attachments.pop(attachment_id, None)
 
     # Cleanup
     async def cleanup_completed_runs(self, max_age_hours: int = 24):

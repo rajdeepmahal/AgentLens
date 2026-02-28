@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
 import GroundTruthUpload from './GroundTruthUpload';
+import FileAttachmentUpload from './FileAttachmentUpload';
 import { useChat } from '../contexts/ChatContext';
 import type {
   ChatMessage,
@@ -142,7 +143,11 @@ function ScenariosBubble({
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
-  const { groundTruthConfig, handleGroundTruthChange } = useChat();
+  const { groundTruthConfig, handleGroundTruthChange, attachmentConfig, handleAttachmentChange } = useChat();
+
+  const selectedScenarios = scenarios.filter(s => selectedIds.has(s.testrail_id));
+  const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
+  const attachmentMissing = hasAttachmentScenarios && !attachmentConfig;
 
   return (
     <SystemWrapper>
@@ -215,18 +220,33 @@ function ScenariosBubble({
           />
         )}
 
+        {/* File Attachment Upload — between Ground Truth and Run button */}
+        {!frozen && (
+          <FileAttachmentUpload
+            visible
+            defaultExpanded={hasAttachmentScenarios}
+            hasAttachmentScenarios={hasAttachmentScenarios}
+            onAttachmentChange={handleAttachmentChange}
+          />
+        )}
+
         {/* Run button */}
         {!frozen && (
           <div className="px-5 py-3 border-t border-surface-100">
             <button
               onClick={() => onRun?.(id)}
-              disabled={selectedIds.size === 0 || isRunActive}
+              disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
               className="btn-primary w-full text-sm"
             >
               <Play className="w-4 h-4" />
               Run {selectedIds.size} Scenario{selectedIds.size !== 1 ? 's' : ''}
               {groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}
             </button>
+            {attachmentMissing && (
+              <p className="text-xs text-amber-600 mt-1.5 text-center">
+                File attachment required — some selected scenarios need a file (e.g., PDF)
+              </p>
+            )}
           </div>
         )}
       </div>

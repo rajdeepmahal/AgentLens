@@ -179,6 +179,32 @@ export const groundTruthAPI = {
   delete: (id: string) => request<any>(`/ground-truth/files/${id}`, { method: 'DELETE' }),
 };
 
+// Attachments API
+export const attachmentsAPI = {
+  upload: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE}/attachments/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+
+    return response.json();
+  },
+
+  delete: (id: string) => request<any>(`/attachments/files/${id}`, { method: 'DELETE' }),
+};
+
 // WebSocket connection
 export function connectWebSocket(runId: string, onMessage: (data: any) => void): WebSocket {
   const ws = new WebSocket(`${WS_BASE}/runs/${runId}`);

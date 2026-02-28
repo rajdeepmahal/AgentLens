@@ -11,6 +11,7 @@ import {
 import FileUpload from '../components/FileUpload';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
 import GroundTruthUpload, { GroundTruthConfig } from '../components/GroundTruthUpload';
+import FileAttachmentUpload, { AttachmentConfig } from '../components/FileAttachmentUpload';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
 import type { ScenarioSummary, RunCompletedEvent } from '../types';
@@ -44,6 +45,7 @@ export default function NewRun() {
   const [uploadKey, setUploadKey] = useState(0);
   const [configCollapsed, setConfigCollapsed] = useState(false);
   const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
+  const [attachmentConfig, setAttachmentConfig] = useState<AttachmentConfig | null>(null);
 
   // On mount, verify any stored runId is still alive on the backend.
   // If the run finished or the backend was restarted, clear it so we don't
@@ -141,6 +143,11 @@ export default function NewRun() {
       return;
     }
 
+    if (attachmentMissing) {
+      setError('File attachment required — some selected scenarios need a file (e.g., PDF)');
+      return;
+    }
+
     setIsStarting(true);
     setError(null);
 
@@ -173,6 +180,9 @@ export default function NewRun() {
           tolerance_value: groundTruthConfig.toleranceValue,
           tolerance_mode: groundTruthConfig.toleranceMode,
         } : {}),
+        ...(attachmentConfig?.fileId ? {
+          file_attachment_id: attachmentConfig.fileId,
+        } : {}),
       });
 
       const totalWithRunCount = scenarioCount * (config.run_count || 1);
@@ -200,6 +210,7 @@ export default function NewRun() {
     setUploadedFile(null);
     setCurrentSelection(null);
     setGroundTruthConfig(null);
+    setAttachmentConfig(null);
     clearRunSession();
     setError(null);
     setIsStarting(false);
@@ -216,7 +227,15 @@ export default function NewRun() {
 
   const scenarioCount = currentSelection?.length ?? uploadedFile?.scenarios.length ?? storedScenarioCount;
   const validationError = validateConfig();
-  const canRun = !!uploadedFile && scenarioCount > 0 && validationError === null;
+
+  // Check if any selected scenarios require a file attachment
+  const selectedScenarios = uploadedFile?.scenarios.filter(s =>
+    currentSelection === null || currentSelection.includes(s.testrail_id)
+  ) ?? [];
+  const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
+  const attachmentMissing = hasAttachmentScenarios && !attachmentConfig;
+
+  const canRun = !!uploadedFile && scenarioCount > 0 && validationError === null && !attachmentMissing;
 
   // Total page height = 100vh minus Layout's padding (uses largest padding to prevent overflow)
   const PAGE_HEIGHT = 'calc(100vh - 64px)';
@@ -302,12 +321,21 @@ export default function NewRun() {
             onSelectionChange={handleSelectionChange}
             onClear={handleFileClear}
             afterUploadSlot={
-              <GroundTruthUpload
-                key={`gt-${uploadKey}`}
-                visible
-                defaultExpanded
-                onGroundTruthChange={setGroundTruthConfig}
-              />
+              <>
+                <GroundTruthUpload
+                  key={`gt-${uploadKey}`}
+                  visible
+                  defaultExpanded
+                  onGroundTruthChange={setGroundTruthConfig}
+                />
+                <FileAttachmentUpload
+                  key={`att-${uploadKey}`}
+                  visible
+                  defaultExpanded={hasAttachmentScenarios}
+                  hasAttachmentScenarios={hasAttachmentScenarios}
+                  onAttachmentChange={setAttachmentConfig}
+                />
+              </>
             }
           />
         </div>

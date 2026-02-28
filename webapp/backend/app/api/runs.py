@@ -157,6 +157,7 @@ async def start_test_run(
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
         run_count=request.run_count or 1,
+        file_attachment_id=request.file_attachment_id,
     )
 
     return _run_to_response(test_run)

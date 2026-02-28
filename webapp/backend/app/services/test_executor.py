@@ -64,6 +64,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         run_count: int = 1,
+        file_attachment_id: Optional[str] = None,
     ):
         """
         Execute a test run with all scenarios.
@@ -146,6 +147,18 @@ class TestExecutor:
             # AuthManager (which doesn't work in webapp context).
             self._token_refresh_fn = self._make_token_refresh_fn(config, password)
 
+            # Resolve uploaded file attachment path if provided
+            uploaded_attachment_path = None
+            if file_attachment_id:
+                attachment = await app_state.get_attachment(file_attachment_id)
+                if attachment:
+                    # Ensure absolute path so _validate_file_attachment
+                    # recognises it as an uploaded file and skips testdata resolution.
+                    uploaded_attachment_path = str(Path(attachment.file_path).resolve())
+                    logger.info(f"File attachment resolved: {attachment.filename} -> {uploaded_attachment_path}")
+                else:
+                    logger.warning(f"File attachment {file_attachment_id} not found in state")
+
             # Load ground truth data if provided
             gt_data = None
             synonym_map = None
@@ -168,6 +181,7 @@ class TestExecutor:
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 llm_api_key=llm_api_key,
+                uploaded_attachment_path=uploaded_attachment_path,
             )
             
             # Calculate summary
@@ -342,10 +356,11 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         llm_api_key: Optional[str] = None,
+        uploaded_attachment_path: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Execute scenarios with parallel support.
-        
+
         Uses asyncio semaphore to limit concurrent executions.
         """
         semaphore = asyncio.Semaphore(parallel_workers)
@@ -382,7 +397,7 @@ class TestExecutor:
                 
                 try:
                     # Execute the scenario using the existing framework
-                    result = await self._run_scenario(scenario, run_id, config)
+                    result = await self._run_scenario(scenario, run_id, config, uploaded_attachment_path)
                     result["iteration"] = iteration
 
                 except Exception as e:
@@ -508,6 +523,7 @@ class TestExecutor:
         scenario: Dict[str, Any],
         run_id: str,
         config: Dict[str, Any],
+        uploaded_attachment_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Run a single scenario using the existing test framework.
@@ -545,6 +561,10 @@ class TestExecutor:
 
         try:
             logger.info(f"Running scenario: {scenario.get('name')} (testrail_id: {scenario.get('testrail_id')})")
+
+            # Override file_attachment with uploaded file path if provided
+            if uploaded_attachment_path and scenario.get("file_attachment"):
+                scenario["file_attachment"] = uploaded_attachment_path
 
             # Validate scenario
             validate_scenario_def(scenario, 0)
@@ -733,6 +753,18 @@ class TestExecutor:
                 log_record["raw_qagent_response"] = all_responses[0]
             else:
                 log_record["raw_qagent_response"] = all_responses
+
+        # Backfill E2E latency data from the adapter when build_log_record
+        # couldn't extract it (JudgeAgent returns its own messages, not the
+        # global state messages that carry _e2e_latency_ms).
+        adapter_latencies = getattr(agent, "e2e_latencies", [])
+        if adapter_latencies and not log_record.get("e2e_latencies_ms"):
+            log_record["e2e_latencies_ms"] = adapter_latencies
+            log_record["e2e_latency_total_ms"] = sum(adapter_latencies)
+
+        adapter_auth_retries = getattr(agent, "auth_retry_count", 0)
+        if adapter_auth_retries and not log_record.get("auth_retry_count"):
+            log_record["auth_retry_count"] = adapter_auth_retries
 
         # Extract tool calls from ALL turns (for Tools Called column)
         if not log_record.get("tool_calls"):

@@ -5,6 +5,7 @@ Scenario runner helpers for langwatch scenario tests.
 from __future__ import annotations
 
 import json
+import os
 import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
@@ -127,7 +128,7 @@ def _build_failure_log(
 ) -> Dict[str, Any]:
     """
     Build a failure log record with consistent structure.
-    
+
     Args:
         scenario_def: The scenario definition
         result: The scenario result (may be None)
@@ -135,19 +136,20 @@ def _build_failure_log(
         error_type: Type of error (ErrorType constant)
         error_hint: Human-readable hint about the error
         extra_fields: Optional extra fields to add to log record
-        
+
     Returns:
         Log record dict ready for append_jsonl
     """
     fallback_result = _create_fallback_result(result, error_message)
     log_record = build_log_record(scenario_def, fallback_result)
+    _enrich_from_agent(log_record, scenario_def.get("agent"))
     log_record["error"] = error_message
     log_record["error_type"] = error_type
     log_record["error_hint"] = error_hint
-    
+
     if extra_fields:
         log_record.update(extra_fields)
-    
+
     return log_record
 
 
@@ -228,6 +230,68 @@ def _classify_tool_check_error(
             "Review agent prompt, tool availability, or user query clarity.",
             [],
         )
+
+
+def _enrich_from_agent(
+    log_record: Dict[str, Any],
+    agent: Any,
+) -> None:
+    """
+    Backfill data from the agent adapter that ``build_log_record`` misses.
+
+    When the JudgeAgent forces ``finish_test``, the ``ScenarioResult.messages``
+    contains only the judge's own messages (system + transcript), which don't
+    carry ``_e2e_latency_ms``, tool calls, or raw API responses.  The QAgent
+    adapter stores these directly, so we can recover them here.
+    """
+    if not agent:
+        return
+
+    # ── E2E latency ──
+    adapter_latencies = getattr(agent, "e2e_latencies", [])
+    if adapter_latencies and not log_record.get("e2e_latencies_ms"):
+        log_record["e2e_latencies_ms"] = adapter_latencies
+        log_record["e2e_latency_total_ms"] = sum(adapter_latencies)
+
+    adapter_auth_retries = getattr(agent, "auth_retry_count", 0)
+    if adapter_auth_retries and not log_record.get("auth_retry_count"):
+        log_record["auth_retry_count"] = adapter_auth_retries
+
+    # ── Raw API responses ──
+    all_responses = getattr(agent, "raw_api_responses", [])
+    last_raw = getattr(agent, "raw_api_response", None)
+    if not all_responses and last_raw:
+        all_responses = [last_raw]
+
+    if all_responses and not log_record.get("raw_qagent_response"):
+        if len(all_responses) == 1:
+            log_record["raw_qagent_response"] = all_responses[0]
+        else:
+            log_record["raw_qagent_response"] = all_responses
+
+    # ── Tool calls ──
+    if all_responses and not log_record.get("tool_calls"):
+        try:
+            from src.adapters.q_agent_parser import QAgentResponseParser
+
+            all_tool_calls: List[Dict[str, Any]] = []
+            all_tool_results: List[Dict[str, Any]] = []
+            for raw in all_responses:
+                messages = QAgentResponseParser._extract_messages_from_response(raw)
+                ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                if ai_message:
+                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                    all_tool_calls.extend(tool_calls)
+                    all_tool_results.extend(tool_responses)
+
+            if all_tool_calls:
+                log_record["tool_calls"] = all_tool_calls
+            if all_tool_results and not log_record.get("tool_results"):
+                log_record["tool_results"] = [
+                    tr.get("content", "") for tr in all_tool_results
+                ]
+        except Exception:
+            pass  # tool call enrichment is best-effort
 
 
 async def preprocess_file_attachment(
@@ -337,8 +401,20 @@ async def run_scenario_test(
             ],
             max_turns=max_turns,
         )
-        
+
+        # Normalize reasoning for consistent HTML rendering (on by default)
+        _skip = os.getenv("NORMALIZE_REASONING", "").lower() in ("false", "0", "no")
+        if result.reasoning and not _skip:
+            from src.test_helpers.reasoning_normalizer import normalize_reasoning
+            result.reasoning = await normalize_reasoning(
+                result.reasoning,
+                getattr(result, "passed_criteria", None),
+                getattr(result, "failed_criteria", None),
+                "success" if result.success else "failure",
+            )
+
         log_record = build_log_record(scenario_def, result)
+        _enrich_from_agent(log_record, scenario_def.get("agent"))
         if not result.success:
             log_record["error"] = result.reasoning or "Unknown error"
             log_record["error_type"] = ErrorType.JUDGE

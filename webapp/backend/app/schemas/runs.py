@@ -45,6 +45,9 @@ class StartTestRunRequest(BaseModel):
     markers: Optional[List[str]] = None  # Run only scenarios with these markers
     scenario_ids: Optional[List[int]] = None  # Run only specific testrail_ids
 
+    # File attachment (optional — for scenarios with file_attachment)
+    file_attachment_id: Optional[str] = None
+
     # Ground truth (optional)
     ground_truth_file_id: Optional[str] = None
     data_dictionary_file_id: Optional[str] = None

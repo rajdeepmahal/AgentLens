@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import type { ConfigFormData } from '../components/ConfigForm';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
+import type { AttachmentConfig } from '../components/FileAttachmentUpload';
 
 let nextId = 1;
 function msgId() {
@@ -19,6 +20,7 @@ interface ChatState {
   isRunActive: boolean;
   config: ConfigFormData | null;
   groundTruthConfig: GroundTruthConfig | null;
+  attachmentConfig: AttachmentConfig | null;
   handleSendFile: (file: File) => void;
   handleToggleScenario: (messageId: string, scenarioId: number) => void;
   handleToggleAll: (messageId: string) => void;
@@ -26,6 +28,7 @@ interface ChatState {
   handleRunComplete: (results: RunCompletedEvent) => void;
   handleConfigChange: (config: ConfigFormData) => void;
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
+  handleAttachmentChange: (config: AttachmentConfig | null) => void;
   clearMessages: () => void;
 }
 
@@ -36,7 +39,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [isRunActive, setIsRunActive] = useState(false);
   const [config, setConfig] = useState<ConfigFormData | null>(null);
   const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
+  const [attachmentConfig, setAttachmentConfig] = useState<AttachmentConfig | null>(null);
   const groundTruthRef = useRef<GroundTruthConfig | null>(null);
+  const attachmentRef = useRef<AttachmentConfig | null>(null);
   const configRef = useRef<ConfigFormData | null>(null);
   const { open: openConfig } = useConfigPanel();
 
@@ -47,6 +52,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     groundTruthRef.current = groundTruthConfig;
   }, [groundTruthConfig]);
+  useEffect(() => {
+    attachmentRef.current = attachmentConfig;
+  }, [attachmentConfig]);
 
   // On mount, check for restored active run
   useEffect(() => {
@@ -83,6 +91,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const handleGroundTruthChange = useCallback((gtConfig: GroundTruthConfig | null) => {
     setGroundTruthConfig(gtConfig);
+  }, []);
+
+  const handleAttachmentChange = useCallback((attConfig: AttachmentConfig | null) => {
+    setAttachmentConfig(attConfig);
   }, []);
 
   const clearMessages = useCallback(() => {
@@ -249,6 +261,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     try {
       const gt = groundTruthRef.current;
+      const att = attachmentRef.current;
       const result = await runsAPI.start({
         scenario_file_id: scenariosMsg.fileId,
         password: c.password,
@@ -276,6 +289,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           data_dictionary_file_id: gt.dictionaryFileId,
           tolerance_value: gt.toleranceValue,
           tolerance_mode: gt.toleranceMode,
+        } : {}),
+        ...(att?.fileId ? {
+          file_attachment_id: att.fileId,
         } : {}),
       });
 
@@ -312,18 +328,28 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem('qagent_active_run_total');
     setIsRunActive(false);
 
-    addMessage({
-      id: msgId(),
-      timestamp: Date.now(),
-      type: 'system_completed',
-      runId: results.run_id,
-      passed: results.passed,
-      failed: results.failed,
-      needsReview: results.needs_review,
-      skipped: results.skipped,
-      durationSeconds: results.duration_seconds,
+    // Use functional update to deduplicate: when the user navigates away
+    // and back, ProgressTracker remounts and re-detects the completed run,
+    // firing onComplete again.  Skip if a system_completed for this run
+    // already exists.
+    setMessages(prev => {
+      const alreadyCompleted = prev.some(
+        m => m.type === 'system_completed' && 'runId' in m && m.runId === results.run_id
+      );
+      if (alreadyCompleted) return prev;
+      return [...prev, {
+        id: msgId(),
+        timestamp: Date.now(),
+        type: 'system_completed' as const,
+        runId: results.run_id,
+        passed: results.passed,
+        failed: results.failed,
+        needsReview: results.needs_review,
+        skipped: results.skipped,
+        durationSeconds: results.duration_seconds,
+      }];
     });
-  }, [addMessage]);
+  }, []);
 
   return (
     <ChatContext.Provider value={{
@@ -331,6 +357,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       isRunActive,
       config,
       groundTruthConfig,
+      attachmentConfig,
       handleSendFile,
       handleToggleScenario,
       handleToggleAll,
@@ -338,6 +365,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handleRunComplete,
       handleConfigChange,
       handleGroundTruthChange,
+      handleAttachmentChange,
       clearMessages,
     }}>
       {children}

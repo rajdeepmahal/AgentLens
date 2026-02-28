@@ -12,7 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { connectWebSocket, runsAPI } from '../api/client';
-import type { WSEvent, ScenarioCompletedEvent, RunCompletedEvent } from '../types';
+import type { WSEvent, ScenarioCompletedEvent, RunCompletedEvent, ScenarioResult } from '../types';
 
 interface ProgressTrackerProps {
   runId: string;
@@ -96,8 +96,14 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   // Track whether any scenario ever started — if not, failure happened during init
   const hadScenariosRef = useRef(false);
+  // Stable ref for onComplete to avoid recreating pollRunStatus on every render
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  // Guard: ensure onComplete is only fired once (WS + polling can both detect terminal state)
+  const didCompleteRef = useRef(false);
 
   const pollRunStatus = useCallback(async () => {
+    if (didCompleteRef.current) return; // already handled
     try {
       const status = await runsAPI.getStatus(runId);
       // Always sync total from backend (handles run_count expansion)
@@ -110,9 +116,70 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         if (status.status !== 'completed') {
           setErrorMessage(prev => prev || 'Test run failed');
         }
+
+        // Fetch full run details to backfill scenario results that may have
+        // been missed by the WebSocket (race: run finished before WS connected).
+        try {
+          const detail = await runsAPI.get(runId);
+          const results: ScenarioResult[] = detail.results ?? [];
+          if (results.length > 0) {
+            setScenarios(prev => {
+              if (prev.size >= results.length) return prev;
+              const next = new Map(prev);
+              for (const r of results) {
+                const iteration = r.iteration || 1;
+                const key = `${r.testrail_id}_${iteration}`;
+                if (!next.has(key)) {
+                  next.set(key, {
+                    testrail_id: r.testrail_id,
+                    scenario_name: iteration > 1 ? `${r.scenario_name} #${iteration}` : r.scenario_name,
+                    status: (r.status === 'error' ? 'failed' : r.status) as ScenarioProgress['status'],
+                    duration_ms: r.duration_ms,
+                    judge_verdict: r.judge_verdict,
+                    failure_type: r.failure_type,
+                    grounding_verdict: r.grounding_result?.verdict,
+                  });
+                }
+              }
+              return next;
+            });
+          }
+        } catch {
+          // Detail fetch failed — summary from status poll is still shown
+        }
+
+        // Build summary from polled data if WS never delivered run_completed
+        setSummary(prev => prev ?? {
+          type: 'run_completed' as const,
+          run_id: runId,
+          status: status.status,
+          total_scenarios: status.total_scenarios,
+          passed: status.passed,
+          failed: status.failed,
+          needs_review: status.needs_review,
+          skipped: status.skipped,
+          duration_seconds: status.duration_seconds ?? 0,
+        });
+
         if (pollIntervalRef.current) {
           clearInterval(pollIntervalRef.current);
           pollIntervalRef.current = null;
+        }
+
+        // Notify parent (once only — WS, polling, and onclose can all detect terminal state)
+        if (!didCompleteRef.current) {
+          didCompleteRef.current = true;
+          onCompleteRef.current?.({
+            type: 'run_completed',
+            run_id: runId,
+            status: status.status,
+            total_scenarios: status.total_scenarios,
+            passed: status.passed,
+            failed: status.failed,
+            needs_review: status.needs_review,
+            skipped: status.skipped,
+            duration_seconds: status.duration_seconds ?? 0,
+          });
         }
       }
     } catch (err) {
@@ -196,7 +263,10 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
           clearInterval(pollIntervalRef.current);
           pollIntervalRef.current = null;
         }
-        onComplete?.(runCompleted);
+        if (!didCompleteRef.current) {
+          didCompleteRef.current = true;
+          onCompleteRef.current?.(runCompleted);
+        }
         break;
       }
     }
