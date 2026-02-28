@@ -32,6 +32,7 @@ environment/
 # Node.js
 node_modules/
 package-lock.json
+*.tsbuildinfo
 
 # Testing
 .pytest_cache/
@@ -77,3 +78,6 @@ testrail-*-*-report.json
 testrail-report.json
 
 fileupload-headless.md
+
+# Webapp runtime data (uploads, run results)
+webapp_data/

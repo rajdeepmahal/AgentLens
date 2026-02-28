@@ -10,11 +10,7 @@ import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
-import litellm
 import scenario
-
-from scenario.cache import context_scenario
-from scenario.types import AgentInput, ScenarioResult
 
 from src.services.eds import EDSClient, EDSFileProcessor
 from src.test_helpers.scenario_logger import append_jsonl, build_log_record
@@ -29,9 +25,9 @@ from src.test_helpers.tool_checker import ToolCheckError
 JUDGE_SYSTEM_PROMPT = """
 You are an expert IR professional evaluating QAgent's responses.
 
-YOUR TOOLS (ONLY THESE TWO):
-1. continue_test - Need more turns to judge
-2. finish_test - Ready for final verdict
+**YOUR TOOLS (ONLY THESE TWO)**:
+1. continue_test - Use when: agent is mid-workflow (asked user a clarifying question, waiting for user input), or criteria cannot yet be fully evaluated
+2. finish_test - Use when: workflow is complete OR max turns exhausted. Do NOT call finish_test while the agent is still waiting for a user reply
 
 CRITICAL - TOOL RESTRICTION:
 You have ONLY 2 tools: continue_test, finish_test.

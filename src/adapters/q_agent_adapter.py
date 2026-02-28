@@ -120,14 +120,9 @@ class QAgent(scenario.AgentAdapter):
         # Reactive Recovery: If we get a 401, refresh token and retry once
         if resp.status_code == 401 and retry_on_401:
             logger.warning(f"QAgent API returned 401 at {url}. Refreshing token and retrying...")
-            if self._token_refresh_fn:
-                # Webapp path: use injected callback (avoids CLI AuthManager dependency)
-                new_token = self._token_refresh_fn()
-                self.auth_token = new_token
-            else:
-                # CLI path: use AuthManager (reads settings / disk cache / browser automation)
-                AuthManager.refresh_token()
-                self.auth_token = settings.ACCESS_TOKEN
+            AuthManager.refresh_token()
+            # Update the local auth_token so the next _build_headers() uses the new one
+            self.auth_token = settings.ACCESS_TOKEN
             retry_resp, retry_latency_ms, _ = await self._post(url, retry_on_401=False, **kwargs)
             return retry_resp, retry_latency_ms, True
 

@@ -180,39 +180,56 @@ class HTMLViewer:
         Extract the prompt text to display in the PROMPT column.
 
         Priority:
-        1. user_query (scripted scenarios with explicit user_query field)
-        2. First user: "..." message parsed from transcript (scripted scenarios)
-        3. First user_prompt raw string (unscripted/multi-turn without transcript)
-        4. description (fallback)
+        1. user_query (scripted single-turn scenarios)
+        2. description (multi-turn scenarios — more meaningful than "Turn 1 of N")
+        3. First user_prompt (single-turn unscripted fallback)
+        4. description (final fallback)
         """
-        # Try user_query first (explicit field on record)
+        # Try user_query first (scripted single-turn scenarios)
         user_query = record.get("user_query")
         if user_query:
             return user_query
 
-        # Try user_prompts — may contain a transcript-wrapped message
+        # For multi-turn scenarios use description — it summarises the full scenario
+        # intent far better than showing just the opening message
         user_prompts = record.get("user_prompts", [])
+        total_turns = len(user_prompts)
+
+        if total_turns > 1:
+            description = record.get("description", "")
+            if description:
+                return description
+
+        # Single-turn unscripted: show the one user message
         if user_prompts:
             first_prompt = user_prompts[0]
+            if not isinstance(first_prompt, str):
+                first_prompt = str(first_prompt) if first_prompt is not None else ""
+            return self._first_user_line_from_prompt(first_prompt)
 
-            # Attempt to parse the transcript to get only the user question(s)
-            transcript_msgs = self._parse_transcript(first_prompt)
-            if transcript_msgs:
-                user_turns = [(r, c) for r, c in transcript_msgs if r == "user"]
-                if user_turns:
-                    total_turns = len(user_turns)
-                    if total_turns > 1:
-                        return f"{user_turns[0][1]}\n\n(Turn 1 of {total_turns})"
-                    return user_turns[0][1]
-
-            # Not a transcript — use as-is
-            total_prompts = len(user_prompts)
-            if total_prompts > 1:
-                return f"{first_prompt}\n\n(Turn 1 of {total_prompts})"
-            return first_prompt
-
-        # Fallback to description
+        # Final fallback
         return record.get("description", "")
+
+    def _first_user_line_from_prompt(self, text: str) -> str:
+        """
+        If text looks like a transcript (e.g. <transcript>\\nuser: "..."\\nassistant: ...),
+        return only the first user message so the PROMPT column stays readable.
+        """
+        if not text or "<transcript>" not in text and 'user:' not in text.lower():
+            return text
+        import re
+        # Match user: "..." or user: '...' (first quoted user message)
+        m = re.search(r'user\s*:\s*["\']([^"\']*)["\']', text, re.IGNORECASE | re.DOTALL)
+        if m:
+            return m.group(1).strip()
+        # Fallback: first line after "user:"
+        for line in text.splitlines():
+            line = line.strip()
+            if line.lower().startswith("user:"):
+                rest = line[5:].strip().strip("'\"").strip()
+                if rest:
+                    return rest
+        return text
 
     def _build_conversation_data(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
         """
@@ -366,7 +383,7 @@ class HTMLViewer:
                     # Content is not JSON - check for error keywords
                     # Only flag if it's clearly an exception/error message, not just the word "error" in data
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
+                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool execution error: {content[:500]}")
@@ -410,7 +427,7 @@ class HTMLViewer:
                 except (json.JSONDecodeError, TypeError):
                     # Check for actual error indicators (not just data containing "error")
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to"]):
+                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool error: {content[:500]}")
@@ -493,9 +510,10 @@ class HTMLViewer:
             # Store the full raw record for View Log (remove internal _line_number)
             full_record = {k: v for k, v in record.items() if not k.startswith("_")}
 
-            # Extract grounding result if present
-            grounding = record.get("grounding_result")
-
+            # Extract E2E latency data
+            e2e_latencies = record.get("e2e_latencies_ms", [])
+            e2e_latency_total = record.get("e2e_latency_total_ms")
+            
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
@@ -513,7 +531,6 @@ class HTMLViewer:
                 "tooling_result": tooling_result,
                 "e2e_latencies_ms": e2e_latencies,
                 "e2e_latency_total_ms": e2e_latency_total,
-                "grounding": grounding,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -539,7 +556,7 @@ class HTMLViewer:
 
         # Extract run environment metadata from first record (consistent across all records)
         first = records[0] if records else {}
-        run_env = first.get("run_env") or "unknown"
+        run_env = first.get("run_env", "unknown")
         q_agent_version = first.get("q_agent_version", "")
         env_badge_class = run_env if run_env in ("dev", "stage", "prod", "feature") else "unknown"
 
@@ -551,6 +568,7 @@ class HTMLViewer:
     <title>Q-Agent Scenario Results</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
     <style>
         /* Material Design 3 CSS Variables */
         :root {{
@@ -1445,8 +1463,62 @@ class HTMLViewer:
             color: var(--md-sys-color-on-surface);
             max-height: 350px;
             overflow-y: auto;
-            white-space: pre-wrap;
             padding-right: 8px;
+        }}
+
+        /* Markdown rendered content inside response cells */
+        .response-text h1,
+        .response-text h2,
+        .response-text h3,
+        .response-text h4 {{
+            font-weight: 600;
+            margin: 8px 0 4px;
+            line-height: 1.4;
+            color: var(--md-sys-color-on-surface);
+        }}
+        .response-text h1 {{ font-size: 15px; }}
+        .response-text h2 {{ font-size: 14px; }}
+        .response-text h3,
+        .response-text h4 {{ font-size: 13px; }}
+        .response-text p {{
+            margin-bottom: 6px;
+            line-height: 1.5;
+        }}
+        .response-text p:last-child {{ margin-bottom: 0; }}
+        .response-text ul,
+        .response-text ol {{
+            padding-left: 18px;
+            margin-bottom: 6px;
+        }}
+        .response-text li {{ margin-bottom: 2px; line-height: 1.5; }}
+        .response-text strong {{ font-weight: 600; }}
+        .response-text em {{ font-style: italic; }}
+        .response-text code {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: var(--md-sys-color-surface-container-high);
+            padding: 1px 4px;
+            border-radius: 4px;
+        }}
+        .response-text pre {{
+            background: var(--md-sys-color-surface-container-high);
+            border-radius: var(--md-sys-shape-corner-small);
+            padding: 10px 12px;
+            overflow-x: auto;
+            margin-bottom: 6px;
+        }}
+        .response-text pre code {{
+            background: none;
+            padding: 0;
+        }}
+        .response-text a {{
+            color: var(--md-sys-color-primary);
+            text-decoration: underline;
+        }}
+        .response-text hr {{
+            border: none;
+            border-top: 1px solid var(--md-sys-color-outline-variant);
+            margin: 8px 0;
         }}
 
         /* Scrollbar styling for response column */
@@ -1843,8 +1915,56 @@ class HTMLViewer:
 
         .message-content {{
             font: var(--md-sys-typescale-body-medium);
-            white-space: pre-wrap;
             word-break: break-word;
+        }}
+
+        /* Markdown rendered content in assistant conversation messages */
+        .message-item.assistant .message-content h1,
+        .message-item.assistant .message-content h2,
+        .message-item.assistant .message-content h3,
+        .message-item.assistant .message-content h4 {{
+            font-weight: 600;
+            margin: 8px 0 4px;
+            line-height: 1.4;
+        }}
+        .message-item.assistant .message-content h1 {{ font-size: 16px; }}
+        .message-item.assistant .message-content h2 {{ font-size: 15px; }}
+        .message-item.assistant .message-content h3,
+        .message-item.assistant .message-content h4 {{ font-size: 14px; }}
+        .message-item.assistant .message-content p {{
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }}
+        .message-item.assistant .message-content p:last-child {{ margin-bottom: 0; }}
+        .message-item.assistant .message-content ul,
+        .message-item.assistant .message-content ol {{
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }}
+        .message-item.assistant .message-content li {{ margin-bottom: 3px; line-height: 1.5; }}
+        .message-item.assistant .message-content strong {{ font-weight: 600; }}
+        .message-item.assistant .message-content em {{ font-style: italic; }}
+        .message-item.assistant .message-content code {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            background: rgba(0,0,0,0.08);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }}
+        .message-item.assistant .message-content pre {{
+            background: rgba(0,0,0,0.06);
+            border-radius: var(--md-sys-shape-corner-small);
+            padding: 12px;
+            overflow-x: auto;
+            margin-bottom: 8px;
+        }}
+        .message-item.assistant .message-content pre code {{
+            background: none;
+            padding: 0;
+        }}
+        /* User messages stay as plain text — they are not markdown */
+        .message-item.user .message-content {{
+            white-space: pre-wrap;
         }}
 
         .message-item.tool_call .message-content,
@@ -1881,6 +2001,45 @@ class HTMLViewer:
             max-height: 60vh;
             white-space: pre-wrap;
             word-break: break-word;
+        }}
+
+        /* Multi-turn Response Log */
+        .turn-response {{
+            margin-bottom: 24px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: var(--md-sys-shape-corner-medium);
+            overflow: hidden;
+        }}
+
+        .turn-response:last-child {{
+            margin-bottom: 0;
+        }}
+
+        .turn-header {{
+            background: var(--md-sys-color-surface-container-high);
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        }}
+
+        .turn-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            padding: 4px 12px;
+            border-radius: 16px;
+            font: var(--md-sys-typescale-label-medium);
+            font-weight: 600;
+        }}
+
+        .turn-response .json-viewer {{
+            gap: 0;
+        }}
+
+        .turn-response .json-content {{
+            border-radius: 0;
+            max-height: 400px;
         }}
 
         /* Empty State */
@@ -2046,11 +2205,11 @@ class HTMLViewer:
                     <span class="env-item-label">Environment</span>
                     <span class="env-badge {env_badge_class}">{run_env}</span>
                 </div>
-                {f"""<div class="env-item">
+                {f'''<div class="env-item">
                     <span class="material-icons">sell</span>
                     <span class="env-item-label">Agent Version</span>
                     <span class="env-item-value">{q_agent_version}</span>
-                </div>""" if q_agent_version else ""}
+                </div>''' if q_agent_version else ''}
             </div>
         </div>
     </section>
@@ -2153,6 +2312,21 @@ class HTMLViewer:
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        }}
+
+        // Render markdown to HTML using marked.js.
+        // Falls back to escapeHtml if marked is not available (e.g. offline with no CDN).
+        function renderMarkdown(text) {{
+            if (!text) return '';
+            if (typeof marked !== 'undefined') {{
+                try {{
+                    return marked.parse(text);
+                }} catch (e) {{
+                    console.warn('marked.parse failed, falling back to plain text:', e);
+                }}
+            }}
+            // Fallback: escape and preserve newlines as plain text
+            return '<pre style="white-space:pre-wrap;margin:0">' + escapeHtml(text) + '</pre>';
         }}
 
         // Setup copy icon click handlers
@@ -2286,7 +2460,7 @@ class HTMLViewer:
             if (data.length === 0) {{
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="10">
+                        <td colspan="9">
                             <div class="empty-state">
                                 <span class="material-icons">search_off</span>
                                 <p>No scenarios found</p>
@@ -2347,7 +2521,7 @@ class HTMLViewer:
                     const totalMs = row.e2e_latency_total_ms;
                     const latencies = row.e2e_latencies_ms || [];
                     const turnCount = latencies.length;
-
+                    
                     // Format total latency (use seconds if >= 1000ms)
                     let totalDisplay;
                     if (totalMs >= 1000) {{
@@ -2355,18 +2529,19 @@ class HTMLViewer:
                     }} else {{
                         totalDisplay = Math.round(totalMs) + 'ms';
                     }}
-
+                    
                     // Determine latency color based on thresholds
+                    // Green: < 5s, Yellow: 5-15s, Red: > 15s
                     let latencyClass = 'latency-good';
                     if (totalMs >= 15000) {{
                         latencyClass = 'latency-slow';
                     }} else if (totalMs >= 5000) {{
                         latencyClass = 'latency-moderate';
                     }}
-
+                    
                     latencyHtml = `<div class="latency-display ${{latencyClass}}">`;
                     latencyHtml += `<span class="latency-total">${{totalDisplay}}</span>`;
-
+                    
                     // Show average and per-turn breakdown for multi-turn scenarios
                     if (turnCount > 1) {{
                         const avgMs = totalMs / turnCount;
@@ -2385,62 +2560,6 @@ class HTMLViewer:
                     latencyHtml = '<span class="latency-na">—</span>';
                 }}
 
-                // Build grounding cell HTML — full inline claim details
-                let groundingHtml = '';
-                if (row.grounding && row.grounding.verdict) {{
-                    const g = row.grounding;
-                    const v = g.verdict;
-                    const badgeClass = v === 'pass' ? 'pass' : v === 'fail' ? 'fail' : v === 'partial' ? 'partial' : v === 'unmatched' ? 'unmatched' : 'no_claims';
-                    const badgeLabel = v === 'no_claims' ? 'NO CLAIMS' : v.toUpperCase();
-                    groundingHtml = `<div class="grounding-cell">`;
-                    groundingHtml += `<div class="grounding-cell-header">`;
-                    groundingHtml += `<span class="grounding-badge ${{badgeClass}}">${{badgeLabel}}</span>`;
-                    if (g.total_claims > 0) {{
-                        groundingHtml += `<span class="grounding-claim-count">${{g.passed_claims}}/${{g.total_claims}} claims verified</span>`;
-                    }}
-                    groundingHtml += `</div>`;
-
-                    // Render each claim inline
-                    if (g.claims && g.claims.length > 0) {{
-                        groundingHtml += `<div class="grounding-claims-inline">`;
-                        g.claims.forEach((claim, ci) => {{
-                            const cv = claim.verdict || 'unmatched';
-                            const deltaStr = claim.delta != null
-                                ? (claim.delta_percent != null ? `Δ ${{claim.delta}} (${{claim.delta_percent}}%)` : `Δ ${{claim.delta}}`)
-                                : '';
-                            const gtVal = claim.matched_gt_value != null ? String(claim.matched_gt_value) : '';
-
-                            groundingHtml += `<div class="grounding-claim-row ${{cv}}">`;
-                            groundingHtml += `<div class="claim-verdict-attr">`;
-                            groundingHtml += `<span class="claim-verdict ${{cv}}">${{cv.toUpperCase()}}</span>`;
-                            groundingHtml += `<span class="claim-attr">${{escapeHtml(claim.attribute || claim.claim_text || '')}}</span>`;
-                            groundingHtml += `</div>`;
-                            let hasDetails = claim.extracted_value != null || gtVal || deltaStr || claim.match_method;
-                            if (hasDetails) {{
-                                groundingHtml += `<div class="claim-details">`;
-                                if (claim.extracted_value != null) {{
-                                    groundingHtml += `<span class="claim-extracted">${{escapeHtml(String(claim.extracted_value))}}</span>`;
-                                }}
-                                if (gtVal) {{
-                                    groundingHtml += `<span>→</span> <span class="claim-gt">${{escapeHtml(gtVal)}}</span>`;
-                                }}
-                                if (deltaStr) {{
-                                    groundingHtml += `<span class="claim-delta">${{deltaStr}}</span>`;
-                                }}
-                                if (claim.match_method) {{
-                                    groundingHtml += `<span class="claim-method">${{escapeHtml(claim.match_method)}}</span>`;
-                                }}
-                                groundingHtml += `</div>`;
-                            }}
-                            groundingHtml += `</div>`;
-                        }});
-                        groundingHtml += `</div>`;
-                    }}
-                    groundingHtml += `</div>`;
-                }} else {{
-                    groundingHtml = '<span style="color: var(--md-sys-color-outline);">—</span>';
-                }}
-
                 tr.innerHTML = `
                     <td>
                         <span class="status-badge ${{statusClass}}">
@@ -2453,7 +2572,7 @@ class HTMLViewer:
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
-                        <div class="response-text">${{formatMarkdown(row.final_response)}}</div>
+                        <div class="response-text">${{renderMarkdown(row.final_response)}}</div>
                         <div class="copy-icon" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
                         </div>
@@ -2500,32 +2619,78 @@ class HTMLViewer:
             setupCopyHandlers();
         }}
 
-        // Show log modal with raw QAgent API response
+        // Show log modal with raw QAgent API response(s)
         function showLog(idx) {{
             const row = scenarioData[idx];
             const modal = document.getElementById('logModal');
             const title = document.getElementById('logModalTitle');
             const body = document.getElementById('logModalBody');
 
-            title.textContent = `Raw QAgent Response - ${{row.testrail_id}}`;
-
-            // Display ONLY the raw, unmodified QAgent API response
-            // This is the exact HTTP response body from QAgent's API
-            const rawResponse = row.full_record.raw_qagent_response || {{}};
-
-            const jsonStr = JSON.stringify(rawResponse, null, 2);
+            // For multi-turn scenarios, show all responses; for single-turn, show the one response
+            const rawResponses = row.full_record.raw_qagent_responses || [];
+            const turnCount = rawResponses.length;
             
-            body.innerHTML = `
-                <div class="json-viewer">
-                    <div class="json-toolbar">
-                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+            if (turnCount > 1) {{
+                title.textContent = `Raw QAgent Responses - ${{row.testrail_id}} (${{turnCount}} turns)`;
+            }} else {{
+                title.textContent = `Raw QAgent Response - ${{row.testrail_id}}`;
+            }}
+
+            let contentHtml = '';
+            
+            if (turnCount === 0) {{
+                // Fallback to single response for backward compatibility
+                const rawResponse = row.full_record.raw_qagent_response || {{}};
+                const jsonStr = JSON.stringify(rawResponse, null, 2);
+                contentHtml = `
+                    <div class="json-viewer">
+                        <div class="json-toolbar">
+                            <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+                                <span class="material-icons">content_copy</span>
+                            </button>
+                        </div>
+                        <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                    </div>
+                `;
+            }} else if (turnCount === 1) {{
+                // Single turn - show without turn header
+                const jsonStr = JSON.stringify(rawResponses[0], null, 2);
+                contentHtml = `
+                    <div class="json-viewer">
+                        <div class="json-toolbar">
+                            <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy to clipboard">
+                                <span class="material-icons">content_copy</span>
+                            </button>
+                        </div>
+                        <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                    </div>
+                `;
+            }} else {{
+                // Multi-turn - show each response with turn header
+                contentHtml = `
+                    <div class="json-toolbar" style="margin-bottom: 16px;">
+                        <button class="md-button md-button-tonal" onclick="copyTrajectory(${{idx}}, event)" title="Copy all responses">
                             <span class="material-icons">content_copy</span>
+                            Copy All
                         </button>
                     </div>
-                    <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
-                </div>
-            `;
-
+                `;
+                rawResponses.forEach((resp, i) => {{
+                    const jsonStr = JSON.stringify(resp, null, 2);
+                    contentHtml += `
+                        <div class="turn-response">
+                            <div class="turn-header">
+                                <span class="turn-badge">Turn ${{i + 1}}</span>
+                            </div>
+                            <div class="json-viewer">
+                                <pre class="json-content">${{escapeHtml(jsonStr)}}</pre>
+                            </div>
+                        </div>
+                    `;
+                }});
+            }}
+            
+            body.innerHTML = contentHtml;
             modal.classList.add('active');
         }}
 
@@ -2533,17 +2698,27 @@ class HTMLViewer:
         function copyTrajectory(idx, event) {{
             const row = scenarioData[idx];
             
-            // Copy ONLY the raw, unmodified QAgent API response
-            const rawResponse = row.full_record.raw_qagent_response || {{}};
-            const jsonStr = JSON.stringify(rawResponse, null, 2);
+            // Copy all raw QAgent API responses (for multi-turn, this is an array)
+            const rawResponses = row.full_record.raw_qagent_responses || [];
+            let jsonStr;
+            
+            if (rawResponses.length > 0) {{
+                jsonStr = JSON.stringify(rawResponses, null, 2);
+            }} else {{
+                // Fallback for backward compatibility
+                const rawResponse = row.full_record.raw_qagent_response || {{}};
+                jsonStr = JSON.stringify(rawResponse, null, 2);
+            }}
+            
             navigator.clipboard.writeText(jsonStr).then(() => {{
                 // Show brief feedback with checkmark
                 const btn = event.target.closest('button');
                 const icon = btn.querySelector('.material-icons');
+                const originalText = icon.textContent;
                 icon.textContent = 'check';
                 icon.style.color = 'var(--md-sys-color-primary)';
                 setTimeout(() => {{
-                    icon.textContent = 'content_copy';
+                    icon.textContent = originalText;
                     icon.style.color = '';
                 }}, 2000);
             }});
@@ -2572,13 +2747,18 @@ class HTMLViewer:
                     const icon = item.type === 'user' ? 'person' : 'smart_toy';
                     const label = item.type === 'user' ? 'User' : 'Assistant';
 
+                    // Render assistant messages as markdown; user messages as plain text
+                    const messageContent = item.type === 'assistant'
+                        ? renderMarkdown(item.content)
+                        : escapeHtml(item.content);
+
                     html += `
                         <div class="message-item ${{item.type}}">
                             <div class="message-label">
                                 <span class="material-icons">${{icon}}</span>
                                 ${{label}}
                             </div>
-                            <div class="message-content">${{escapeHtml(item.content)}}</div>
+                            <div class="message-content">${{messageContent}}</div>
                         </div>
                     `;
                 }});
