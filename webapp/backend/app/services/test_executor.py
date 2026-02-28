@@ -36,8 +36,7 @@ class TestExecutor:
         # is never shared between concurrent runs.
         self._run_lock = asyncio.Lock()
         # Synchronous token refresh callback injected into QAgent adapters so
-        # that 401 retries use the webapp's TokenManager instead of the CLI's
-        # AuthManager (which doesn't work in webapp context).
+        # that 401 retries use the webapp's TokenManager.
         self._token_refresh_fn = None
     
     def cancel_run(self, run_id: str):
@@ -142,9 +141,13 @@ class TestExecutor:
             logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
             os.environ["ACCESS_TOKEN"] = token
 
+            # Reload settings so shared modules (QAgent adapter, EDS client)
+            # pick up the token and other env vars set by _setup_environment().
+            from config.settings import settings as _settings
+            _settings.reload()
+
             # Build a synchronous token-refresh callback for the QAgent adapter.
-            # When the adapter gets a 401 it calls this instead of the CLI's
-            # AuthManager (which doesn't work in webapp context).
+            # When the adapter gets a 401 it calls this to refresh the token.
             self._token_refresh_fn = self._make_token_refresh_fn(config, password)
 
             # Resolve uploaded file attachment path if provided
@@ -279,6 +282,9 @@ class TestExecutor:
         llm_model = config.get("llm_model", "gpt-4o-mini")
         if "claude" in llm_model.lower():
             os.environ["ANTHROPIC_API_KEY"] = llm_api_key
+            # Reasoning normalizer defaults to gpt-4o-mini which needs OPENAI_API_KEY.
+            # Override to use a cheap Claude model so it works with the available key.
+            os.environ["NORMALIZER_MODEL"] = "claude-haiku-4-5-20251001"
         else:
             os.environ["OPENAI_API_KEY"] = llm_api_key
     
@@ -339,6 +345,9 @@ class TestExecutor:
             new_token = future.result(timeout=120)  # generous timeout for browser automation
             if new_token:
                 os.environ["ACCESS_TOKEN"] = new_token
+                # Keep settings singleton in sync so shared modules see the new token
+                from config.settings import settings as _settings
+                _settings.reload()
                 logger.info("Token refreshed successfully via webapp TokenManager")
                 return new_token
             raise RuntimeError("Token refresh via webapp TokenManager failed after retries")

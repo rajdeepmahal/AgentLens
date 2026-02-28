@@ -48,7 +48,7 @@ function InitStep({
   return (
     <div className={`flex items-center gap-3 transition-opacity duration-300 ${state === 'pending' ? 'opacity-35' : 'opacity-100'}`}>
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 border ${
-        state === 'failed' ? 'bg-danger-50 border-danger-200' : 'bg-surface-50 border-surface-200'
+        state === 'failed' ? 'bg-danger-50 dark:bg-danger-950 border-danger-200 dark:border-danger-800' : 'bg-surface-50 dark:bg-surface-800 border-surface-200 dark:border-surface-600'
       }`}>
         {state === 'done' ? (
           <CheckCircle className="w-4 h-4 text-success-500" />
@@ -63,8 +63,8 @@ function InitStep({
       <div className="flex-1 min-w-0">
         <p className={`text-sm font-medium leading-tight ${
           state === 'done' ? 'text-surface-500' :
-          state === 'active' ? 'text-surface-900' :
-          state === 'failed' ? 'text-danger-700' :
+          state === 'active' ? 'text-surface-900 dark:text-surface-100' :
+          state === 'failed' ? 'text-danger-700 dark:text-danger-400' :
           'text-surface-400'
         }`}>
           {state === 'failed' ? (errorText || 'Failed') : label}
@@ -285,11 +285,11 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
 
   const getRowStyles = (status: ScenarioProgress['status']) => {
     switch (status) {
-      case 'passed':       return 'border-l-2 border-l-success-400 bg-success-50/40';
-      case 'failed':       return 'border-l-2 border-l-danger-400 bg-danger-50/40';
-      case 'needs_review': return 'border-l-2 border-l-warning-400 bg-warning-50/40';
-      case 'running':      return 'border-l-2 border-l-primary-400 bg-primary-50/40';
-      default:             return 'border-l-2 border-l-surface-100';
+      case 'passed':       return 'border-l-2 border-l-success-400 bg-success-50/40 dark:bg-success-950/40';
+      case 'failed':       return 'border-l-2 border-l-danger-400 bg-danger-50/40 dark:bg-danger-950/40';
+      case 'needs_review': return 'border-l-2 border-l-warning-400 bg-warning-50/40 dark:bg-warning-950/40';
+      case 'running':      return 'border-l-2 border-l-primary-400 bg-primary-50/40 dark:bg-primary-950/40';
+      default:             return 'border-l-2 border-l-surface-100 dark:border-l-surface-700';
     }
   };
 
@@ -324,9 +324,9 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     <div className="space-y-4">
       {/* Error — only show when NOT in init phase (init steps show the error inline) */}
       {errorMessage && !showInitSteps && (
-        <div className="flex items-center gap-3 p-4 bg-danger-50 border border-danger-200 rounded-xl animate-fade-in">
+        <div className="flex items-center gap-3 p-4 bg-danger-50 dark:bg-danger-950 border border-danger-200 dark:border-danger-800 rounded-xl animate-fade-in">
           <XCircle className="w-5 h-5 text-danger-500 flex-shrink-0" />
-          <p className="text-sm text-danger-700 flex-1">{errorMessage}</p>
+          <p className="text-sm text-danger-700 dark:text-danger-300 flex-1">{errorMessage}</p>
           <button onClick={pollRunStatus} className="btn-ghost text-danger-600 text-sm">
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -334,18 +334,18 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       )}
 
       {/* Progress card */}
-      <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 shadow-soft p-5">
+      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 dark:border-surface-700/50 shadow-soft p-5">
 
         {/* Header row */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-sm font-semibold text-surface-900">
+            <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">
               {runStatus === 'connecting' && 'Connecting…'}
               {runStatus === 'running'    && (isInit ? 'Preparing run…' : 'Running tests')}
               {runStatus === 'completed'  && 'Completed'}
               {isFailed && 'Failed'}
             </p>
-            <p className="text-xs text-surface-400 mt-0.5">
+            <p className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">
               {isFailed && showInitSteps
                 ? (errorMessage || 'Run failed during initialization')
                 : isInit
@@ -366,7 +366,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         </div>
 
         {/* Progress bar */}
-        <div className="h-2 bg-surface-100 rounded-full overflow-hidden">
+        <div className="h-2 bg-surface-100 dark:bg-surface-700 rounded-full overflow-hidden">
           {isFailed ? (
             <div className="h-full w-full bg-gradient-to-r from-danger-400 to-danger-500 rounded-full" />
           ) : isIndeterminate ? (
@@ -386,17 +386,17 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
           <div className="mt-5 animate-fade-in-up space-y-3">
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
               {[
-                { label: 'Passed',  value: summary.passed,       color: 'text-success-700', bg: 'bg-success-50', border: 'border-success-200' },
-                { label: 'Failed',  value: summary.failed,       color: 'text-danger-700',  bg: 'bg-danger-50',  border: 'border-danger-200' },
-                { label: 'Review',  value: summary.needs_review, color: 'text-warning-700', bg: 'bg-warning-50', border: 'border-warning-200' },
+                { label: 'Passed',  value: summary.passed,       color: 'text-success-700 dark:text-success-400', bg: 'bg-success-50 dark:bg-success-950', border: 'border-success-200 dark:border-success-800' },
+                { label: 'Failed',  value: summary.failed,       color: 'text-danger-700 dark:text-danger-400',  bg: 'bg-danger-50 dark:bg-danger-950',  border: 'border-danger-200 dark:border-danger-800' },
+                { label: 'Review',  value: summary.needs_review, color: 'text-warning-700 dark:text-warning-400', bg: 'bg-warning-50 dark:bg-warning-950', border: 'border-warning-200 dark:border-warning-800' },
                 {
                   label: 'Pass rate',
                   value: `${summary.passed + summary.failed + summary.needs_review > 0
                     ? Math.round((summary.passed / (summary.passed + summary.failed + summary.needs_review)) * 100)
                     : 0}%`,
-                  color: 'text-primary-700',
-                  bg: 'bg-primary-50',
-                  border: 'border-primary-200',
+                  color: 'text-primary-700 dark:text-primary-400',
+                  bg: 'bg-primary-50 dark:bg-primary-950',
+                  border: 'border-primary-200 dark:border-primary-800',
                 },
               ].map(({ label, value, color, bg, border }) => (
                 <div key={label} className={`text-center p-3 rounded-xl border ${bg} ${border}`}>
@@ -419,9 +419,9 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       </div>
 
       {/* Scenario list / init steps */}
-      <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 shadow-soft overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-surface-100 flex items-center justify-between">
-          <p className="text-sm font-semibold text-surface-800">Scenario Progress</p>
+      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 dark:border-surface-700/50 shadow-soft overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-surface-100 dark:border-surface-700 flex items-center justify-between">
+          <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Scenario Progress</p>
         </div>
 
         <div className="max-h-72 overflow-y-auto scrollbar-thin">
@@ -441,9 +441,9 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               />
             </div>
           ) : sortedScenarios.length === 0 ? (
-            <div className="p-8 text-center text-sm text-surface-400">No scenarios yet</div>
+            <div className="p-8 text-center text-sm text-surface-400 dark:text-surface-500">No scenarios yet</div>
           ) : (
-            <div className="divide-y divide-surface-100">
+            <div className="divide-y divide-surface-100 dark:divide-surface-700">
               {sortedScenarios.map((scenario) => (
                 <div
                   key={scenario._key}
@@ -452,8 +452,8 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
                   {getStatusIcon(scenario.status)}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-surface-400 flex-shrink-0">{scenario.testrail_id}</span>
-                      <span className="text-sm font-medium text-surface-900 truncate">{scenario.scenario_name}</span>
+                      <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">{scenario.testrail_id}</span>
+                      <span className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">{scenario.scenario_name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {scenario.failure_type && (
@@ -463,10 +463,10 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
                       )}
                       {scenario.grounding_verdict && (
                         <span className={`inline-flex items-center gap-0.5 text-2xs font-medium px-1.5 py-0.5 rounded-full ${
-                          scenario.grounding_verdict === 'pass' ? 'bg-emerald-100 text-emerald-700' :
-                          scenario.grounding_verdict === 'fail' ? 'bg-red-100 text-red-700' :
-                          scenario.grounding_verdict === 'partial' ? 'bg-amber-100 text-amber-700' :
-                          'bg-surface-100 text-surface-500'
+                          scenario.grounding_verdict === 'pass' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300' :
+                          scenario.grounding_verdict === 'fail' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' :
+                          scenario.grounding_verdict === 'partial' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' :
+                          'bg-surface-100 text-surface-500 dark:bg-surface-700 dark:text-surface-400'
                         }`}>
                           {scenario.grounding_verdict === 'pass' ? '\u2713' :
                            scenario.grounding_verdict === 'fail' ? '\u2717' :

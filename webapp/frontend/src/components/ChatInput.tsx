@@ -56,7 +56,7 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="border-t border-primary-100/50 bg-white/85 backdrop-blur-sm px-4 py-3"
+      className="border-t border-primary-100/50 dark:border-surface-700/50 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm px-4 py-3"
     >
       <div className="max-w-3xl mx-auto flex items-center gap-2">
         {/* Main input area */}
@@ -68,10 +68,10 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
             flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5
             border rounded-2xl transition-all duration-200 cursor-pointer
             ${isDragging
-              ? 'border-primary-400 bg-primary-50/80 shadow-md shadow-primary-200/30'
+              ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80 shadow-md shadow-primary-200/30 dark:shadow-primary-900/30'
               : stagedFile
-                ? 'border-primary-200 bg-primary-50/40'
-                : 'border-surface-200 bg-white hover:border-primary-300 hover:shadow-sm'
+                ? 'border-primary-200 bg-primary-50/40 dark:border-primary-800 dark:bg-primary-950/40'
+                : 'border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-sm'
             }
             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
           `}
@@ -80,14 +80,14 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
             <>
               <FileText className="w-4.5 h-4.5 text-primary-500 flex-shrink-0" />
               <div className="flex-1 min-w-0 flex items-center gap-2">
-                <span className="text-sm font-medium text-surface-800 truncate">{stagedFile.name}</span>
-                <span className="text-xs text-surface-400 flex-shrink-0">
+                <span className="text-sm font-medium text-surface-800 dark:text-surface-100 truncate">{stagedFile.name}</span>
+                <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">
                   {(stagedFile.size / 1024).toFixed(1)} KB
                 </span>
               </div>
               <button
                 onClick={(e) => { e.stopPropagation(); setStagedFile(null); }}
-                className="p-1 hover:bg-primary-100 rounded-lg transition-colors flex-shrink-0"
+                className="p-1 hover:bg-primary-100 dark:hover:bg-primary-900 rounded-lg transition-colors flex-shrink-0"
               >
                 <X className="w-3.5 h-3.5 text-surface-400" />
               </button>
@@ -95,10 +95,10 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
           ) : (
             <>
               <Upload className={`w-4.5 h-4.5 flex-shrink-0 transition-colors ${isDragging ? 'text-primary-500' : 'text-primary-400'}`} />
-              <span className={`text-sm select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-400'}`}>
+              <span className={`text-sm select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-400 dark:text-surface-500'}`}>
                 {isDragging ? 'Drop your file here...' : 'Drop a scenario file here or click to browse'}
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-2xs text-surface-300 bg-surface-100 px-2 py-0.5 rounded-md flex-shrink-0 ml-auto">
+              <span className="hidden sm:inline-flex items-center gap-1 text-2xs text-surface-300 dark:text-surface-500 bg-surface-100 dark:bg-surface-700 px-2 py-0.5 rounded-md flex-shrink-0 ml-auto">
                 .yaml .csv
               </span>
             </>
@@ -125,7 +125,7 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
             p-2.5 rounded-xl transition-all flex-shrink-0
             ${stagedFile && !disabled
               ? 'bg-gradient-to-br from-primary-600 to-indigo-600 text-white shadow-md shadow-primary-300/30 hover:shadow-lg hover:shadow-primary-300/40 hover:scale-105 active:scale-95'
-              : 'bg-surface-100 text-surface-300 cursor-not-allowed'
+              : 'bg-surface-100 dark:bg-surface-700 text-surface-300 dark:text-surface-500 cursor-not-allowed'
             }
           `}
           title="Send"

@@ -114,31 +114,31 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const DICT_EXTS = '.csv,.xlsx';
 
   return (
-    <div className="animate-fade-in border-t border-surface-200">
+    <div className="animate-fade-in border-t border-surface-200 dark:border-surface-700">
       {/* Collapse toggle */}
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="flex items-center gap-2 px-5 py-3 w-full text-left bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 transition-colors"
+        className="flex items-center gap-2 px-5 py-3 w-full text-left bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950 dark:to-emerald-950 hover:from-teal-100 hover:to-emerald-100 dark:hover:from-teal-900 dark:hover:to-emerald-900 transition-colors"
       >
         {expanded
           ? <ChevronDown className="w-4 h-4 text-teal-600" />
           : <ChevronRight className="w-4 h-4 text-teal-600" />
         }
         <Ruler className="w-4 h-4 text-teal-600" />
-        <span className="text-sm font-semibold text-teal-800">
+        <span className="text-sm font-semibold text-teal-800 dark:text-teal-300">
           {datasetFile ? `Ground Truth: ${datasetFile.filename}` : 'Factual Grounding — Add Ground Truth'}
         </span>
         {datasetFile && (
-          <span className="ml-auto text-xs text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full font-medium">Active</span>
+          <span className="ml-auto text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded-full font-medium">Active</span>
         )}
       </button>
 
       {/* Expanded content */}
       {expanded && (
-        <div className="px-5 py-4 space-y-3 animate-fade-in bg-teal-50/30">
+        <div className="px-5 py-4 space-y-3 animate-fade-in bg-teal-50/30 dark:bg-teal-950/30">
           {error && (
-            <p className="text-xs text-danger-600 bg-danger-50 px-3 py-2 rounded-lg">{error}</p>
+            <p className="text-xs text-danger-600 dark:text-danger-400 bg-danger-50 dark:bg-danger-950 px-3 py-2 rounded-lg">{error}</p>
           )}
 
           {/* Dataset upload */}
@@ -173,19 +173,19 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
 
           {/* Tolerance */}
           <div className="flex items-center gap-3 px-1">
-            <label className="text-xs text-surface-500 flex-shrink-0">Tolerance:</label>
+            <label className="text-xs text-surface-500 dark:text-surface-400 flex-shrink-0">Tolerance:</label>
             <input
               type="number"
               min={0}
               step={0.1}
               value={toleranceValue}
               onChange={(e) => handleToleranceChange(parseFloat(e.target.value) || 0)}
-              className="w-20 px-2 py-1.5 text-sm border border-surface-200 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+              className="w-20 px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
             />
             <select
               value={toleranceMode}
               onChange={(e) => handleModeChange(e.target.value as 'absolute' | 'percent')}
-              className="px-2 py-1.5 text-sm border border-surface-200 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+              className="px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
             >
               <option value="percent">%</option>
               <option value="absolute">Absolute</option>
@@ -229,8 +229,8 @@ function DropZone({
       className={`
         relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
         ${isDragging
-          ? 'border-primary-400 bg-primary-50/80'
-          : 'border-surface-200 hover:border-primary-300 hover:bg-primary-50/30'
+          ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80'
+          : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30'
         }
       `}
     >
@@ -268,27 +268,27 @@ function FileCard({
   const hiddenCols = file.columns.length - MAX_COLS;
 
   return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50">
+    <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50">
       <div className="flex items-center justify-between px-3 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <FileCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-          <span className="text-sm font-medium text-surface-900 truncate">{file.filename}</span>
-          <span className="text-xs text-surface-400 flex-shrink-0">
+          <span className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">{file.filename}</span>
+          <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">
             {file.row_count} rows, {file.column_count} cols
           </span>
         </div>
-        <button onClick={onClear} className="p-1 hover:bg-surface-200 rounded transition-colors">
+        <button onClick={onClear} className="p-1 hover:bg-surface-200 dark:hover:bg-surface-700 rounded transition-colors">
           <X className="w-3.5 h-3.5 text-surface-500" />
         </button>
       </div>
 
       {showPreview && file.preview_rows.length > 0 && (
-        <div className="border-t border-emerald-200 overflow-x-auto">
+        <div className="border-t border-emerald-200 dark:border-emerald-800 overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="bg-emerald-50">
+              <tr className="bg-emerald-50 dark:bg-emerald-950">
                 {displayCols.map((col) => (
-                  <th key={col} className="px-2 py-1.5 text-left font-semibold text-surface-500 whitespace-nowrap">
+                  <th key={col} className="px-2 py-1.5 text-left font-semibold text-surface-500 dark:text-surface-400 whitespace-nowrap">
                     {col}
                   </th>
                 ))}
@@ -299,11 +299,11 @@ function FileCard({
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-emerald-100">
+            <tbody className="divide-y divide-emerald-100 dark:divide-emerald-800">
               {file.preview_rows.map((row, i) => (
                 <tr key={i}>
                   {displayCols.map((col) => (
-                    <td key={col} className="px-2 py-1.5 text-surface-700 whitespace-nowrap max-w-[150px] truncate">
+                    <td key={col} className="px-2 py-1.5 text-surface-700 dark:text-surface-300 whitespace-nowrap max-w-[150px] truncate">
                       {row[col] != null ? String(row[col]) : '—'}
                     </td>
                   ))}

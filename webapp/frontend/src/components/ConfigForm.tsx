@@ -76,9 +76,9 @@ function SectionHeader({
       <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40">
         <Icon className="w-3.5 h-3.5 text-white" />
       </div>
-      <span className="text-sm font-semibold text-surface-800">{title}</span>
+      <span className="text-sm font-semibold text-surface-800 dark:text-surface-200">{title}</span>
       {required && (
-        <span className="text-xs font-medium text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
+        <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950 px-1.5 py-0.5 rounded">
           Required
         </span>
       )}
@@ -98,7 +98,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-sm font-medium text-surface-700">
+        <label className="text-sm font-medium text-surface-700 dark:text-surface-300">
           {label}
           {required && <span className="text-red-500 ml-0.5">*</span>}
         </label>
@@ -110,7 +110,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
         )}
       </div>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-surface-500">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-surface-500 dark:text-surface-400">{hint}</p>}
     </div>
   );
 }
@@ -274,7 +274,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
 
       {/* Platform Credentials */}
       <div>
@@ -303,7 +303,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 rounded-lg transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-lg transition-colors"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4 text-surface-400" />
@@ -337,7 +337,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
 
       {/* Organization Metadata */}
       <div>
@@ -383,7 +383,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
 
       {/* LLM Judge */}
       <div>
@@ -429,7 +429,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               <button
                 type="button"
                 onClick={() => setShowApiKey(!showApiKey)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 rounded-lg transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-lg transition-colors"
               >
                 {showApiKey ? (
                   <EyeOff className="w-4 h-4 text-surface-400" />
@@ -442,7 +442,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
 
       {/* Execution Settings */}
       <div>
@@ -513,7 +513,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </InputField>
           </div>
 
-          <div className="flex items-center gap-3 p-3 bg-surface-50 rounded-xl">
+          <div className="flex items-center gap-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-xl">
             <input
               type="checkbox"
               id="stream_enabled"
@@ -521,7 +521,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               onChange={(e) => updateConfig('stream_enabled', e.target.checked)}
               className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
             />
-            <label htmlFor="stream_enabled" className="text-sm text-surface-700 cursor-pointer">
+            <label htmlFor="stream_enabled" className="text-sm text-surface-700 dark:text-surface-300 cursor-pointer">
               Enable streaming responses
             </label>
           </div>

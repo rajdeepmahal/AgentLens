@@ -69,10 +69,10 @@ export default function RunDetail() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-96 animate-fade-in p-4 lg:p-6 xl:p-8">
-        <div className="w-16 h-16 bg-primary-100 rounded-2xl flex items-center justify-center mb-4">
+        <div className="w-16 h-16 bg-primary-100 dark:bg-primary-900 rounded-2xl flex items-center justify-center mb-4">
           <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
         </div>
-        <p className="text-surface-500 font-medium">Loading test run...</p>
+        <p className="text-surface-500 dark:text-surface-400 font-medium">Loading test run...</p>
       </div>
     );
   }
@@ -80,11 +80,11 @@ export default function RunDetail() {
   if (error || !runDetail) {
     return (
       <div className="text-center py-16 animate-fade-in p-4 lg:p-6 xl:p-8">
-        <div className="w-16 h-16 bg-danger-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <div className="w-16 h-16 bg-danger-100 dark:bg-danger-900 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <XCircle className="w-8 h-8 text-danger-500" />
         </div>
-        <h2 className="text-xl font-semibold text-surface-900 mb-2">Error Loading Run</h2>
-        <p className="text-surface-500 mb-6">{error || 'Test run not found'}</p>
+        <h2 className="text-xl font-semibold text-surface-900 dark:text-surface-100 mb-2">Error Loading Run</h2>
+        <p className="text-surface-500 dark:text-surface-400 mb-6">{error || 'Test run not found'}</p>
         <Link to="/chat" className="btn-primary">
           <ArrowLeft className="w-4 h-4" />
           Back to Chat
@@ -101,11 +101,11 @@ export default function RunDetail() {
     return (
       <div className="space-y-6 animate-fade-in p-4 lg:p-6 xl:p-8">
         <div className="flex items-center gap-4">
-          <Link to="/chat" className="p-2.5 hover:bg-surface-100 rounded-xl transition-colors">
+          <Link to="/chat" className="p-2.5 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl transition-colors">
             <ArrowLeft className="w-5 h-5 text-surface-500" />
           </Link>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold text-surface-900">Test Run</h1>
+            <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">Test Run</h1>
             <div className="flex items-center gap-2 mt-1">
               <span className="badge badge-info">{run.environment.toUpperCase()}</span>
               <span className="text-surface-400">&middot;</span>
@@ -130,9 +130,9 @@ export default function RunDetail() {
   return (
     <div className="flex flex-col h-screen animate-fade-in">
       {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 bg-white/85 backdrop-blur-sm flex-shrink-0">
-        <Link to="/chat" className="p-2 hover:bg-surface-100 rounded-lg transition-colors">
-          <ArrowLeft className="w-5 h-5 text-surface-600" />
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 dark:border-surface-700 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm flex-shrink-0">
+        <Link to="/chat" className="p-2 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors">
+          <ArrowLeft className="w-5 h-5 text-surface-600 dark:text-surface-400" />
         </Link>
         <div className="flex-1" />
         <button

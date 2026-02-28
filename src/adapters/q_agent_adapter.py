@@ -10,7 +10,6 @@ from typing import Optional, Dict, Any, List, Union
 import logging
 from config.settings import settings
 from config.constants import HTTPTimeout
-from src.services.auth_manager import AuthManager
 from src.adapters.q_agent_parser import QAgentResponseParser
 from src.adapters.q_agent_config import QAgentConfig
 
@@ -70,7 +69,7 @@ class QAgent(scenario.AgentAdapter):
             self.client = httpx.AsyncClient(timeout=HTTPTimeout.DEFAULT_API)
             self._own_client = True
             
-        # Optional token refresh callback (webapp injects this; CLI uses AuthManager)
+        # Optional token refresh callback (webapp injects this for 401 retry)
         self._token_refresh_fn = config.token_refresh_fn
 
         self.message_history: List[Dict[str, Any]] = []
@@ -117,12 +116,12 @@ class QAgent(scenario.AgentAdapter):
         end_time = time.monotonic()
         e2e_latency_ms = (end_time - start_time) * 1000  # Convert to milliseconds
 
-        # Reactive Recovery: If we get a 401, refresh token and retry once
-        if resp.status_code == 401 and retry_on_401:
-            logger.warning(f"QAgent API returned 401 at {url}. Refreshing token and retrying...")
-            AuthManager.refresh_token()
-            # Update the local auth_token so the next _build_headers() uses the new one
-            self.auth_token = settings.ACCESS_TOKEN
+        # Reactive Recovery: If we get a 401 and a token refresh callback is available, retry once
+        if resp.status_code == 401 and retry_on_401 and self._token_refresh_fn:
+            logger.warning(f"QAgent API returned 401 at {url}. Refreshing token via callback...")
+            new_token = self._token_refresh_fn()
+            if new_token:
+                self.auth_token = new_token
             retry_resp, retry_latency_ms, _ = await self._post(url, retry_on_401=False, **kwargs)
             return retry_resp, retry_latency_ms, True
 
