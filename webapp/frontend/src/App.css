@@ -1,0 +1,5 @@
+/* App-specific styles - most styles are now in index.css using Tailwind */
+
+#root {
+  min-height: 100vh;
+}

@@ -49,16 +49,17 @@ class HTMLViewer:
     def _read_jsonl(self) -> List[Dict[str, Any]]:
         """
         Read and parse JSONL file with deduplication.
-        
+
         When --reruns is used, the same scenario may appear multiple times.
-        This method keeps only the LAST result for each testrail_id,
-        which represents the final outcome after all retries.
+        This method keeps only the LAST result for each (testrail_id, iteration)
+        pair, which represents the final outcome after all retries.
+        Multiple iterations of the same scenario are preserved as separate rows.
         """
-        # Use dict to deduplicate by testrail_id (last result wins)
+        # Use dict to deduplicate by (testrail_id, iteration) — last result wins
         records_by_id: Dict[str, Dict[str, Any]] = {}
         # Track insertion order for scenarios without testrail_id
         records_without_id: List[Dict[str, Any]] = []
-        
+
         try:
             with open(self.jsonl_file_path, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
@@ -68,11 +69,12 @@ class HTMLViewer:
                     try:
                         record = json.loads(line)
                         record["_line_number"] = line_num
-                        
+
                         testrail_id = record.get("testrail_id")
                         if testrail_id:
-                            # Deduplicate by testrail_id - last result wins
-                            records_by_id[testrail_id] = record
+                            iteration = record.get("iteration", 1)
+                            dedup_key = f"{testrail_id}_{iteration}"
+                            records_by_id[dedup_key] = record
                         else:
                             # Keep all records without testrail_id
                             records_without_id.append(record)
@@ -87,8 +89,39 @@ class HTMLViewer:
         # Sort by line number to maintain original order
         all_records = list(records_by_id.values()) + records_without_id
         all_records.sort(key=lambda r: r.get("_line_number", 0))
-        
+
         return all_records
+
+    def _parse_transcript(self, text: str) -> List[tuple]:
+        """
+        Parse a <transcript>...</transcript> block into (role, content) tuples.
+
+        The langwatch scenario framework wraps the full Q-Agent interaction as a
+        single formatted string passed to the judge.  The format is:
+
+            user: "content with \\n newlines and \\" escaped quotes"
+            assistant: "content..."
+            tool: "content..."
+
+        Returns a list of (role, content) tuples with escape sequences decoded,
+        or an empty list if no <transcript> block is found.
+        """
+        import re
+        transcript_match = re.search(r'<transcript>(.*?)</transcript>', text, re.DOTALL)
+        if not transcript_match:
+            return []
+
+        transcript_body = transcript_match.group(1)
+        messages = []
+        # Match role: "content" where content may contain \" and \n escapes
+        pattern = re.compile(r'(user|assistant|tool): "((?:[^"\\]|\\.)*)"')
+        for m in pattern.finditer(transcript_body):
+            role = m.group(1)
+            raw = m.group(2)
+            # Decode escape sequences used by the transcript formatter
+            content = raw.replace('\\n', '\n').replace('\\"', '"').replace('\\\\', '\\')
+            messages.append((role, content))
+        return messages
 
     def _extract_final_response(self, record: Dict[str, Any]) -> str:
         """Extract the final assistant response from the conversation."""
@@ -96,6 +129,15 @@ class HTMLViewer:
         if assistant_responses:
             return assistant_responses[-1]
 
+        # Try parsing transcript from user_prompts (scripted scenarios)
+        for user_prompt in record.get("user_prompts", []):
+            transcript_msgs = self._parse_transcript(user_prompt)
+            if transcript_msgs:
+                for role, content in reversed(transcript_msgs):
+                    if role == "assistant":
+                        return content
+
+        # Fall back to full_conversation direct messages
         full_conversation = record.get("full_conversation", [])
         for msg in reversed(full_conversation):
             if msg.get("role") == "assistant" and msg.get("content"):
@@ -191,27 +233,34 @@ class HTMLViewer:
 
     def _build_conversation_data(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
         """
-        Build the user-agent conversation (no tool calls/results).
-        
-        Shows only the back-and-forth between user and assistant.
+        Build the user-agent conversation (user and assistant turns only).
+
+        For scripted scenarios the full_conversation contains the judge's messages
+        where the entire Q-Agent interaction is wrapped inside a <transcript> block
+        in a single user message.  We parse that block so the Conversation dialog
+        shows the actual back-and-forth between user and Q-Agent.
         """
         conversation = []
         full_conversation = record.get("full_conversation", [])
 
         for msg in full_conversation:
             role = msg.get("role", "unknown")
-            content = msg.get("content", "")
+            content = msg.get("content", "") or ""
 
-            if role == "user":
-                conversation.append({
-                    "type": "user",
-                    "content": content,
-                })
+            if role == "user" and content:
+                # Check if this message contains a transcript block
+                transcript_msgs = self._parse_transcript(content)
+                if transcript_msgs:
+                    # Expand the transcript into individual turns
+                    for t_role, t_content in transcript_msgs:
+                        if t_role in ("user", "assistant") and t_content:
+                            conversation.append({"type": t_role, "content": t_content})
+                else:
+                    # Plain user message
+                    conversation.append({"type": "user", "content": content})
+
             elif role == "assistant" and content:
-                conversation.append({
-                    "type": "assistant",
-                    "content": content,
-                })
+                conversation.append({"type": "assistant", "content": content})
 
         return conversation
 
@@ -437,6 +486,10 @@ class HTMLViewer:
             
             conversation = self._build_conversation_data(record)
             tooling_result = self._extract_tooling_result(record)
+
+            # Extract E2E latency data
+            e2e_latencies = record.get("e2e_latencies_ms", [])
+            e2e_latency_total = record.get("e2e_latency_total_ms")
             
             # Convert tools_with_errors set to list for JSON serialization
             tooling_result["tools_with_errors"] = list(tooling_result.get("tools_with_errors", set()))
@@ -464,6 +517,7 @@ class HTMLViewer:
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
+                "iteration": record.get("iteration", 1),
                 "name": name,
                 "description": description,
                 "prompt_text": prompt_text,
@@ -483,6 +537,20 @@ class HTMLViewer:
         passed = sum(1 for r in rows_data if r["status"] == "PASSED")
         failed = sum(1 for r in rows_data if r["status"] == "FAILED")
         needs_review = sum(1 for r in rows_data if r["status"] == "NEEDS REVIEW")
+
+        # Iteration stats — show iteration badges when any scenario ran more than once
+        has_iterations = any(r.get("iteration", 1) > 1 for r in rows_data)
+
+        # Grounding stats
+        has_grounding = any(r.get("grounding") for r in rows_data)
+        gt_verified = sum(
+            1 for r in rows_data
+            if r.get("grounding") and r["grounding"].get("verdict") == "pass"
+        )
+        gt_failed = sum(
+            1 for r in rows_data
+            if r.get("grounding") and r["grounding"].get("verdict") in ("fail", "partial")
+        )
 
         rows_json = json.dumps(rows_data, ensure_ascii=False)
 
@@ -678,6 +746,159 @@ class HTMLViewer:
         .stat-card.passed .stat-value {{ color: var(--md-sys-color-success); }}
         .stat-card.failed .stat-value {{ color: var(--md-sys-color-error); }}
         .stat-card.needs-review .stat-value {{ color: #FF9800; }}
+
+        /* Grounding stat cards */
+        .stat-card.grounding-pass {{
+            border-left: 4px solid #00897B;
+        }}
+        .stat-card.grounding-pass .stat-value {{ color: #00897B; }}
+        .stat-card.grounding-fail {{
+            border-left: 4px solid var(--md-sys-color-error);
+        }}
+        .stat-card.grounding-fail .stat-value {{ color: var(--md-sys-color-error); }}
+
+        /* Grounding badges */
+        .grounding-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font: var(--md-sys-typescale-label-medium);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }}
+        .grounding-badge.pass {{
+            background: #E0F2F1;
+            color: #00695C;
+        }}
+        .grounding-badge.fail {{
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+        }}
+        .grounding-badge.partial {{
+            background: #FFF3E0;
+            color: #E65100;
+        }}
+        .grounding-badge.no_claims, .grounding-badge.unmatched {{
+            background: var(--md-sys-color-surface-container-high);
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        .grounding-cell {{
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }}
+        .grounding-cell-header {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
+        .grounding-claim-count {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-on-surface-variant);
+        }}
+
+        /* Inline claims list */
+        .grounding-claims-inline {{
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 6px;
+            max-height: 320px;
+            overflow-y: auto;
+        }}
+        .grounding-claim-row {{
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 4px 8px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            font: var(--md-sys-typescale-body-small);
+            align-items: baseline;
+        }}
+        .grounding-claim-row.pass {{ background: #E8F5E9; }}
+        .grounding-claim-row.fail {{ background: #FFEBEE; }}
+        .grounding-claim-row.unmatched {{ background: var(--md-sys-color-surface-container-low); }}
+        .claim-verdict-attr {{
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            grid-column: 1 / -1;
+        }}
+        .claim-attr {{
+            font-weight: 600;
+            color: var(--md-sys-color-on-surface);
+            word-break: break-word;
+        }}
+        .claim-details {{
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding-left: 4px;
+            color: var(--md-sys-color-on-surface-variant);
+            font: var(--md-sys-typescale-body-small);
+        }}
+        .claim-extracted {{ font-weight: 500; }}
+        .claim-gt {{ font-weight: 500; color: var(--md-sys-color-primary); }}
+        .claim-delta {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-outline);
+        }}
+        .claim-method {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-outline);
+            font-style: italic;
+        }}
+        .cell-grounding {{
+            min-width: 340px;
+        }}
+
+        /* Grounding claims modal table */
+        .grounding-claims-table {{
+            width: 100%;
+            border-collapse: collapse;
+            font: var(--md-sys-typescale-body-small);
+            margin-top: 12px;
+        }}
+        .grounding-claims-table th {{
+            background: var(--md-sys-color-surface-container-high);
+            font-weight: 600;
+            text-align: left;
+            padding: 8px 10px;
+            border-bottom: 2px solid var(--md-sys-color-outline-variant);
+        }}
+        .grounding-claims-table td {{
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
+            vertical-align: top;
+            word-break: break-word;
+        }}
+        .claim-row.pass {{ background: #E8F5E9; }}
+        .claim-row.fail {{ background: #FFEBEE; }}
+        .claim-row.unmatched {{ background: var(--md-sys-color-surface-container-low); }}
+        .claim-verdict {{
+            display: inline-block;
+            padding: 1px 8px;
+            border-radius: 8px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+        }}
+        .claim-verdict.pass {{ background: #C8E6C9; color: #1B5E20; }}
+        .claim-verdict.fail {{ background: #FFCDD2; color: #B71C1C; }}
+        .claim-verdict.unmatched {{ background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }}
+
+        .grounding-summary {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }}
 
         /* Legend */
         .legend-container {{
@@ -1032,13 +1253,17 @@ class HTMLViewer:
             padding: 0 24px 48px;
         }}
 
+        .table-scroll {{
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: var(--md-sys-shape-corner-large);
+            box-shadow: var(--md-sys-elevation-1);
+        }}
+
         .results-table {{
             width: 100%;
             border-collapse: collapse;
             background: var(--md-sys-color-surface);
-            border-radius: var(--md-sys-shape-corner-large);
-            overflow: hidden;
-            box-shadow: var(--md-sys-elevation-1);
         }}
 
         .results-table thead {{
@@ -1895,6 +2120,14 @@ class HTMLViewer:
             <div class="stat-label">Needs Review</div>
             <div class="stat-value">{needs_review}</div>
         </div>
+        {f"""<div class="stat-card grounding-pass">
+            <div class="stat-label">GT Verified</div>
+            <div class="stat-value">{gt_verified}</div>
+        </div>
+        <div class="stat-card grounding-fail">
+            <div class="stat-label">GT Failed</div>
+            <div class="stat-value">{gt_failed}</div>
+        </div>""" if has_grounding else ""}
     </section>
 
     <!-- Legend -->
@@ -1934,7 +2167,7 @@ class HTMLViewer:
                         </div>
                         <div class="legend-description">
                             Agent gave wrong data, hallucinated facts, refused to help, or went off-topic. Human review required.
-                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check LLM Judge Reasoning for details</span>
+                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Judge Reasoning for details</span>
                         </div>
                     </div>
                 </div>
@@ -1951,7 +2184,7 @@ class HTMLViewer:
                         </div>
                         <div class="legend-description">
                             Tool errors occurred or response has quality issues (incomplete reasoning, unverified assumptions, partial answers). Human review required.
-                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Tool Errors and LLM Judge Reasoning columns</span>
+                            <br><span class="legend-action"><span class="material-icons">arrow_forward</span> Check Tool Errors and Judge Reasoning columns</span>
                         </div>
                     </div>
                 </div>
@@ -1995,6 +2228,7 @@ class HTMLViewer:
                         <option value="PASSED">Passed</option>
                         <option value="FAILED">Failed</option>
                         <option value="NEEDS REVIEW">Needs Review</option>
+                        {'<option value="GROUNDING_FAILED">Grounding Failed</option>' if has_grounding else ''}
                     </select>
                 </div>
             </div>
@@ -2003,6 +2237,7 @@ class HTMLViewer:
 
     <!-- Results Table -->
     <section class="table-container">
+        <div class="table-scroll">
         <table class="results-table" id="resultsTable">
             <thead>
                 <tr>
@@ -2011,7 +2246,8 @@ class HTMLViewer:
                     <th>Q-Agent Output</th>
                     <th>Tools Called</th>
                     <th>Tool Errors</th>
-                    <th>LLM Judge Reasoning</th>
+                    <th>Judge Reasoning</th>
+                    <th>Factual Grounding Status</th>
                     <th>Response Log</th>
                     <th>Conversation</th>
                     <th style="text-align: center;">E2E Latency</th>
@@ -2020,6 +2256,7 @@ class HTMLViewer:
             <tbody id="tableBody">
             </tbody>
         </table>
+        </div>
     </section>
 
 
@@ -2047,6 +2284,20 @@ class HTMLViewer:
                 </button>
             </div>
             <div class="modal-body" id="conversationModalBody">
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Grounding Claims -->
+    <div class="modal-overlay" id="groundingModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="groundingModalTitle">Factual Grounding</h2>
+                <button class="modal-close" onclick="closeModal('groundingModal')">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            <div class="modal-body" id="groundingModalBody">
             </div>
         </div>
     </div>
@@ -2116,40 +2367,89 @@ class HTMLViewer:
             }});
         }}
 
-        // Format reasoning text with bold section headers
+        // Format markdown text (used for Q-Agent Output)
+        function formatMarkdown(text) {{
+            if (!text) return '';
+            let formatted = escapeHtml(text);
+            // Bold: **text**
+            formatted = formatted.replace(/\*\*([^*\\n]+)\*\*/g, '<strong>$1</strong>');
+            // Headers: ### heading
+            formatted = formatted.replace(/^(#{1,4})\s+(.+)$/gm, function(m, hashes, content) {{
+                const level = hashes.length;
+                return '<strong style="font-size:' + (1.1 - level * 0.05) + 'em">' + content + '</strong>';
+            }});
+            // Markdown links: [text](url)
+            formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#4f46e5;text-decoration:underline">$1</a>');
+            // Bullet lists: - item or * item
+            formatted = formatted.replace(/^[\-\*]\s+(.+)$/gm, '&bull; $1');
+            // Numbered lists: 1. item
+            formatted = formatted.replace(/^(\d+)\.\s+(.+)$/gm, '$1. $2');
+            // Newlines to <br>
+            formatted = formatted.replace(/\\n/g, '<br>');
+            return formatted;
+        }}
+
+        // Format reasoning text into structured HTML
         function formatReasoning(text) {{
             if (!text) return '';
-            // Escape HTML first
-            let formatted = escapeHtml(text);
-            
-            // Make section headers bold - handle variations the LLM might use
-            // Pattern: **HEADER** or **HEADER**: (with or without colon)
-            
-            // RELEVANT & COMPLETE (various casings)
-            formatted = formatted.replace(/\*\*(RELEVANT &amp; COMPLETE)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Relevant &amp; Complete)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // FAITHFUL TO SOURCES
-            formatted = formatted.replace(/\*\*(FAITHFUL TO SOURCES)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Faithful to Sources)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // CRITERIA MET
-            formatted = formatted.replace(/\*\*(CRITERIA MET)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Criteria Met)\*\*:?/g, '<strong>$1</strong>:');
-            
-            // FAILURE_TYPE (for failed scenarios)
-            // Pattern can be: **FAILURE_TYPE: OBJECTIVE** or similar variations
-            formatted = formatted.replace(/\*\*(FAILURE_TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
-            formatted = formatted.replace(/\*\*(FAILURE TYPE:\s*(?:OBJECTIVE|SUBJECTIVE))\*\*/gi, '<strong>$1</strong>');
-            // Also handle if just the label is bolded
-            formatted = formatted.replace(/\*\*(FAILURE_TYPE)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(FAILURE TYPE)\*\*:?/gi, '<strong>$1</strong>:');
-            
-            // FAILURE CLASSIFICATION (section header from judge prompt)
-            formatted = formatted.replace(/\*\*(FAILURE CLASSIFICATION)\*\*:?/gi, '<strong>$1</strong>:');
-            formatted = formatted.replace(/\*\*(Failure Classification)\*\*:?/g, '<strong>$1</strong>:');
-            
-            return formatted;
+            const lines = text.split('\\n');
+            let html = '';
+            let inSection = false;
+
+            for (const line of lines) {{
+                const trimmed = line.trim();
+                if (!trimmed) {{ html += '<br/>'; continue; }}
+
+                // Detect numbered section headers: "1. TITLE", "1) TITLE"
+                const secMatch = trimmed.match(/^(\\d+)[.):\\s]+\\s*(.+)/);
+                if (secMatch) {{
+                    const title = secMatch[2].replace(/\\*\\*/g, '').trim();
+                    const isHeading = title.length < 80 && (
+                        title === title.toUpperCase() ||
+                        /^[A-Z][A-Z &]+/.test(title) ||
+                        /^(Relevant|Faithful|Criteria|Failure|Summary|Conclusion)/i.test(title)
+                    );
+                    if (isHeading) {{
+                        if (inSection) html += '</div>';
+                        html += `<div style="margin-top:10px;"><strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#374151;">${{escapeHtml(title)}}</strong><br/>`;
+                        inSection = true;
+                        continue;
+                    }}
+                }}
+
+                // FAILURE_TYPE badge — render any text before the tag, then the badge
+                const ftMatch = trimmed.match(/FAILURE_TYPE:\\s*(OBJECTIVE|SUBJECTIVE)/i);
+                if (ftMatch) {{
+                    const type = ftMatch[1].toUpperCase();
+                    const color = type === 'OBJECTIVE' ? '#B71C1C' : '#E65100';
+                    const label = type === 'OBJECTIVE' ? 'Objective Failure' : 'Subjective Failure';
+                    const before = trimmed.substring(0, ftMatch.index).trim();
+                    if (before) {{
+                        html += formatInline(escapeHtml(before)) + '<br/>';
+                    }}
+                    html += `<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:${{color}};background:${{type === 'OBJECTIVE' ? '#FFEBEE' : '#FFF3E0'}};border:1px solid ${{color}}33;">${{label}}</span><br/>`;
+                    continue;
+                }}
+
+                // Bullet points
+                const bulletMatch = trimmed.match(/^[-*•]\\s+(.*)/);
+                if (bulletMatch) {{
+                    html += `<div style="padding-left:12px;">• ${{formatInline(escapeHtml(bulletMatch[1]))}}</div>`;
+                    continue;
+                }}
+
+                html += formatInline(escapeHtml(trimmed)) + '<br/>';
+            }}
+            if (inSection) html += '</div>';
+            return html;
+        }}
+
+        // Format inline markdown: **bold**, checkmarks, crosses
+        function formatInline(text) {{
+            let out = text.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+            out = out.replace(/✓/g, '<span style="color:#2E7D32;font-weight:600;">✓</span>');
+            out = out.replace(/✗/g, '<span style="color:#B71C1C;font-weight:600;">✗</span>');
+            return out;
         }}
 
         // Render table rows
@@ -2211,8 +2511,8 @@ class HTMLViewer:
                        </div>`
                     : '<span class="tool-errors-empty">—</span>';
                 
-                const toolErrorsCellClass = row.tooling_result.error_message 
-                    ? 'cell-tool-errors copyable-cell' 
+                const toolErrorsCellClass = row.tooling_result.error_message
+                    ? 'cell-tool-errors copyable-cell'
                     : 'cell-tool-errors';
 
                 // Format E2E latency display
@@ -2268,7 +2568,7 @@ class HTMLViewer:
                         </span>
                     </td>
                     <td class="cell-prompt">
-                        <div class="prompt-id">${{escapeHtml(row.testrail_id)}}</div>
+                        <div class="prompt-id">${{escapeHtml(row.testrail_id)}}${{row.iteration > 1 ? ' <span style="color:var(--md-sys-color-primary);font-weight:600;font-size:0.75rem;">#' + row.iteration + '</span>' : ''}}</div>
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
@@ -2288,6 +2588,9 @@ class HTMLViewer:
                         <div class="copy-icon" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
                         </div>
+                    </td>
+                    <td class="cell-grounding">
+                        ${{groundingHtml}}
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">
@@ -2467,6 +2770,65 @@ class HTMLViewer:
             modal.classList.add('active');
         }}
 
+        // Show grounding claims modal
+        function showGrounding(idx) {{
+            const row = scenarioData[idx];
+            const g = row.grounding;
+            if (!g) return;
+
+            const modal = document.getElementById('groundingModal');
+            const title = document.getElementById('groundingModalTitle');
+            const body = document.getElementById('groundingModalBody');
+
+            title.textContent = `Factual Grounding — ${{row.testrail_id}}`;
+
+            const verdictClass = g.verdict === 'pass' ? 'pass' : g.verdict === 'fail' ? 'fail' : g.verdict === 'partial' ? 'partial' : 'no_claims';
+            const verdictLabel = g.verdict === 'no_claims' ? 'NO CLAIMS' : g.verdict.toUpperCase();
+
+            let html = `<div class="grounding-summary">`;
+            html += `<span class="grounding-badge ${{verdictClass}}">${{verdictLabel}}</span>`;
+            html += `<span>${{g.passed_claims}} of ${{g.total_claims}} claims passed</span>`;
+            html += `</div>`;
+
+            if (g.claims && g.claims.length > 0) {{
+                html += `<table class="grounding-claims-table">`;
+                html += `<thead><tr>
+                    <th>#</th>
+                    <th>Claim</th>
+                    <th>Type</th>
+                    <th>Extracted</th>
+                    <th>Ground Truth</th>
+                    <th>Delta</th>
+                    <th>Method</th>
+                    <th>Verdict</th>
+                </tr></thead><tbody>`;
+
+                g.claims.forEach((claim, i) => {{
+                    const cv = claim.verdict || 'unmatched';
+                    const deltaStr = claim.delta != null
+                        ? (claim.delta_percent != null ? `${{claim.delta}} (${{claim.delta_percent}}%)` : String(claim.delta))
+                        : '—';
+                    html += `<tr class="claim-row ${{cv}}">
+                        <td>${{i + 1}}</td>
+                        <td title="${{escapeHtml(claim.claim_text)}}">${{escapeHtml(claim.claim_text)}}</td>
+                        <td>${{escapeHtml(claim.claim_type || '')}}</td>
+                        <td>${{escapeHtml(String(claim.extracted_value ?? ''))}}</td>
+                        <td>${{escapeHtml(String(claim.matched_gt_value ?? '—'))}}</td>
+                        <td>${{deltaStr}}</td>
+                        <td>${{escapeHtml(claim.match_method || '—')}}</td>
+                        <td><span class="claim-verdict ${{cv}}">${{cv.toUpperCase()}}</span></td>
+                    </tr>`;
+                }});
+
+                html += `</tbody></table>`;
+            }} else {{
+                html += `<p style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">No claims extracted.</p>`;
+            }}
+
+            body.innerHTML = html;
+            modal.classList.add('active');
+        }}
+
         // Close modal
         function closeModal(modalId) {{
             document.getElementById(modalId).classList.remove('active');
@@ -2475,9 +2837,17 @@ class HTMLViewer:
         // Filter table by status
         function filterTable() {{
             const statusFilter = document.getElementById('statusFilter').value;
-            
+
             if (statusFilter === 'all') {{
                 renderTable(scenarioData);
+                return;
+            }}
+
+            if (statusFilter === 'GROUNDING_FAILED') {{
+                const filtered = scenarioData.filter(row =>
+                    row.grounding && (row.grounding.verdict === 'fail' || row.grounding.verdict === 'partial')
+                );
+                renderTable(filtered);
                 return;
             }}
 

@@ -1,0 +1,357 @@
+"""
+Test Runs API Router
+
+Handles test execution, status, and results.
+"""
+import uuid
+from datetime import datetime
+from typing import List
+
+from fastapi import APIRouter, HTTPException, BackgroundTasks
+
+from app.core.config import settings
+from app.core.state import app_state, TestRun, RunStatus
+from app.schemas.runs import (
+    StartTestRunRequest,
+    TestRunResponse,
+    TestRunDetailResponse,
+    ScenarioResultResponse,
+)
+from app.services.test_executor import test_executor
+
+router = APIRouter()
+
+
+@router.get("/config/options")
+async def get_config_options():
+    """
+    Get available configuration options.
+    
+    Returns environments, LLM models, and QAgent versions.
+    """
+    # Build environments list
+    environments = []
+    for env_id, env_config in settings.ENV_URLS.items():
+        environments.append({
+            "id": env_id,
+            "name": {"dev": "Development", "stage": "Staging", "prod": "Production"}.get(env_id, env_id.capitalize()),
+            "base_url": env_config["base_url"],
+            "api_url": env_config["api_url"],
+            "is_production": env_id == "prod",
+        })
+    
+    # Build LLM models list
+    llm_models = []
+    for model_id, model_config in settings.LLM_MODELS.items():
+        llm_models.append({
+            "id": model_id,
+            "display_name": model_config["display_name"],
+            "provider": model_config["provider"],
+            "description": model_config["description"],
+        })
+    
+    # QAgent versions
+    q_agent_versions = [
+        "sidecar-v1",
+        "sidecar-v1-memory",
+        "legacy",
+    ]
+    
+    return {
+        "environments": environments,
+        "llm_models": llm_models,
+        "q_agent_versions": q_agent_versions,
+    }
+
+
+@router.post("/start", response_model=TestRunResponse)
+async def start_test_run(
+    request: StartTestRunRequest,
+    background_tasks: BackgroundTasks,
+):
+    """
+    Start a new test run.
+    
+    The test execution happens in the background. Use WebSocket
+    or polling to track progress.
+    """
+    # Verify scenario file exists
+    scenario_file = await app_state.get_file(request.scenario_file_id)
+    
+    if not scenario_file:
+        raise HTTPException(status_code=404, detail="Scenario file not found")
+    
+    # Validate required config fields
+    required_fields = {
+        'environment': request.environment,
+        'user_email': request.user_email,
+        'password': request.password,
+        'organization_id': request.organization_id,
+        'user_id_q4': request.user_id_q4,
+        'llm_model': request.llm_model,
+        'llm_api_key': request.llm_api_key,
+    }
+    
+    missing = [k for k, v in required_fields.items() if not v]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing required fields: {', '.join(missing)}"
+        )
+    
+    # Get environment URLs
+    environment = request.environment or "dev"
+    env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
+    
+    config_data = {
+        "environment": environment,
+        "base_url": request.base_url or env_urls["base_url"],
+        "api_url": request.api_url or env_urls["api_url"],
+        "user_email": request.user_email,
+        "organization_id": request.organization_id,
+        "user_id_q4": request.user_id_q4,
+        "organization_name": request.organization_name,
+        "symbol": request.symbol,
+        "exchange": request.exchange,
+        "q4_security_id": request.q4_security_id,
+        "llm_model": request.llm_model or "gpt-4o-mini",
+        "q_agent_version": request.q_agent_version,
+        "stream_enabled": request.stream_enabled or False,
+        "parallel_workers": request.parallel_workers or 3,
+        "max_retries": request.max_retries or 0,
+        "timeout_seconds": request.timeout_seconds or 300,
+    }
+    
+    # Create test run
+    run_id = str(uuid.uuid4())
+    test_run = TestRun(
+        id=run_id,
+        scenario_file_id=scenario_file.id,
+        scenario_file_name=scenario_file.filename,
+        environment=config_data["environment"],
+        llm_model=config_data["llm_model"],
+        parallel_workers=config_data["parallel_workers"],
+        status=RunStatus.PENDING,
+        total_scenarios=scenario_file.scenario_count,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
+        has_grounding=bool(request.ground_truth_file_id),
+    )
+    
+    await app_state.add_run(test_run)
+    
+    # Start execution in background
+    background_tasks.add_task(
+        test_executor.execute_test_run,
+        run_id=run_id,
+        scenario_file_path=scenario_file.file_path,
+        config=config_data,
+        password=request.password,
+        llm_api_key=request.llm_api_key,
+        markers=request.markers,
+        scenario_ids=request.scenario_ids,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
+        run_count=request.run_count or 1,
+        file_attachment_id=request.file_attachment_id,
+    )
+
+    return _run_to_response(test_run)
+
+
+@router.get("/", response_model=List[TestRunResponse])
+async def list_test_runs(
+    limit: int = 20,
+    offset: int = 0,
+):
+    """List all test runs, most recent first."""
+    runs = await app_state.list_runs(limit=limit + offset)
+    
+    # Apply offset
+    runs = runs[offset:offset + limit]
+    
+    return [_run_to_response(r) for r in runs]
+
+
+@router.get("/{run_id}", response_model=TestRunDetailResponse)
+async def get_test_run(run_id: str):
+    """Get detailed test run with all scenario results."""
+    test_run = await app_state.get_run(run_id)
+    
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    
+    # Convert scenario results
+    results = [
+        _result_to_response(result)
+        for result in test_run.results.values()
+    ]
+    
+    # Sort by testrail_id, then iteration
+    results.sort(key=lambda r: (r.testrail_id, r.iteration))
+    
+    return TestRunDetailResponse(
+        run=_run_to_response(test_run),
+        results=results,
+    )
+
+
+@router.get("/{run_id}/status", response_model=TestRunResponse)
+async def get_test_run_status(run_id: str):
+    """Get current status of a test run (for polling)."""
+    test_run = await app_state.get_run(run_id)
+    
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    
+    return _run_to_response(test_run)
+
+
+@router.get("/{run_id}/export")
+async def export_test_run_html(run_id: str):
+    """
+    Export test run results as HTML.
+    
+    Returns the same HTML viewer format as the CLI tool.
+    """
+    from fastapi.responses import HTMLResponse
+    
+    test_run = await app_state.get_run(run_id)
+    
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    
+    if not test_run.html_export:
+        raise HTTPException(
+            status_code=400,
+            detail="HTML export not available. Run must be completed first."
+        )
+    
+    return HTMLResponse(
+        content=test_run.html_export,
+        headers={
+            "Content-Disposition": f"attachment; filename=test-run-{run_id}.html"
+        }
+    )
+
+
+@router.post("/{run_id}/cancel")
+async def cancel_test_run(run_id: str):
+    """Cancel a running test."""
+    test_run = await app_state.get_run(run_id)
+    
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    
+    if test_run.status not in [RunStatus.PENDING, RunStatus.RUNNING]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot cancel test run with status: {test_run.status}"
+        )
+    
+    # Signal cancellation
+    test_executor.cancel_run(run_id)
+    
+    await app_state.update_run(
+        run_id,
+        status=RunStatus.CANCELLED,
+        completed_at=datetime.utcnow()
+    )
+    
+    return {"message": "Test run cancelled"}
+
+
+@router.delete("/{run_id}")
+async def delete_test_run(run_id: str):
+    """Delete a test run and its results."""
+    test_run = await app_state.get_run(run_id)
+    
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    
+    if test_run.status == RunStatus.RUNNING:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete a running test. Cancel it first."
+        )
+    
+    await app_state.delete_run(run_id)
+    
+    return {"message": "Test run deleted"}
+
+
+def _run_to_response(run: TestRun) -> TestRunResponse:
+    """Convert TestRun to response schema."""
+    return TestRunResponse(
+        id=run.id,
+        status=run.status.value,
+        environment=run.environment,
+        llm_model=run.llm_model,
+        parallel_workers=run.parallel_workers,
+        total_scenarios=run.total_scenarios,
+        passed=run.passed,
+        failed=run.failed,
+        needs_review=run.needs_review,
+        skipped=run.skipped,
+        started_at=run.started_at.isoformat() if run.started_at else None,
+        completed_at=run.completed_at.isoformat() if run.completed_at else None,
+        duration_seconds=run.duration_seconds,
+        created_at=run.created_at.isoformat(),
+        has_grounding=run.has_grounding,
+        grounding_passed=run.grounding_passed,
+        grounding_failed=run.grounding_failed,
+    )
+
+
+def _result_to_response(result) -> ScenarioResultResponse:
+    """Convert ScenarioResult to response schema."""
+    from app.schemas.ground_truth import GroundingResultResponse, GroundingClaimResponse
+
+    grounding_resp = None
+    if result.grounding_result:
+        gr = result.grounding_result
+        grounding_resp = GroundingResultResponse(
+            verdict=gr.verdict,
+            claims=[
+                GroundingClaimResponse(
+                    claim_text=c.claim_text,
+                    claim_type=c.claim_type,
+                    extracted_value=c.extracted_value,
+                    unit=c.unit,
+                    attribute=c.attribute,
+                    period_context=c.period_context,
+                    quote=c.quote,
+                    matched_gt_value=c.matched_gt_value,
+                    delta=c.delta,
+                    delta_percent=c.delta_percent,
+                    match_method=c.match_method,
+                    verdict=c.verdict,
+                )
+                for c in gr.claims
+            ],
+            total_claims=gr.total_claims,
+            passed_claims=gr.passed_claims,
+            failed_claims=gr.failed_claims,
+            unmatched_claims=gr.unmatched_claims,
+        )
+
+    return ScenarioResultResponse(
+        id=f"{result.testrail_id}_{result.iteration}",
+        testrail_id=result.testrail_id,
+        iteration=result.iteration,
+        scenario_name=result.scenario_name,
+        status=result.status.value,
+        judge_verdict=result.judge_verdict,
+        judge_reasoning=result.judge_reasoning,
+        failure_type=result.failure_type,
+        duration_ms=result.duration_ms,
+        turn_count=result.turn_count,
+        tool_calls=result.tool_calls,
+        error_message=result.error_message,
+        error_type=result.error_type,
+        grounding_result=grounding_resp,
+    )

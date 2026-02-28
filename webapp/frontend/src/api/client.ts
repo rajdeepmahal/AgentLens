@@ -1,0 +1,228 @@
+/**
+ * API Client
+ * 
+ * Centralized API client for communicating with the backend.
+ */
+
+// Use relative paths so Vite dev proxy handles routing to the backend.
+// This avoids CORS issues and works with any host/port configuration.
+const API_BASE = '/api';
+const WS_BASE = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+
+class APIError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public data?: any
+  ) {
+    super(message);
+    this.name = 'APIError';
+  }
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const url = `${API_BASE}${endpoint}`;
+  
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new APIError(
+      data.detail?.message || data.detail || response.statusText,
+      response.status,
+      data
+    );
+  }
+
+  return response.json();
+}
+
+// Scenarios API
+export const scenariosAPI = {
+  validate: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await fetch(`${API_BASE}/scenarios/validate`, {
+      method: 'POST',
+      body: formData,
+    });
+    
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+    
+    return response.json();
+  },
+  
+  upload: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await fetch(`${API_BASE}/scenarios/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+    
+    return response.json();
+  },
+  
+  list: () => request<any[]>('/scenarios/files'),
+  
+  get: (id: string) => request<any>(`/scenarios/files/${id}`),
+  
+  delete: (id: string) => request<any>(`/scenarios/files/${id}`, { method: 'DELETE' }),
+};
+
+// Config API
+export const configAPI = {
+  getOptions: () => request<any>('/runs/config/options'),
+};
+
+// Runs API
+export const runsAPI = {
+  start: (data: any) => request<any>('/runs/start', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+  
+  list: (limit = 20, offset = 0) => request<any[]>(`/runs/?limit=${limit}&offset=${offset}`),
+  
+  get: (id: string) => request<any>(`/runs/${id}`),
+  
+  getStatus: (id: string) => request<any>(`/runs/${id}/status`),
+  
+  exportHtml: (id: string) => {
+    window.open(`${API_BASE}/runs/${id}/export`, '_blank');
+  },
+
+  getExportHtml: async (id: string): Promise<string> => {
+    const response = await fetch(`${API_BASE}/runs/${id}/export`);
+    if (!response.ok) {
+      throw new APIError('HTML export not available', response.status);
+    }
+    return response.text();
+  },
+  
+  cancel: (id: string) => request<any>(`/runs/${id}/cancel`, { method: 'POST' }),
+  
+  delete: (id: string) => request<any>(`/runs/${id}`, { method: 'DELETE' }),
+};
+
+// Ground Truth API
+export const groundTruthAPI = {
+  uploadDataset: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE}/ground-truth/upload/dataset`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+
+    return response.json();
+  },
+
+  uploadDictionary: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE}/ground-truth/upload/dictionary`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+
+    return response.json();
+  },
+
+  delete: (id: string) => request<any>(`/ground-truth/files/${id}`, { method: 'DELETE' }),
+};
+
+// Attachments API
+export const attachmentsAPI = {
+  upload: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE}/attachments/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(
+        data.detail?.message || data.detail || response.statusText,
+        response.status,
+        data
+      );
+    }
+
+    return response.json();
+  },
+
+  delete: (id: string) => request<any>(`/attachments/files/${id}`, { method: 'DELETE' }),
+};
+
+// WebSocket connection
+export function connectWebSocket(runId: string, onMessage: (data: any) => void): WebSocket {
+  const ws = new WebSocket(`${WS_BASE}/runs/${runId}`);
+  
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      onMessage(data);
+    } catch (e) {
+      console.error('Failed to parse WebSocket message:', e);
+    }
+  };
+  
+  ws.onerror = (error) => {
+    console.error('WebSocket error:', error);
+  };
+  
+  return ws;
+}
+
+export { APIError };

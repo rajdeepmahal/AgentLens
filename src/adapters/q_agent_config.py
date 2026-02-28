@@ -5,7 +5,7 @@ Encapsulates QAgent adapter configuration to eliminate the
 14-parameter constructor anti-pattern in QAgentAdapter.
 """
 from dataclasses import dataclass, field
-from typing import Dict, Any, Optional
+from typing import Callable, Dict, Any, Optional
 import uuid
 from config.settings import settings
 
@@ -55,6 +55,11 @@ class QAgentConfig:
     # Metadata
     organization_metadata: Dict[str, Any] = field(default_factory=dict)
     user_metadata: Dict[str, Any] = field(default_factory=lambda: {"timezone": "America/Winnipeg"})
+
+    # Optional token refresh callback for environments where the CLI AuthManager
+    # is unavailable (e.g. webapp).  Signature: () -> str  (returns new token).
+    # When None, the adapter falls back to AuthManager.refresh_token().
+    token_refresh_fn: Optional[Callable[[], str]] = field(default=None, repr=False)
     
     @classmethod
     def from_settings(cls, **overrides) -> "QAgentConfig":
@@ -167,6 +172,7 @@ class QAgentConfig:
             "stream": self.stream,
             "organization_metadata": self.organization_metadata.copy(),
             "user_metadata": self.user_metadata.copy(),
+            "token_refresh_fn": self.token_refresh_fn,
         }
         
         # Apply overrides

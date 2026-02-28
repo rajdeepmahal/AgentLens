@@ -1,0 +1,177 @@
+import { useState, useEffect, useRef } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  XCircle,
+  Loader2,
+  Download,
+  StopCircle,
+} from 'lucide-react';
+import { runsAPI, APIError } from '../api/client';
+import ProgressTracker from '../components/ProgressTracker';
+import type { TestRunDetail } from '../types';
+
+export default function RunDetail() {
+  const { runId } = useParams<{ runId: string }>();
+  const [runDetail, setRunDetail] = useState<TestRunDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [htmlContent, setHtmlContent] = useState<string | null>(null);
+  const [htmlLoading, setHtmlLoading] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (runId) loadRunDetail();
+  }, [runId]);
+
+  const loadRunDetail = async () => {
+    if (!runId) return;
+    try {
+      const data = await runsAPI.get(runId);
+      setRunDetail(data);
+      // If completed, fetch the HTML dashboard
+      if (data.run.status === 'completed' || data.run.status === 'failed') {
+        loadHtmlExport(runId);
+      }
+    } catch (err) {
+      setError(err instanceof APIError ? err.message : 'Failed to load test run');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadHtmlExport = async (id: string) => {
+    setHtmlLoading(true);
+    try {
+      const html = await runsAPI.getExportHtml(id);
+      setHtmlContent(html);
+    } catch {
+      // HTML export not available — will show fallback
+    } finally {
+      setHtmlLoading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!runId || !confirm('Are you sure you want to cancel this test run?')) return;
+    setIsCancelling(true);
+    try {
+      await runsAPI.cancel(runId);
+      loadRunDetail();
+    } catch (err) {
+      console.error('Failed to cancel:', err);
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-96 animate-fade-in p-4 lg:p-6 xl:p-8">
+        <div className="w-16 h-16 bg-primary-100 rounded-2xl flex items-center justify-center mb-4">
+          <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
+        </div>
+        <p className="text-surface-500 font-medium">Loading test run...</p>
+      </div>
+    );
+  }
+
+  if (error || !runDetail) {
+    return (
+      <div className="text-center py-16 animate-fade-in p-4 lg:p-6 xl:p-8">
+        <div className="w-16 h-16 bg-danger-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <XCircle className="w-8 h-8 text-danger-500" />
+        </div>
+        <h2 className="text-xl font-semibold text-surface-900 mb-2">Error Loading Run</h2>
+        <p className="text-surface-500 mb-6">{error || 'Test run not found'}</p>
+        <Link to="/chat" className="btn-primary">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Chat
+        </Link>
+      </div>
+    );
+  }
+
+  const { run } = runDetail;
+  const isRunning = run.status === 'running' || run.status === 'pending';
+
+  // Running state — show progress tracker
+  if (isRunning && runId) {
+    return (
+      <div className="space-y-6 animate-fade-in p-4 lg:p-6 xl:p-8">
+        <div className="flex items-center gap-4">
+          <Link to="/chat" className="p-2.5 hover:bg-surface-100 rounded-xl transition-colors">
+            <ArrowLeft className="w-5 h-5 text-surface-500" />
+          </Link>
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold text-surface-900">Test Run</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <span className="badge badge-info">{run.environment.toUpperCase()}</span>
+              <span className="text-surface-400">&middot;</span>
+              <span className="text-surface-500 text-sm">{run.llm_model}</span>
+            </div>
+          </div>
+          <button onClick={handleCancel} disabled={isCancelling} className="btn-danger">
+            <StopCircle className="w-4 h-4" />
+            {isCancelling ? 'Cancelling...' : 'Cancel Run'}
+          </button>
+        </div>
+        <ProgressTracker
+          runId={runId}
+          totalScenarios={run.total_scenarios}
+          onComplete={() => loadRunDetail()}
+        />
+      </div>
+    );
+  }
+
+  // Completed/failed — show HTML dashboard
+  return (
+    <div className="flex flex-col h-screen animate-fade-in">
+      {/* Top bar */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 bg-white/85 backdrop-blur-sm flex-shrink-0">
+        <Link to="/chat" className="p-2 hover:bg-surface-100 rounded-lg transition-colors">
+          <ArrowLeft className="w-5 h-5 text-surface-600" />
+        </Link>
+        <div className="flex-1" />
+        <button
+          onClick={() => runsAPI.exportHtml(run.id)}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 px-4 py-2 rounded-xl shadow-sm shadow-primary-200/40 transition-all"
+        >
+          <Download className="w-4 h-4" />
+          Export HTML
+        </button>
+      </div>
+
+      {/* HTML dashboard iframe */}
+      {htmlLoading ? (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <Loader2 className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
+            <p className="text-sm text-surface-500">Loading dashboard...</p>
+          </div>
+        </div>
+      ) : htmlContent ? (
+        <iframe
+          ref={iframeRef}
+          srcDoc={htmlContent}
+          className="flex-1 w-full border-0"
+          title="Test Results Dashboard"
+          sandbox="allow-scripts allow-same-origin"
+        />
+      ) : (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <XCircle className="w-8 h-8 text-surface-300 mx-auto mb-3" />
+            <p className="text-sm text-surface-500">HTML dashboard not available for this run</p>
+            <Link to="/chat" className="btn-primary mt-4 text-sm">
+              <ArrowLeft className="w-4 h-4" />
+              Back to Chat
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

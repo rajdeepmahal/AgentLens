@@ -1,0 +1,320 @@
+"""
+In-Memory State Management
+
+Manages active test runs and uploaded files without a database.
+"""
+import asyncio
+from datetime import datetime
+from typing import Dict, List, Optional, Any
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+# ── Ground Truth Dataclasses ──────────────────────────────────
+
+
+@dataclass
+class UploadedGroundTruth:
+    """Uploaded ground truth file metadata."""
+    id: str
+    filename: str
+    file_path: str
+    file_size: int
+    row_count: int
+    column_count: int
+    columns: List[str]
+    preview_rows: List[Dict[str, Any]]
+    file_type: str  # csv, xlsx, pdf, docx, txt
+    uploaded_at: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass
+class GroundingClaimResult:
+    """Result for a single factual claim extracted from agent response."""
+    claim_text: str                          # What the agent said (human-readable)
+    claim_type: str = "text"                 # numeric, categorical, date, boolean, list, text
+    extracted_value: Optional[Any] = None    # The value (any type)
+    unit: Optional[str] = None               # For numeric: %, USD, etc.
+    attribute: Optional[str] = None          # What fact this is about (e.g., "CEO", "Revenue")
+    period_context: Optional[str] = None     # Time context if applicable
+    quote: Optional[str] = None              # Verbatim quote from response
+    matched_gt_value: Optional[Any] = None   # The GT value it was compared against
+    delta: Optional[float] = None            # For numeric: absolute difference
+    delta_percent: Optional[float] = None    # For numeric: percentage difference
+    match_method: Optional[str] = None       # How it was matched: exact, tolerance, semantic, llm
+    verdict: str = "unmatched"               # pass, fail, unmatched
+
+
+@dataclass
+class GroundingResult:
+    """Aggregate grounding result for a scenario."""
+    verdict: str  # pass, fail, partial, no_claims
+    claims: List[GroundingClaimResult] = field(default_factory=list)
+    total_claims: int = 0
+    passed_claims: int = 0
+    failed_claims: int = 0
+    unmatched_claims: int = 0
+
+
+@dataclass
+class UploadedAttachment:
+    """Uploaded file attachment metadata."""
+    id: str
+    filename: str
+    file_path: str
+    file_size: int
+    content_type: str
+    uploaded_at: datetime = field(default_factory=datetime.utcnow)
+
+
+class RunStatus(str, Enum):
+    """Test run status."""
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class ScenarioStatus(str, Enum):
+    """Scenario execution status."""
+    PENDING = "pending"
+    RUNNING = "running"
+    PASSED = "passed"
+    FAILED = "failed"
+    NEEDS_REVIEW = "needs_review"
+    SKIPPED = "skipped"
+    ERROR = "error"
+
+
+@dataclass
+class ScenarioResult:
+    """Individual scenario result."""
+    testrail_id: int
+    scenario_name: str
+    iteration: int = 1
+    status: ScenarioStatus = ScenarioStatus.PENDING
+    judge_verdict: Optional[str] = None
+    judge_reasoning: Optional[str] = None
+    failure_type: Optional[str] = None
+    duration_ms: Optional[int] = None
+    turn_count: Optional[int] = None
+    tool_calls: List[str] = field(default_factory=list)
+    raw_response: Optional[str] = None
+    error_message: Optional[str] = None
+    error_type: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    grounding_result: Optional[GroundingResult] = None
+
+
+@dataclass
+class TestRun:
+    """Test run state."""
+    id: str
+    scenario_file_id: str
+    scenario_file_name: str
+    
+    # Configuration snapshot
+    environment: str
+    llm_model: str
+    parallel_workers: int
+    
+    # Status
+    status: RunStatus = RunStatus.PENDING
+    
+    # Results
+    total_scenarios: int = 0
+    passed: int = 0
+    failed: int = 0
+    needs_review: int = 0
+    skipped: int = 0
+    
+    # Timing
+    created_at: datetime = field(default_factory=datetime.utcnow)
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    duration_seconds: Optional[float] = None
+    
+    # Scenario results — keyed by "{testrail_id}_{iteration}"
+    results: Dict[str, ScenarioResult] = field(default_factory=dict)
+    
+    # Ground truth config
+    ground_truth_file_id: Optional[str] = None
+    data_dictionary_file_id: Optional[str] = None
+    tolerance_value: float = 1.0
+    tolerance_mode: str = "percent"  # "percent" or "absolute"
+
+    # Grounding summary
+    has_grounding: bool = False
+    grounding_passed: int = 0
+    grounding_failed: int = 0
+
+    # Export data (HTML content)
+    html_export: Optional[str] = None
+
+
+@dataclass
+class UploadedFile:
+    """Uploaded scenario file metadata."""
+    id: str
+    filename: str
+    file_path: str
+    file_size: int
+    scenario_count: int
+    scenarios_summary: List[Dict[str, Any]]
+    uploaded_at: datetime = field(default_factory=datetime.utcnow)
+
+
+class AppState:
+    """
+    Global application state manager.
+    
+    Stores all active test runs and uploaded files in memory.
+    """
+    
+    def __init__(self):
+        self._runs: Dict[str, TestRun] = {}
+        self._files: Dict[str, UploadedFile] = {}
+        self._ground_truth: Dict[str, UploadedGroundTruth] = {}
+        self._attachments: Dict[str, UploadedAttachment] = {}
+        self._lock = asyncio.Lock()
+    
+    # Test Runs
+    async def add_run(self, run: TestRun):
+        """Add a new test run."""
+        async with self._lock:
+            self._runs[run.id] = run
+    
+    async def get_run(self, run_id: str) -> Optional[TestRun]:
+        """Get a test run by ID."""
+        return self._runs.get(run_id)
+    
+    async def update_run(self, run_id: str, **updates):
+        """Update test run fields."""
+        async with self._lock:
+            if run_id in self._runs:
+                run = self._runs[run_id]
+                for key, value in updates.items():
+                    if hasattr(run, key):
+                        setattr(run, key, value)
+    
+    async def delete_run(self, run_id: str):
+        """Delete a test run."""
+        async with self._lock:
+            self._runs.pop(run_id, None)
+    
+    async def list_runs(self, limit: int = 20) -> List[TestRun]:
+        """List test runs, most recent first."""
+        runs = sorted(
+            self._runs.values(),
+            key=lambda r: r.created_at,
+            reverse=True
+        )
+        return runs[:limit]
+    
+    async def get_active_runs(self) -> List[TestRun]:
+        """Get all currently running tests."""
+        return [
+            run for run in self._runs.values()
+            if run.status in [RunStatus.PENDING, RunStatus.RUNNING]
+        ]
+    
+    # Scenario Results
+    async def add_scenario_result(self, run_id: str, result: ScenarioResult):
+        """Add or update a scenario result."""
+        async with self._lock:
+            if run_id in self._runs:
+                key = f"{result.testrail_id}_{result.iteration}"
+                self._runs[run_id].results[key] = result
+
+    async def get_scenario_result(
+        self,
+        run_id: str,
+        testrail_id: int,
+        iteration: int = 1,
+    ) -> Optional[ScenarioResult]:
+        """Get a specific scenario result."""
+        run = self._runs.get(run_id)
+        if run:
+            return run.results.get(f"{testrail_id}_{iteration}")
+        return None
+    
+    # Uploaded Files
+    async def add_file(self, file: UploadedFile):
+        """Add an uploaded file."""
+        async with self._lock:
+            self._files[file.id] = file
+    
+    async def get_file(self, file_id: str) -> Optional[UploadedFile]:
+        """Get an uploaded file by ID."""
+        return self._files.get(file_id)
+    
+    async def list_files(self) -> List[UploadedFile]:
+        """List all uploaded files, most recent first."""
+        return sorted(
+            self._files.values(),
+            key=lambda f: f.uploaded_at,
+            reverse=True
+        )
+    
+    async def delete_file(self, file_id: str):
+        """Delete an uploaded file."""
+        async with self._lock:
+            self._files.pop(file_id, None)
+    
+    # Ground Truth Files
+    async def add_ground_truth(self, gt: UploadedGroundTruth):
+        """Add an uploaded ground truth file."""
+        async with self._lock:
+            self._ground_truth[gt.id] = gt
+
+    async def get_ground_truth(self, gt_id: str) -> Optional[UploadedGroundTruth]:
+        """Get a ground truth file by ID."""
+        return self._ground_truth.get(gt_id)
+
+    async def list_ground_truth(self) -> List[UploadedGroundTruth]:
+        """List all uploaded ground truth files, most recent first."""
+        return sorted(
+            self._ground_truth.values(),
+            key=lambda f: f.uploaded_at,
+            reverse=True
+        )
+
+    async def delete_ground_truth(self, gt_id: str):
+        """Delete a ground truth file."""
+        async with self._lock:
+            self._ground_truth.pop(gt_id, None)
+
+    # File Attachments
+    async def add_attachment(self, attachment: UploadedAttachment):
+        """Add an uploaded file attachment."""
+        async with self._lock:
+            self._attachments[attachment.id] = attachment
+
+    async def get_attachment(self, attachment_id: str) -> Optional[UploadedAttachment]:
+        """Get a file attachment by ID."""
+        return self._attachments.get(attachment_id)
+
+    async def remove_attachment(self, attachment_id: str):
+        """Remove a file attachment."""
+        async with self._lock:
+            self._attachments.pop(attachment_id, None)
+
+    # Cleanup
+    async def cleanup_completed_runs(self, max_age_hours: int = 24):
+        """Remove completed runs older than max_age_hours."""
+        async with self._lock:
+            cutoff = datetime.utcnow().timestamp() - (max_age_hours * 3600)
+            to_remove = [
+                run_id for run_id, run in self._runs.items()
+                if run.status in [RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED]
+                and run.completed_at
+                and run.completed_at.timestamp() < cutoff
+            ]
+            for run_id in to_remove:
+                self._runs.pop(run_id)
+
+
+# Global state instance
+app_state = AppState()

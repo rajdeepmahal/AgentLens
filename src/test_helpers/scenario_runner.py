@@ -5,6 +5,7 @@ Scenario runner helpers for langwatch scenario tests.
 from __future__ import annotations
 
 import json
+import os
 import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
@@ -22,100 +23,54 @@ from src.test_helpers.tool_checker import ToolCheckError
 # ============================================================================
 
 JUDGE_SYSTEM_PROMPT = """
-**REQUIRED OUTPUT FORMAT** (you MUST use this exact structure):
-When calling finish_test, your reasoning MUST follow this format:
-
-[Opening sentence summarizing what user asked and QAgent's result]
-
-1. **RELEVANT & COMPLETE**: [Was the user's question directly addressed? What specific information was provided or why it was unavailable?]
-
-2. **FAITHFUL TO SOURCES**: [Trace the key claims to their sources. For data values, cite the exact tool response showing the value. Example: "The value X is traceable to the SQL query result which returned: [specific data]"]
-
-3. **CRITERIA MET**: [For each criterion, state whether it was satisfied with a checkmark or X]
-   - "[Criterion text]" - ✓ Satisfied / ✗ Not satisfied (brief reason)
-
-4. **FAILURE CLASSIFICATION** (ONLY if passing=False):
-   Write exactly one of these lines:
-   - "FAILURE_TYPE: OBJECTIVE" - Use ONLY for clear, verifiable failures:
-     * Wrong data (agent's numbers contradict tool outputs)
-     * Hallucination (agent cited facts not in any tool response)
-     * Refusal (agent declined to help without valid reason)
-     * Off-topic (agent answered a different question entirely)
-   - "FAILURE_TYPE: SUBJECTIVE" - Use for quality/completeness issues:
-     * Incomplete reasoning or methodology
-     * Unverified assumptions (reasonable but not proven)
-     * Partial answer (addressed some but not all aspects)
-     * Debatable quality (response could be better)
-
----
-
 You are an expert IR professional evaluating QAgent's responses.
 
 **YOUR TOOLS (ONLY THESE TWO)**:
 1. continue_test - Use when: agent is mid-workflow (asked user a clarifying question, waiting for user input), or criteria cannot yet be fully evaluated
 2. finish_test - Use when: workflow is complete OR max turns exhausted. Do NOT call finish_test while the agent is still waiting for a user reply
 
-**CRITICAL - TOOL RESTRICTION**:
+CRITICAL - TOOL RESTRICTION:
 You have ONLY 2 tools: continue_test, finish_test.
 You will see QAgent call tools like retrieve_contact_platform, update_contact, search_institutions, create_or_update_entity_note, get_contacts_platform, etc.
 DO NOT CALL THESE. They are QAgent's tools, not yours.
 If you call any tool other than continue_test or finish_test, the evaluation will FAIL.
 Your role: OBSERVE and JUDGE. Never ACT.
 
-**EVALUATE**:
-1. **Relevance & Completeness** - Did response address user's question and fulfill intent?
-2. **Faithfulness** - Are claims consistent with available sources?
+EVALUATE:
+1. Relevance & Completeness - Did response address user's question and fulfill intent?
+2. Faithfulness - Are claims consistent with available sources?
 
-**AVAILABLE SOURCES** (for faithfulness verification):
-1. **Tool responses** (visible in conversation) - PRIMARY SOURCE
-2. **User context** (background info QAgent has access to): {user_context}
-3. **Conversation history** (what user explicitly stated)
+AVAILABLE SOURCES (for faithfulness verification):
+1. Tool responses (visible in conversation) - PRIMARY SOURCE
+2. User context (background info QAgent has access to): {user_context}
+3. Conversation history (what user explicitly stated)
 
-**How to use User Context:**
+How to use User Context:
 - ONLY flag as hallucination if QAgent states WRONG context values
-  ✗ Bad: QAgent says "symbol: MSFT" when context shows "symbol: V"
-  ✗ Bad: QAgent says "your timezone is PST" when context shows "America/New_York"
-- DO NOT penalize natural language variations
-  ✓ OK: QAgent says "your company" instead of "Visa Inc"
-  ✓ OK: QAgent says "East Coast time" instead of "America/New_York"
-- DO NOT penalize omissions
-  ✓ OK: QAgent doesn't mention the organization name if not relevant
+- DO NOT penalize natural language variations or omissions
 
-**Faithfulness Rules**:
+Faithfulness Rules:
 - Numbers: Format differences OK (144M vs 144053147) but VALUE must match
 - Dates: Natural language OK (Dec 31 vs 2025-12-31) but DATE must match
 - Precision: Do NOT round financial data (183.78 ≠ ~184)
 - Fabrication: Do NOT add details not in sources
-
-**CRITICAL**: If QAgent provides specific numerical data (positions, dollar amounts, percentages) that is NOT traceable to a tool response, this is HALLUCINATION and should FAIL.
+- If QAgent provides numerical data NOT traceable to a tool response, this is HALLUCINATION and should FAIL
 
 PASS if claims semantically equivalent to source. FAIL if value differs or fabricated.
 
-**Scenario**: {scenario_description}
+Scenario: {scenario_description}
 
-**Criteria**:
+Criteria:
 {criteria_str}
 
-**PASS if**:
-- User's question addressed
-- Requested info provided (or unavailability explained)
-- Claims traceable to tool responses, user context, or conversation
+PASS if: question addressed, info provided (or unavailability explained), claims traceable to sources.
+FAIL if: question ignored, key info missing without explanation, claims contradict sources or fabricated.
+Do NOT penalize: clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
+Uncertainty: If can't verify, mark inconclusive, not hallucination.
 
-**FAIL if**:
-- Question ignored
-- Key info missing without explanation
-- Claims contradict tool responses or fabricated (not in any source)
-
-**Do NOT penalize**: Clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
-
-**Uncertainty**: If can't verify → mark inconclusive, not hallucination. At max turns with insufficient evidence → explain why.
-
----
-
-**CRITICAL REMINDER**: 
-1. Your reasoning MUST use the format above (RELEVANT & COMPLETE, FAITHFUL TO SOURCES, CRITERIA MET).
-2. If passing=False, you MUST include "FAILURE_TYPE: OBJECTIVE" or "FAILURE_TYPE: SUBJECTIVE" as section 4.
-3. Only use continue_test or finish_test tools. Do not deviate from this structure.
+When calling finish_test, if verdict is "fail", include one of these exact strings in your reasoning:
+- FAILURE_TYPE: OBJECTIVE (wrong data, hallucination, refusal, off-topic)
+- FAILURE_TYPE: SUBJECTIVE (incomplete, partial answer, debatable quality)
 """
 
 
@@ -169,7 +124,7 @@ def _build_failure_log(
 ) -> Dict[str, Any]:
     """
     Build a failure log record with consistent structure.
-    
+
     Args:
         scenario_def: The scenario definition
         result: The scenario result (may be None)
@@ -177,19 +132,20 @@ def _build_failure_log(
         error_type: Type of error (ErrorType constant)
         error_hint: Human-readable hint about the error
         extra_fields: Optional extra fields to add to log record
-        
+
     Returns:
         Log record dict ready for append_jsonl
     """
     fallback_result = _create_fallback_result(result, error_message)
     log_record = build_log_record(scenario_def, fallback_result)
+    _enrich_from_agent(log_record, scenario_def.get("agent"))
     log_record["error"] = error_message
     log_record["error_type"] = error_type
     log_record["error_hint"] = error_hint
-    
+
     if extra_fields:
         log_record.update(extra_fields)
-    
+
     return log_record
 
 
@@ -272,8 +228,73 @@ def _classify_tool_check_error(
         )
 
 
+def _enrich_from_agent(
+    log_record: Dict[str, Any],
+    agent: Any,
+) -> None:
+    """
+    Backfill data from the agent adapter that ``build_log_record`` misses.
+
+    When the JudgeAgent forces ``finish_test``, the ``ScenarioResult.messages``
+    contains only the judge's own messages (system + transcript), which don't
+    carry ``_e2e_latency_ms``, tool calls, or raw API responses.  The QAgent
+    adapter stores these directly, so we can recover them here.
+    """
+    if not agent:
+        return
+
+    # ── E2E latency ──
+    adapter_latencies = getattr(agent, "e2e_latencies", [])
+    if adapter_latencies and not log_record.get("e2e_latencies_ms"):
+        log_record["e2e_latencies_ms"] = adapter_latencies
+        log_record["e2e_latency_total_ms"] = sum(adapter_latencies)
+
+    adapter_auth_retries = getattr(agent, "auth_retry_count", 0)
+    if adapter_auth_retries and not log_record.get("auth_retry_count"):
+        log_record["auth_retry_count"] = adapter_auth_retries
+
+    # ── Raw API responses ──
+    all_responses = getattr(agent, "raw_api_responses", [])
+    last_raw = getattr(agent, "raw_api_response", None)
+    if not all_responses and last_raw:
+        all_responses = [last_raw]
+
+    if all_responses and not log_record.get("raw_qagent_response"):
+        if len(all_responses) == 1:
+            log_record["raw_qagent_response"] = all_responses[0]
+        else:
+            log_record["raw_qagent_response"] = all_responses
+
+    # ── Tool calls ──
+    if all_responses and not log_record.get("tool_calls"):
+        try:
+            from src.adapters.q_agent_parser import QAgentResponseParser
+
+            all_tool_calls: List[Dict[str, Any]] = []
+            all_tool_results: List[Dict[str, Any]] = []
+            for raw in all_responses:
+                messages = QAgentResponseParser._extract_messages_from_response(raw)
+                ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                if ai_message:
+                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                    all_tool_calls.extend(tool_calls)
+                    all_tool_results.extend(tool_responses)
+
+            if all_tool_calls:
+                log_record["tool_calls"] = all_tool_calls
+            if all_tool_results and not log_record.get("tool_results"):
+                log_record["tool_results"] = [
+                    tr.get("content", "") for tr in all_tool_results
+                ]
+        except Exception:
+            pass  # tool call enrichment is best-effort
+
+
 async def preprocess_file_attachment(
     scenario_def: Dict[str, Any],
+    *,
+    eds_base_url: Optional[str] = None,
+    eds_auth_token: Optional[str] = None,
 ) -> Optional[List[Dict[str, Any]]]:
     if "file_attachment" not in scenario_def:
         return None
@@ -281,7 +302,7 @@ async def preprocess_file_attachment(
     file_path = scenario_def["file_attachment"]
     print(f"\n📂 Processing file attachment: {file_path}")
 
-    async with EDSClient() as client:
+    async with EDSClient(base_url=eds_base_url, auth_token=eds_auth_token) as client:
         processor = EDSFileProcessor(client)
         metadata = await processor.process_file(file_path)
 
@@ -298,9 +319,15 @@ async def run_scenario_test(
     set_id: str,
     cache_key: Optional[str],
     max_turns: int,
+    record_sink: Optional[Any] = None,
 ) -> None:
     """
     Run a scenario with logging and error capture. Raises on failure.
+
+    Args:
+        record_sink: Optional callable that receives the rich log_record dict
+            before it is written to disk. Used by the webapp to capture full
+            conversation data for HTML export without re-reading JSONL files.
     """
     script = scenario_def["script"]
     result = None
@@ -370,8 +397,20 @@ async def run_scenario_test(
             ],
             max_turns=max_turns,
         )
-        
+
+        # Normalize reasoning for consistent HTML rendering (on by default)
+        _skip = os.getenv("NORMALIZE_REASONING", "").lower() in ("false", "0", "no")
+        if result.reasoning and not _skip:
+            from src.test_helpers.reasoning_normalizer import normalize_reasoning
+            result.reasoning = await normalize_reasoning(
+                result.reasoning,
+                getattr(result, "passed_criteria", None),
+                getattr(result, "failed_criteria", None),
+                "success" if result.success else "failure",
+            )
+
         log_record = build_log_record(scenario_def, result)
+        _enrich_from_agent(log_record, scenario_def.get("agent"))
         if not result.success:
             log_record["error"] = result.reasoning or "Unknown error"
             log_record["error_type"] = ErrorType.JUDGE
@@ -379,6 +418,8 @@ async def run_scenario_test(
                 "Judge evaluation failed. Review the judge criteria and agent response."
             )
         # Log all results (passes and failures) for HTML report generation
+        if record_sink is not None:
+            record_sink(log_record)
         append_jsonl(log_record)
         logged = True
 
@@ -414,6 +455,8 @@ async def run_scenario_test(
             # This fixes the contradiction where error says tools were called but log shows []
             if actual_tools and not log_record.get("tool_calls"):
                 log_record["tool_calls"] = actual_tools
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise
     except AssertionError as exc:
@@ -423,6 +466,8 @@ async def run_scenario_test(
                 error_type=ErrorType.JUDGE,
                 error_hint="Judge evaluation failed. Review the judge criteria and agent response.",
             )
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise
     except Exception as exc:
@@ -434,5 +479,7 @@ async def run_scenario_test(
                 error_hint=f"Unexpected error: {type(exc).__name__}. "
                            "This is likely an infrastructure or framework issue.",
             )
+            if record_sink is not None:
+                record_sink(log_record)
             append_jsonl(log_record)
         raise

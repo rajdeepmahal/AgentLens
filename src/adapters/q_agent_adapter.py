@@ -70,8 +70,14 @@ class QAgent(scenario.AgentAdapter):
             self.client = httpx.AsyncClient(timeout=HTTPTimeout.DEFAULT_API)
             self._own_client = True
             
+        # Optional token refresh callback (webapp injects this; CLI uses AuthManager)
+        self._token_refresh_fn = config.token_refresh_fn
+
         self.message_history: List[Dict[str, Any]] = []
-        self.raw_api_response: Optional[Dict[str, Any]] = None
+        self.raw_api_responses: List[Dict[str, Any]] = []
+        self.raw_api_response: Optional[Dict[str, Any]] = None  # last turn (backward compat)
+        self.e2e_latencies: List[float] = []  # per-turn E2E latencies in ms
+        self.auth_retry_count: int = 0  # total turns with auth retry
 
     async def __aenter__(self):
         return self
@@ -235,8 +241,16 @@ class QAgent(scenario.AgentAdapter):
                 response, e2e_latency_ms, auth_retry_occurred = await self._add_message(last_user_message, files=files)
             
             # Store raw response for debugging/analysis
-            self.raw_api_response = response
-            
+            self.raw_api_responses.append(response)
+            self.raw_api_response = response  # last turn shortcut
+
+            # Store E2E latency and auth retry count on the adapter so they
+            # can be retrieved even when ScenarioResult.messages comes from
+            # the JudgeAgent (which doesn't carry _e2e_latency_ms).
+            self.e2e_latencies.append(e2e_latency_ms)
+            if auth_retry_occurred:
+                self.auth_retry_count += 1
+
             # Extract AI response using centralized parser
             ai_response = QAgentResponseParser.extract_ai_response(response)
 

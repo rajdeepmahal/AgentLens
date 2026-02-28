@@ -89,6 +89,11 @@ def _validate_file_attachment(scenario_def: dict, index: int) -> None:
     # Get the file path from scenario
     file_path_str = scenario_def["file_attachment"]
 
+    # If path is already absolute and exists (e.g., uploaded via webapp), skip resolution
+    candidate = Path(file_path_str)
+    if candidate.is_absolute() and candidate.exists():
+        return
+
     # Support both formats: "testdata/documents/file.pdf" and "documents/file.pdf"
     if file_path_str.startswith("testdata/"):
         file_path_str = file_path_str.removeprefix("testdata/")

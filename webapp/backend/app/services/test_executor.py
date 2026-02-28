@@ -1,0 +1,1004 @@
+"""
+Test Executor Service
+
+Handles the actual execution of scenario tests with progress reporting.
+"""
+import asyncio
+import logging
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Any, Set
+import yaml
+
+# Add project root to path for imports
+PROJECT_ROOT = Path(__file__).parent.parent.parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from app.services.progress_manager import progress_manager
+
+logger = logging.getLogger(__name__)
+
+
+class TestExecutor:
+    """
+    Executes scenario tests with parallel support and progress reporting.
+    
+    This service bridges the web app with the existing test framework,
+    running scenarios and reporting progress via WebSocket.
+    """
+    
+    def __init__(self):
+        self._cancelled_runs: Set[str] = set()
+        self._active_runs: Dict[str, asyncio.Task] = {}
+        # Ensure only one run executes at a time so os.environ (process-global)
+        # is never shared between concurrent runs.
+        self._run_lock = asyncio.Lock()
+        # Synchronous token refresh callback injected into QAgent adapters so
+        # that 401 retries use the webapp's TokenManager instead of the CLI's
+        # AuthManager (which doesn't work in webapp context).
+        self._token_refresh_fn = None
+    
+    def cancel_run(self, run_id: str):
+        """Signal a run to be cancelled."""
+        self._cancelled_runs.add(run_id)
+        if run_id in self._active_runs:
+            self._active_runs[run_id].cancel()
+    
+    def is_cancelled(self, run_id: str) -> bool:
+        """Check if a run has been cancelled."""
+        return run_id in self._cancelled_runs
+    
+    async def execute_test_run(
+        self,
+        run_id: str,
+        scenario_file_path: str,
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+        markers: Optional[List[str]] = None,
+        scenario_ids: Optional[List[int]] = None,
+        ground_truth_file_id: Optional[str] = None,
+        data_dictionary_file_id: Optional[str] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
+        run_count: int = 1,
+        file_attachment_id: Optional[str] = None,
+    ):
+        """
+        Execute a test run with all scenarios.
+        
+        This is the main entry point called from the API background task.
+        """
+        from app.core.state import app_state, RunStatus, ScenarioResult, ScenarioStatus
+        
+        logger.info(f"Starting test run {run_id}")
+
+        # Acquire run lock — only one run at a time because _setup_environment
+        # writes to process-global os.environ.
+        if self._run_lock.locked():
+            logger.warning(f"Run {run_id} waiting for previous run to finish (env lock)")
+        await self._run_lock.acquire()
+
+        try:
+            # Load scenarios from file
+            with open(scenario_file_path, "r") as f:
+                data = yaml.safe_load(f)
+            
+            scenarios = data.get("scenarios", [])
+            
+            # Filter scenarios if needed
+            if markers:
+                scenarios = [
+                    s for s in scenarios
+                    if any(m in s.get("markers", []) for m in markers)
+                ]
+            
+            if scenario_ids:
+                scenarios = [
+                    s for s in scenarios
+                    if s.get("testrail_id") in scenario_ids
+                ]
+
+            # Expand scenarios by run_count — each copy gets an _iteration tag.
+            # When run_count == 1 (default) this produces the same list with _iteration=1.
+            run_count = max(1, min(run_count, 10))  # clamp 1-10
+            expanded_scenarios = []
+            for s in scenarios:
+                for iteration in range(1, run_count + 1):
+                    copy = dict(s)
+                    copy["_iteration"] = iteration
+                    expanded_scenarios.append(copy)
+            scenarios = expanded_scenarios
+
+            total_scenarios = len(scenarios)
+            
+            # Update run status to running
+            await app_state.update_run(
+                run_id,
+                status=RunStatus.RUNNING,
+                started_at=datetime.utcnow(),
+                total_scenarios=total_scenarios
+            )
+            
+            # Broadcast run started
+            await progress_manager.broadcast(run_id, {
+                "type": "run_started",
+                "run_id": run_id,
+                "total_scenarios": total_scenarios,
+                "environment": config["environment"],
+                "llm_model": config["llm_model"],
+            })
+            
+            # Set up environment for test execution
+            self._setup_environment(config, password, llm_api_key)
+
+            # Fetch token once before running tests
+            token = await self._fetch_token(config, password)
+            if not token:
+                raise Exception("Failed to fetch authentication token")
+
+            logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
+            os.environ["ACCESS_TOKEN"] = token
+
+            # Build a synchronous token-refresh callback for the QAgent adapter.
+            # When the adapter gets a 401 it calls this instead of the CLI's
+            # AuthManager (which doesn't work in webapp context).
+            self._token_refresh_fn = self._make_token_refresh_fn(config, password)
+
+            # Resolve uploaded file attachment path if provided
+            uploaded_attachment_path = None
+            if file_attachment_id:
+                attachment = await app_state.get_attachment(file_attachment_id)
+                if attachment:
+                    # Ensure absolute path so _validate_file_attachment
+                    # recognises it as an uploaded file and skips testdata resolution.
+                    uploaded_attachment_path = str(Path(attachment.file_path).resolve())
+                    logger.info(f"File attachment resolved: {attachment.filename} -> {uploaded_attachment_path}")
+                else:
+                    logger.warning(f"File attachment {file_attachment_id} not found in state")
+
+            # Load ground truth data if provided
+            gt_data = None
+            synonym_map = None
+            if ground_truth_file_id:
+                gt_data, synonym_map = await self._load_ground_truth(
+                    ground_truth_file_id, data_dictionary_file_id
+                )
+                logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries)")
+            else:
+                logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
+
+            # Execute scenarios
+            results = await self._execute_scenarios(
+                run_id=run_id,
+                scenarios=scenarios,
+                config=config,
+                parallel_workers=config.get("parallel_workers", 3),
+                gt_data=gt_data,
+                synonym_map=synonym_map,
+                tolerance_value=tolerance_value,
+                tolerance_mode=tolerance_mode,
+                llm_api_key=llm_api_key,
+                uploaded_attachment_path=uploaded_attachment_path,
+            )
+            
+            # Calculate summary
+            passed = sum(1 for r in results if r["status"] == "passed")
+            failed = sum(1 for r in results if r["status"] == "failed")
+            needs_review = sum(1 for r in results if r["status"] == "needs_review")
+            skipped = sum(1 for r in results if r["status"] == "skipped")
+            
+            # Calculate grounding summary
+            grounding_passed = sum(
+                1 for r in results
+                if r.get("grounding_result") and r["grounding_result"].verdict == "pass"
+            )
+            grounding_failed = sum(
+                1 for r in results
+                if r.get("grounding_result") and r["grounding_result"].verdict in ("fail", "partial")
+            )
+
+            # Get test run for duration calculation
+            test_run = await app_state.get_run(run_id)
+            completed_at = datetime.utcnow()
+            duration_seconds = None
+            if test_run and test_run.started_at:
+                duration_seconds = (completed_at - test_run.started_at).total_seconds()
+            
+            # Generate HTML export
+            html_export = await self._generate_html_export(run_id, results, config)
+            
+            # Update run with final results
+            await app_state.update_run(
+                run_id,
+                status=RunStatus.COMPLETED,
+                completed_at=completed_at,
+                passed=passed,
+                failed=failed,
+                needs_review=needs_review,
+                skipped=skipped,
+                duration_seconds=duration_seconds,
+                html_export=html_export,
+                grounding_passed=grounding_passed,
+                grounding_failed=grounding_failed,
+            )
+            
+            # Broadcast run completed
+            await progress_manager.broadcast(run_id, {
+                "type": "run_completed",
+                "run_id": run_id,
+                "status": "completed",
+                "total_scenarios": total_scenarios,
+                "passed": passed,
+                "failed": failed,
+                "needs_review": needs_review,
+                "skipped": skipped,
+                "duration_seconds": duration_seconds,
+            })
+            
+            logger.info(f"Test run {run_id} completed: {passed}/{total_scenarios} passed")
+            
+        except asyncio.CancelledError:
+            logger.info(f"Test run {run_id} was cancelled")
+            await self._mark_run_cancelled(run_id)
+            
+        except Exception as e:
+            logger.error(f"Test run {run_id} failed: {e}", exc_info=True)
+            await self._mark_run_failed(run_id, str(e))
+            
+        finally:
+            self._cancelled_runs.discard(run_id)
+            self._active_runs.pop(run_id, None)
+            self._run_lock.release()
+    
+    def _setup_environment(
+        self,
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+    ):
+        """Set up environment variables for test execution."""
+        os.environ["TEST_ENV"] = config["environment"]
+        os.environ["BASE_URL"] = config.get("base_url", "")
+        os.environ["Q_AGENT_API"] = config.get("api_url", "")
+        os.environ["USER_EMAIL"] = config.get("user_email", "")
+        os.environ["PASSWORD"] = password
+        os.environ["ORGANIZATION_ID"] = config.get("organization_id", "")
+        os.environ["USER_ID"] = config.get("user_id_q4", "")
+        os.environ["ORGANIZATION_NAME"] = config.get("organization_name", "")
+        os.environ["SYMBOL"] = config.get("symbol", "")
+        os.environ["EXCHANGE"] = config.get("exchange", "")
+        os.environ["Q4_SECURITY_ID"] = config.get("q4_security_id", "")
+        os.environ["Q_AGENT_VERSION"] = config.get("q_agent_version", "") or ""
+        os.environ["IS_STREAM_ENABLED"] = str(config.get("stream_enabled", False)).lower()
+        os.environ["SCENARIO_MODEL"] = config.get("llm_model", "gpt-4o-mini")
+        
+        # Set LLM API key based on model provider
+        llm_model = config.get("llm_model", "gpt-4o-mini")
+        if "claude" in llm_model.lower():
+            os.environ["ANTHROPIC_API_KEY"] = llm_api_key
+        else:
+            os.environ["OPENAI_API_KEY"] = llm_api_key
+    
+    async def _fetch_token(
+        self,
+        config: Dict[str, Any],
+        password: str,
+    ) -> Optional[str]:
+        """
+        Fetch authentication token.
+        
+        Uses the existing token fetcher with caching support.
+        """
+        from app.services.token_manager import token_manager
+        
+        return await token_manager.get_token(
+            base_url=config.get("base_url", ""),
+            email=config.get("user_email", ""),
+            password=password,
+            environment=config["environment"],
+        )
+
+    def _make_token_refresh_fn(
+        self,
+        config: Dict[str, Any],
+        password: str,
+    ):
+        """
+        Build a *synchronous* callback that the QAgent adapter can call on 401.
+
+        The adapter's ``_post`` method is async but calls the refresh callback
+        synchronously.  We bridge async → sync by running ``force_refresh``
+        in a new thread with its own event loop (safe because the token manager
+        is thread-safe via asyncio.Lock).
+        """
+        import asyncio as _asyncio
+        from concurrent.futures import ThreadPoolExecutor
+        from app.services.token_manager import token_manager
+
+        base_url = config.get("base_url", "")
+        email = config.get("user_email", "")
+        environment = config["environment"]
+        # Single-thread pool kept alive for the duration of the run
+        _pool = ThreadPoolExecutor(max_workers=1)
+
+        def _run_in_thread() -> Optional[str]:
+            loop = _asyncio.new_event_loop()
+            try:
+                return loop.run_until_complete(
+                    token_manager.force_refresh(base_url, email, password, environment)
+                )
+            finally:
+                loop.close()
+
+        def refresh() -> str:
+            logger.info("401 received — refreshing token via webapp TokenManager...")
+            future = _pool.submit(_run_in_thread)
+            new_token = future.result(timeout=120)  # generous timeout for browser automation
+            if new_token:
+                os.environ["ACCESS_TOKEN"] = new_token
+                logger.info("Token refreshed successfully via webapp TokenManager")
+                return new_token
+            raise RuntimeError("Token refresh via webapp TokenManager failed after retries")
+
+        return refresh
+
+    async def _execute_scenarios(
+        self,
+        run_id: str,
+        scenarios: List[Dict[str, Any]],
+        config: Dict[str, Any],
+        parallel_workers: int,
+        gt_data: Optional[Dict[str, Any]] = None,
+        synonym_map: Optional[Dict[str, List[str]]] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
+        llm_api_key: Optional[str] = None,
+        uploaded_attachment_path: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Execute scenarios with parallel support.
+
+        Uses asyncio semaphore to limit concurrent executions.
+        """
+        semaphore = asyncio.Semaphore(parallel_workers)
+        results = []
+        completed_count = 0
+        total = len(scenarios)
+        
+        async def run_single(scenario: Dict[str, Any], index: int) -> Dict[str, Any]:
+            nonlocal completed_count
+            iteration = scenario.get("_iteration", 1)
+
+            async with semaphore:
+                if self.is_cancelled(run_id):
+                    return {
+                        "testrail_id": scenario.get("testrail_id", 0),
+                        "scenario_name": scenario.get("name", "Unknown"),
+                        "iteration": iteration,
+                        "status": "skipped",
+                        "error_message": "Run was cancelled",
+                    }
+                
+                # Broadcast scenario started
+                await progress_manager.broadcast(run_id, {
+                    "type": "scenario_started",
+                    "run_id": run_id,
+                    "scenario_index": index,
+                    "testrail_id": scenario.get("testrail_id"),
+                    "iteration": iteration,
+                    "scenario_name": scenario.get("name"),
+                    "total_scenarios": total,
+                })
+                
+                start_time = datetime.utcnow()
+                
+                try:
+                    # Execute the scenario using the existing framework
+                    result = await self._run_scenario(scenario, run_id, config, uploaded_attachment_path)
+                    result["iteration"] = iteration
+
+                except Exception as e:
+                    result = {
+                        "testrail_id": scenario.get("testrail_id", 0),
+                        "scenario_name": scenario.get("name", "Unknown"),
+                        "iteration": iteration,
+                        "status": "failed",
+                        "error_message": str(e),
+                        "error_type": "infrastructure",
+                    }
+                
+                end_time = datetime.utcnow()
+                duration_ms = int((end_time - start_time).total_seconds() * 1000)
+                result["duration_ms"] = duration_ms
+
+                # Run grounded evaluation if GT data is available
+                if gt_data and llm_api_key:
+                    try:
+                        agent_text = self._extract_agent_response_text(result.get("_log_record"))
+                        logger.info(f"Grounding check: gt_data keys={list(gt_data.keys())}, agent_text={'YES' if agent_text else 'NO'} (len={len(agent_text) if agent_text else 0})")
+                        if agent_text:
+                            from app.services.grounded_evaluator import grounded_evaluator
+                            grounding_result = await grounded_evaluator.evaluate(
+                                agent_response=agent_text,
+                                user_query=scenario.get("steps", [{}])[0].get("user", "") if scenario.get("steps") else "",
+                                gt_rows=gt_data.get("rows", []),
+                                gt_columns=gt_data.get("columns", []),
+                                gt_raw_text=gt_data.get("raw_text"),
+                                content_mode=gt_data.get("content_mode", "structured"),
+                                synonym_map=synonym_map,
+                                tolerance=tolerance_value,
+                                tolerance_mode=tolerance_mode,
+                                llm_model=config.get("llm_model", "gpt-4o-mini"),
+                                llm_api_key=llm_api_key,
+                            )
+                            result["grounding_result"] = grounding_result
+                            logger.info(f"Grounding result for {result.get('scenario_name')}: verdict={grounding_result.verdict}, passed={grounding_result.passed_claims}, failed={grounding_result.failed_claims}, unmatched={grounding_result.unmatched_claims}")
+                    except Exception as e:
+                        logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}", exc_info=True)
+
+                completed_count += 1
+
+                # Store result in app state so detail page can read it
+                from app.core.state import app_state, ScenarioResult, ScenarioStatus
+                status_map = {
+                    "passed": ScenarioStatus.PASSED,
+                    "failed": ScenarioStatus.FAILED,
+                    "needs_review": ScenarioStatus.NEEDS_REVIEW,
+                    "skipped": ScenarioStatus.SKIPPED,
+                    "error": ScenarioStatus.ERROR,
+                }
+                # Prefer tool call names already extracted in _run_scenario;
+                # fall back to raw log_record if needed
+                tool_calls_for_state = result.get("tool_calls") or []
+
+                scenario_result = ScenarioResult(
+                    testrail_id=result["testrail_id"],
+                    scenario_name=result["scenario_name"],
+                    iteration=result.get("iteration", 1),
+                    status=status_map.get(result["status"], ScenarioStatus.ERROR),
+                    judge_verdict=result.get("judge_verdict"),
+                    judge_reasoning=result.get("judge_reasoning"),
+                    failure_type=result.get("failure_type"),
+                    duration_ms=result.get("duration_ms"),
+                    tool_calls=tool_calls_for_state,
+                    error_message=result.get("error_message"),
+                    error_type=result.get("error_type"),
+                    grounding_result=result.get("grounding_result"),
+                )
+                await app_state.add_scenario_result(run_id, scenario_result)
+
+                # Broadcast scenario completed
+                grounding_verdict = None
+                gr = result.get("grounding_result")
+                if gr:
+                    grounding_verdict = gr.verdict
+
+                await progress_manager.broadcast(run_id, {
+                    "type": "scenario_completed",
+                    "run_id": run_id,
+                    "testrail_id": result["testrail_id"],
+                    "iteration": result.get("iteration", 1),
+                    "scenario_name": result["scenario_name"],
+                    "status": result["status"],
+                    "duration_ms": duration_ms,
+                    "judge_verdict": result.get("judge_verdict"),
+                    "failure_type": result.get("failure_type"),
+                    "completed_count": completed_count,
+                    "total_scenarios": total,
+                    "grounding_verdict": grounding_verdict,
+                })
+                
+                return result
+        
+        # Run all scenarios with controlled parallelism
+        tasks = [
+            run_single(scenario, i)
+            for i, scenario in enumerate(scenarios)
+        ]
+        
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Convert exceptions to error results
+        final_results = []
+        for i, r in enumerate(results):
+            if isinstance(r, Exception):
+                final_results.append({
+                    "testrail_id": scenarios[i].get("testrail_id", 0),
+                    "scenario_name": scenarios[i].get("name", "Unknown"),
+                    "iteration": scenarios[i].get("_iteration", 1),
+                    "status": "failed",
+                    "error_message": str(r),
+                    "error_type": "infrastructure",
+                })
+            else:
+                final_results.append(r)
+        
+        return final_results
+    
+    async def _run_scenario(
+        self,
+        scenario: Dict[str, Any],
+        run_id: str,
+        config: Dict[str, Any],
+        uploaded_attachment_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Run a single scenario using the existing test framework.
+        
+        This integrates with the existing scenario_runner.py logic.
+        """
+        # Import the existing framework components
+        try:
+            import scenario as scenario_lib
+            from src.adapters.q_agent_adapter import QAgent
+            from src.adapters.q_agent_config import QAgentConfig
+            from src.test_helpers.scenario_loader import build_script, validate_scenario_def
+            from src.test_helpers.scenario_runner import run_scenario_test, preprocess_file_attachment
+            
+            # Configure scenario framework with the LLM model
+            scenario_lib.configure(
+                default_model=config.get("llm_model", "gpt-4o-mini"),
+                cache_key=None,  # No caching for web app runs
+                debug=False,
+                verbose=True
+            )
+        except ImportError as e:
+            logger.error(f"Failed to import test framework: {e}")
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "error_message": f"Framework import error: {e}",
+                "error_type": "infrastructure",
+            }
+        
+        # Capture the rich log record (full conversation, tool calls, reasoning, etc.)
+        captured_records: list = []
+        agent = None  # Set before try so except blocks can safely reference it
+
+        try:
+            logger.info(f"Running scenario: {scenario.get('name')} (testrail_id: {scenario.get('testrail_id')})")
+
+            # Override file_attachment with uploaded file path if provided
+            if uploaded_attachment_path and scenario.get("file_attachment"):
+                scenario["file_attachment"] = uploaded_attachment_path
+
+            # Validate scenario
+            validate_scenario_def(scenario, 0)
+
+            # Process file attachment if present — pass explicit credentials
+            # so EDSClient doesn't fall back to the CLI settings singleton.
+            eds_base_url = f"{os.environ.get('BASE_URL', '')}/api/eds"
+            eds_token = os.environ.get("ACCESS_TOKEN", "")
+            file_metadata = await preprocess_file_attachment(
+                scenario,
+                eds_base_url=eds_base_url,
+                eds_auth_token=eds_token,
+            )
+
+            # Build script
+            script, processed_scenario = build_script(scenario, file_metadata)
+
+            # Create QAgent adapter with config from environment variables
+            # (set by _setup_environment, not using config.settings which has validation issues)
+            q_agent_config = QAgentConfig(
+                base_url=os.environ.get("Q_AGENT_API", ""),
+                organization_id=os.environ.get("ORGANIZATION_ID", ""),
+                user_id=os.environ.get("USER_ID", ""),
+                user_email=os.environ.get("USER_EMAIL", ""),
+                auth_token=os.environ.get("ACCESS_TOKEN", ""),
+                version=os.environ.get("Q_AGENT_VERSION") or None,
+                stream=os.environ.get("IS_STREAM_ENABLED", "false").lower() == "true",
+                organization_metadata={
+                    "organizationName": os.environ.get("ORGANIZATION_NAME", ""),
+                    "q4SecurityId": os.environ.get("Q4_SECURITY_ID", ""),
+                    "symbol": os.environ.get("SYMBOL", ""),
+                    "exchange": os.environ.get("EXCHANGE", ""),
+                },
+                token_refresh_fn=self._token_refresh_fn,
+            )
+            agent = QAgent(q_agent_config)
+
+            # Add to scenario def
+            processed_scenario["agent"] = agent
+            processed_scenario["script"] = script
+
+            # Run the scenario
+            await run_scenario_test(
+                scenario_def=processed_scenario,
+                set_id=run_id,
+                cache_key=None,  # No caching for web app runs
+                max_turns=scenario.get("max_turns", 6),
+                record_sink=captured_records.append,
+            )
+
+            # If we get here, scenario passed
+            log_record = captured_records[0] if captured_records else None
+
+            # Enrich log_record with Q-Agent adapter data (raw API response
+            # and tool calls).  build_log_record() processes the *judge's*
+            # messages, so it never sees Q-Agent's raw response or tool calls.
+            self._enrich_log_record_from_agent(log_record, agent)
+
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            # tool_calls in log_record are full dicts; extract function names for display
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "passed",
+                "judge_verdict": "pass",
+                "judge_reasoning": log_record.get("reasoning") if log_record else None,
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
+            }
+
+        except AssertionError as e:
+            # Judge failed the scenario
+            error_msg = str(e)
+            failure_type = "unknown"
+
+            if "FAILURE_TYPE: OBJECTIVE" in error_msg:
+                failure_type = "objective"
+            elif "FAILURE_TYPE: SUBJECTIVE" in error_msg:
+                failure_type = "subjective"
+
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
+            # Prefer clean judge reasoning from log_record (no "Scenario failed." prefix)
+            judge_reasoning = (
+                log_record.get("reasoning")
+                if log_record and log_record.get("reasoning")
+                else error_msg
+            )
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "judge_verdict": "fail",
+                "judge_reasoning": judge_reasoning,
+                "failure_type": failure_type,
+                "error_type": "judge",
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
+            }
+
+        except Exception as e:
+            import traceback
+            logger.error(f"Scenario '{scenario.get('name')}' failed with exception: {e}")
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "error_message": str(e),
+                "error_type": "infrastructure",
+                "_log_record": log_record,
+            }
+    
+    async def _mark_run_cancelled(self, run_id: str):
+        """Mark a run as cancelled."""
+        from app.core.state import app_state, RunStatus
+        
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.CANCELLED,
+            completed_at=datetime.utcnow()
+        )
+        
+        await progress_manager.broadcast(run_id, {
+            "type": "run_completed",
+            "run_id": run_id,
+            "status": "cancelled",
+        })
+    
+    async def _mark_run_failed(self, run_id: str, error: str):
+        """Mark a run as failed."""
+        from app.core.state import app_state, RunStatus
+        
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.FAILED,
+            completed_at=datetime.utcnow()
+        )
+        
+        await progress_manager.broadcast(run_id, {
+            "type": "run_completed",
+            "run_id": run_id,
+            "status": "failed",
+            "error": error,
+        })
+    
+    @staticmethod
+    def _enrich_log_record_from_agent(
+        log_record: Optional[Dict[str, Any]],
+        agent: Any,
+    ) -> None:
+        """
+        Enrich a log_record in-place with data from the Q-Agent adapter.
+
+        build_log_record() processes the *judge's* messages, so it never sees
+        Q-Agent's raw API response or the tools Q-Agent actually called.
+        This method grabs that data directly from the adapter after the
+        scenario finishes.
+        """
+        if not log_record or not agent:
+            return
+
+        # Collect all raw responses (multi-turn) or fall back to last single one
+        all_responses = getattr(agent, "raw_api_responses", [])
+        last_raw = getattr(agent, "raw_api_response", None)
+        if not all_responses and last_raw:
+            all_responses = [last_raw]
+        if not all_responses:
+            return
+
+        # Store raw Q-Agent responses (for Response Log modal)
+        # Use list for multi-turn, single dict for single-turn (backward compat)
+        if not log_record.get("raw_qagent_response"):
+            if len(all_responses) == 1:
+                log_record["raw_qagent_response"] = all_responses[0]
+            else:
+                log_record["raw_qagent_response"] = all_responses
+
+        # Backfill E2E latency data from the adapter when build_log_record
+        # couldn't extract it (JudgeAgent returns its own messages, not the
+        # global state messages that carry _e2e_latency_ms).
+        adapter_latencies = getattr(agent, "e2e_latencies", [])
+        if adapter_latencies and not log_record.get("e2e_latencies_ms"):
+            log_record["e2e_latencies_ms"] = adapter_latencies
+            log_record["e2e_latency_total_ms"] = sum(adapter_latencies)
+
+        adapter_auth_retries = getattr(agent, "auth_retry_count", 0)
+        if adapter_auth_retries and not log_record.get("auth_retry_count"):
+            log_record["auth_retry_count"] = adapter_auth_retries
+
+        # Extract tool calls from ALL turns (for Tools Called column)
+        if not log_record.get("tool_calls"):
+            try:
+                from src.adapters.q_agent_parser import QAgentResponseParser
+
+                all_tool_calls = []
+                all_tool_results = []
+                for raw in all_responses:
+                    messages = QAgentResponseParser._extract_messages_from_response(raw)
+                    ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                    if ai_message:
+                        tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                        all_tool_calls.extend(tool_calls)
+                        all_tool_results.extend(tool_responses)
+
+                if all_tool_calls:
+                    log_record["tool_calls"] = all_tool_calls
+                if all_tool_results and not log_record.get("tool_results"):
+                    log_record["tool_results"] = [
+                        tr.get("content", "") for tr in all_tool_results
+                    ]
+            except Exception as exc:
+                logger.warning(f"Could not extract tool data from agent: {exc}")
+
+    async def _load_ground_truth(
+        self,
+        ground_truth_file_id: str,
+        data_dictionary_file_id: Optional[str],
+    ) -> tuple:
+        """Load and parse ground truth data and optional synonym map."""
+        from app.core.state import app_state
+        from app.services.ground_truth_parser import ground_truth_parser
+
+        gt_file = await app_state.get_ground_truth(ground_truth_file_id)
+        if not gt_file:
+            logger.warning(f"Ground truth file {ground_truth_file_id} not found")
+            return None, None
+
+        try:
+            result = ground_truth_parser.parse(gt_file.file_path, gt_file.filename)
+            gt_data = {
+                "rows": result.rows,
+                "columns": result.columns,
+                "raw_text": result.raw_text,
+                "content_mode": result.content_mode,
+            }
+        except Exception as e:
+            logger.error(f"Failed to parse ground truth: {e}")
+            return None, None
+
+        synonym_map = None
+        if data_dictionary_file_id:
+            dd_file = await app_state.get_ground_truth(data_dictionary_file_id)
+            if dd_file:
+                try:
+                    synonym_map = ground_truth_parser.parse_data_dictionary(
+                        dd_file.file_path, dd_file.filename
+                    )
+                except Exception as e:
+                    logger.error(f"Failed to parse data dictionary: {e}")
+
+        return gt_data, synonym_map
+
+    @staticmethod
+    def _extract_agent_response_text(log_record: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Extract the agent's text response from a log record."""
+        if not log_record:
+            return None
+
+        # Try assistant_responses first (list of strings)
+        responses = log_record.get("assistant_responses", [])
+        if responses:
+            return "\n".join(str(r) for r in responses if r)
+
+        # Try raw_qagent_response
+        raw = log_record.get("raw_qagent_response")
+        if raw:
+            if isinstance(raw, list):
+                # Multi-turn: extract text from each response
+                texts = []
+                for resp in raw:
+                    text = _extract_text_from_raw(resp)
+                    if text:
+                        texts.append(text)
+                if texts:
+                    return "\n".join(texts)
+            elif isinstance(raw, dict):
+                text = _extract_text_from_raw(raw)
+                if text:
+                    return text
+
+        # Fallback: full_conversation
+        conversation = log_record.get("full_conversation", [])
+        assistant_texts = []
+        for msg in conversation:
+            if isinstance(msg, dict) and msg.get("role") == "assistant":
+                content = msg.get("content", "")
+                if isinstance(content, str):
+                    assistant_texts.append(content)
+        if assistant_texts:
+            return "\n".join(assistant_texts)
+
+        return None
+
+    async def _generate_html_export(
+        self,
+        run_id: str,
+        results: List[Dict[str, Any]],
+        config: Dict[str, Any]
+    ) -> str:
+        """
+        Generate HTML export using the existing HTML viewer.
+        
+        This reuses the same HTML template as the CLI tool.
+        """
+        try:
+            from src.test_helpers.html_viewer import HTMLViewer
+            import tempfile
+            import json
+            
+            # Create temporary JSONL file in the exact format HTMLViewer expects.
+            # Prefer the rich _log_record captured during execution (contains full
+            # conversation, tool calls, reasoning, etc.). Fall back to a minimal
+            # record only when no log_record was captured (e.g. infrastructure error
+            # before the scenario even started).
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.jsonl', delete=False) as f:
+                for result in results:
+                    log_record = result.get("_log_record")
+                    if log_record:
+                        # Use the rich record as-is; just ensure required top-level
+                        # fields are present and status is in the expected format.
+                        status_upper = result["status"].upper()
+                        if status_upper == "NEEDS_REVIEW":
+                            status_upper = "NEEDS REVIEW"
+                        jsonl_record = dict(log_record)
+                        jsonl_record["status"] = status_upper
+                        jsonl_record.setdefault("testrail_id", str(result["testrail_id"]))
+                        jsonl_record.setdefault("name", result["scenario_name"])
+                        jsonl_record.setdefault("failure_type", result.get("failure_type", ""))
+                        jsonl_record.setdefault("error_message", result.get("error_message", ""))
+                        jsonl_record["iteration"] = result.get("iteration", 1)
+                        # Ensure judge reasoning is preserved in the JSONL.
+                        # build_log_record() may capture None/empty reasoning even
+                        # when the judge provided reasoning via AssertionError.
+                        if not jsonl_record.get("reasoning") and result.get("judge_reasoning"):
+                            jsonl_record["reasoning"] = result["judge_reasoning"]
+                        # Remove internal webapp key before writing
+                        jsonl_record.pop("_log_record", None)
+                    else:
+                        # Fallback minimal record when no log_record captured
+                        status_upper = result["status"].upper()
+                        if status_upper == "NEEDS_REVIEW":
+                            status_upper = "NEEDS REVIEW"
+                        jsonl_record = {
+                            "testrail_id": str(result["testrail_id"]),
+                            "iteration": result.get("iteration", 1),
+                            "name": result["scenario_name"],
+                            "description": "",
+                            "status": status_upper,
+                            "reasoning": result.get("judge_reasoning", ""),
+                            "passed_criteria": [],
+                            "failed_criteria": [],
+                            "user_prompts": [],
+                            "assistant_responses": [],
+                            "tool_calls": result.get("tool_calls", []),
+                            "tool_results": [],
+                            "full_conversation": [],
+                            "failure_type": result.get("failure_type", ""),
+                            "error_message": result.get("error_message", ""),
+                        }
+                    # Serialize grounding_result dataclass if present
+                    grounding = result.get("grounding_result")
+                    logger.info(f"HTML export: scenario={result.get('scenario_name', result.get('testrail_id', '?'))}, grounding={'present' if grounding else 'MISSING'}")
+                    if grounding is not None:
+                        import dataclasses
+                        try:
+                            jsonl_record["grounding_result"] = dataclasses.asdict(grounding)
+                        except TypeError:
+                            # Already a dict (e.g. from deserialized data)
+                            if isinstance(grounding, dict):
+                                jsonl_record["grounding_result"] = grounding
+
+                    f.write(json.dumps(jsonl_record) + '\n')
+                temp_jsonl = f.name
+            
+            # Generate HTML - generate() writes to file and returns path
+            viewer = HTMLViewer(temp_jsonl)
+            html_file_path = viewer.generate()
+
+            # Read the actual HTML content from the generated file
+            html_content = ""
+            if html_file_path:
+                with open(html_file_path, "r", encoding="utf-8") as f:
+                    html_content = f.read()
+                os.unlink(html_file_path)
+
+            # Clean up temp JSONL file
+            os.unlink(temp_jsonl)
+
+            return html_content
+            
+        except Exception as e:
+            logger.error(f"Failed to generate HTML export: {e}")
+            return f"<html><body><h1>Export Error</h1><p>{str(e)}</p></body></html>"
+
+
+def _extract_text_from_raw(raw_response: Dict[str, Any]) -> Optional[str]:
+    """Extract text content from a raw Q-Agent API response."""
+    # Try common response structures
+    if isinstance(raw_response, dict):
+        # Direct text field
+        if "text" in raw_response:
+            return raw_response["text"]
+        # Messages array
+        messages = raw_response.get("messages", [])
+        if not messages:
+            messages = raw_response.get("data", {}).get("messages", [])
+        for msg in reversed(messages if isinstance(messages, list) else []):
+            if isinstance(msg, dict):
+                role = msg.get("role", "")
+                if role in ("assistant", "ai"):
+                    content = msg.get("content", "")
+                    if isinstance(content, str) and content.strip():
+                        return content
+                    if isinstance(content, list):
+                        texts = [
+                            c.get("text", "") for c in content
+                            if isinstance(c, dict) and c.get("type") == "text"
+                        ]
+                        if texts:
+                            return "\n".join(texts)
+    return None
+
+
+# Singleton instance
+test_executor = TestExecutor()

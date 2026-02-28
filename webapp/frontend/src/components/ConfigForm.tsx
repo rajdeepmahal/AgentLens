@@ -1,0 +1,532 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Eye,
+  EyeOff,
+  Server,
+  User,
+  Building2,
+  Brain,
+  Cog,
+  Lock,
+} from 'lucide-react';
+import { configAPI } from '../api/client';
+import type { AvailableOptions } from '../types';
+
+interface ConfigFormProps {
+  onConfigChange: (config: ConfigFormData) => void;
+  initialConfig?: Partial<ConfigFormData>;
+  rememberSettings?: boolean;
+}
+
+export interface ConfigFormData {
+  environment: string;
+  base_url: string;
+  api_url: string;
+  user_email: string;
+  password: string;
+  organization_id: string;
+  user_id_q4: string;
+  organization_name: string;
+  symbol: string;
+  exchange: string;
+  q4_security_id: string;
+  llm_model: string;
+  llm_api_key: string;
+  q_agent_version: string;
+  stream_enabled: boolean;
+  parallel_workers: number;
+  max_retries: number;
+  timeout_seconds: number;
+  run_count: number;
+}
+
+const defaultConfig: ConfigFormData = {
+  environment: 'feature',
+  base_url: '',
+  api_url: '',
+  user_email: '',
+  password: '',
+  organization_id: '',
+  user_id_q4: '',
+  organization_name: '',
+  symbol: '',
+  exchange: '',
+  q4_security_id: '',
+  llm_model: 'gpt-4o-mini',
+  llm_api_key: '',
+  q_agent_version: 'sidecar-v1',
+  stream_enabled: false,
+  parallel_workers: 3,
+  max_retries: 0,
+  timeout_seconds: 300,
+  run_count: 1,
+};
+
+function SectionHeader({
+  icon: Icon,
+  title,
+  required,
+}: {
+  icon: React.ElementType;
+  title: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40">
+        <Icon className="w-3.5 h-3.5 text-white" />
+      </div>
+      <span className="text-sm font-semibold text-surface-800">{title}</span>
+      {required && (
+        <span className="text-xs font-medium text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
+          Required
+        </span>
+      )}
+    </div>
+  );
+}
+
+interface InputFieldProps {
+  label: string;
+  required?: boolean;
+  hint?: string;
+  autoSet?: boolean;
+  children: React.ReactNode;
+}
+
+function InputField({ label, required, hint, autoSet, children }: InputFieldProps) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="text-sm font-medium text-surface-700">
+          {label}
+          {required && <span className="text-red-500 ml-0.5">*</span>}
+        </label>
+        {autoSet && (
+          <span className="inline-flex items-center gap-1 text-xs text-surface-400">
+            <Lock className="w-3 h-3 flex-shrink-0" />
+            <span>Auto-set</span>
+          </span>
+        )}
+      </div>
+      {children}
+      {hint && <p className="mt-1.5 text-xs text-surface-500">{hint}</p>}
+    </div>
+  );
+}
+
+export default function ConfigForm({ onConfigChange, initialConfig, rememberSettings = true }: ConfigFormProps) {
+  const [config, setConfig] = useState<ConfigFormData>(() => {
+    let base = { ...defaultConfig };
+    const saved = localStorage.getItem('qagent_config');
+    if (saved) {
+      try {
+        base = { ...base, ...JSON.parse(saved) };
+      } catch (e) {
+        console.error('Failed to parse saved config:', e);
+      }
+    }
+    // Restore password & API key from sessionStorage (tab-scoped, cleared on tab close)
+    const secrets = sessionStorage.getItem('qagent_config_secrets');
+    if (secrets) {
+      try {
+        const parsed = JSON.parse(secrets);
+        if (parsed.password) base.password = parsed.password;
+        if (parsed.llm_api_key) base.llm_api_key = parsed.llm_api_key;
+      } catch { /* ignore */ }
+    }
+    return { ...base, ...initialConfig };
+  });
+
+  const [options, setOptions] = useState<AvailableOptions | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+
+  useEffect(() => {
+    loadOptions();
+  }, []);
+
+  const stableOnConfigChange = useCallback(onConfigChange, [onConfigChange]);
+
+  useEffect(() => {
+    stableOnConfigChange(config);
+  }, [config, stableOnConfigChange]);
+
+  const loadOptions = async () => {
+    try {
+      const opts = await configAPI.getOptions();
+      setOptions(opts);
+
+      setConfig(prev => {
+        const updates: Partial<ConfigFormData> = {};
+
+        if (opts.environments.length > 0) {
+          const selectedEnv = opts.environments.find((e: { id: string }) => e.id === prev.environment);
+          if (selectedEnv) {
+            updates.base_url = selectedEnv.base_url;
+            updates.api_url = selectedEnv.api_url;
+          }
+        }
+
+        if (opts.llm_models && opts.llm_models.length > 0) {
+          const validIds = opts.llm_models.map((m: { id: string }) => m.id);
+          if (!validIds.includes(prev.llm_model)) {
+            updates.llm_model = defaultConfig.llm_model;
+          }
+        }
+
+        return Object.keys(updates).length > 0 ? { ...prev, ...updates } : prev;
+      });
+    } catch (err: unknown) {
+      console.error('Failed to load options:', err);
+    }
+  };
+
+  // Auto-save config when it changes (respects rememberSettings from parent)
+  useEffect(() => {
+    if (rememberSettings) {
+      const configToSave = {
+        ...config,
+        password: '',
+        llm_api_key: '',
+      };
+      localStorage.setItem('qagent_config', JSON.stringify(configToSave));
+    } else {
+      localStorage.removeItem('qagent_config');
+    }
+    // Always save secrets to sessionStorage (tab-scoped, cleared on tab close)
+    sessionStorage.setItem('qagent_config_secrets', JSON.stringify({
+      password: config.password,
+      llm_api_key: config.llm_api_key,
+    }));
+  }, [config, rememberSettings]);
+
+  const handleEnvironmentChange = (envId: string) => {
+    const envInfo = options?.environments.find(e => e.id === envId);
+    if (envInfo) {
+      setConfig(prev => ({
+        ...prev,
+        environment: envId,
+        base_url: envInfo.base_url,
+        api_url: envInfo.api_url,
+      }));
+    } else {
+      setConfig(prev => ({ ...prev, environment: envId }));
+    }
+  };
+
+  const updateConfig = (field: keyof ConfigFormData, value: string | number | boolean) => {
+    setConfig(prev => ({ ...prev, [field]: value }));
+  };
+
+  const urlsArePreset = !!(options?.environments.find(e => e.id === config.environment)?.base_url);
+
+  // Returns 'input' normally, adds red border classes when a required field is empty
+  const inputClass = (value: string) =>
+    value.trim() ? 'input' : 'input input-error';
+
+  return (
+    <div className="space-y-5">
+      {/* Environment */}
+      <div>
+        <SectionHeader icon={Server} title="Environment" required />
+        <div className="space-y-3">
+          <InputField label="Target Environment" required>
+            <select
+              value={config.environment}
+              onChange={(e) => handleEnvironmentChange(e.target.value)}
+              className="select"
+            >
+              {(options?.environments.map(e => ({
+                value: e.id,
+                label: e.name,
+              })) || [
+                { value: 'feature', label: 'Feature' },
+                { value: 'dev', label: 'Development' },
+                { value: 'stage', label: 'Staging' },
+                { value: 'prod', label: 'Production' },
+              ]).map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </InputField>
+
+          {!urlsArePreset && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <InputField label="Base URL" required>
+                <input
+                  type="text"
+                  value={config.base_url}
+                  onChange={(e) => updateConfig('base_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+              <InputField label="API URL" required>
+                <input
+                  type="text"
+                  value={config.api_url}
+                  onChange={(e) => updateConfig('api_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+
+      {/* Platform Credentials */}
+      <div>
+        <SectionHeader icon={User} title="Platform Credentials" required />
+        <div className="space-y-3">
+          <InputField label="Email" required>
+            <input
+              id="config-user_email"
+              type="email"
+              value={config.user_email}
+              onChange={(e) => updateConfig('user_email', e.target.value)}
+              placeholder="user@company.com"
+              className={inputClass(config.user_email)}
+            />
+          </InputField>
+
+          <InputField label="Password" required>
+            <div className="relative">
+              <input
+                id="config-password"
+                type={showPassword ? 'text' : 'password'}
+                value={config.password}
+                onChange={(e) => updateConfig('password', e.target.value)}
+                className={`${inputClass(config.password)} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 rounded-lg transition-colors"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4 text-surface-400" />
+                ) : (
+                  <Eye className="w-4 h-4 text-surface-400" />
+                )}
+              </button>
+            </div>
+          </InputField>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <InputField label="Organization ID" required>
+              <input
+                id="config-organization_id"
+                type="text"
+                value={config.organization_id}
+                onChange={(e) => updateConfig('organization_id', e.target.value)}
+                className={inputClass(config.organization_id)}
+              />
+            </InputField>
+            <InputField label="User ID" required>
+              <input
+                id="config-user_id_q4"
+                type="text"
+                value={config.user_id_q4}
+                onChange={(e) => updateConfig('user_id_q4', e.target.value)}
+                className={inputClass(config.user_id_q4)}
+              />
+            </InputField>
+          </div>
+        </div>
+      </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+
+      {/* Organization Metadata */}
+      <div>
+        <SectionHeader icon={Building2} title="Organization Metadata" required />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <InputField label="Organization Name" required>
+              <input
+                type="text"
+                value={config.organization_name}
+                onChange={(e) => updateConfig('organization_name', e.target.value)}
+                className="input"
+              />
+            </InputField>
+            <InputField label="Symbol" required>
+              <input
+                type="text"
+                value={config.symbol}
+                onChange={(e) => updateConfig('symbol', e.target.value)}
+                className="input uppercase"
+              />
+            </InputField>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <InputField label="Exchange" required>
+              <input
+                type="text"
+                value={config.exchange}
+                onChange={(e) => updateConfig('exchange', e.target.value)}
+                className="input uppercase"
+              />
+            </InputField>
+            <InputField label="Q4 Security ID" required>
+              <input
+                type="text"
+                value={config.q4_security_id}
+                onChange={(e) => updateConfig('q4_security_id', e.target.value)}
+                className="input"
+              />
+            </InputField>
+          </div>
+        </div>
+      </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+
+      {/* LLM Judge */}
+      <div>
+        <SectionHeader icon={Brain} title="LLM Judge" required />
+        <div className="space-y-3">
+          <InputField label="Judge Model" required>
+            <select
+              value={config.llm_model}
+              onChange={(e) => updateConfig('llm_model', e.target.value)}
+              className="select"
+            >
+              {(options?.llm_models.map(m => ({
+                value: m.id,
+                label: `${m.display_name} - ${m.description}`,
+              })) || [
+                { value: 'gpt-4o-mini', label: 'GPT-4o Mini - Fast and cost-effective' },
+                { value: 'gpt-4o', label: 'GPT-4o - Highest quality judgments' },
+                { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku - Fast and cost-effective' },
+                { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4 - Balanced quality and speed' },
+              ]).map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </InputField>
+
+          <InputField
+            label="API Key"
+            required
+            hint={config.llm_model.includes('claude')
+              ? 'Enter your Anthropic API key'
+              : 'Enter your OpenAI API key'
+            }
+          >
+            <div className="relative">
+              <input
+                id="config-llm_api_key"
+                type={showApiKey ? 'text' : 'password'}
+                value={config.llm_api_key}
+                onChange={(e) => updateConfig('llm_api_key', e.target.value)}
+                placeholder={config.llm_model.includes('claude') ? 'sk-ant-...' : 'sk-...'}
+                className={`${inputClass(config.llm_api_key)} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey(!showApiKey)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-surface-100 rounded-lg transition-colors"
+              >
+                {showApiKey ? (
+                  <EyeOff className="w-4 h-4 text-surface-400" />
+                ) : (
+                  <Eye className="w-4 h-4 text-surface-400" />
+                )}
+              </button>
+            </div>
+          </InputField>
+        </div>
+      </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent" />
+
+      {/* Execution Settings */}
+      <div>
+        <SectionHeader icon={Cog} title="Execution Settings" />
+        <div className="space-y-3">
+          <InputField label="Q-Agent Version">
+            <select
+              value={config.q_agent_version}
+              onChange={(e) => updateConfig('q_agent_version', e.target.value)}
+              className="select"
+            >
+              {(options?.q_agent_versions.map(v => ({
+                value: v,
+                label: v,
+              })) || [
+                { value: 'sidecar-v1', label: 'sidecar-v1' },
+                { value: 'sidecar-v1-memory', label: 'sidecar-v1-memory' },
+                { value: 'legacy', label: 'legacy' },
+              ]).map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </InputField>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <InputField label="Parallel Workers" hint="1–10">
+              <input
+                type="number"
+                value={config.parallel_workers}
+                onChange={(e) => updateConfig('parallel_workers', parseInt(e.target.value) || 1)}
+                min={1}
+                max={10}
+                className="input"
+              />
+            </InputField>
+            <InputField label="Max Retries" hint="0–5">
+              <input
+                type="number"
+                value={config.max_retries}
+                onChange={(e) => updateConfig('max_retries', parseInt(e.target.value) || 0)}
+                min={0}
+                max={5}
+                className="input"
+              />
+            </InputField>
+            <InputField label="Timeout (s)" hint="60–1800">
+              <input
+                type="number"
+                value={config.timeout_seconds}
+                onChange={(e) => updateConfig('timeout_seconds', parseInt(e.target.value) || 300)}
+                min={60}
+                max={1800}
+                className="input"
+              />
+            </InputField>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <InputField label="Run Count" hint="Repeat each scenario 1–10 times">
+              <input
+                type="number"
+                value={config.run_count}
+                onChange={(e) => updateConfig('run_count', parseInt(e.target.value) || 1)}
+                min={1}
+                max={10}
+                className="input"
+              />
+            </InputField>
+          </div>
+
+          <div className="flex items-center gap-3 p-3 bg-surface-50 rounded-xl">
+            <input
+              type="checkbox"
+              id="stream_enabled"
+              checked={config.stream_enabled}
+              onChange={(e) => updateConfig('stream_enabled', e.target.checked)}
+              className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
+            />
+            <label htmlFor="stream_enabled" className="text-sm text-surface-700 cursor-pointer">
+              Enable streaming responses
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
