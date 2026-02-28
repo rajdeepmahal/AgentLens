@@ -11,7 +11,6 @@ import logging
 from typing import Dict, Any, Optional
 from config.settings import settings
 from config.constants import HTTPTimeout, GraphQLSettings
-from src.services.auth_manager import AuthManager
 
 logger = logging.getLogger(__name__)
 
@@ -53,26 +52,29 @@ class EDSClient:
     """
     
     def __init__(
-        self, 
+        self,
         base_url: Optional[str] = None,
         auth_token: Optional[str] = None,
         client: Optional[httpx.AsyncClient] = None,
-        timeout: float = HTTPTimeout.DEFAULT_API
+        timeout: float = HTTPTimeout.DEFAULT_API,
+        token_refresh_fn=None
     ):
         """
         Initialize EDS client.
-        
+
         Args:
             base_url: EDS GraphQL endpoint (defaults to settings.BASE_URL/api/eds)
             auth_token: Manual auth token (defaults to settings.ACCESS_TOKEN)
             client: Shared httpx client (optional, creates own if None)
             timeout: Request timeout in seconds
+            token_refresh_fn: Optional callback to refresh auth token on 401
         """
         self.base_url = base_url or f"{settings.BASE_URL}/api/eds"
         self._manual_token = auth_token
         self._client = client
         self._own_client = client is None
         self.timeout = timeout
+        self._token_refresh_fn = token_refresh_fn
     
     @property
     def headers(self) -> Dict[str, str]:
@@ -140,11 +142,10 @@ class EDSClient:
             # Execute request
             response = await client.post(self.base_url, json=payload, headers=self.headers)
             
-            # Handle 401 with token refresh and retry
-            if response.status_code == 401 and retry_on_401 and not self._manual_token:
-                logger.warning(f"EDS returned 401 for {operation_name}. Refreshing token and retrying...")
-                AuthManager.refresh_token()
-                # Retry once with new token
+            # Handle 401 with token refresh callback and retry
+            if response.status_code == 401 and retry_on_401 and not self._manual_token and self._token_refresh_fn:
+                logger.warning(f"EDS returned 401 for {operation_name}. Refreshing token via callback...")
+                self._token_refresh_fn()
                 return await self.execute(operation_name, query, variables, retry_on_401=False)
             
             # Handle non-200 responses

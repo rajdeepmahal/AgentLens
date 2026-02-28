@@ -56,9 +56,8 @@ class QAgentConfig:
     organization_metadata: Dict[str, Any] = field(default_factory=dict)
     user_metadata: Dict[str, Any] = field(default_factory=lambda: {"timezone": "America/Winnipeg"})
 
-    # Optional token refresh callback for environments where the CLI AuthManager
-    # is unavailable (e.g. webapp).  Signature: () -> str  (returns new token).
-    # When None, the adapter falls back to AuthManager.refresh_token().
+    # Optional token refresh callback. Signature: () -> str (returns new token).
+    # When None, the adapter skips 401 token refresh retry.
     token_refresh_fn: Optional[Callable[[], str]] = field(default=None, repr=False)
     
     @classmethod

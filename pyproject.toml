@@ -13,16 +13,8 @@ dependencies = [
     "httpx>=0.25.0",
     # Environment management
     "python-dotenv>=1.0.0",
-    "filelock>=3.12.0",
     # YAML parsing for scenario definitions
     "PyYAML>=6.0.0",
-    # Optional: For better test reporting
-    "pytest-sugar>=1.0.0",
-    # Parallel execution (empirically proven optimal for I/O-bound async tests)
-    "pytest-xdist>=3.0.0",
-    # Browser automation for token fetching
-    "playwright>=1.27.0",
-    "pytest-playwright>=0.4.3",
 ]
 
 [build-system]
@@ -31,8 +23,3 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
-
-[dependency-groups]
-dev = [
-    "pytest-repeat>=0.9.4",
-]

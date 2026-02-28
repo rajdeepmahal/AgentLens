@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
-import { Zap, Play, Settings2, ChevronLeft } from 'lucide-react';
+import { Zap, Play, Settings2, ChevronLeft, Moon, Sun } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
 
@@ -12,6 +12,18 @@ export default function Layout() {
   const { toggle } = useConfigPanel();
   const { isRunActive, clearMessages } = useChat();
   const [collapsed, setCollapsed] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('theme');
+      if (stored) return stored === 'dark';
+    }
+    return false; // default to light mode
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   const sidebarWidth = collapsed ? 'w-14' : 'w-48 xl:w-60';
   const mainMargin = collapsed ? 'ml-14' : 'ml-48 xl:ml-60';
@@ -64,8 +76,16 @@ export default function Layout() {
           ))}
         </nav>
 
-        {/* Settings */}
-        <div className={`${collapsed ? 'px-1.5' : 'px-3'} py-3 border-t border-white/10 flex-shrink-0`}>
+        {/* Settings + Theme toggle */}
+        <div className={`${collapsed ? 'px-1.5' : 'px-3'} py-3 border-t border-white/10 flex-shrink-0 space-y-0.5`}>
+          <button
+            onClick={() => setDarkMode(!darkMode)}
+            title={collapsed ? (darkMode ? 'Light mode' : 'Dark mode') : undefined}
+            className={`sidebar-nav-link w-full ${collapsed ? 'justify-center px-0' : ''}`}
+          >
+            {darkMode ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
+            {!collapsed && (darkMode ? 'Light Mode' : 'Dark Mode')}
+          </button>
           <button
             onClick={toggle}
             disabled={isRunActive}

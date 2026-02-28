@@ -514,6 +514,9 @@ class HTMLViewer:
             e2e_latencies = record.get("e2e_latencies_ms", [])
             e2e_latency_total = record.get("e2e_latency_total_ms")
             
+            # Extract grounding result if present
+            grounding = record.get("grounding_result")
+
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
@@ -531,6 +534,7 @@ class HTMLViewer:
                 "tooling_result": tooling_result,
                 "e2e_latencies_ms": e2e_latencies,
                 "e2e_latency_total_ms": e2e_latency_total,
+                "grounding": grounding,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -2558,6 +2562,27 @@ class HTMLViewer:
                     latencyHtml += `</div>`;
                 }} else {{
                     latencyHtml = '<span class="latency-na">—</span>';
+                }}
+
+                // Build grounding HTML
+                let groundingHtml = '';
+                if (row.grounding) {{
+                    const g = row.grounding;
+                    const verdictClass = g.verdict || 'unmatched';
+                    const verdictLabel = g.verdict ? g.verdict.charAt(0).toUpperCase() + g.verdict.slice(1) : 'N/A';
+                    groundingHtml = `
+                        <div class="grounding-cell">
+                            <div class="grounding-cell-header">
+                                <span class="grounding-badge ${{verdictClass}}">${{verdictLabel}}</span>
+                                <span class="grounding-claim-count">${{g.passed_claims || 0}}/${{g.total_claims || 0}} claims</span>
+                            </div>
+                            <button class="md-button md-button-tonal" onclick="showGrounding(${{row.idx}})" style="margin-top:4px;font-size:12px;">
+                                <span class="material-icons" style="font-size:16px;">fact_check</span>
+                                Details
+                            </button>
+                        </div>`;
+                }} else {{
+                    groundingHtml = '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">—</span>';
                 }}
 
                 tr.innerHTML = `
