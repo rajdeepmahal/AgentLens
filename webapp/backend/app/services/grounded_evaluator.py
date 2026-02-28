@@ -156,10 +156,9 @@ class GroundedEvaluator:
                 + (f" (+{len(gt_metric_names) - 30} more)" if len(gt_metric_names) > 30 else "")
             )
         if gt_raw_text and content_mode in ("unstructured", "mixed"):
-            # Give a preview of the GT text so the LLM knows what domain we're in
-            preview = gt_raw_text[:500]
+            preview = gt_raw_text[:2000]
             gt_context_parts.append(
-                f"Ground truth document preview: \"{preview}{'...' if len(gt_raw_text) > 500 else ''}\""
+                f"Ground truth document preview: \"{preview}{'...' if len(gt_raw_text) > 2000 else ''}\""
             )
         if gt_context_parts:
             gt_context_parts.append(
@@ -652,11 +651,9 @@ class GroundedEvaluator:
         if not claims:
             return []
 
-        # Truncate GT text if too long
-        max_gt_len = 6000
+        max_gt_len = 120000
         if len(gt_raw_text) > max_gt_len:
-            half = max_gt_len // 2
-            gt_text_trimmed = gt_raw_text[:half] + "\n\n[...middle truncated...]\n\n" + gt_raw_text[-half:]
+            gt_text_trimmed = gt_raw_text[:max_gt_len] + "\n\n[...truncated at 120K chars...]"
         else:
             gt_text_trimmed = gt_raw_text
 
@@ -872,7 +869,7 @@ class GroundedEvaluator:
     async def _call_openai(
         self, api_key: str, model: str, system: str, user: str
     ) -> str:
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=120) as client:
             resp = await client.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
@@ -892,7 +889,7 @@ class GroundedEvaluator:
     async def _call_anthropic(
         self, api_key: str, model: str, system: str, user: str
     ) -> str:
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=120) as client:
             resp = await client.post(
                 "https://api.anthropic.com/v1/messages",
                 headers={
@@ -902,7 +899,7 @@ class GroundedEvaluator:
                 },
                 json={
                     "model": model,
-                    "max_tokens": 4096,
+                    "max_tokens": 8192,
                     "system": system + "\n\nYou MUST respond with valid JSON only.",
                     "messages": [{"role": "user", "content": user}],
                     "temperature": 0,
