@@ -570,6 +570,17 @@ class HTMLViewer:
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Q-Agent Scenario Results</title>
+    <script>
+    // Detect dark mode from parent webapp (localStorage) or standalone (prefers-color-scheme)
+    (function() {{
+        try {{
+            var theme = localStorage.getItem('theme');
+            if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {{
+                document.documentElement.classList.add('dark');
+            }}
+        }} catch(e) {{}}
+    }})();
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
@@ -643,6 +654,154 @@ class HTMLViewer:
             --md-sys-shape-corner-large: 16px;
             --md-sys-shape-corner-extra-large: 28px;
         }}
+
+        /* ── Dark theme variable overrides ── */
+        html.dark {{
+            --md-sys-color-primary: #D0BCFF;
+            --md-sys-color-on-primary: #381E72;
+            --md-sys-color-primary-container: #4F378B;
+            --md-sys-color-on-primary-container: #EADDFF;
+
+            --md-sys-color-secondary: #CCC2DC;
+            --md-sys-color-on-secondary: #332D41;
+            --md-sys-color-secondary-container: #4A4458;
+            --md-sys-color-on-secondary-container: #E8DEF8;
+
+            --md-sys-color-tertiary: #EFB8C8;
+            --md-sys-color-on-tertiary: #492532;
+            --md-sys-color-tertiary-container: #633B48;
+            --md-sys-color-on-tertiary-container: #FFD8E4;
+
+            --md-sys-color-error: #F2B8B5;
+            --md-sys-color-on-error: #601410;
+            --md-sys-color-error-container: #8C1D18;
+            --md-sys-color-on-error-container: #F9DEDC;
+
+            --md-sys-color-success: #A8D990;
+            --md-sys-color-on-success: #0F3900;
+            --md-sys-color-success-container: #1D5209;
+            --md-sys-color-on-success-container: #B7F397;
+
+            --md-sys-color-surface: #141218;
+            --md-sys-color-on-surface: #E6E0E9;
+            --md-sys-color-surface-variant: #49454F;
+            --md-sys-color-on-surface-variant: #CAC4D0;
+            --md-sys-color-surface-container: #211F26;
+            --md-sys-color-surface-container-low: #1D1B20;
+            --md-sys-color-surface-container-high: #2B2930;
+            --md-sys-color-surface-container-highest: #36343B;
+
+            --md-sys-color-outline: #938F99;
+            --md-sys-color-outline-variant: #49454F;
+
+            --md-sys-elevation-1: 0 1px 3px 1px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.6);
+            --md-sys-elevation-2: 0 2px 6px 2px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.6);
+            --md-sys-elevation-3: 0 4px 8px 3px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.6);
+        }}
+
+        /* ── Dark overrides for hardcoded colors ── */
+
+        /* Stat cards */
+        html.dark .stat-card {{ border-color: var(--md-sys-color-outline-variant); }}
+        html.dark .stat-card.needs-review {{ border-left-color: #FFB74D; }}
+        html.dark .stat-card.needs-review .stat-value {{ color: #FFB74D; }}
+        html.dark .stat-card.grounding {{ border-left-color: #4DB6AC; }}
+        html.dark .stat-card.grounding-pass {{ border-left-color: #4DB6AC; }}
+        html.dark .stat-card.grounding-pass .stat-value {{ color: #4DB6AC; }}
+
+        /* Grounding badges */
+        html.dark .grounding-badge.pass {{ background: #1B5E20; color: #A5D6A7; }}
+        html.dark .grounding-badge.fail {{ background: #B71C1C; color: #EF9A9A; }}
+        html.dark .grounding-badge.partial {{ background: #E65100; color: #FFCC80; }}
+        html.dark .grounding-badge.unmatched {{ background: #37474F; color: #B0BEC5; }}
+
+        /* Grounding claims */
+        html.dark .grounding-claim-row.pass {{ background: #1B5E2033; }}
+        html.dark .grounding-claim-row.fail {{ background: #B71C1C33; }}
+        html.dark .claim-row.pass {{ background: #1B5E2033; }}
+        html.dark .claim-row.fail {{ background: #B71C1C33; }}
+        html.dark .claim-verdict.pass {{ background: #2E7D34; color: #C8E6C9; }}
+        html.dark .claim-verdict.fail {{ background: #C62828; color: #FFCDD2; }}
+
+        /* Status badges */
+        html.dark .status-badge.pass {{ background: linear-gradient(135deg, #1B5E20 0%, #2E7D34 100%); color: #C8E6C9; }}
+        html.dark .status-badge.fail {{ background: linear-gradient(135deg, #B71C1C 0%, #C62828 100%); color: #FFCDD2; }}
+        html.dark .status-badge.needs-review {{ background: linear-gradient(135deg, #E65100 0%, #EF6C00 100%); color: #FFECB3; }}
+
+        /* Tool badges */
+        html.dark .tool-badge {{ background: #1A237E; color: #9FA8DA; }}
+        html.dark .tool-badge.error {{ background: #B71C1C33; color: #EF9A9A; }}
+
+        /* Environment badges */
+        html.dark .env-badge.dev {{ background: #0D47A1; color: #90CAF9; }}
+        html.dark .env-badge.stage {{ background: #E65100; color: #FFCC80; }}
+        html.dark .env-badge.prod {{ background: #1B5E20; color: #A5D6A7; }}
+        html.dark .env-badge.feature {{ background: #4527A0; color: #CE93D8; }}
+
+        /* Info card (status guide) */
+        html.dark .info-card {{ background: var(--md-sys-color-surface-container); border-color: var(--md-sys-color-outline-variant); }}
+
+        /* Table rows */
+        html.dark .scenario-row:hover {{ background: var(--md-sys-color-surface-container-high); }}
+        html.dark .scenario-row {{ border-bottom-color: var(--md-sys-color-outline-variant); }}
+
+        /* Dialog / modal */
+        html.dark .dialog-surface {{ background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); }}
+
+        /* Code / pre blocks */
+        html.dark pre, html.dark code {{ background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface); }}
+
+        /* Scroll shadows */
+        html.dark .table-container {{ background: var(--md-sys-color-surface); }}
+
+        /* Filter area */
+        html.dark .filter-bar {{ background: var(--md-sys-color-surface-container-low); }}
+
+        /* Warning / caution highlights */
+        html.dark .highlight {{ background: #F9A82533; }}
+
+        /* Legend badges */
+        html.dark .legend-badge.passed {{ background: linear-gradient(135deg, #1B5E20 0%, #2E7D34 100%); color: #C8E6C9; }}
+        html.dark .legend-badge.failed {{ background: linear-gradient(135deg, #B71C1C 0%, #C62828 100%); color: #FFCDD2; }}
+        html.dark .legend-badge.needs-review {{ background: linear-gradient(135deg, #E65100 0%, #EF6C00 100%); color: #FFECB3; }}
+
+        /* Legend tags */
+        html.dark .legend-tag.success {{ background: #1B5E2033; color: #A5D6A7; }}
+        html.dark .legend-tag.error {{ background: #B71C1C33; color: #EF9A9A; }}
+        html.dark .legend-tag.warning {{ background: #E6510033; color: #FFCC80; }}
+
+        /* Failed row hover */
+        html.dark .results-table tbody tr.failed {{ background: var(--md-sys-color-error-container); }}
+        html.dark .results-table tbody tr.failed:hover {{ background: #3D1C1C; }}
+
+        /* Latency display */
+        html.dark .latency-good,
+        html.dark .latency-moderate,
+        html.dark .latency-slow {{ background: linear-gradient(135deg, #0D47A1 0%, #1565C0 100%); }}
+        html.dark .latency-good .latency-total,
+        html.dark .latency-moderate .latency-total,
+        html.dark .latency-slow .latency-total {{ color: #90CAF9; }}
+
+        /* JSON viewer */
+        html.dark .json-content {{ background: #1D1B20; color: #E6E0E9; }}
+
+        /* Conversation code blocks */
+        html.dark .message-item.assistant .message-content code {{ background: rgba(255,255,255,0.1); }}
+        html.dark .message-item.assistant .message-content pre {{ background: rgba(255,255,255,0.06); }}
+        html.dark .message-item.tool_call .message-content,
+        html.dark .message-item.tool_result .message-content {{ background: rgba(255,255,255,0.05); }}
+
+        /* Scrollbar */
+        html.dark ::-webkit-scrollbar-thumb {{ background: rgba(208,188,255,0.3); }}
+        html.dark ::-webkit-scrollbar-thumb:hover {{ background: rgba(208,188,255,0.5); }}
+
+        /* Inline formatted reasoning */
+        html.dark .reason-title {{ color: #CAC4D0 !important; }}
+        html.dark .reason-link {{ color: #D0BCFF !important; }}
+        html.dark .checkmark-pass {{ color: #A5D6A7 !important; }}
+        html.dark .checkmark-fail {{ color: #EF9A9A !important; }}
+        html.dark .failure-type-badge.objective {{ background: #B71C1C33 !important; color: #EF9A9A !important; border-color: #EF9A9A33 !important; }}
+        html.dark .failure-type-badge.subjective {{ background: #E6510033 !important; color: #FFCC80 !important; border-color: #FFCC8033 !important; }}
 
         * {{
             margin: 0;
@@ -2070,6 +2229,14 @@ class HTMLViewer:
             border-top: 1px solid var(--md-sys-color-outline-variant);
         }}
 
+        /* Inline reasoning helpers */
+        .reason-title {{ color: #374151; }}
+        .reason-link {{ color: #4f46e5; }}
+        .checkmark-pass {{ color: #2E7D32; }}
+        .checkmark-fail {{ color: #B71C1C; }}
+        .failure-type-badge.objective {{ color: #B71C1C; background: #FFEBEE; border: 1px solid #B71C1C33; }}
+        .failure-type-badge.subjective {{ color: #E65100; background: #FFF3E0; border: 1px solid #E6510033; }}
+
         /* Scrollbar - Material Design 3 style */
         ::-webkit-scrollbar {{
             width: 6px;
@@ -2383,7 +2550,7 @@ class HTMLViewer:
                 return '<strong style="font-size:' + (1.1 - level * 0.05) + 'em">' + content + '</strong>';
             }});
             // Markdown links: [text](url)
-            formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#4f46e5;text-decoration:underline">$1</a>');
+            formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="reason-link" style="text-decoration:underline">$1</a>');
             // Bullet lists: - item or * item
             formatted = formatted.replace(/^[\-\*]\s+(.+)$/gm, '&bull; $1');
             // Numbered lists: 1. item
@@ -2415,7 +2582,7 @@ class HTMLViewer:
                     );
                     if (isHeading) {{
                         if (inSection) html += '</div>';
-                        html += `<div style="margin-top:10px;"><strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#374151;">${{escapeHtml(title)}}</strong><br/>`;
+                        html += `<div style="margin-top:10px;"><strong class="reason-title" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">${{escapeHtml(title)}}</strong><br/>`;
                         inSection = true;
                         continue;
                     }}
@@ -2431,7 +2598,7 @@ class HTMLViewer:
                     if (before) {{
                         html += formatInline(escapeHtml(before)) + '<br/>';
                     }}
-                    html += `<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;color:${{color}};background:${{type === 'OBJECTIVE' ? '#FFEBEE' : '#FFF3E0'}};border:1px solid ${{color}}33;">${{label}}</span><br/>`;
+                    html += `<span class="failure-type-badge ${{type.toLowerCase()}}" style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;">${{label}}</span><br/>`;
                     continue;
                 }}
 
@@ -2451,8 +2618,8 @@ class HTMLViewer:
         // Format inline markdown: **bold**, checkmarks, crosses
         function formatInline(text) {{
             let out = text.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
-            out = out.replace(/✓/g, '<span style="color:#2E7D32;font-weight:600;">✓</span>');
-            out = out.replace(/✗/g, '<span style="color:#B71C1C;font-weight:600;">✗</span>');
+            out = out.replace(/✓/g, '<span class="checkmark-pass" style="font-weight:600;">✓</span>');
+            out = out.replace(/✗/g, '<span class="checkmark-fail" style="font-weight:600;">✗</span>');
             return out;
         }}
 
