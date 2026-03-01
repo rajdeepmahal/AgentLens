@@ -10,9 +10,65 @@ import {
   KeyRound,
   Play,
   ArrowRight,
+  Settings,
 } from 'lucide-react';
 import { connectWebSocket, runsAPI } from '../api/client';
 import type { WSEvent, ScenarioCompletedEvent, RunCompletedEvent, ScenarioResult } from '../types';
+import runnerImg from '../assets/runner.apng';
+
+// ── Rotating status phrases ─────────────────────────────────
+const AUTH_PHRASES = [
+  "🔐 Exchanging secret handshakes...",
+  "🚪 Knocking on the server's door...",
+  "🤝 Convincing the API we're legit...",
+  "🎟️ Negotiating access tokens...",
+  "🪄 Whispering the magic words...",
+  "🎭 Almost through the velvet rope...",
+];
+
+const INIT_PHRASES = [
+  "🔧 Warming up the test engines...",
+  "📋 Briefing the scenarios...",
+  "🧮 Calibrating the judgment matrix...",
+  "🏗️ Loading the obstacle course...",
+  "🤸 Stretching before the sprint...",
+  "🃏 Shuffling the deck...",
+];
+
+const RUNNING_PHRASES = [
+  "🧠 Watching the AI think really hard...",
+  "🔬 Stress-testing the digital brain...",
+  "👀 Poking the agent with tricky questions...",
+  "🔍 Separating facts from hallucinations...",
+  "🏎️ Running scenarios at ludicrous speed...",
+  "🍳 Grilling Q-Agent on its answers...",
+];
+
+// ── Hooks & helpers ─────────────────────────────────────────
+function useRotatingText(phrases: string[], intervalMs = 4000): string {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setIndex(i => (i + 1) % phrases.length), intervalMs);
+    return () => clearInterval(timer);
+  }, [phrases.length, intervalMs]);
+  return phrases[index];
+}
+
+function TypewriterText({ text, className }: { text: string; className?: string }): JSX.Element {
+  return (
+    <span className={className} key={text}>
+      {text.split('').map((char, i) => (
+        <span
+          key={`${text}-${i}`}
+          className="animate-typewriter"
+          style={{ animationDelay: `${i * 35}ms`, animationFillMode: 'both' }}
+        >
+          {char}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 interface ProgressTrackerProps {
   runId: string;
@@ -70,7 +126,9 @@ function InitStep({
           {state === 'failed' ? (errorText || 'Failed') : label}
         </p>
         {sublabel && state === 'active' && (
-          <p className="text-sm text-primary-500 mt-0.5 animate-pulse">{sublabel}</p>
+          <p className="text-sm text-primary-500 mt-0.5">
+            <TypewriterText text={sublabel} />
+          </p>
         )}
       </div>
       {state === 'done' && (
@@ -84,6 +142,10 @@ function InitStep({
 }
 
 export default function ProgressTracker({ runId, totalScenarios: initialTotal, onComplete, onViewDetails }: ProgressTrackerProps) {
+  const authPhrase = useRotatingText(AUTH_PHRASES, 4000);
+  const initPhrase = useRotatingText(INIT_PHRASES, 4000);
+  const runningPhrase = useRotatingText(RUNNING_PHRASES, 5000);
+
   const [scenarios, setScenarios] = useState<Map<string, ScenarioProgress>>(new Map());
   const [completedCount, setCompletedCount] = useState(0);
   // Backend broadcasts the definitive total (after run_count expansion) in run_started.
@@ -278,7 +340,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       case 'failed':      return <XCircle className="w-5 h-5 text-danger-500" />;
       case 'needs_review':return <AlertTriangle className="w-5 h-5 text-warning-500" />;
       case 'skipped':     return <Clock className="w-5 h-5 text-surface-400" />;
-      case 'running':     return <Loader2 className="w-5 h-5 text-primary-500 animate-spin" />;
+      case 'running':     return <Settings className="w-5 h-5 text-primary-500 animate-spin" />;
       default:            return <div className="w-5 h-5 rounded-full border-2 border-surface-200" />;
     }
   };
@@ -349,9 +411,9 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               {isFailed && showInitSteps
                 ? (errorMessage || 'Run failed during initialization')
                 : isInit
-                  ? 'Setting up test environment'
+                  ? <TypewriterText text={initPhrase} />
                   : completedCount === 0 && scenarios.size > 0
-                    ? `${scenarios.size} scenario${scenarios.size !== 1 ? 's' : ''} running…`
+                    ? <TypewriterText text={runningPhrase} />
                     : `${completedCount} of ${totalScenarios} completed`
               }
             </p>
@@ -366,19 +428,33 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         </div>
 
         {/* Progress bar */}
-        <div className="h-2.5 bg-surface-100 dark:bg-surface-700 rounded-full overflow-hidden">
-          {isFailed ? (
-            <div className="h-full w-full bg-gradient-to-r from-danger-400 to-danger-500 rounded-full" />
-          ) : isIndeterminate ? (
-            <div className="relative h-full w-full">
-              <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 to-transparent animate-scan rounded-full" />
+        <div className="relative">
+          {/* Runner + finish line (only during active running with real progress) */}
+          {runStatus === 'running' && !isIndeterminate && !isFailed && (
+            <div className="relative h-10 mb-0.5">
+              <div
+                className="absolute -top-2"
+                style={{ left: `${progressPercent}%`, transition: 'left 0.5s ease-out', transform: 'translateX(-50%)' }}
+              >
+                <img src={runnerImg} alt="Running" className="w-10 h-10 -scale-x-100" />
+              </div>
+              <span className="absolute right-0 top-2 text-xl">🏁</span>
             </div>
-          ) : (
-            <div
-              className="h-full rounded-full transition-all duration-500 ease-out bg-gradient-to-r from-success-400 to-success-500"
-              style={{ width: `${progressPercent}%` }}
-            />
           )}
+          <div className="h-2.5 bg-surface-100 dark:bg-surface-700 rounded-full overflow-hidden">
+            {isFailed ? (
+              <div className="h-full w-full bg-gradient-to-r from-danger-400 to-danger-500 rounded-full" />
+            ) : isIndeterminate ? (
+              <div className="relative h-full w-full">
+                <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 to-transparent animate-scan rounded-full" />
+              </div>
+            ) : (
+              <div
+                className="h-full rounded-full transition-all duration-500 ease-out bg-gradient-to-r from-success-400 to-success-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            )}
+          </div>
         </div>
 
         {/* Completion summary */}
@@ -430,13 +506,13 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               <InitStep
                 icon={KeyRound}
                 label="Authentication in progress"
-                sublabel="This can take up to a minute…"
+                sublabel={authPhrase}
                 state={authState}
                 errorText={errorMessage || 'Authentication failed'}
               />
               <InitStep
                 icon={Play}
-                label="Starting scenario execution"
+                label={initPhrase}
                 state={executionState}
               />
             </div>

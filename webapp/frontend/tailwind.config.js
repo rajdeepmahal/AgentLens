@@ -121,6 +121,7 @@ export default {
         'progress': 'progress 1s ease-out forwards',
         'bounce-soft': 'bounceSoft 0.5s ease-out',
         'scan': 'scan 1.6s ease-in-out infinite',
+        'typewriter': 'typewriter 0.05s steps(1) both',
       },
       keyframes: {
         fadeIn: {
@@ -166,6 +167,10 @@ export default {
         scan: {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(500%)' },
+        },
+        typewriter: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
         },
       },
       transitionTimingFunction: {
