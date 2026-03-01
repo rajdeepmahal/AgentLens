@@ -15,9 +15,6 @@ build/
 .env
 .env.*
 .venv
-.q4_token
-.q4_token.lock
-# Ignore entire environment folder (contains sensitive credentials)
 environment/
 
 # IDE
@@ -39,19 +36,7 @@ package-lock.json
 .coverage
 htmlcov/
 .tox/
-.scenario/
-reports/
 .deepeval/
-screenshots/
-
-# Duplicate test framework directories (should be in src/test_framework/)
-tests/fixtures/
-tests/hooks/
-tests/patches/
-
-# Duplicate scenario test directories (should be tests/langwatch-scenarios/)
-tests/api-scenarios/
-tests/langwatch-scenario/
 
 # Logs
 *.log
@@ -69,15 +54,6 @@ Thumbs.db
 .mypy_cache/
 .dmypy.json
 dmypy.json
-
-
-/src/adapters/q_chatbot_adapter.py.backup
-
-# TestRail reports
-testrail-*-*-report.json
-testrail-report.json
-
-fileupload-headless.md
 
 # Webapp runtime data (uploads, run results)
 webapp_data/

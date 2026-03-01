@@ -1,473 +1,226 @@
 # Q-Agent Evaluation Framework
 
-An agentic testing framework for QAgent, built on LangWatch Scenario. Simulate conversations, validate tool usage, and evaluate response quality with LLM-powered judging.
-
 ![Q-Agent Autonomy](assets/autonomy.png)
 
-## 🎯 Testing Philosophy: The Agent Testing Pyramid
+A web application for running and evaluating QAgent scenario tests with real-time progress tracking, LLM-powered judging, and interactive HTML reporting.
+
+## Testing Philosophy: The Agent Testing Pyramid
 
 This framework implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ```
-                    ╱╲
-                   ╱  ╲
-                  ╱    ╲
-                 ╱ Simu-╲  ← This Framework
-                ╱ lations╲
-               ╱──────────╲
-              ╱            ╲
-             ╱  Evaluations ╲
-            ╱────────────────╲
-           ╱                  ╲
-          ╱     Unit Tests     ╲
-         ╱______________________╲
+                    /\
+                   /  \
+                  /    \
+                 / Simu-\  <-- This Framework
+                / lations\
+               /----------\
+              /            \
+             /  Evaluations \
+            /----------------\
+           /                  \
+          /     Unit Tests     \
+         /______________________\
 ```
 
 **Three layers of AI agent testing:**
 
-1. **Unit Tests** (Base) - Validates deterministic software components
-   - Tests: API connections, data pipelines, memory storage, authentication
-   - Output: Pass/fail on functional correctness and code behavior
-   - Example: Does the tool function return data in the expected format?
-
-2. **Evaluations** (Middle) - Measures quality of AI components with quantitative metrics
-   - Tests: RAG retrieval accuracy, response faithfulness, generation quality
-   - Metrics: Continuous scores (Faithfulness, Context Precision, BLEU, Toxicity)
-   - Output: Numeric measurements for optimization (e.g., "87% context precision")
-   - Example: Does changing the prompt improve retrieval from 80% to 90%?
-
-3. **Simulations** (Top) - **← This Framework**
-   - Tests: End-to-end conversation flows with real user scenarios
-   - Output: Binary outcomes - Can the agent accomplish task X?
-   - Example: Can the agent help a user check NVIDIA's stock price?
-
-**Why Simulations Matter:**
-
-This framework shifts focus from probabilistic metrics to **actionable outcomes**:
-- ✅ Maps directly to business value
-- ✅ Demonstrates real-world problem-solving capabilities
-- ✅ Identifies specific capability gaps
-- ✅ Communicates progress in non-technical terms
+1. **Unit Tests** (Base) — Validates deterministic software components
+2. **Evaluations** (Middle) — Measures quality of AI components with quantitative metrics
+3. **Simulations** (Top) — End-to-end conversation flows with real user scenarios
 
 **Instead of asking** "How accurate is the system?"
 **We ask:** "Can the agent successfully help a user check NVIDIA's stock price?"
 
-Learn more: [The Agent Testing Pyramid](https://langwatch.ai/scenario/best-practices/the-agent-testing-pyramid) by LangWatch
+## Features
 
-## 🎬 Demo
+- **Scenario Upload & Validation** — Upload YAML scenario files with instant validation and preview
+- **Environment Selection** — Switch between Dev, Stage, and Prod environments
+- **Configuration Management** — Save configuration to browser localStorage with edit lock
+- **Real-time Progress** — WebSocket-based live updates during test execution
+- **LLM Judge Selection** — Choose from multiple LLM models (Claude, GPT) for evaluation
+- **Factual Grounding** — Upload ground truth datasets for numerical accuracy verification
+- **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
+- **HTML Dashboard** — Interactive Material Design 3 results dashboard with conversation viewer
+- **Dark Mode** — Full dark mode support with toggle in sidebar
 
-Watch the framework in action:
+## Quick Start
 
-![Q-Agent Test Framework Demo](assets/demo.gif)
+### Prerequisites
 
-## 🚀 Quick Start
+- **Python 3.11+**
+- **Node.js 18+**
+- **[uv](https://github.com/astral-sh/uv#installation)** — Fast Python package manager
 
 ### 1. Clone the Repository
 
-**First time with Git?**
-
-<details>
-<summary><b>📦 Installing Git (click to expand)</b></summary>
-
-**macOS:**
-- Open Terminal (Applications > Utilities > Terminal)
-- Type `git --version` - If not installed, you'll be prompted to install
-
-**Windows:**
-- Download Git from [git-scm.com/download/win](https://git-scm.com/download/win)
-- Run the installer with default options
-
-**Linux:**
 ```bash
-sudo apt install git  # Debian/Ubuntu
-sudo yum install git  # RHEL/CentOS
-```
-</details>
-
-**Clone the repository:**
-
-```bash
-# Navigate to your projects folder (create if needed)
-# macOS/Linux:
-mkdir -p ~/projects && cd ~/projects
-
-# Windows:
-mkdir C:\Users\YourUsername\projects
-cd C:\Users\YourUsername\projects
-
-# Clone the repository
 git clone https://github.com/q4mobile/Q-Agent-Evaluation-Framework.git
 cd Q-Agent-Evaluation-Framework
 ```
 
-### 2. Install uv (Fast Python Package Manager)
+### 2. Install Python Dependencies
 
 ```bash
-# macOS/Linux
+# Install uv if you don't have it
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-### 3. Setup Dependencies
-
-```bash
-# Update uv to latest version (recommended)
-uv self update
-
-# Install dependencies (creates venv and installs all packages)
+# Install all Python dependencies (creates .venv automatically)
 uv sync
+uv pip install -r webapp/backend/requirements.txt
 
-# Install Playwright browsers
+# Install Playwright browsers (needed for Q4 Platform token fetching)
 uv run playwright install chromium
 ```
 
-**What `uv sync` does:**
-- ✅ Creates virtual environment automatically (`.venv` folder)
-- ✅ Installs all dependencies from `pyproject.toml` and `uv.lock`
-- ✅ Ensures reproducible builds with locked versions
-- ✅ Installs Python 3.11+ if needed
+> **What this installs:**
+> - `uv sync` creates a `.venv` and installs the core evaluation engine from `pyproject.toml`
+> - `uv pip install -r requirements.txt` adds webapp dependencies (FastAPI, pandas, etc.) into the same `.venv`
+> - Playwright provides headless browser for Q4 Platform authentication
 
-### 4. Configure Environment
-
-The framework uses environment-specific configuration files in the `environment/` directory:
+### 3. Install Frontend Dependencies
 
 ```bash
-# Environment files location
-environment/.env.dev    # Development environment (default)
-environment/.env.stage  # Staging environment
-environment/.env.prod   # Production environment
+cd webapp/frontend
+npm install
+cd ../..
 ```
 
-**Setup environment files:**
-**You must create all three files (`.env.dev`, `.env.stage`, `.env.prod`) even if you only plan to run dev.**
+### 4. Start the Application
 
-1. Copy the example template to create your environment files:
+Open **two terminal windows** from the project root:
+
+**Terminal 1 — Backend:**
 ```bash
-# Create environment directory (if it doesn't exist)
-mkdir -p environment
-
-# Copy example template to create your environment files
-# macOS/Linux:
-cp .env.example environment/.env.dev
-cp .env.example environment/.env.stage
-cp .env.example environment/.env.prod
-
-# Windows:
-copy .env.example environment\.env.dev
-copy .env.example environment\.env.stage
-copy .env.example environment\.env.prod
+cd webapp/backend
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-2. Edit each environment file with environment-specific values:
-   - `environment/.env.dev` - Development credentials and config (default)
-   - `environment/.env.stage` - Staging credentials and config
-   - `environment/.env.prod` - Production credentials and config
-
-**Important:** The framework ultimately loads the correct environment file based on CLI flags (`--dev`, `--stage`, `--prod`). However, settings are initialized at import time using `TEST_ENV` (defaults to `dev`), so `environment/.env.dev` (or equivalent environment variables) must be present even if you plan to run `--stage` or `--prod`.
-
-**Required variables in each file:**
-- `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (for LLM judging)
-- `ORGANIZATION_ID`, `USER_ID`, `USER_EMAIL`, `PASSWORD`
-- `ORGANIZATION_NAME`, `SYMBOL`, `EXCHANGE`, `Q4_SECURITY_ID`
-- Other configuration values
-
-**Note:** If no environment flag is specified, the framework defaults to `dev` environment.
-
-See [Configuration](#-Configuration) section below for all options.
-
-### 5. Verify Setup
-
+**Terminal 2 — Frontend:**
 ```bash
-# Check virtual environment was created
-ls .venv  # Should show the virtual environment folder
-
-# Check Python version
-uv run python --version  # Should show Python 3.11+
-
-# Check Playwright installation
-uv run playwright --version  # Should show Playwright version
+cd webapp/frontend
+npm run dev
 ```
 
-### 6. Run Tests
+### 5. Open the App
 
-```bash
-# Critical tests (defaults to dev environment if no flag specified)
-uv run pytest tests/langwatch-scenarios/ -m critical -v -n 5
+| Service | URL |
+|---------|-----|
+| **Frontend** | http://localhost:3000 |
+| **Backend API** | http://localhost:8000 |
+| **API Docs (Swagger)** | http://localhost:8000/docs |
 
-# Explicitly specify environment
-uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --feature -v -n 5
+## Usage
 
-# Full test suite
-uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
+### 1. Upload Scenarios
 
-# Specific scenario by TestRail ID
-uv run pytest tests/langwatch-scenarios/ -k "21398569" --dev -v
+Navigate to "New Run" and drag-and-drop your `scenarios.yaml` file. The app validates the file instantly and shows a table preview of all scenarios.
 
-# Feature environment (uses environment/.env.feature)
-uv run pytest tests/langwatch-scenarios/ -m full --feature -v -n 5
-```
+### 2. Configure Test Run
 
-## 📋 Prerequisites
+Click the **Settings** gear icon in the sidebar to configure:
 
-- **Python 3.11+**
-- **uv** - Fast Python package manager ([install](https://github.com/astral-sh/uv#installation))
-- **Q Agent API** - Running locally or remotely
-- **LLM API key** - Anthropic or OpenAI
+| Section | Fields |
+|---------|--------|
+| **Environment** | Dev, Stage, or Prod |
+| **Q4 Credentials** | Organization ID, User ID, Email, Password |
+| **LLM Judge** | Model (Claude/GPT), API key |
+| **Execution** | Parallel workers, retries, Q-Agent version, streaming |
 
-**Dependency Management:** Dependencies are managed via `pyproject.toml` and `uv.lock` for reproducible builds. Simply run `uv sync` after cloning the repository.
+Click **Save Configuration** to persist settings in your browser's localStorage.
 
-## ⚙️ CLI Options Reference
+### 3. (Optional) Add Ground Truth
 
-| Option | Description |
-|--------|-------------|
-| `--dev` | Use dev environment (default if no flag specified) |
-| `--stage` | Use stage environment |
-| `--prod` | Use production environment |
-| `--feature` | Use feature environment (loads `environment/.env.feature`) |
-| `--url=URL` | Quick override: sets BASE_URL and Q_AGENT_API from URL (e.g., `https://sbr-2664.connect.dev.q4inc.com`) |
-| `--feature-url=URL` | Alias for `--url` |
-| `-m critical` | Run critical tests only |
-| `-m full` | Run full test suite |
-| `-n 4` | Run with 4 parallel workers |
-| `-v` | Verbose output |
-| `-s` | Show print statements |
-| `-k "keyword"` | Filter tests by keyword |
-| `--q-version=sidecar-v2` | QAgent multi-agent mode with memory |
-| `--q-version=sidecar-v1-memory` | QAgent single-agent with memory |
-| `--q-version=sidecar-v1` | QAgent single-agent without memory |
-| `--q-version=legacy` | Legacy QAgent (no version param) |
-| `--stream=true` | Enable streaming responses |
-| `--stream=false` | Disable streaming responses |
+Expand the **Factual Grounding** section below the scenario table to:
+- Upload a ground truth dataset (CSV, XLSX, PDF, DOCX, or TXT)
+- Upload an optional data dictionary (CSV or XLSX) for synonym mapping
+- Set tolerance for numerical comparisons (percent or absolute)
 
-## 🔧 Configuration
+### 4. (Optional) Attach Files
 
-Environment-specific configuration files are located in the `environment/` directory:
-- `environment/.env.dev` - Development environment (default)
-- `environment/.env.stage` - Staging environment
-- `environment/.env.prod` - Production environment
-- `environment/.env.feature` - Feature branch environment (for testing feature deployments)
+If your scenarios reference `file_attachment`, expand the **File Attachments** section and upload the file. The app will flag this as "Required" when needed.
 
-Each environment file should contain:
+### 5. Run Tests
 
-```bash
-# LLM Provider (choose one - supports 2 providers)
-ANTHROPIC_API_KEY=sk-ant-...       # Anthropic Claude (recommended)
-OPENAI_API_KEY=sk-proj-...         # OpenAI GPT
+Click **Start Test Run**. Monitor real-time progress via WebSocket — each scenario shows its status as it completes.
 
-# QAgent API (URLs are set automatically based on environment flag)
-# Dev: https://connect.dev.q4inc.com/api/ai-partner-api
-# Stage: https://connect.stage.q4inc.com/api/ai-partner-api
-# Prod: https://connect.q4inc.com/api/ai-partner-api
-Q_AGENT_API=https://connect.dev.q4inc.com/api/ai-partner-api
-BASE_URL=https://connect.dev.q4inc.com
+### 6. Review Results
 
-# Credentials (may differ per environment)
-ORGANIZATION_ID=your-org-uuid
-USER_ID=your-user-uuid
-USER_EMAIL=your-email@example.com
-PASSWORD=your-password
+After completion, an interactive HTML dashboard appears with:
+- Summary statistics (Total, Passed, Failed, Needs Review)
+- Full conversation viewer for each scenario
+- LLM Judge reasoning with formatted pass/fail criteria
+- Tool call details and error messages
+- Grounding verification results (when ground truth is provided)
 
-# QAgent Configuration
-Q_AGENT_VERSION=sidecar-v1-memory
-IS_STREAM_ENABLED=false
+Click **Export HTML** to download the dashboard as a standalone HTML file you can share.
 
-# Test Data (may differ per environment)
-ORGANIZATION_NAME=Your Org Name
-SYMBOL=NVDA
-EXCHANGE=NASDAQ
-Q4_SECURITY_ID=your-security-id
+## Scenario Configuration
 
-# TestRail (optional)
-TESTRAIL_PROJECT_ID=27
-TESTRAIL_SUITE_ID=64258
-
-# Scenario Framework
-SCENARIO_MODEL=claude-sonnet-4-5
-SCENARIO_CACHE_KEY=  # Empty = no caching
-```
-
-**Note:** The `Q_AGENT_API` and `BASE_URL` fallback values are set based on the environment flag (`--dev`, `--stage`, `--prod`) only when those variables are not already set. If you copy `.env.example` into `environment/.env.stage` or `environment/.env.prod`, update or remove the dev URLs in that file to avoid using the dev endpoints.
-
-### Testing Feature Branches
-
-**Option 1: Using `.env.feature` file (Recommended)**
-
-1. Update `environment/.env.feature` with your feature branch URLs:
-   ```bash
-   BASE_URL=https://sbr-2664.connect.dev.q4inc.com
-   Q_AGENT_API=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api
-   ```
-
-2. Run tests with `--feature` flag:
-   ```bash
-   # Simple and clean
-   uv run pytest tests/langwatch-scenarios/ -m full --feature -v -n 5
-   
-   # Single scenario
-   uv run pytest tests/langwatch-scenarios/ -k "21398568" --feature -v
-   ```
-
-**Option 2: Quick override with `--url` flag (No file changes needed)**
-
-```bash
-# Test against feature branch (automatically sets both BASE_URL and Q_AGENT_API)
-uv run pytest tests/langwatch-scenarios/ -m full --url=https://sbr-2664.connect.dev.q4inc.com -v -n 5
-
-# Works with any URL format - the framework automatically strips common suffixes:
-uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/home -v
-uv run pytest tests/langwatch-scenarios/ --url=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api -v
-# All resolve to: BASE_URL=https://sbr-2664.connect.dev.q4inc.com
-#                 Q_AGENT_API=https://sbr-2664.connect.dev.q4inc.com/api/ai-partner-api
-
-# Localhost
-uv run pytest tests/langwatch-scenarios/ --url=http://localhost:8000 -v
-```
-
-**How it works:**
-- `BASE_URL` → Used for token fetching (login to frontend)
-- `Q_AGENT_API` → Used for all Q-Agent API calls (where agent/backend logic runs)
-- **`--feature`** loads URLs from `environment/.env.feature`
-- **`--url`** overrides URLs via CLI (uses dev credentials by default)
-
-**Use cases:**
-- Testing backend (Agno) changes in feature branches
-- Running tests against localhost
-- QA validation of deployed feature environments
-
-## 📝 Scenario Configuration
-
-All scenarios are defined in `tests/langwatch-scenarios/scenarios.yaml`:
+Scenarios are defined in YAML files uploaded through the webapp:
 
 ```yaml
 scenarios:
-  # Scripted scenario (predefined user queries)
-  - testrail_id: 21398569
-    name: "Scenario Name"
-    description: |
-      User persona and goals...
-    markers:
-      - critical
-      - full
-    user_query: "User's question"
-    file_attachment: "documents/earnings_transcript.pdf"  # Optional
-    tool_checkers:
-      - check_search_securities_tool
+  # Simple Q&A scenario
+  - testrail_id: 12345678
+    name: "Check Stock Price"
+    description: "User asks about NVIDIA stock price"
+    markers: [critical]
+    user_query: "What is NVIDIA's current stock price?"
+    tool_checkers: []
     judge_criteria:
-      - "QAgent must provide accurate information"
+      - "QAgent must provide a numerical stock price for NVDA"
     max_turns: 2
 
-  # Unscripted scenario (dynamic conversation driven by description)
-  - testrail_id: 21398574
+  # Multi-turn dynamic conversation
+  - testrail_id: 12345679
     name: "Update Contact Email"
     description: |
       User wants to update email for a contact.
       The user speaks concisely and confirms when asked.
-    markers:
-      - full
-    unscripted: true  # UserSimulatorAgent generates responses dynamically
+    markers: [full]
+    unscripted: true
     tool_checkers: []
     judge_criteria:
       - "QAgent must update the email address"
     max_turns: 8
+
+  # File attachment scenario
+  - testrail_id: 12345680
+    name: "Analyze Earnings Transcript"
+    description: "Summarize uploaded earnings transcript"
+    markers: [full, file-upload]
+    user_query: "Summarize the key points from this document"
+    file_attachment: "earnings_transcript.pdf"
+    tool_checkers: []
+    judge_criteria:
+      - "QAgent must summarize the uploaded document"
+    max_turns: 2
 ```
 
-### Available Markers
+### Scenario Field Reference
 
-| Marker | Description |
-|--------|-------------|
-| `critical` | Critical scenarios - run with `-m critical` |
-| `full` | Full test suite - run with `-m full` |
-| `skip` | Skip this scenario - exclude with `-m "not skip"` |
-| `file-upload` | Scenarios with file attachments |
+| Field | Required | Notes |
+|-------|----------|-------|
+| `testrail_id` | Yes | Unique integer identifier |
+| `name` | Yes | Short descriptive name |
+| `description` | Yes | What this tests (also drives UserSimulator for unscripted) |
+| `markers` | Yes | At least one: `critical`, `full`, `skip`, `file-upload` |
+| `user_query` | One of these | Single user message (scripted) |
+| `user_queries` | One of these | List of messages (multi-turn scripted) |
+| `unscripted: true` | One of these | Dynamic conversation (LLM generates user replies) |
+| `tool_checkers` | Yes | List of expected tool calls (can be empty `[]`) |
+| `judge_criteria` | Yes | At least one evaluation criterion |
+| `max_turns` | Yes | Integer (use 2 for scripted, 6-8 for unscripted) |
+| `file_attachment` | No | Filename — upload the file via the webapp |
 
-### Adding New Scenarios
-
-**3 Steps:**
-1. Edit `tests/langwatch-scenarios/scenarios.yaml`
-2. Copy a template below and add it under the `scenarios:` key (with proper indentation)
-3. Run: `uv run pytest tests/langwatch-scenarios/ -k "YOUR_TESTRAIL_ID" --dev -v`
-
-No Python code changes needed!
-
----
-
-#### Template 1: Scripted Scenario (Simple Q&A)
-
-Use when you have a **specific question** to test.
-
-```yaml
-- testrail_id: 12345678
-  name: Your Scenario Name
-  description: Brief description of what this tests
-  markers:
-    - full
-  user_query: Your user's question here?
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must provide X
-    - QAgent must include Y
-  max_turns: 2
-```
-
----
-
-#### Template 2: Unscripted Scenario (Dynamic Conversation)
-
-Use when testing **multi-step workflows** where user responses depend on agent output.
-
-```yaml
-- testrail_id: 12345678
-  name: Your Scenario Name
-  description: |
-    User wants to accomplish X.
-    The user speaks concisely and directly.
-    When presented with options, the user picks one quickly.
-    After completion, the user asks for confirmation.
-  markers:
-    - full
-  unscripted: true
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must complete action X
-    - QAgent must confirm the result when asked
-  max_turns: 6
-```
-
----
-
-#### Template 3: With File Attachment
-
-```yaml
-- testrail_id: 12345678
-  name: Your Scenario Name
-  description: Analyze the uploaded document
-  markers:
-    - full
-    - file-upload
-  user_query: Summarize the key points from this document
-  file_attachment: "documents/your-file.pdf"
-  tool_checkers: []
-  judge_criteria:
-    - QAgent must summarize the uploaded document
-  max_turns: 2
-```
-
-Place files in `testdata/documents/` folder.
-
----
-
-#### Writing Good Judge Criteria
+### Writing Good Judge Criteria
 
 | Good | Bad |
 |------|-----|
 | `QAgent must provide the top 5 shareholders ranked by position` | `Check shareholders` (too vague) |
-| `QAgent must confirm whether John works at Company X` | `Response should be good` (not measurable) |
-| `QAgent must provide a numerical stock price for NVDA` | `Agent calls get_stock_price tool` (tests implementation, not outcome) |
+| `QAgent must provide a numerical stock price for NVDA` | `Response should be good` (not measurable) |
+| `QAgent must confirm whether John works at Company X` | `Agent calls get_contacts tool` (tests implementation, not outcome) |
 
 **Tips:**
 - Start with `QAgent must...`
@@ -475,219 +228,76 @@ Place files in `testdata/documents/` folder.
 - Be specific about what data should be provided
 - Multiple criteria = ALL must pass
 
----
+## Development
 
-#### Quick Reference
-
-| Field | Required | Notes |
-|-------|----------|-------|
-| `testrail_id` | Yes | Unique integer |
-| `name` | Yes | Short descriptive name |
-| `description` | Yes | What this tests (also UserSimulator context for unscripted) |
-| `markers` | Yes | At least one: `critical`, `full`, `skip`, `file-upload` |
-| `user_query` | One of these | Single user message |
-| `user_queries` | One of these | List of messages (multi-turn scripted) |
-| `unscripted: true` | One of these | Dynamic conversation |
-| `tool_checkers` | Yes | List (can be empty `[]`) |
-| `judge_criteria` | Yes | At least one criterion |
-| `max_turns` | Yes | Integer ≥1 (use 2 for scripted, 6-8 for unscripted) |
-| `file_attachment` | No | Path relative to `testdata/` |
-
----
-
-#### Skipping Scenarios
+### Running Tests
 
 ```bash
-# Run all except skipped
-uv run pytest tests/langwatch-scenarios/ -m "not skip" -v
-
-# Skip specific scenario by ID
-uv run pytest tests/langwatch-scenarios/ -k "not 21398574" -v
+# Run all backend tests (from project root)
+uv run python3 -m pytest webapp/backend/tests/ -v
 ```
 
-## 🔗 TestRail Integration
+### Project Structure
 
-Add to your environment files (`environment/.env.dev`, `.env.stage`, `.env.prod`):
-```bash
-TESTRAIL_PROJECT_ID=27
-TESTRAIL_SUITE_ID=64258
+```
+Q-Agent-Evaluation-Framework/
+├── config/               # Shared configuration (settings, constants, paths)
+├── src/                  # Core evaluation engine
+│   ├── adapters/        # QAgent API adapter + response parser
+│   ├── services/eds/    # Edge Data Service client (file uploads)
+│   └── test_helpers/    # Scenario runner, logger, HTML viewer, normalizer
+├── webapp/
+│   ├── backend/         # FastAPI backend (API, WebSocket, test executor)
+│   └── frontend/        # React + Vite + Tailwind frontend
+├── pyproject.toml       # Core Python dependencies
+└── uv.lock              # Locked dependency versions
 ```
 
-After tests run, a JSON report is generated:
-- **Filename**: `testrail-{project_id}-{suite_id}-report.json`
-- **Format**: Compatible with `stratus-testrail-reporter` GitHub Action
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed system design.
 
-| Pytest | TestRail | Status ID |
-|--------|----------|-----------|
-| passed | Pass | 1 |
-| failed | Failed | 5 |
-| skipped | Blocked | 2 |
+### LLM Providers
 
-## 🤖 LLM Providers
+Supports multiple LLM providers via LiteLLM. API keys are entered at runtime in the configuration form.
 
-Supports 2 LLM providers via LiteLLM. Choose one:
+| Provider | Models | API Key Variable |
+|----------|--------|------------------|
+| Anthropic | Claude Sonnet 4, Claude 3.5 Haiku | `ANTHROPIC_API_KEY` |
+| OpenAI | GPT-4o, GPT-4o Mini | `OPENAI_API_KEY` |
 
-```bash
-# Anthropic Claude (recommended for best quality)
-ANTHROPIC_API_KEY=sk-ant-...
-SCENARIO_MODEL=claude-sonnet-4-5
+## Troubleshooting
 
-# OpenAI GPT
-OPENAI_API_KEY=sk-proj-...
-SCENARIO_MODEL=gpt-4o-mini
-```
+### Backend won't start
 
-See `.env.example` for detailed setup instructions and more model options.
+1. Make sure you're in `webapp/backend/` when running uvicorn
+2. Verify dependencies: `uv run python3 -c "import fastapi; import pandas; print('OK')"`
+3. If imports fail, run `uv pip install -r webapp/backend/requirements.txt`
 
-## 🔄 CI/CD Integration
+### Frontend won't start
 
-### Required Secrets
+1. Make sure you're in `webapp/frontend/`
+2. Run `npm install` if `node_modules/` is missing
+3. Check that port 3000 is not in use
 
-```bash
-ANTHROPIC_API_KEY          # or OPENAI_API_KEY
-Q_AGENT_API
-ORGANIZATION_ID
-USER_ID
-USER_EMAIL
-PASSWORD
-ORGANIZATION_NAME
-SYMBOL
-EXCHANGE
-Q4_SECURITY_ID
-BASE_URL
-```
+### Token fetch failures
 
-### Pipeline Commands
+1. Verify Q4 Platform credentials in the Settings form
+2. Check VPN connection
+3. Ensure Playwright browsers are installed: `uv run playwright install chromium`
+
+### WebSocket disconnects
+
+1. Verify backend is running on port 8000
+2. Check browser console for WebSocket errors
+3. The Vite dev server proxies `/ws` to the backend automatically
+
+### npm permission errors (macOS)
 
 ```bash
-# Install dependencies
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv sync  # Installs from pyproject.toml and uv.lock
-uv run playwright install chromium
-
-# Run tests
-uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 4
+sudo chown -R $(whoami) ~/.npm
+npm cache clean --force
+npm install
 ```
 
-## 🔍 Troubleshooting
+## License
 
-### Login Issues
-- Verify credentials in environment files (`environment/.env.{dev|stage|prod}`)
-- Check that the correct environment file exists for your selected environment
-- Verify USER_EMAIL and PASSWORD are set correctly
-- Check BASE_URL is correct (automatically set by environment flag, but can be overridden)
-- Login logic is in `src/browser_automation/login.py`
-
-### Token Fetching Issues
-- Check Playwright is installed: `playwright install chromium`
-- Run with `-s` flag to see detailed logs
-
-### Scenario Logs
-
-**HTML Report** (Primary debugging method):
-- After test runs complete, an interactive HTML report is generated at `logs/scenario-jsonl/scenario-results.html`
-- Open in any browser for a Material Design 3 dashboard with:
-  - Summary statistics (Total, Passed, Failed, Needs Review)
-  - Status filtering (All, Passed, Failed, Needs Review)
-  - Full conversation viewer for each scenario
-  - Tool call details and error messages
-  - LLM Judge reasoning for pass/fail decisions
-  - Copy-to-clipboard for responses and reasoning
-
-**When a test fails**, open the HTML report and:
-1. Filter by "Failed" or "Needs Review" status
-2. Click "Conversation" to see the full user-agent dialogue
-3. Review the "LLM Judge Reasoning" column for failure details
-4. Click "Response Log" to see the raw QAgent API response
-
-**JSONL Logs** (Machine-readable):
-- Scenario runs are logged to `logs/scenario-jsonl/scenario-results.jsonl`
-- Contains structured JSON data for programmatic analysis
-- Includes `full_conversation` field with complete message history
-- Each line is a JSON object with: testrail_id, name, status, reasoning, tool_calls, etc.
-
-### "No response from LLM" Errors
-This error occurs when the judge prompt + conversation history exceeds token limits:
-```
-Exception: No response from LLM: ModelResponse(..., prompt_tokens=25392, completion_tokens=2, content=None)
-```
-**Solutions:**
-- Reduce `max_turns` for the scenario (recommended: ≤ 6 for complex scenarios)
-- The framework uses a condensed judge prompt (~1,100 tokens) to minimize overhead
-- Consider using a model with larger context window for complex scenarios
-
-### "Invalid tool call from judge agent" Errors
-This error occurs when the judge LLM tries to call QAgent tools instead of judge tools:
-```
-Exception: Invalid tool call from judge agent: get_contacts_platform
-```
-**Cause:** The judge sees QAgent's tool calls in the conversation and gets confused.
-**Solution:** The framework includes anti-hallucination protections in the judge prompt. If this persists, report the issue.
-
-### YAML Syntax Errors
-- Use a YAML validator
-- Check indentation (spaces, not tabs)
-- Verify all required fields are present
-
-### Parallel Execution Issues
-- Try reducing workers: `-n 2` instead of `-n auto`
-- Token fetching is session-scoped and parallel-safe
-
-### Dependency Installation Issues
-- Ensure `uv` is installed: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-- If `uv sync` fails, try: `uv lock --upgrade` then `uv sync`
-- Verify `pyproject.toml` and `uv.lock` are present in the project root
-- For fresh installs, delete `.venv` and run `uv sync` again
-
-### Environment Configuration Issues
-- Verify environment files exist: `environment/.env.dev`, `environment/.env.stage`, `environment/.env.prod`
-- Check that required variables are set in the environment file for your selected environment
-- Default environment is `dev` if no flag is specified
-- Environment files are automatically loaded based on `--dev`, `--stage`, or `--prod` flags
-
-## ✨ Best Practices
-
-1. **Use YAML for scenarios** - No code changes needed
-2. **Apply markers** - `critical` for essential, `full` for comprehensive, `skip` to disable
-3. **Test locally first** - Use `-k "ScenarioName"` for single scenarios
-4. **Parallel execution** - Use `-n 4` for 2-3x speedup
-5. **Environment flags** - Use `--dev` (default), `--stage`, or `--prod` to select environment
-6. **Keep credentials secure** - Never commit environment files (`environment/.env.*` are gitignored)
-7. **Environment-specific config** - Use separate environment files for different environments
-8. **Limit max_turns** - Keep `max_turns` ≤ 6 for complex/unscripted scenarios to avoid token limits
-9. **Use unscripted sparingly** - Unscripted scenarios are more realistic but consume more tokens
-
-## 📚 Documentation
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) - Framework internals and design
-- `pyproject.toml` - Project dependencies and configuration
-- `uv.lock` - Locked dependency versions for reproducible builds
-- `.env.example` - Configuration template (copy to `environment/.env.{dev|stage|prod}`)
-- `environment/` - Environment-specific configuration files
-- `tests/langwatch-scenarios/scenarios.yaml` - Scenario examples
-
----
-
-**Quick Reference:**
-```bash
-# Critical tests (defaults to dev)
-uv run pytest tests/langwatch-scenarios/ -m critical -v -n 5
-
-# Explicitly specify environment
-uv run pytest tests/langwatch-scenarios/ -m critical --dev -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --stage -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --prod -v -n 5
-
-# Full suite
-uv run pytest tests/langwatch-scenarios/ -m full --dev -v -n 5
-
-# QAgent version variants
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v2 -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v1-memory -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=sidecar-v1 -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --q-version=legacy -v -n 5
-
-# Streaming options
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --stream=true -v -n 5
-uv run pytest tests/langwatch-scenarios/ -m critical --dev --stream=false -v -n 5
-```
+Internal Q4 use only.

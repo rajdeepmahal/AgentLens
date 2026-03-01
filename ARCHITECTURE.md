@@ -1,325 +1,208 @@
 # Architecture
 
-This document describes the internal architecture of the Q-Agent Evaluation Framework. For usage instructions, see [README.md](README.md).
+System architecture for the Q-Agent Evaluation Framework web application.
 
 ## Overview
 
-The framework follows a **modular, layered architecture** designed for extensibility and maintainability.
-
 ```text
-[ User / CI Pipeline ]
+[ Browser (React SPA) ]
        │
        ▼
-[ Pytest Runner (xdist) ] ────────────────┐
-       │                                  │
-       ▼                                  ▼
-[ Authentication Layer ] <────────> [ Scenario Engine ]
-(AuthManager + FileLock)            (LangWatch Framework)
-       │                                  │
-       ▼                                  ▼
-[ Playwright Fetcher ]            [ QAgent Adapter ] <───> [ QAgent API ]
-(Token Extraction)                        │
-                                          ▼
-                                 [ Response Parser ]
-                                          │
-                                          ▼
-                                 [ Judge Agent (LLM) ]
-                                          │
-                                          ▼
-                                 [ TestRail Reporter ]
+[ FastAPI Backend ] ──── WebSocket ────> [ Browser ]
+       │
+       ├── [ Scenario Engine ]
+       │        │
+       │        ├── [ QAgent Adapter ] <───> [ QAgent API ]
+       │        │
+       │        ├── [ Response Parser ]
+       │        │
+       │        ├── [ Judge Agent (LLM) ]
+       │        │
+       │        ├── [ Reasoning Normalizer ]
+       │        │
+       │        └── [ Grounded Evaluator ]
+       │
+       ├── [ EDS Client ] <───> [ Edge Data Service ]
+       │
+       └── [ HTML Viewer ] ──> [ Standalone HTML Report ]
 ```
 
 ## Directory Structure
 
 ```
 Q-Agent-Evaluation-Framework/
-├── config/                         # Centralized configuration
-│   ├── constants.py               # HTTP timeouts, status codes, JWT settings
-│   ├── paths.py                   # Project paths (eliminates Path(__file__).parent chains)
-│   ├── mime_types.py              # File type detection for uploads
-│   └── settings.py                # Environment variable loading
+├── config/                          # Shared configuration
+│   ├── constants.py                # HTTP timeouts, status codes
+│   ├── paths.py                    # Project paths
+│   ├── mime_types.py               # File type detection for uploads
+│   └── settings.py                 # Environment variable loading
 │
-├── src/
-│   ├── auth/                      # Authentication utilities
-│   │   └── jwt_token.py          # JWT parsing and expiry tracking
+├── src/                             # Core evaluation engine
+│   ├── adapters/                   # External API adapters
+│   │   ├── q_agent_adapter.py     # QAgent API wrapper
+│   │   ├── q_agent_config.py      # Configuration dataclass
+│   │   └── q_agent_parser.py      # Response parsing
 │   │
-│   ├── services/                  # Business logic services
-│   │   ├── auth_manager.py       # Token lifecycle, caching, thread-safe refresh
-│   │   └── eds/                  # Edge Data Service (modular)
-│   │       ├── client.py         # GraphQL client (infrastructure)
-│   │       ├── operations.py     # GraphQL operation definitions
-│   │       └── file_processor.py # File upload business logic
+│   ├── services/                   # Business logic services
+│   │   └── eds/                   # Edge Data Service
+│   │       ├── client.py          # GraphQL client
+│   │       ├── operations.py      # GraphQL operation definitions
+│   │       └── file_processor.py  # File upload orchestration
 │   │
-│   ├── adapters/                  # External API adapters
-│   │   ├── q_agent_adapter.py    # QAgent API wrapper
-│   │   ├── q_agent_config.py     # Configuration dataclass
-│   │   └── q_agent_parser.py     # Response parsing
-│   │
-│   ├── browser_automation/        # Playwright-based automation
-│   │   ├── login.py              # Single source of truth for login
-│   │   └── token_fetcher.py      # Token extraction from Q4 Platform
-│   │
-│   ├── test_helpers/              # Test utilities
-│   │   ├── tool_checker.py       # Tool call verification
-│   │   ├── scenario_loader.py    # YAML loader and validator
-│   │   ├── scenario_runner.py    # Scenario execution and error handling
-│   │   ├── scenario_logger.py    # JSONL logging for scenario results
-│   │   └── html_viewer.py        # HTML report generator (Material Design 3)
-│   │
-│   └── test_framework/            # Pytest framework core
-│       ├── fixtures/             # Auth and API fixtures
-│       ├── hooks/                # CLI options, session config
-│       ├── patches/              # Runtime patches
-│       └── reporters/            # TestRail reporter
+│   └── test_helpers/               # Scenario execution utilities
+│       ├── scenario_loader.py     # YAML loader and validator
+│       ├── scenario_runner.py     # Scenario execution engine
+│       ├── scenario_logger.py     # JSONL logging
+│       ├── reasoning_normalizer.py# LLM-powered reasoning formatter
+│       ├── tool_checker.py        # Tool call verification
+│       └── html_viewer.py         # HTML report generator (MD3)
 │
-└── tests/
-    └── langwatch-scenarios/
-        ├── scenarios.yaml          # Scenario definitions
-        └── test_agent_simulations.py  # Layer 3: End-to-end simulations
+├── webapp/
+│   ├── backend/                    # FastAPI backend
+│   │   ├── app/
+│   │   │   ├── api/               # REST + WebSocket endpoints
+│   │   │   │   ├── runs.py       # Test run management
+│   │   │   │   ├── scenarios.py  # YAML upload and validation
+│   │   │   │   ├── ground_truth.py# Ground truth datasets
+│   │   │   │   ├── attachments.py# File attachment uploads
+│   │   │   │   └── websocket.py  # Real-time progress
+│   │   │   ├── core/              # App configuration and state
+│   │   │   ├── schemas/           # Pydantic request/response models
+│   │   │   └── services/         # Business logic
+│   │   │       └── test_executor.py # Orchestrates scenario runs
+│   │   └── tests/                 # Backend test suite
+│   │
+│   └── frontend/                   # React + Vite + Tailwind
+│       └── src/
+│           ├── api/               # API client
+│           ├── components/        # UI components
+│           │   ├── ChatBubble.tsx # Scenario display + run controls
+│           │   ├── ChatInput.tsx  # YAML upload + send
+│           │   ├── ProgressTracker.tsx # Real-time run progress
+│           │   ├── ConfigForm.tsx # Settings form
+│           │   ├── GroundTruthUpload.tsx
+│           │   └── FileAttachmentUpload.tsx
+│           ├── pages/             # Page components
+│           ├── contexts/          # React context providers
+│           └── types/             # TypeScript types
 │
-└── testdata/                       # Test data files
-    └── documents/                  # PDF, CSV, etc. for file upload tests
+├── pyproject.toml                  # Python dependencies (uv)
+├── uv.lock                        # Locked dependency versions
+└── .env.example                    # Environment variable reference
 ```
 
 ## Core Modules
 
 ### config/
 
-Centralized configuration management:
+Centralized configuration shared between the webapp backend and the core engine.
 
 | File | Purpose |
 |------|---------|
-| `constants.py` | HTTP timeouts, status codes, JWT settings |
-| `paths.py` | Project paths with helpers like `get_testdata_path()` |
+| `constants.py` | HTTP timeouts, status codes, GraphQL settings |
+| `paths.py` | Project root, test data path helpers |
 | `mime_types.py` | File type detection for uploads |
-| `settings.py` | Environment variable loading with fail-fast validation |
-
-**Key paths in `paths.py`:**
-- `PROJECT_ROOT` - Single source of truth for project root
-- `TEST_DATA_DIR` - Path to `testdata/` directory
-- `DOCUMENTS_DIR` - Path to `testdata/documents/`
-- `get_testdata_path(filename)` - Helper to resolve test data files
-
-### src/auth/
-
-Authentication utilities:
-
-- **JWTToken** - Dataclass for parsing JWT tokens and checking expiry with buffer time
-
-### src/services/
-
-Business logic services:
-
-- **AuthManager** - Centralized token lifecycle with memory + disk caching
-- **EDS** (Edge Data Service) - Modular GraphQL client for file uploads
-  - `EDSClient` - Low-level GraphQL communication
-  - `EDSFileProcessor` - File upload orchestration
-  - `EDSOperations` - GraphQL query definitions
+| `settings.py` | Environment variable loading with lazy `__getattr__` and `reload()` |
 
 ### src/adapters/
 
-External API adapters:
+Adapters for external API communication:
 
-- **QAgent** - Scenario framework adapter for QAgent API
-- **QAgentConfig** - Configuration dataclass with `from_settings()` factory
-- **QAgentResponseParser** - Converts QAgent responses to OpenAI-compatible format
+- **QAgent** — Wraps the QAgent API, handles request/response formatting and 401 retry
+- **QAgentConfig** — Configuration dataclass with `from_settings()` factory
+- **QAgentResponseParser** — Converts QAgent responses to OpenAI-compatible format for the judge
 
-## Design Principles
+### src/services/eds/
 
-| Principle | Implementation |
-|-----------|----------------|
-| **Single Responsibility** | Each module has one clear purpose |
-| **Open/Closed** | Easy to extend without modifying existing code |
-| **Dependency Injection** | Services accept dependencies for testability |
-
-## Key Patterns
-
-### Reactive Authentication
-
-The framework uses a centralized `AuthManager` for the Q4 Platform login lifecycle:
+Edge Data Service client for headless file uploads:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      TOKEN LIFECYCLE                            │
-└─────────────────────────────────────────────────────────────────┘
-
-1. SESSION START (auth_fixtures.py)
-   └── q4_auth_token fixture (session-scoped, autouse)
-       └── AuthManager.get_token()
-
-2. AuthManager.get_token()
-   ├── Check memory: settings.ACCESS_TOKEN
-   │   └── If valid & not expired → REUSE
-   ├── Check disk: TOKEN_FILE (.q4_token)
-   │   └── If valid & not expired → REUSE
-   └── Else → Browser automation → Save to memory + disk
-
-3. API CALLS (q_agent_adapter.py)
-   ├── Uses self.auth_token in headers
-   └── On 401 → AuthManager.refresh_token() → Retry once
+1. CreateUploadUrl (original file)
+2. S3 PUT (binary data)
+3. parseDocument (extraction)
+4. CreateUploadUrl (parsed text)
+5. S3 PUT (extracted string)
 ```
 
-**Features:**
-- **Proactive Protection** - Checks JWT expiry before starting tests (5-min buffer)
-- **Reactive Recovery** - On 401, refreshes token and retries once
-- **Parallel Coordination** - FileLock ensures only one xdist worker fetches token
+### src/test_helpers/
 
-### Headless File Upload (EDS)
+The scenario execution engine:
 
-API-driven file uploads without a browser:
+| Module | Purpose |
+|--------|---------|
+| `scenario_loader.py` | Parses and validates YAML scenario definitions |
+| `scenario_runner.py` | Executes scenarios: sends queries, collects responses, runs judge |
+| `scenario_logger.py` | Writes structured JSONL records for each scenario result |
+| `reasoning_normalizer.py` | LLM-powered formatter for judge reasoning output |
+| `tool_checker.py` | Verifies expected tool calls were made |
+| `html_viewer.py` | Generates standalone Material Design 3 HTML dashboard |
 
-```
-1. CreateUploadUrl (Original file)
-2. Physical S3 PUT (Binary data)
-3. parseDocument (Extraction)
-4. CreateUploadUrl (Parsed text)
-5. Physical S3 PUT (Extracted string)
-```
+### webapp/backend/
 
-**Usage:**
-```python
-from src.services.eds import EDSClient, EDSFileProcessor
+FastAPI application that orchestrates everything:
 
-async with EDSClient() as client:
-    processor = EDSFileProcessor(client)
-    result = await processor.process_file("document.pdf")
-    print(f"Parsed: {result['parsedFileS3Id']}")
-```
+| Component | Purpose |
+|-----------|---------|
+| `test_executor.py` | Main orchestrator — sets up env vars, runs scenarios, collects results, generates HTML |
+| `api/runs.py` | REST endpoints for test run CRUD |
+| `api/scenarios.py` | YAML upload, validation, and management |
+| `api/ground_truth.py` | Ground truth dataset upload and parsing |
+| `api/attachments.py` | File attachment upload for document scenarios |
+| `api/websocket.py` | WebSocket endpoint for real-time progress |
 
-### Response Parsing
+### webapp/frontend/
 
-All response-processing logic is isolated in `QAgentResponseParser`:
+React SPA with chat-style interface:
 
-- Converts Q4-specific JSON to OpenAI-compatible messages
-- Handles complex `toolCallHistory` extraction
-- Keeps `QAgent` adapter maintainable
+| Component | Purpose |
+|-----------|---------|
+| `ChatBubble.tsx` | Renders scenario tables, validation results, and completed run stats |
+| `ChatInput.tsx` | YAML file upload with drag-and-drop |
+| `ProgressTracker.tsx` | Real-time scenario progress with WebSocket |
+| `ConfigForm.tsx` | Settings form (environment, credentials, LLM model) |
+| `GroundTruthUpload.tsx` | Ground truth dataset upload with preview |
+| `FileAttachmentUpload.tsx` | File attachment upload for document scenarios |
+| `Layout.tsx` | App shell with sidebar, dark mode toggle |
 
-### Login System (Single Source of Truth)
+## Key Design Decisions
 
-All Q4 Platform authentication is handled by one function:
+| Decision | Rationale |
+|----------|-----------|
+| **Stateless backend** | No database — active runs stored in memory, results in HTML files |
+| **WebSocket progress** | Real-time updates without polling; scenarios report status as they complete |
+| **LiteLLM abstraction** | Supports multiple LLM providers (Anthropic, OpenAI) via single interface |
+| **Standalone HTML reports** | Self-contained dashboard files that can be shared without the webapp |
+| **Lazy settings loading** | `Settings.__getattr__` defers env var reads until first access; `reload()` picks up runtime changes |
+| **Class-based dark mode** | Tailwind `darkMode: 'class'` with localStorage persistence |
 
-```python
-# src/browser_automation/login.py
-def q4_platform_login(page, email, password, base_url):
-    """
-    Performs login and verifies success via "Peer news" button.
-    Used by token fetcher.
-    """
-```
+## Data Flow
 
-**Benefits:**
-- One function - Update login logic in one place
-- Built-in verification - Always checks for successful login
-- Zero duplication - DRY principle enforced
-
-### File Attachment Validation (Fail-Fast)
-
-Scenario file attachments are validated at pytest **collection time** (not runtime):
-
-```python
-# src/test_helpers/scenario_loader.py
-def validate_scenario_def(scenario_def, index):
-    if "file_attachment" in scenario_def:
-        # Resolve path using centralized helper
-        abs_path = get_testdata_path(file_path_str)
-
-        # Check existence - fails BEFORE tests run
-        if not abs_path.exists():
-            raise FileNotFoundError(...)
-
-        # Store absolute path for test execution
-        scenario_def["file_attachment"] = str(abs_path)
-```
-
-**Benefits:**
-- **Fail-fast** - Errors at collection (~0.05s) vs runtime (~2min)
-- **CWD-independent** - Works from any directory
-- **Clear errors** - Shows relative path, absolute path, and fix instructions
-- **Uses centralized paths** - Leverages `get_testdata_path()` helper
-
-**Usage in scenarios.yaml:**
-```yaml
-file_attachment: "documents/earnings_transcript.pdf"  # Relative to testdata/
-```
-
-## Test Framework Structure
+### Test Run Lifecycle
 
 ```
-src/test_framework/
-├── fixtures/
-│   ├── auth_fixtures.py    # Token fetching (session-scoped)
-│   └── api_fixtures.py     # API client (session-scoped)
-├── hooks/
-│   ├── pytest_hooks.py     # CLI options, session config
-│   └── logging_filters.py  # Log filtering (LangWatch errors)
-├── patches/
-│   └── judge_agent_patch.py
-└── reporters/
-    └── testrail_reporter.py
+1. User uploads scenarios.yaml via frontend
+2. Backend validates YAML and stores scenarios in memory
+3. User configures environment, credentials, and LLM model
+4. User clicks "Start Test Run"
+5. Backend creates run record, spawns background task
+6. For each scenario:
+   a. Set up QAgent adapter with credentials
+   b. Execute conversation (scripted or unscripted)
+   c. Run LLM judge evaluation
+   d. Normalize judge reasoning via LLM
+   e. (Optional) Run grounded evaluator against ground truth
+   f. Send progress update via WebSocket
+7. Generate HTML report from all JSONL records
+8. Frontend displays embedded HTML dashboard
 ```
 
-**Design Decisions:**
-- **Session-scoped token fetching** - Fetch once, use everywhere
-- **API-First Architecture** - Headless by default for performance
-- **Modular organization** - Easy to find and maintain
+### File Attachment Flow
 
-## Usage Examples
-
-### Using QAgent Adapter
-
-```python
-from src.adapters.q_agent_config import QAgentConfig
-from src.adapters.q_agent_adapter import QAgent
-
-config = QAgentConfig.from_settings()
-agent = QAgent(config=config)
-
-# With shared client for connection pooling
-agent = QAgent(config=config, client=shared_client)
 ```
-
-### Using EDS for File Upload
-
-```python
-from src.services.eds import EDSClient, EDSFileProcessor
-
-async with EDSClient() as client:
-    processor = EDSFileProcessor(client)
-    result = await processor.process_file("document.pdf")
+1. User uploads file via FileAttachmentUpload component
+2. Backend stores file in webapp_data/uploads/
+3. During scenario execution, file path is injected into scenario_def
+4. scenario_loader detects absolute path, skips testdata resolution
+5. EDS client uploads file to S3, gets parsed content
+6. Parsed content attached to QAgent conversation
 ```
-
-### Adding New EDS Operations
-
-```python
-# src/services/eds/operations.py
-class EDSOperations:
-    @staticmethod
-    def new_operation() -> tuple[str, str]:
-        return "NewOperation", """
-            mutation NewOperation($input: NewInput!) {
-                newOperation(input: $input) {
-                    result
-                }
-            }
-        """
-```
-
-## Extending the Framework
-
-### Adding a New Service
-
-1. Create module in `src/services/`
-2. Follow the layered pattern (Client → Processor)
-3. Add exports to `__init__.py`
-
-### Adding a New Adapter
-
-1. Create module in `src/adapters/`
-2. Create config dataclass with `from_settings()` factory
-3. Implement the adapter with reactive 401 handling
-
-### Adding New Fixtures
-
-1. Add to `src/test_framework/fixtures/`
-2. Use appropriate scope (session, module, function)
-3. Export via `__init__.py`

@@ -1,5 +1,5 @@
 """
-Configuration package for QAgent Scenario Tests
+Configuration package for Q-Agent Evaluation Framework.
 
 Provides:
 - settings: Application settings with environment variable loading
@@ -17,9 +17,7 @@ from .constants import (
 )
 from .paths import (
     PROJECT_ROOT,
-    ENV_FILE,
     TEST_DATA_DIR,
-    DOCUMENTS_DIR,
     get_testdata_path,
 )
 from .mime_types import (
@@ -42,9 +40,7 @@ __all__ = [
     "LogSettings",
     # Paths
     "PROJECT_ROOT",
-    "ENV_FILE",
     "TEST_DATA_DIR",
-    "DOCUMENTS_DIR",
     "get_testdata_path",
     # MIME Types
     "MIME_TYPE_MAP",
