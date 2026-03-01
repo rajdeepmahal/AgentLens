@@ -27,7 +27,8 @@
   }
 
   .dark body {
-    background: linear-gradient(135deg, #0f0e1a 0%, #1a1830 30%, #0f0e1a 50%, #0f1520 80%, #0f0e1a 100%);
+    background: #0a0a12 url('/bg-dark.jpg') no-repeat center center fixed;
+    background-size: cover;
     color: #e4e4e7;
   }
 

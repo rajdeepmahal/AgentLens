@@ -35,7 +35,7 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
         ref={panelRef}
         className={`
           fixed top-0 right-0 h-full w-[480px] max-w-[90vw] z-50
-          bg-white/95 dark:bg-surface-900/95 backdrop-blur-md shadow-soft-xl
+          bg-white/95 dark:bg-surface-900/50 backdrop-blur-xl shadow-soft-xl
           flex flex-col
           transition-transform duration-300 ease-out
           ${isOpen ? 'translate-x-0' : 'translate-x-full'}

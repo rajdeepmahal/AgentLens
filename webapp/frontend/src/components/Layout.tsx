@@ -31,7 +31,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen">
       {/* Fixed Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 ${sidebarWidth} bg-gradient-to-b from-[#1e1b4b] to-[#312e81] border-r border-indigo-900/50 flex flex-col z-40 transition-all duration-300 ease-out`}>
+      <aside className={`fixed inset-y-0 left-0 ${sidebarWidth} bg-gradient-to-b from-[#1e1b4b] to-[#312e81] dark:from-[#1e1b4b]/40 dark:to-[#312e81]/40 dark:backdrop-blur-xl border-r border-indigo-900/50 flex flex-col z-40 transition-all duration-300 ease-out`}>
         {/* Logo + collapse toggle */}
         <div
           className={`flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'} h-16 border-b border-white/10 flex-shrink-0 group`}
