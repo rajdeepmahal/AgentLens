@@ -3,6 +3,7 @@ FastAPI Application Entry Point
 
 Q-Agent Evaluation Framework Web Application
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import scenarios, runs, websocket, ground_truth, attachments
 from app.core.config import settings
+from app.core.state import app_state
 
 # Configure logging
 logging.basicConfig(
@@ -20,20 +22,47 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def _purge_upload_dir(upload_dir: Path) -> None:
+    """Remove orphaned files from a previous server session."""
+    removed = 0
+    for child in upload_dir.iterdir():
+        if child.is_file():
+            child.unlink()
+            removed += 1
+    if removed:
+        logger.info(f"Purged {removed} orphaned file(s) from {upload_dir}")
+
+
+async def _periodic_cleanup(interval_seconds: int = 3600) -> None:
+    """Run cleanup_completed_runs on a fixed interval."""
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            await app_state.cleanup_completed_runs()
+            logger.info("Periodic cleanup of completed runs finished")
+        except Exception as e:
+            logger.warning(f"Periodic cleanup error: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
     logger.info("Starting Q-Agent Evaluation Framework Web App...")
-    
-    # Ensure upload directory exists
+
+    # Ensure upload directory exists and purge orphaned files
     upload_dir = Path(settings.UPLOAD_DIR)
     upload_dir.mkdir(parents=True, exist_ok=True)
+    _purge_upload_dir(upload_dir)
     logger.info(f"Upload directory: {upload_dir}")
-    
+
+    # Start periodic cleanup of stale in-memory runs
+    cleanup_task = asyncio.create_task(_periodic_cleanup())
+
     yield
-    
+
     # Shutdown
+    cleanup_task.cancel()
     logger.info("Shutting down...")
 
 

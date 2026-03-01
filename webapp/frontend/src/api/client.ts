@@ -119,6 +119,14 @@ export const runsAPI = {
     window.open(`${API_BASE}/runs/${id}/export`, '_blank');
   },
 
+  exportCsv: (id: string) => {
+    window.open(`${API_BASE}/runs/${id}/export/csv`, '_blank');
+  },
+
+  exportPdf: (id: string) => {
+    window.open(`${API_BASE}/runs/${id}/export/pdf`, '_blank');
+  },
+
   getExportHtml: async (id: string): Promise<string> => {
     const response = await fetch(`${API_BASE}/runs/${id}/export`);
     if (!response.ok) {

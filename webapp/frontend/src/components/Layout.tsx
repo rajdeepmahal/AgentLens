@@ -25,8 +25,8 @@ export default function Layout() {
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  const sidebarWidth = collapsed ? 'w-14' : 'w-48 xl:w-60';
-  const mainMargin = collapsed ? 'ml-14' : 'ml-48 xl:ml-60';
+  const sidebarWidth = collapsed ? 'w-14' : 'w-40';
+  const mainMargin = collapsed ? 'ml-14' : 'ml-40';
 
   return (
     <div className="flex min-h-screen">

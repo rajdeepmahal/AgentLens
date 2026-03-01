@@ -3,11 +3,31 @@ Test Runs API Router
 
 Handles test execution, status, and results.
 """
+import csv
+import io
+import unicodedata
 import uuid
 from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi.responses import Response
+
+
+def _safe_text(text: str) -> str:
+    """Sanitize text for PDF output (Latin-1 safe for built-in Helvetica font)."""
+    if not text:
+        return ""
+    replacements = {
+        "\u2714": "Y", "\u2717": "X", "\u2713": "Y",
+        "\u2192": "->", "\u2014": "-", "\u2013": "-",
+        "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'",
+        "\u2022": "*", "\u2026": "...", "\u00d7": "x",
+    }
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+    text = unicodedata.normalize("NFKD", text)
+    return text.encode("latin-1", errors="replace").decode("latin-1")
 
 from app.core.config import settings
 from app.core.state import app_state, TestRun, RunStatus
@@ -236,6 +256,260 @@ async def export_test_run_html(run_id: str):
         headers={
             "Content-Disposition": f"attachment; filename=test-run-{run_id}.html"
         }
+    )
+
+
+@router.get("/{run_id}/export/csv")
+async def export_test_run_csv(run_id: str):
+    """
+    Export test run results as CSV.
+
+    Returns a downloadable CSV file with all scenario results.
+    """
+    test_run = await app_state.get_run(run_id)
+
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+
+    if test_run.status not in [RunStatus.COMPLETED, RunStatus.FAILED]:
+        raise HTTPException(
+            status_code=400,
+            detail="CSV export not available. Run must be completed first."
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    headers = [
+        "Scenario ID", "Iteration", "Scenario Name", "Status",
+        "Tools Called", "Tool Errors", "Judge Reasoning",
+        "Grounding Verdict", "Grounding Claims", "E2E Latency (ms)",
+    ]
+    writer.writerow(headers)
+
+    for result in sorted(
+        test_run.results.values(),
+        key=lambda r: (r.testrail_id, r.iteration),
+    ):
+        gr = result.grounding_result
+        grounding_claims = ""
+        if gr:
+            grounding_claims = f"{gr.passed_claims}/{gr.total_claims}"
+        writer.writerow([
+            result.testrail_id,
+            result.iteration,
+            result.scenario_name,
+            result.status.value,
+            ", ".join(result.tool_calls) if result.tool_calls else "",
+            result.error_message or "",
+            result.judge_reasoning or "",
+            gr.verdict if gr else "",
+            grounding_claims,
+            result.duration_ms or "",
+        ])
+
+    csv_content = output.getvalue()
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=test-run-{run_id}.csv"
+        },
+    )
+
+
+@router.get("/{run_id}/export/pdf")
+async def export_test_run_pdf(run_id: str):
+    """
+    Export test run results as PDF.
+
+    Returns a downloadable PDF with summary, scenario table, and detail pages.
+    """
+    from fpdf import FPDF
+
+    test_run = await app_state.get_run(run_id)
+
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+
+    if test_run.status not in [RunStatus.COMPLETED, RunStatus.FAILED]:
+        raise HTTPException(
+            status_code=400,
+            detail="PDF export not available. Run must be completed first."
+        )
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+
+    # ── Page 1: Summary ──────────────────────────────────────
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 20)
+    pdf.cell(0, 12, "Test Run Results", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "", 11)
+    total_executed = test_run.passed + test_run.failed + test_run.needs_review + test_run.skipped
+    pass_rate = (
+        f"{test_run.passed / total_executed * 100:.1f}%"
+        if total_executed > 0 else "N/A"
+    )
+    meta_lines = [
+        f"Environment: {test_run.environment}",
+        f"LLM Model: {test_run.llm_model}",
+        f"Started: {test_run.started_at.strftime('%Y-%m-%d %H:%M:%S') if test_run.started_at else 'N/A'}",
+        f"Duration: {test_run.duration_seconds:.1f}s" if test_run.duration_seconds else "Duration: N/A",
+        "",
+        f"Total Scenarios: {test_run.total_scenarios}",
+        f"Passed: {test_run.passed}",
+        f"Failed: {test_run.failed}",
+        f"Needs Review: {test_run.needs_review}",
+        f"Skipped: {test_run.skipped}",
+        f"Pass Rate: {pass_rate}",
+    ]
+    for line in meta_lines:
+        pdf.cell(0, 7, line, new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(6)
+
+    # ── Scenario Table ────────────────────────────────────────
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 10, "Scenario Results", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+    col_widths = [18, 62, 22, 24, 22, 28, 20]
+    table_headers = ["ID", "Name", "Status", "Verdict", "Duration", "Failure Type", "Grounding"]
+
+    status_colors = {
+        "passed": (34, 139, 34),
+        "failed": (220, 20, 20),
+        "needs_review": (218, 165, 32),
+        "error": (220, 20, 20),
+        "skipped": (128, 128, 128),
+    }
+
+    def draw_table_header():
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.set_fill_color(240, 240, 240)
+        for w, h in zip(col_widths, table_headers):
+            pdf.cell(w, 7, h, border=1, fill=True)
+        pdf.ln()
+
+    draw_table_header()
+    pdf.set_font("Helvetica", "", 7)
+
+    sorted_results = sorted(
+        test_run.results.values(),
+        key=lambda r: (r.testrail_id, r.iteration),
+    )
+
+    for result in sorted_results:
+        if pdf.get_y() > 265:
+            pdf.add_page()
+            draw_table_header()
+            pdf.set_font("Helvetica", "", 7)
+
+        status_val = result.status.value
+        r, g, b = status_colors.get(status_val, (0, 0, 0))
+
+        name = result.scenario_name
+        if len(name) > 38:
+            name = name[:35] + "..."
+
+        duration_str = f"{result.duration_ms}ms" if result.duration_ms else ""
+        grounding_str = ""
+        if result.grounding_result:
+            gr = result.grounding_result
+            grounding_str = f"{gr.passed_claims}/{gr.total_claims}"
+
+        pdf.cell(col_widths[0], 6, str(result.testrail_id), border=1)
+        pdf.cell(col_widths[1], 6, _safe_text(name), border=1)
+        pdf.set_text_color(r, g, b)
+        pdf.cell(col_widths[2], 6, status_val, border=1)
+        pdf.set_text_color(0, 0, 0)
+        pdf.cell(col_widths[3], 6, _safe_text(result.judge_verdict or ""), border=1)
+        pdf.cell(col_widths[4], 6, duration_str, border=1)
+        pdf.cell(col_widths[5], 6, _safe_text(result.failure_type or ""), border=1)
+        pdf.cell(col_widths[6], 6, grounding_str, border=1)
+        pdf.ln()
+
+    # ── Appendix: Detail pages for failed/needs_review ────────
+    detail_results = [
+        r for r in sorted_results
+        if r.status.value in ("failed", "needs_review", "error")
+    ]
+
+    if detail_results:
+        pdf.add_page()
+        pdf.set_font("Helvetica", "B", 16)
+        pdf.cell(0, 10, "Appendix: Scenario Details", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(4)
+
+        for result in detail_results:
+            if pdf.get_y() > 230:
+                pdf.add_page()
+
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.cell(
+                0, 8,
+                _safe_text(f"[{result.testrail_id}] {result.scenario_name}"),
+                new_x="LMARGIN", new_y="NEXT",
+            )
+
+            pdf.set_font("Helvetica", "", 9)
+            pdf.cell(0, 6, _safe_text(f"Status: {result.status.value}  |  Verdict: {result.judge_verdict or 'N/A'}"), new_x="LMARGIN", new_y="NEXT")
+
+            if result.judge_reasoning:
+                pdf.ln(2)
+                pdf.set_font("Helvetica", "B", 9)
+                pdf.cell(0, 6, "Judge Reasoning:", new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("Helvetica", "", 8)
+                pdf.multi_cell(0, 5, _safe_text(result.judge_reasoning))
+
+            if result.tool_calls:
+                pdf.ln(2)
+                pdf.set_font("Helvetica", "B", 9)
+                pdf.cell(0, 6, "Tool Calls:", new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("Helvetica", "", 8)
+                pdf.multi_cell(0, 5, _safe_text(", ".join(result.tool_calls)))
+
+            if result.error_message:
+                pdf.ln(2)
+                pdf.set_font("Helvetica", "B", 9)
+                pdf.cell(0, 6, "Error:", new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("Helvetica", "", 8)
+                pdf.multi_cell(0, 5, _safe_text(result.error_message))
+
+            if result.grounding_result and result.grounding_result.claims:
+                pdf.ln(2)
+                pdf.set_font("Helvetica", "B", 9)
+                pdf.cell(0, 6, "Grounding Claims:", new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("Helvetica", "", 7)
+                claim_cols = [70, 35, 35, 20]
+                pdf.set_fill_color(240, 240, 240)
+                pdf.set_font("Helvetica", "B", 7)
+                for w, h in zip(claim_cols, ["Claim", "Extracted", "GT Value", "Verdict"]):
+                    pdf.cell(w, 6, h, border=1, fill=True)
+                pdf.ln()
+                pdf.set_font("Helvetica", "", 7)
+                for claim in result.grounding_result.claims:
+                    claim_text = claim.claim_text
+                    if len(claim_text) > 42:
+                        claim_text = claim_text[:39] + "..."
+                    pdf.cell(claim_cols[0], 5, _safe_text(claim_text), border=1)
+                    pdf.cell(claim_cols[1], 5, _safe_text(str(claim.extracted_value or "")), border=1)
+                    pdf.cell(claim_cols[2], 5, _safe_text(str(claim.matched_gt_value or "")), border=1)
+                    pdf.cell(claim_cols[3], 5, claim.verdict, border=1)
+                    pdf.ln()
+
+            pdf.ln(6)
+
+    pdf_bytes = pdf.output()
+    return Response(
+        content=bytes(pdf_bytes),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=test-run-{run_id}.pdf"
+        },
     )
 
 

@@ -58,14 +58,14 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
       onDrop={handleDrop}
       className="border-t border-primary-100/50 dark:border-surface-700/50 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm px-4 py-3"
     >
-      <div className="max-w-3xl mx-auto flex items-center gap-2">
+      <div className="max-w-5xl mx-auto flex items-center gap-2">
         {/* Main input area */}
         <div
           onClick={() => !stagedFile && !disabled && fileInputRef.current?.click()}
           onKeyDown={handleKeyDown}
           tabIndex={0}
           className={`
-            flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5
+            flex-1 min-w-0 flex items-center gap-3 px-5 py-3
             border rounded-2xl transition-all duration-200 cursor-pointer
             ${isDragging
               ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80 shadow-md shadow-primary-200/30 dark:shadow-primary-900/30'
@@ -80,8 +80,8 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
             <>
               <FileText className="w-4.5 h-4.5 text-primary-500 flex-shrink-0" />
               <div className="flex-1 min-w-0 flex items-center gap-2">
-                <span className="text-sm font-medium text-surface-800 dark:text-surface-100 truncate">{stagedFile.name}</span>
-                <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">
+                <span className="text-base font-medium text-surface-800 dark:text-surface-100 truncate">{stagedFile.name}</span>
+                <span className="text-sm text-surface-400 dark:text-surface-500 flex-shrink-0">
                   {(stagedFile.size / 1024).toFixed(1)} KB
                 </span>
               </div>
@@ -95,10 +95,10 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
           ) : (
             <>
               <Upload className={`w-4.5 h-4.5 flex-shrink-0 transition-colors ${isDragging ? 'text-primary-500' : 'text-primary-400'}`} />
-              <span className={`text-sm select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-400 dark:text-surface-500'}`}>
+              <span className={`text-base select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-500 dark:text-surface-400'}`}>
                 {isDragging ? 'Drop your file here...' : 'Drop a scenario file here or click to browse'}
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-2xs text-surface-300 dark:text-surface-500 bg-surface-100 dark:bg-surface-700 px-2 py-0.5 rounded-md flex-shrink-0 ml-auto">
+              <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-primary-500 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-700/50 px-2.5 py-0.5 rounded-lg flex-shrink-0 ml-auto">
                 .yaml .csv
               </span>
             </>

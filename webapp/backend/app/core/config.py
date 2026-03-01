@@ -66,20 +66,20 @@ class Settings(BaseSettings):
             "display_name": "Claude 4.5 Haiku",
             "description": "Fast and cost-effective",
         },
-        "claude-sonnet-4-20250514": {
+        "claude-sonnet-4-6": {
             "provider": "anthropic",
-            "display_name": "Claude Sonnet 4",
+            "display_name": "Claude Sonnet 4.6",
             "description": "Balanced quality and speed",
+        },
+        "claude-opus-4-6": {
+            "provider": "anthropic",
+            "display_name": "Claude Opus 4.6",
+            "description": "Highest quality judgments",
         },
         "gpt-4o-mini": {
             "provider": "openai",
             "display_name": "GPT-4o Mini",
             "description": "Fast and cost-effective",
-        },
-        "gpt-4o": {
-            "provider": "openai",
-            "display_name": "GPT-4o",
-            "description": "Highest quality judgments",
         },
     }
     

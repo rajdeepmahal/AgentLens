@@ -114,7 +114,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const DICT_EXTS = '.csv,.xlsx';
 
   return (
-    <div className="animate-fade-in border-t border-surface-200 dark:border-surface-700">
+    <div className="animate-fade-in">
       {/* Collapse toggle */}
       <button
         type="button"

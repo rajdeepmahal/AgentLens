@@ -569,7 +569,7 @@ class HTMLViewer:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Q-Agent Scenario Results</title>
+    <title>Results</title>
     <script>
     // Detect dark mode from parent webapp (localStorage) or standalone (prefers-color-scheme)
     (function() {{
@@ -641,12 +641,12 @@ class HTMLViewer:
             --md-sys-typescale-headline-medium: 600 28px/36px 'Inter', sans-serif;
             --md-sys-typescale-title-large: 600 22px/28px 'Inter', sans-serif;
             --md-sys-typescale-title-medium: 500 16px/24px 'Inter', sans-serif;
-            --md-sys-typescale-body-large: 400 16px/24px 'Inter', sans-serif;
-            --md-sys-typescale-body-medium: 400 14px/20px 'Inter', sans-serif;
-            --md-sys-typescale-body-small: 400 12px/16px 'Inter', sans-serif;
-            --md-sys-typescale-label-large: 500 14px/20px 'Inter', sans-serif;
-            --md-sys-typescale-label-medium: 500 12px/16px 'Inter', sans-serif;
-            --md-sys-typescale-mono: 400 13px/20px 'JetBrains Mono', monospace;
+            --md-sys-typescale-body-large: 400 17px/26px 'Inter', sans-serif;
+            --md-sys-typescale-body-medium: 400 15px/22px 'Inter', sans-serif;
+            --md-sys-typescale-body-small: 400 13px/18px 'Inter', sans-serif;
+            --md-sys-typescale-label-large: 500 15px/22px 'Inter', sans-serif;
+            --md-sys-typescale-label-medium: 500 13px/18px 'Inter', sans-serif;
+            --md-sys-typescale-mono: 400 14px/20px 'JetBrains Mono', monospace;
             
             /* Shape */
             --md-sys-shape-corner-small: 8px;
@@ -802,6 +802,13 @@ class HTMLViewer:
         html.dark .checkmark-fail {{ color: #EF9A9A !important; }}
         html.dark .failure-type-badge.objective {{ background: #B71C1C33 !important; color: #EF9A9A !important; border-color: #EF9A9A33 !important; }}
         html.dark .failure-type-badge.subjective {{ background: #E6510033 !important; color: #FFCC80 !important; border-color: #FFCC8033 !important; }}
+
+        /* Bold text: boost brightness + weight in dark mode for readability */
+        html.dark strong,
+        html.dark b {{
+            color: #FFFFFF;
+            font-weight: 700;
+        }}
 
         * {{
             margin: 0;
@@ -1131,6 +1138,7 @@ class HTMLViewer:
             font-weight: 600;
             justify-content: center;
             box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            white-space: nowrap;
         }}
 
         .legend-badge.passed {{
@@ -1639,10 +1647,10 @@ class HTMLViewer:
             line-height: 1.4;
             color: var(--md-sys-color-on-surface);
         }}
-        .response-text h1 {{ font-size: 15px; }}
-        .response-text h2 {{ font-size: 14px; }}
+        .response-text h1 {{ font-size: 16px; }}
+        .response-text h2 {{ font-size: 15px; }}
         .response-text h3,
-        .response-text h4 {{ font-size: 13px; }}
+        .response-text h4 {{ font-size: 14px; }}
         .response-text p {{
             margin-bottom: 6px;
             line-height: 1.5;
@@ -1658,7 +1666,7 @@ class HTMLViewer:
         .response-text em {{ font-style: italic; }}
         .response-text code {{
             font-family: 'JetBrains Mono', monospace;
-            font-size: 12px;
+            font-size: 13px;
             background: var(--md-sys-color-surface-container-high);
             padding: 1px 4px;
             border-radius: 4px;
@@ -2090,10 +2098,10 @@ class HTMLViewer:
             margin: 8px 0 4px;
             line-height: 1.4;
         }}
-        .message-item.assistant .message-content h1 {{ font-size: 16px; }}
-        .message-item.assistant .message-content h2 {{ font-size: 15px; }}
+        .message-item.assistant .message-content h1 {{ font-size: 17px; }}
+        .message-item.assistant .message-content h2 {{ font-size: 16px; }}
         .message-item.assistant .message-content h3,
-        .message-item.assistant .message-content h4 {{ font-size: 14px; }}
+        .message-item.assistant .message-content h4 {{ font-size: 15px; }}
         .message-item.assistant .message-content p {{
             margin-bottom: 8px;
             line-height: 1.5;
@@ -2109,7 +2117,7 @@ class HTMLViewer:
         .message-item.assistant .message-content em {{ font-style: italic; }}
         .message-item.assistant .message-content code {{
             font-family: 'JetBrains Mono', monospace;
-            font-size: 13px;
+            font-size: 14px;
             background: rgba(0,0,0,0.08);
             padding: 2px 5px;
             border-radius: 4px;
@@ -2267,7 +2275,7 @@ class HTMLViewer:
         <div class="app-bar-content">
             <h1>
                 <span class="material-icons">smart_toy</span>
-                Q-Agent Scenario Results
+                Results
             </h1>
             <span class="app-bar-meta">Generated {datetime.now().strftime('%b %d, %Y at %H:%M:%S')}</span>
         </div>

@@ -32,9 +32,6 @@ class TestExecutor:
     def __init__(self):
         self._cancelled_runs: Set[str] = set()
         self._active_runs: Dict[str, asyncio.Task] = {}
-        # Ensure only one run executes at a time so os.environ (process-global)
-        # is never shared between concurrent runs.
-        self._run_lock = asyncio.Lock()
         # Synchronous token refresh callback injected into QAgent adapters so
         # that 401 retries use the webapp's TokenManager.
         self._token_refresh_fn = None
@@ -73,12 +70,6 @@ class TestExecutor:
         from app.core.state import app_state, RunStatus, ScenarioResult, ScenarioStatus
         
         logger.info(f"Starting test run {run_id}")
-
-        # Acquire run lock — only one run at a time because _setup_environment
-        # writes to process-global os.environ.
-        if self._run_lock.locked():
-            logger.warning(f"Run {run_id} waiting for previous run to finish (env lock)")
-        await self._run_lock.acquire()
 
         try:
             # Load scenarios from file
@@ -130,8 +121,8 @@ class TestExecutor:
                 "llm_model": config["llm_model"],
             })
             
-            # Set up environment for test execution
-            self._setup_environment(config, password, llm_api_key)
+            # Set env vars that src/ modules still read (scenario_logger, reasoning_normalizer)
+            self._set_shared_env_vars(config, llm_api_key)
 
             # Fetch token once before running tests
             token = await self._fetch_token(config, password)
@@ -139,12 +130,6 @@ class TestExecutor:
                 raise Exception("Failed to fetch authentication token")
 
             logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
-            os.environ["ACCESS_TOKEN"] = token
-
-            # Reload settings so shared modules (QAgent adapter, EDS client)
-            # pick up the token and other env vars set by _setup_environment().
-            from config.settings import settings as _settings
-            _settings.reload()
 
             # Build a synchronous token-refresh callback for the QAgent adapter.
             # When the adapter gets a 401 it calls this to refresh the token.
@@ -185,6 +170,8 @@ class TestExecutor:
                 tolerance_mode=tolerance_mode,
                 llm_api_key=llm_api_key,
                 uploaded_attachment_path=uploaded_attachment_path,
+                token=token,
+                password=password,
             )
             
             # Calculate summary
@@ -254,36 +241,26 @@ class TestExecutor:
         finally:
             self._cancelled_runs.discard(run_id)
             self._active_runs.pop(run_id, None)
-            self._run_lock.release()
     
-    def _setup_environment(
+    def _set_shared_env_vars(
         self,
         config: Dict[str, Any],
-        password: str,
         llm_api_key: str,
     ):
-        """Set up environment variables for test execution."""
+        """Set only the env vars that src/ modules still read.
+
+        scenario_logger reads TEST_ENV, Q_AGENT_API, SCENARIO_MODEL, Q_AGENT_VERSION
+        for HTML report metadata.  reasoning_normalizer reads the LLM API key and
+        NORMALIZER_MODEL.  Everything else is passed explicitly via the config dict.
+        """
         os.environ["TEST_ENV"] = config["environment"]
-        os.environ["BASE_URL"] = config.get("base_url", "")
         os.environ["Q_AGENT_API"] = config.get("api_url", "")
-        os.environ["USER_EMAIL"] = config.get("user_email", "")
-        os.environ["PASSWORD"] = password
-        os.environ["ORGANIZATION_ID"] = config.get("organization_id", "")
-        os.environ["USER_ID"] = config.get("user_id_q4", "")
-        os.environ["ORGANIZATION_NAME"] = config.get("organization_name", "")
-        os.environ["SYMBOL"] = config.get("symbol", "")
-        os.environ["EXCHANGE"] = config.get("exchange", "")
-        os.environ["Q4_SECURITY_ID"] = config.get("q4_security_id", "")
-        os.environ["Q_AGENT_VERSION"] = config.get("q_agent_version", "") or ""
-        os.environ["IS_STREAM_ENABLED"] = str(config.get("stream_enabled", False)).lower()
         os.environ["SCENARIO_MODEL"] = config.get("llm_model", "gpt-4o-mini")
-        
-        # Set LLM API key based on model provider
+        os.environ["Q_AGENT_VERSION"] = config.get("q_agent_version", "") or ""
+
         llm_model = config.get("llm_model", "gpt-4o-mini")
         if "claude" in llm_model.lower():
             os.environ["ANTHROPIC_API_KEY"] = llm_api_key
-            # Reasoning normalizer defaults to gpt-4o-mini which needs OPENAI_API_KEY.
-            # Override to use a cheap Claude model so it works with the available key.
             os.environ["NORMALIZER_MODEL"] = "claude-haiku-4-5-20251001"
         else:
             os.environ["OPENAI_API_KEY"] = llm_api_key
@@ -344,10 +321,6 @@ class TestExecutor:
             future = _pool.submit(_run_in_thread)
             new_token = future.result(timeout=120)  # generous timeout for browser automation
             if new_token:
-                os.environ["ACCESS_TOKEN"] = new_token
-                # Keep settings singleton in sync so shared modules see the new token
-                from config.settings import settings as _settings
-                _settings.reload()
                 logger.info("Token refreshed successfully via webapp TokenManager")
                 return new_token
             raise RuntimeError("Token refresh via webapp TokenManager failed after retries")
@@ -366,6 +339,8 @@ class TestExecutor:
         tolerance_mode: str = "percent",
         llm_api_key: Optional[str] = None,
         uploaded_attachment_path: Optional[str] = None,
+        token: str = "",
+        password: str = "",
     ) -> List[Dict[str, Any]]:
         """
         Execute scenarios with parallel support.
@@ -406,7 +381,10 @@ class TestExecutor:
                 
                 try:
                     # Execute the scenario using the existing framework
-                    result = await self._run_scenario(scenario, run_id, config, uploaded_attachment_path)
+                    result = await self._run_scenario(
+                        scenario, run_id, config, uploaded_attachment_path,
+                        token=token, password=password, llm_api_key=llm_api_key,
+                    )
                     result["iteration"] = iteration
 
                 except Exception as e:
@@ -533,6 +511,9 @@ class TestExecutor:
         run_id: str,
         config: Dict[str, Any],
         uploaded_attachment_path: Optional[str] = None,
+        token: str = "",
+        password: str = "",
+        llm_api_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Run a single scenario using the existing test framework.
@@ -580,8 +561,8 @@ class TestExecutor:
 
             # Process file attachment if present — pass explicit credentials
             # so EDSClient doesn't fall back to the CLI settings singleton.
-            eds_base_url = f"{os.environ.get('BASE_URL', '')}/api/eds"
-            eds_token = os.environ.get("ACCESS_TOKEN", "")
+            eds_base_url = f"{config.get('base_url', '')}/api/eds"
+            eds_token = token
             file_metadata = await preprocess_file_attachment(
                 scenario,
                 eds_base_url=eds_base_url,
@@ -591,21 +572,20 @@ class TestExecutor:
             # Build script
             script, processed_scenario = build_script(scenario, file_metadata)
 
-            # Create QAgent adapter with config from environment variables
-            # (set by _setup_environment, not using config.settings which has validation issues)
+            # Create QAgent adapter with config dict values (no os.environ reads)
             q_agent_config = QAgentConfig(
-                base_url=os.environ.get("Q_AGENT_API", ""),
-                organization_id=os.environ.get("ORGANIZATION_ID", ""),
-                user_id=os.environ.get("USER_ID", ""),
-                user_email=os.environ.get("USER_EMAIL", ""),
-                auth_token=os.environ.get("ACCESS_TOKEN", ""),
-                version=os.environ.get("Q_AGENT_VERSION") or None,
-                stream=os.environ.get("IS_STREAM_ENABLED", "false").lower() == "true",
+                base_url=config.get("api_url", ""),
+                organization_id=config.get("organization_id", ""),
+                user_id=config.get("user_id_q4", ""),
+                user_email=config.get("user_email", ""),
+                auth_token=token,
+                version=config.get("q_agent_version") or None,
+                stream=str(config.get("stream_enabled", False)).lower() == "true",
                 organization_metadata={
-                    "organizationName": os.environ.get("ORGANIZATION_NAME", ""),
-                    "q4SecurityId": os.environ.get("Q4_SECURITY_ID", ""),
-                    "symbol": os.environ.get("SYMBOL", ""),
-                    "exchange": os.environ.get("EXCHANGE", ""),
+                    "organizationName": config.get("organization_name", ""),
+                    "q4SecurityId": config.get("q4_security_id", ""),
+                    "symbol": config.get("symbol", ""),
+                    "exchange": config.get("exchange", ""),
                 },
                 token_refresh_fn=self._token_refresh_fn,
             )

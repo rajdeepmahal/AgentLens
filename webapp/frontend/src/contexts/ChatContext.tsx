@@ -323,32 +323,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [openConfig, addMessage, updateScenariosMessage]);
 
-  const handleRunComplete = useCallback((results: RunCompletedEvent) => {
+  const handleRunComplete = useCallback((_results: RunCompletedEvent) => {
     sessionStorage.removeItem('qagent_active_run');
     sessionStorage.removeItem('qagent_active_run_total');
     setIsRunActive(false);
-
-    // Use functional update to deduplicate: when the user navigates away
-    // and back, ProgressTracker remounts and re-detects the completed run,
-    // firing onComplete again.  Skip if a system_completed for this run
-    // already exists.
-    setMessages(prev => {
-      const alreadyCompleted = prev.some(
-        m => m.type === 'system_completed' && 'runId' in m && m.runId === results.run_id
-      );
-      if (alreadyCompleted) return prev;
-      return [...prev, {
-        id: msgId(),
-        timestamp: Date.now(),
-        type: 'system_completed' as const,
-        runId: results.run_id,
-        passed: results.passed,
-        failed: results.failed,
-        needsReview: results.needs_review,
-        skipped: results.skipped,
-        durationSeconds: results.duration_seconds,
-      }];
-    });
   }, []);
 
   return (

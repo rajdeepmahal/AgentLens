@@ -399,10 +399,10 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 value: m.id,
                 label: `${m.display_name} - ${m.description}`,
               })) || [
-                { value: 'gpt-4o-mini', label: 'GPT-4o Mini - Fast and cost-effective' },
-                { value: 'gpt-4o', label: 'GPT-4o - Highest quality judgments' },
                 { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku - Fast and cost-effective' },
-                { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4 - Balanced quality and speed' },
+                { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 - Balanced quality and speed' },
+                { value: 'claude-opus-4-6', label: 'Claude Opus 4.6 - Highest quality judgments' },
+                { value: 'gpt-4o-mini', label: 'GPT-4o Mini - Fast and cost-effective' },
               ]).map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}

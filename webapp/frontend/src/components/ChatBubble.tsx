@@ -4,8 +4,6 @@ import {
   AlertCircle,
   Sparkles,
   Play,
-  ArrowRight,
-  CheckCircle,
   AlertTriangle,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -153,10 +151,10 @@ function ScenariosBubble({
     <SystemWrapper>
       <div className="overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-3 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-primary-950 dark:to-indigo-950 border-b border-primary-100/50 dark:border-primary-800/50 flex items-center justify-between">
+        <div className="px-6 py-3.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-primary-950 dark:to-indigo-950 border-b border-primary-100/50 dark:border-primary-800/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-primary-500" />
-            <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
+            <Sparkles className="w-5 h-5 text-primary-500" />
+            <span className="font-semibold text-surface-800 dark:text-surface-200 text-lg">Scenarios</span>
             <span className="badge badge-info">
               {selectedIds.size} / {scenarios.length}
             </span>
@@ -165,7 +163,7 @@ function ScenariosBubble({
             <button
               type="button"
               onClick={() => onToggleAll?.(id)}
-              className="text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
+              className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors"
             >
               {selectedIds.size === scenarios.length ? 'Clear all' : 'Select all'}
             </button>
@@ -173,16 +171,16 @@ function ScenariosBubble({
         </div>
 
         {/* Table */}
-        <div className="overflow-y-auto max-h-64 scrollbar-thin">
-          <table className="w-full text-sm">
+        <div className="overflow-y-auto overflow-x-hidden max-h-[572px]" style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
+          <table className="w-full text-base border-collapse border-0">
             <thead className="bg-surface-50 dark:bg-surface-800 sticky top-0 z-10">
               <tr>
-                <th className="px-4 py-2.5 w-8"></th>
-                <th className="px-4 py-2.5 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
-                <th className="px-4 py-2.5 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Name</th>
+                <th className="px-5 py-3 w-10"></th>
+                <th className="px-5 py-3 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
+                <th className="px-5 py-3 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Name</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-surface-100 dark:divide-surface-700">
+            <tbody className="[&>tr+tr]:border-t [&>tr+tr]:border-surface-100 dark:[&>tr+tr]:border-surface-700">
               {scenarios.map((s) => (
                 <tr
                   key={s.testrail_id}
@@ -193,18 +191,18 @@ function ScenariosBubble({
                       : 'hover:bg-surface-50 dark:hover:bg-surface-800'
                   }`}
                 >
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(s.testrail_id)}
                       disabled={frozen}
                       onChange={() => !frozen && onToggleScenario?.(id, s.testrail_id)}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors disabled:opacity-50"
+                      className="w-[18px] h-[18px] text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors disabled:opacity-50"
                     />
                   </td>
-                  <td className="px-4 py-2.5 text-surface-400 dark:text-surface-500 text-xs">{s.testrail_id}</td>
-                  <td className="px-4 py-2.5 text-surface-900 dark:text-surface-100 font-medium">{s.name}</td>
+                  <td className="px-5 py-3 text-surface-400 dark:text-surface-500 text-base">{s.testrail_id}</td>
+                  <td className="px-5 py-3 text-surface-900 dark:text-surface-100 font-medium text-lg">{s.name}</td>
                 </tr>
               ))}
             </tbody>
@@ -232,21 +230,16 @@ function ScenariosBubble({
 
         {/* Run button */}
         {!frozen && (
-          <div className="px-5 py-3 border-t border-surface-100 dark:border-surface-700">
+          <div className="px-6 py-3.5 border-t border-surface-100 dark:border-surface-700">
             <button
               onClick={() => onRun?.(id)}
               disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
-              className="btn-primary w-full text-sm"
+              className="btn-primary w-full text-base"
             >
-              <Play className="w-4 h-4" />
+              <Play className="w-5 h-5" />
               Run {selectedIds.size} Scenario{selectedIds.size !== 1 ? 's' : ''}
               {groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}
             </button>
-            {attachmentMissing && (
-              <p className="text-xs text-amber-600 mt-1.5 text-center">
-                File attachment required — some selected scenarios need a file (e.g., PDF)
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -259,6 +252,7 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
   totalScenarios: number;
   onRunComplete?: (results: RunCompletedEvent) => void;
 }) {
+  const navigate = useNavigate();
   return (
     <div className="flex justify-start">
       <div className="max-w-[90%] w-full">
@@ -267,55 +261,10 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
           runId={runId}
           totalScenarios={totalScenarios}
           onComplete={onRunComplete}
+          onViewDetails={() => navigate(`/runs/${runId}`)}
         />
       </div>
     </div>
-  );
-}
-
-function CompletedBubble({ runId, passed, failed, needsReview, durationSeconds }: {
-  runId: string;
-  passed: number;
-  failed: number;
-  needsReview: number;
-  durationSeconds: number;
-}) {
-  const navigate = useNavigate();
-  const total = passed + failed + needsReview;
-  const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
-
-  return (
-    <SystemWrapper>
-      <div className="p-5 space-y-4">
-        <div className="flex items-center gap-2.5">
-          <CheckCircle className="w-5 h-5 text-success-500" />
-          <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm">Run Complete</p>
-          <span className="text-xs text-surface-400 dark:text-surface-500">{durationSeconds}s</span>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {[
-            { label: 'Passed', value: passed, color: 'text-success-700 dark:text-success-400', bg: 'bg-success-50 dark:bg-success-950', border: 'border-success-200 dark:border-success-800' },
-            { label: 'Failed', value: failed, color: 'text-danger-700 dark:text-danger-400', bg: 'bg-danger-50 dark:bg-danger-950', border: 'border-danger-200 dark:border-danger-800' },
-            { label: 'Review', value: needsReview, color: 'text-warning-700 dark:text-warning-400', bg: 'bg-warning-50 dark:bg-warning-950', border: 'border-warning-200 dark:border-warning-800' },
-            { label: 'Pass rate', value: `${passRate}%`, color: 'text-primary-700 dark:text-primary-400', bg: 'bg-primary-50 dark:bg-primary-950', border: 'border-primary-200 dark:border-primary-800' },
-          ].map(({ label, value, color, bg, border }) => (
-            <div key={label} className={`text-center p-2.5 rounded-xl border ${bg} ${border}`}>
-              <p className={`text-lg font-bold ${color}`}>{value}</p>
-              <p className={`text-xs font-medium mt-0.5 ${color} opacity-80`}>{label}</p>
-            </div>
-          ))}
-        </div>
-
-        <button
-          onClick={() => navigate(`/runs/${runId}`)}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors"
-        >
-          View Details
-          <ArrowRight className="w-4 h-4" />
-        </button>
-      </div>
-    </SystemWrapper>
   );
 }
 
@@ -360,17 +309,6 @@ export default function ChatBubble({
           runId={message.runId}
           totalScenarios={message.totalScenarios}
           onRunComplete={onRunComplete}
-        />
-      );
-
-    case 'system_completed':
-      return (
-        <CompletedBubble
-          runId={message.runId}
-          passed={message.passed}
-          failed={message.failed}
-          needsReview={message.needsReview}
-          durationSeconds={message.durationSeconds}
         />
       );
 
