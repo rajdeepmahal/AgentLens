@@ -1,7 +1,5 @@
 """
-Centralized path management for Q-Agent Test Framework
-
-Provides a single source of truth for all file paths used in the framework.
+Centralized path management for Q-Agent Evaluation Framework.
 """
 from pathlib import Path
 
@@ -13,50 +11,20 @@ PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 
 
 # ============================================================================
-# Configuration Paths
-# ============================================================================
-ENV_FILE = PROJECT_ROOT / ".env"
-
-
-# ============================================================================
-# Test Data Paths
+# Test Data Paths (used by scenario_loader fallback for relative file_attachment)
 # ============================================================================
 TEST_DATA_DIR = PROJECT_ROOT / "testdata"
-DOCUMENTS_DIR = TEST_DATA_DIR / "documents"
 
 
 # ============================================================================
-# Test Output Paths
+# Scenario Output Paths (used by scenario_logger for JSONL output)
 # ============================================================================
-LOGS_DIR = PROJECT_ROOT / "logs"
-CONVERSATION_LOGS_DIR = LOGS_DIR / "conversations"
-SCENARIO_JSONL_DIR = LOGS_DIR / "scenario-jsonl"
-
-
-# ============================================================================
-# Source Code Paths
-# ============================================================================
-SRC_DIR = PROJECT_ROOT / "src"
-CONFIG_DIR = PROJECT_ROOT / "config"
+SCENARIO_JSONL_DIR = PROJECT_ROOT / "logs" / "scenario-jsonl"
 
 
 # ============================================================================
 # Helper Functions
 # ============================================================================
-def ensure_directory_exists(path: Path) -> Path:
-    """
-    Ensure a directory exists, creating it if necessary.
-
-    Args:
-        path: Path to directory
-
-    Returns:
-        The path (for chaining)
-    """
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
 def get_testdata_path(filename: str) -> Path:
     """
     Get full path to a test data file.
@@ -66,9 +34,5 @@ def get_testdata_path(filename: str) -> Path:
 
     Returns:
         Full path to test data file
-
-    Example:
-        >>> get_testdata_path("documents/test.pdf")
-        PosixPath('/path/to/project/testdata/documents/test.pdf')
     """
     return TEST_DATA_DIR / filename
