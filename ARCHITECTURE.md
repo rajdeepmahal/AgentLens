@@ -2,35 +2,133 @@
 
 System architecture for the AgentLens web application.
 
-## Overview
+## System Architecture
 
-```text
-[ Browser (React SPA) ]
-       │
-       ▼
-[ FastAPI Backend ] ──── WebSocket ────> [ Browser ]
-       │
-       ├── [ Scenario Engine ]
-       │        │
-       │        ├── [ QAgent Adapter ] <───> [ QAgent API ]
-       │        │
-       │        ├── [ Response Parser ]
-       │        │
-       │        ├── [ Judge Agent (LLM) ]
-       │        │
-       │        ├── [ Reasoning Normalizer ]
-       │        │
-       │        └── [ Grounded Evaluator ]
-       │
-       ├── [ EDS Client ] <───> [ Edge Data Service ]
-       │
-       └── [ HTML Viewer ] ──> [ Standalone HTML Report ]
+```mermaid
+graph TB
+    subgraph Frontend["Frontend (React SPA — Vite + Tailwind)"]
+        UI[Chat Interface]
+        Config[Config Panel]
+        PT[Progress Tracker]
+        RD[Run Detail Page]
+    end
+
+    subgraph Backend["Backend (FastAPI :8000)"]
+        direction TB
+        subgraph API["REST + WebSocket API"]
+            ScenAPI["/api/scenarios"]
+            RunAPI["/api/runs"]
+            GTAPI["/api/ground-truth"]
+            AttAPI["/api/attachments"]
+            WS["WebSocket /ws/runs/{id}"]
+        end
+
+        subgraph Services["Services"]
+            TE["Test Executor<br/>(Orchestrator)"]
+            YV[YAML/CSV Validator]
+            GTP[Ground Truth Parser]
+            PM[Progress Manager]
+            TM[Token Manager]
+        end
+
+        subgraph State["In-Memory State"]
+            AS["AppState<br/>Runs · Files · GT · Attachments"]
+        end
+    end
+
+    subgraph Core["Core Evaluation Engine (src/)"]
+        direction TB
+        subgraph Adapters["Adapters"]
+            QA["QAgent Adapter<br/>(HTTP Client)"]
+            QC[QAgent Config]
+            QP[QAgent Response Parser]
+        end
+
+        subgraph EDS["EDS Service"]
+            EC[EDS Client<br/>GraphQL]
+            FP[File Processor<br/>S3 Upload]
+        end
+
+        subgraph TestHelpers["Test Helpers"]
+            SL[Scenario Loader]
+            SR[Scenario Runner]
+            JA["Judge Agent<br/>(LLM)"]
+            GE[Grounded Evaluator]
+            RN[Reasoning Normalizer]
+            TC[Tool Checker]
+            LOG[Scenario Logger<br/>JSONL]
+            HV[HTML Viewer<br/>Report Generator]
+        end
+    end
+
+    subgraph External["External Services"]
+        QAgentAPI["QAgent API<br/>(AI Partner)"]
+        EDSAPI["Edge Data Service<br/>(GraphQL + S3)"]
+        LLM["LLM Providers<br/>Anthropic · OpenAI"]
+        Q4["Q4 Platform<br/>(Auth via Playwright)"]
+    end
+
+    UI -->|"Upload YAML/CSV"| ScenAPI
+    UI -->|"Start Run"| RunAPI
+    UI -->|"Upload GT"| GTAPI
+    UI -->|"Upload File"| AttAPI
+    Config -->|"Settings"| RunAPI
+    WS -->|"Real-time events"| PT
+    RD -->|"Fetch results"| RunAPI
+
+    ScenAPI --> YV
+    ScenAPI --> AS
+    RunAPI --> TE
+    RunAPI --> AS
+    GTAPI --> GTP
+    GTAPI --> AS
+    AttAPI --> AS
+
+    TE --> SL
+    TE --> SR
+    TE --> TM
+    TE --> PM
+    TE --> HV
+    TE --> GE
+
+    SR --> QA
+    SR --> JA
+    SR --> TC
+    SR --> LOG
+    SR --> RN
+
+    QA --> QC
+    QA --> QP
+    QA -->|"HTTP"| QAgentAPI
+    QA -->|"401 retry"| TM
+
+    FP --> EC
+    EC -->|"GraphQL"| EDSAPI
+    FP -->|"S3 PUT"| EDSAPI
+
+    JA -->|"LiteLLM"| LLM
+    GE -->|"LiteLLM"| LLM
+    RN -->|"LiteLLM"| LLM
+
+    TM -->|"Playwright<br/>Browser Login"| Q4
+    PM -->|"Broadcast"| WS
+
+    style Frontend fill:#1e3a5f,stroke:#4a9eff,color:#fff
+    style Backend fill:#2d1f3d,stroke:#9b59b6,color:#fff
+    style Core fill:#1a3a2a,stroke:#2ecc71,color:#fff
+    style External fill:#3d2d1f,stroke:#e67e22,color:#fff
+    style API fill:#3a1e5f,stroke:#8e44ad,color:#fff
+    style Services fill:#3d1f2d,stroke:#e74c3c,color:#fff
+    style State fill:#1f3d3d,stroke:#1abc9c,color:#fff
+    style Adapters fill:#2a3d1a,stroke:#27ae60,color:#fff
+    style EDS fill:#2a3d1a,stroke:#27ae60,color:#fff
+    style TestHelpers fill:#2a3d1a,stroke:#27ae60,color:#fff
 ```
 
 ## Directory Structure
 
 ```
-Q-Agent-Evaluation-Framework/
+AgentLens/
 ├── config/                          # Shared configuration
 │   ├── constants.py                # HTTP timeouts, status codes
 │   ├── paths.py                    # Project paths
@@ -179,30 +277,271 @@ React SPA with chat-style interface:
 
 ### Test Run Lifecycle
 
-```
-1. User uploads scenarios.yaml via frontend
-2. Backend validates YAML and stores scenarios in memory
-3. User configures environment, credentials, and LLM model
-4. User clicks "Start Test Run"
-5. Backend creates run record, spawns background task
-6. For each scenario:
-   a. Set up QAgent adapter with credentials
-   b. Execute conversation (scripted or unscripted)
-   c. Run LLM judge evaluation
-   d. Normalize judge reasoning via LLM
-   e. (Optional) Run grounded evaluator against ground truth
-   f. Send progress update via WebSocket
-7. Generate HTML report from all JSONL records
-8. Frontend displays embedded HTML dashboard
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as Frontend (React)
+    participant API as FastAPI Backend
+    participant TE as Test Executor
+    participant TM as Token Manager
+    participant QA as QAgent Adapter
+    participant Judge as LLM Judge
+    participant GE as Grounded Evaluator
+    participant WS as WebSocket
+    participant HV as HTML Viewer
+
+    User->>FE: Upload scenario file (YAML/CSV)
+    FE->>API: POST /api/scenarios/upload
+    API->>API: Validate & store
+    API-->>FE: File metadata + scenario preview
+
+    User->>FE: Configure settings & select scenarios
+    User->>FE: Click "Start Test Run"
+
+    FE->>API: POST /api/runs/start
+    API->>API: Create TestRun (PENDING)
+    API-->>FE: run_id
+    API->>TE: Spawn background task
+
+    FE->>WS: Connect /ws/runs/{run_id}
+
+    TE->>TE: Load & filter scenarios
+    TE->>TE: Set environment variables
+    TE->>TM: Fetch Q4 auth token (Playwright)
+    TM-->>TE: ACCESS_TOKEN
+
+    TE->>WS: Broadcast run_started
+    WS-->>FE: run_started event
+
+    loop Each Scenario (parallel workers)
+        TE->>WS: Broadcast scenario_started
+        WS-->>FE: scenario_started event
+
+        TE->>QA: Execute conversation
+        QA->>QA: Create chat / Add message
+        Note over QA: On 401 → refresh token → retry
+
+        QA-->>TE: Parsed response (OpenAI format)
+
+        TE->>Judge: Evaluate response vs criteria
+        Judge-->>TE: PASS / FAIL / NEEDS_REVIEW
+
+        opt Ground Truth Provided
+            TE->>GE: Extract & verify claims
+            GE-->>TE: GroundingResult (per-claim verdicts)
+        end
+
+        TE->>TE: Log to JSONL
+        TE->>WS: Broadcast scenario_completed
+        WS-->>FE: scenario_completed event
+    end
+
+    TE->>HV: Generate HTML report from JSONL
+    HV-->>TE: Self-contained HTML dashboard
+    TE->>TE: Store HTML in TestRun
+    TE->>WS: Broadcast run_completed
+    WS-->>FE: run_completed event
+
+    User->>FE: View results / Export (HTML, CSV)
 ```
 
-### File Attachment Flow
+### File Attachment & EDS Upload Flow
 
+```mermaid
+sequenceDiagram
+    participant User
+    participant FE as Frontend
+    participant API as Backend API
+    participant TE as Test Executor
+    participant EDS as EDS Client
+    participant S3 as AWS S3
+    participant GQL as EDS GraphQL
+
+    User->>FE: Upload document (PDF/DOCX/XLSX)
+    FE->>API: POST /api/attachments/upload
+    API->>API: Store file in webapp_data/uploads/
+    API-->>FE: attachment_id + metadata
+
+    Note over User,FE: Later, during test execution...
+
+    TE->>TE: Inject attachment path into scenario_def
+    TE->>EDS: Process file attachment
+
+    EDS->>GQL: CreateUploadUrl (original file)
+    GQL-->>EDS: S3 presigned URL
+    EDS->>S3: PUT original file binary
+    S3-->>EDS: 200 OK
+
+    EDS->>GQL: parseDocument (extract text)
+    GQL-->>EDS: Parsed text content
+
+    EDS->>GQL: CreateUploadUrl (parsed text)
+    GQL-->>EDS: S3 presigned URL
+    EDS->>S3: PUT parsed text
+    S3-->>EDS: 200 OK
+
+    EDS-->>TE: {originalFileS3Id, parsedFileS3Id}
+    TE->>TE: Attach S3 IDs to QAgent message
 ```
-1. User uploads file via FileAttachmentUpload component
-2. Backend stores file in webapp_data/uploads/
-3. During scenario execution, file path is injected into scenario_def
-4. scenario_loader detects absolute path, skips testdata resolution
-5. EDS client uploads file to S3, gets parsed content
-6. Parsed content attached to QAgent conversation
+
+### QAgent Interaction Flow
+
+```mermaid
+graph TB
+    subgraph Execution["Scenario Execution"]
+        SR["Scenario Runner"]
+    end
+
+    subgraph Adapter["QAgent Adapter"]
+        direction TB
+        A1["call(input)"]
+        A2{"New chat or<br/>continuation?"}
+        A3["_create_chat()<br/>POST /chats"]
+        A4["_add_message()<br/>POST /chats/{id}/messages"]
+        A5["QAgentResponseParser<br/>→ OpenAI format"]
+        A6{"401<br/>Unauthorized?"}
+        A7["token_refresh_fn()"]
+    end
+
+    subgraph QAgent["QAgent API"]
+        Q1["POST /chats"]
+        Q2["POST /chats/{id}/messages"]
+    end
+
+    subgraph Parser["Response Processing"]
+        P1["Extract assistant message"]
+        P2["Extract tool calls<br/>from metadata.toolCallHistory"]
+        P3["Format tool responses"]
+        P4["Return message list"]
+    end
+
+    SR --> A1
+    A1 --> A2
+    A2 -->|"First turn"| A3
+    A2 -->|"Multi-turn"| A4
+    A3 --> Q1
+    A4 --> Q2
+
+    Q1 --> A6
+    Q2 --> A6
+    A6 -->|"Yes"| A7
+    A7 -->|"Retry"| A3
+    A7 -->|"Retry"| A4
+    A6 -->|"No (200)"| A5
+
+    A5 --> P1
+    P1 --> P2
+    P2 --> P3
+    P3 --> P4
+    P4 --> SR
+
+    style Execution fill:#1e3a5f,stroke:#4a9eff,color:#fff
+    style Adapter fill:#2d1f3d,stroke:#9b59b6,color:#fff
+    style QAgent fill:#3d2d1f,stroke:#e67e22,color:#fff
+    style Parser fill:#1a3a2a,stroke:#2ecc71,color:#fff
+```
+
+### LLM Judge Evaluation Pipeline
+
+```mermaid
+graph LR
+    subgraph Input["Evaluation Input"]
+        SD["Scenario Definition<br/>description + criteria"]
+        CR["Conversation Record<br/>user queries + agent responses"]
+        TC["Tool Call History<br/>actual calls made"]
+        GT["Ground Truth<br/>(optional)"]
+    end
+
+    subgraph Judge["LLM Judge"]
+        JP["Judge Prompt<br/>System instructions +<br/>faithfulness rules"]
+        JE["Judge Execution<br/>(multi-turn capable)"]
+        JT{"Tool Decision"}
+        CT["continue_test<br/>(ask follow-up)"]
+        FT["finish_test<br/>(final verdict)"]
+    end
+
+    subgraph PostProcess["Post-Processing"]
+        RN["Reasoning Normalizer<br/>(LLM-powered)"]
+        TCV["Tool Checker<br/>expected vs actual"]
+        GEV["Grounded Evaluator<br/>claim extraction +<br/>semantic matching"]
+    end
+
+    subgraph Output["Result"]
+        V["Verdict<br/>PASS · FAIL · NEEDS_REVIEW"]
+        FTY["Failure Type<br/>objective · subjective"]
+        R["Formatted Reasoning<br/>bullet points"]
+        GR["Grounding Result<br/>per-claim verdicts"]
+    end
+
+    SD --> JP
+    CR --> JP
+    JP --> JE
+    JE --> JT
+    JT -->|"Need more info"| CT
+    CT -->|"Send follow-up"| JE
+    JT -->|"Ready to judge"| FT
+
+    FT --> V
+    FT --> FTY
+    FT --> RN
+    RN --> R
+    TC --> TCV
+    TCV --> V
+    GT --> GEV
+    CR --> GEV
+    GEV --> GR
+
+    style Input fill:#1e3a5f,stroke:#4a9eff,color:#fff
+    style Judge fill:#2d1f3d,stroke:#9b59b6,color:#fff
+    style PostProcess fill:#1a3a2a,stroke:#2ecc71,color:#fff
+    style Output fill:#3d2d1f,stroke:#e67e22,color:#fff
+```
+
+## Technology Stack
+
+```mermaid
+graph TB
+    subgraph FrontendStack["Frontend"]
+        React["React 18"]
+        TS["TypeScript 5.6"]
+        Vite["Vite 5"]
+        TW["Tailwind CSS 3"]
+        RR["React Router 6"]
+        Lucide["Lucide Icons"]
+    end
+
+    subgraph BackendStack["Backend"]
+        FastAPI["FastAPI"]
+        Uvicorn["Uvicorn"]
+        Pydantic["Pydantic 2"]
+        HTTPX["HTTPX"]
+        PW["Playwright"]
+        Pandas["Pandas"]
+    end
+
+    subgraph CoreStack["Core Engine"]
+        LWS["langwatch-scenario"]
+        LiteLLM["LiteLLM"]
+        PyYAML["PyYAML"]
+        PDFPlumber["pdfplumber"]
+        DocX["python-docx"]
+    end
+
+    subgraph LLMProviders["LLM Providers"]
+        Anthropic["Anthropic<br/>Haiku 4.5 · Sonnet 4.6 · Opus 4.6"]
+        OpenAI["OpenAI<br/>GPT-4o Mini"]
+    end
+
+    subgraph Infra["Infrastructure"]
+        NoDB["No Database<br/>(In-Memory State)"]
+        WS2["WebSocket<br/>(Real-time)"]
+        JSONL["JSONL Logs"]
+        HTML["HTML Reports<br/>(Material Design 3)"]
+    end
+
+    style FrontendStack fill:#1e3a5f,stroke:#4a9eff,color:#fff
+    style BackendStack fill:#2d1f3d,stroke:#9b59b6,color:#fff
+    style CoreStack fill:#1a3a2a,stroke:#2ecc71,color:#fff
+    style LLMProviders fill:#3d2d1f,stroke:#e67e22,color:#fff
+    style Infra fill:#1f3d3d,stroke:#1abc9c,color:#fff
 ```
