@@ -1,6 +1,8 @@
-# Q-Agent Evaluation Framework
+# AgentLens
 
-![Q-Agent Autonomy](assets/autonomy.png)
+<p align="center">
+  <img src="assets/robot.apng" alt="AgentLens" width="256" height="256" />
+</p>
 
 A web application for running and evaluating QAgent scenario tests with real-time progress tracking, LLM-powered judging, and interactive HTML reporting.
 

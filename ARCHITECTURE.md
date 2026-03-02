@@ -1,6 +1,6 @@
 # Architecture
 
-System architecture for the Q-Agent Evaluation Framework web application.
+System architecture for the AgentLens web application.
 
 ## Overview
 
