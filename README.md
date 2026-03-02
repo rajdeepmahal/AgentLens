@@ -4,17 +4,17 @@
   <img src="assets/robot.apng" alt="AgentLens" width="256" height="256" />
 </p>
 
-A web application for running and evaluating QAgent scenario tests with real-time progress tracking, LLM-powered judging, and interactive HTML reporting.
+An evaluation framework for AI agent testing — run scenario-based simulations, judge responses with LLMs, and export detailed results.
 
 ## Testing Philosophy: The Agent Testing Pyramid
 
-This framework implements the **Simulations** layer of the Agent Testing Pyramid:
+AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ```
                     /\
                    /  \
                   /    \
-                 / Simu-\  <-- This Framework
+                 / Simu-\  <-- AgentLens
                 / lations\
                /----------\
               /            \
@@ -36,15 +36,20 @@ This framework implements the **Simulations** layer of the Agent Testing Pyramid
 
 ## Features
 
-- **Scenario Upload & Validation** — Upload YAML scenario files with instant validation and preview
-- **Environment Selection** — Switch between Dev, Stage, and Prod environments
-- **Configuration Management** — Save configuration to browser localStorage with edit lock
-- **Real-time Progress** — WebSocket-based live updates during test execution
-- **LLM Judge Selection** — Choose from multiple LLM models (Claude, GPT) for evaluation
-- **Factual Grounding** — Upload ground truth datasets for numerical accuracy verification
+- **Scenario Upload** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
+- **Scenario Selection** — Select or deselect individual scenarios before running
+- **Environment Selection** — Switch between Feature, Dev, Stage, and Prod environments
+- **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
+- **Real-time Progress** — WebSocket-based live updates with animated progress bar and status messages
+- **LLM Judge** — Evaluate responses with Claude (Haiku, Sonnet, Opus) or GPT-4o Mini
+- **Failure Classification** — Results categorized as objective (factual error) or subjective (judgment-based)
+- **Factual Grounding** — Upload ground truth datasets with tolerance thresholds for numerical accuracy
 - **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
-- **HTML Dashboard** — Interactive Material Design 3 results dashboard with conversation viewer
-- **Dark Mode** — Full dark mode support with toggle in sidebar
+- **Run Multiplication** — Repeat each scenario N times in a single run for consistency testing
+- **Parallel Execution** — Run up to 10 scenarios concurrently
+- **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
+- **Session Resume** — Refresh the page mid-run without losing progress
+- **Dark Mode** — Full dark mode support with sidebar toggle
 
 ## Quick Start
 
@@ -116,7 +121,7 @@ npm run dev
 
 ### 1. Upload Scenarios
 
-Navigate to "New Run" and drag-and-drop your `scenarios.yaml` file. The app validates the file instantly and shows a table preview of all scenarios.
+Navigate to **New Run** and drag-and-drop your scenario file (`.yaml` or `.csv`). The app validates the file instantly and shows a table preview of all scenarios. Select which scenarios to include in the run.
 
 ### 2. Configure Test Run
 
@@ -124,12 +129,13 @@ Click the **Settings** gear icon in the sidebar to configure:
 
 | Section | Fields |
 |---------|--------|
-| **Environment** | Dev, Stage, or Prod |
+| **Environment** | Feature, Dev, Stage, or Prod |
 | **Q4 Credentials** | Organization ID, User ID, Email, Password |
-| **LLM Judge** | Model (Claude/GPT), API key |
-| **Execution** | Parallel workers, retries, Q-Agent version, streaming |
+| **Organization Metadata** | Organization name, Symbol, Exchange, Q4 Security ID |
+| **LLM Judge** | Model selection, API key |
+| **Execution** | Q-Agent version, parallel workers (1–10), retries (0–5), timeout, run count (1–10), streaming |
 
-Click **Save Configuration** to persist settings in your browser's localStorage.
+Settings persist in localStorage between sessions. Passwords and API keys are stored in sessionStorage (cleared when the tab closes).
 
 ### 3. (Optional) Add Ground Truth
 
@@ -140,22 +146,29 @@ Expand the **Factual Grounding** section below the scenario table to:
 
 ### 4. (Optional) Attach Files
 
-If your scenarios reference `file_attachment`, expand the **File Attachments** section and upload the file. The app will flag this as "Required" when needed.
+If your scenarios reference `file_attachment`, expand the **File Attachments** section and upload the file. The app flags this as "Required" when needed.
 
 ### 5. Run Tests
 
-Click **Start Test Run**. Monitor real-time progress via WebSocket — each scenario shows its status as it completes.
+Click **Start Test Run**. Monitor real-time progress — each scenario shows its status, duration, failure type, and grounding verdict as it completes.
 
-### 6. Review Results
+### 6. Review & Export Results
 
 After completion, an interactive HTML dashboard appears with:
-- Summary statistics (Total, Passed, Failed, Needs Review)
+- Summary statistics (Total, Passed, Failed, Needs Review, Pass Rate)
 - Full conversation viewer for each scenario
 - LLM Judge reasoning with formatted pass/fail criteria
+- Failure classification (objective vs subjective)
 - Tool call details and error messages
 - Grounding verification results (when ground truth is provided)
 
-Click **Export HTML** to download the dashboard as a standalone HTML file you can share.
+**Export options:**
+
+| Format | Contents |
+|--------|----------|
+| **HTML** | Standalone interactive dashboard — share with anyone |
+| **CSV** | Tabular results with scenario ID, status, judge reasoning, grounding, latency |
+| **PDF** | Summary page + scenario table + detail pages for failures |
 
 ## Scenario Configuration
 
@@ -261,10 +274,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed system design.
 
 Supports multiple LLM providers via LiteLLM. API keys are entered at runtime in the configuration form.
 
-| Provider | Models | API Key Variable |
-|----------|--------|------------------|
-| Anthropic | Claude Sonnet 4, Claude 3.5 Haiku | `ANTHROPIC_API_KEY` |
-| OpenAI | GPT-4o, GPT-4o Mini | `OPENAI_API_KEY` |
+| Provider | Models |
+|----------|--------|
+| Anthropic | Claude 4.5 Haiku, Claude Sonnet 4.6, Claude Opus 4.6 |
+| OpenAI | GPT-4o Mini |
 
 ## Troubleshooting
 

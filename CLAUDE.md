@@ -21,6 +21,15 @@ When implementing a new feature, ALWAYS create tests for it before considering t
 
 Place test files in `webapp/backend/tests/` following the naming convention `test_<feature>.py`. Use BDD-style docstrings (Given/When/Then) on test methods.
 
+## Documentation Sync
+
+When adding or changing user-facing capabilities (new features, new config options, new export formats, UI changes, etc.), update the corresponding documentation before committing:
+
+- **README.md** — Features list, Usage section, configuration tables, LLM provider table
+- **ARCHITECTURE.md** — Directory structure, module tables, data flow diagrams, design decisions
+
+Do NOT let documentation drift from the actual codebase.
+
 ## Code Quality
 
 - Keep the framework domain-agnostic. Do not hardcode column names, metric names, or dataset-specific logic.
