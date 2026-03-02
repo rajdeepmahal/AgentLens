@@ -28,7 +28,7 @@ function WelcomeState() {
           AgentLens
         </h2>
         <p className="mt-2 text-sm text-surface-400 dark:text-surface-500 font-medium tracking-wide animate-fade-in-up-delay-2">
-          AI Agent Evaluation Framework
+          QAgent Evaluation Framework
         </p>
       </div>
     </div>
