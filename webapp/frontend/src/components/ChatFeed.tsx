@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Zap } from 'lucide-react';
 import ChatBubble from './ChatBubble';
+import robotIcon from '../assets/robot.apng';
 import type { ChatMessage, RunCompletedEvent } from '../types';
 
 interface ChatFeedProps {
@@ -16,11 +16,13 @@ function WelcomeState() {
   return (
     <div className="flex-1 flex items-center justify-center">
       <div className="text-center animate-fade-in">
-        <div className="w-16 h-16 bg-gradient-to-br from-violet-400 to-indigo-500 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg shadow-violet-500/25">
-          <Zap className="w-8 h-8 text-white" />
-        </div>
+        <img
+          src={robotIcon}
+          alt="Q-Agent"
+          className="w-44 h-44 mx-auto mb-5 animate-logo-entrance drop-shadow-[0_0_24px_rgba(139,92,246,0.5)]"
+        />
         <h2 className="text-xl font-bold bg-gradient-to-r from-primary-700 via-primary-600 to-indigo-600 bg-clip-text text-transparent">
-          Q-Agent Eval
+          AgentLens
         </h2>
       </div>
     </div>

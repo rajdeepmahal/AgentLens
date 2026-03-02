@@ -120,6 +120,7 @@ export default {
         'shimmer': 'shimmer 2s linear infinite',
         'progress': 'progress 1s ease-out forwards',
         'bounce-soft': 'bounceSoft 0.5s ease-out',
+        'logo-entrance': 'logoEntrance 0.6s ease-out',
         'scan': 'scan 1.6s ease-in-out infinite',
         'typewriter': 'typewriter 0.05s steps(1) both',
       },
@@ -171,6 +172,11 @@ export default {
         typewriter: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
+        },
+        logoEntrance: {
+          '0%': { opacity: '0', transform: 'scale(0.5)' },
+          '70%': { opacity: '1', transform: 'scale(1.1)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
         },
       },
       transitionTimingFunction: {

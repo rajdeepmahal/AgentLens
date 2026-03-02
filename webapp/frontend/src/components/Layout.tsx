@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
-import { Zap, Play, Settings2, ChevronLeft, Moon, Sun } from 'lucide-react';
+import { Play, Settings2, ChevronLeft, Moon, Sun } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
+import robotIcon from '../assets/robot.apng';
 
 const navItems = [
   { label: 'New Run', icon: Play, to: '/chat' },
@@ -34,26 +35,27 @@ export default function Layout() {
       <aside className={`fixed inset-y-0 left-0 ${sidebarWidth} bg-gradient-to-b from-[#1e1b4b] to-[#312e81] dark:from-[#1e1b4b]/40 dark:to-[#312e81]/40 dark:backdrop-blur-xl border-r border-indigo-900/50 flex flex-col z-40 transition-all duration-300 ease-out`}>
         {/* Logo + collapse toggle */}
         <div
-          className={`flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'} h-16 border-b border-white/10 flex-shrink-0 group`}
+          className="flex items-center justify-center h-16 border-b border-white/10 flex-shrink-0 group relative"
         >
           <button
             onClick={() => collapsed && setCollapsed(false)}
-            className={`w-9 h-9 bg-gradient-to-br from-violet-400 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg shadow-violet-500/25 flex-shrink-0 ${collapsed ? 'cursor-pointer hover:scale-105 transition-transform' : ''}`}
+            className={`${collapsed ? 'cursor-pointer hover:scale-105 transition-transform' : ''}`}
             title={collapsed ? 'Expand sidebar' : undefined}
           >
-            <Zap className="w-4 h-4 text-white" />
+            <img
+              src={robotIcon}
+              alt="Q-Agent"
+              className="w-10 h-10 animate-logo-entrance drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]"
+            />
           </button>
           {!collapsed && (
-            <>
-              <p className="text-sm font-semibold text-white leading-tight flex-1 whitespace-nowrap">Q-Agent Eval</p>
-              <button
-                onClick={() => setCollapsed(true)}
-                className="p-1 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-all opacity-0 group-hover:opacity-100"
-                title="Collapse sidebar"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </>
+            <button
+              onClick={() => setCollapsed(true)}
+              className="absolute right-2 p-1 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-all opacity-0 group-hover:opacity-100"
+              title="Collapse sidebar"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
           )}
         </div>
 
