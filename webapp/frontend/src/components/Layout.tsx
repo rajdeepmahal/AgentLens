@@ -3,7 +3,7 @@ import { Outlet, NavLink } from 'react-router-dom';
 import { Play, Settings2, ChevronLeft, Moon, Sun } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
-import robotIcon from '../assets/robot.apng';
+import detectiveIcon from '../assets/detective.apng';
 
 const navItems = [
   { label: 'New Run', icon: Play, to: '/chat' },
@@ -43,7 +43,7 @@ export default function Layout() {
             title={collapsed ? 'Expand sidebar' : undefined}
           >
             <img
-              src={robotIcon}
+              src={detectiveIcon}
               alt="Q-Agent"
               className="w-10 h-10 animate-logo-entrance drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]"
             />

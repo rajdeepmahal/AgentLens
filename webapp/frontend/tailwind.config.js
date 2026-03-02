@@ -118,6 +118,8 @@ export default {
         'slide-in-left': 'slideInLeft 0.3s ease-out',
         'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
         'shimmer': 'shimmer 2s linear infinite',
+        'fade-in-up-delay-1': 'fadeInUp 0.5s ease-out 0.4s both',
+        'fade-in-up-delay-2': 'fadeInUp 0.5s ease-out 0.6s both',
         'progress': 'progress 1s ease-out forwards',
         'bounce-soft': 'bounceSoft 0.5s ease-out',
         'logo-entrance': 'logoEntrance 0.6s ease-out',

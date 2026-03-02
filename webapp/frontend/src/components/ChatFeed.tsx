@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import ChatBubble from './ChatBubble';
-import robotIcon from '../assets/robot.apng';
+import detectiveIcon from '../assets/detective.apng';
 import type { ChatMessage, RunCompletedEvent } from '../types';
 
 interface ChatFeedProps {
@@ -15,15 +15,21 @@ interface ChatFeedProps {
 function WelcomeState() {
   return (
     <div className="flex-1 flex items-center justify-center">
-      <div className="text-center animate-fade-in">
-        <img
-          src={robotIcon}
-          alt="Q-Agent"
-          className="w-44 h-44 mx-auto mb-5 animate-logo-entrance drop-shadow-[0_0_24px_rgba(139,92,246,0.5)]"
-        />
-        <h2 className="text-xl font-bold bg-gradient-to-r from-primary-700 via-primary-600 to-indigo-600 bg-clip-text text-transparent">
+      <div className="text-center">
+        <div className="relative w-56 h-56 mx-auto mb-6">
+          <div className="absolute inset-0 rounded-full bg-violet-500/20 blur-2xl animate-pulse-soft" />
+          <img
+            src={detectiveIcon}
+            alt="AgentLens"
+            className="relative w-56 h-56 animate-logo-entrance drop-shadow-[0_0_24px_rgba(139,92,246,0.5)]"
+          />
+        </div>
+        <h2 className="text-4xl font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-tight animate-fade-in-up-delay-1">
           AgentLens
         </h2>
+        <p className="mt-2 text-sm text-surface-400 dark:text-surface-500 font-medium tracking-wide animate-fade-in-up-delay-2">
+          AI Agent Evaluation Framework
+        </p>
       </div>
     </div>
   );

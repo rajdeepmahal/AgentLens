@@ -1,7 +1,7 @@
 # AgentLens
 
 <p align="center">
-  <img src="assets/robot.apng" alt="AgentLens" width="256" height="256" />
+  <img src="assets/detective.gif" alt="AgentLens" width="256" height="256" />
 </p>
 
 An evaluation framework for AI agent testing — run scenario-based simulations, judge responses with LLMs, and export detailed results.
