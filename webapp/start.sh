@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Q-Agent Evaluation Framework - Web Application Startup Script
+# AgentLens - Web Application Startup Script
 # This script starts both the backend and frontend servers
 
 set -e
@@ -8,7 +8,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-echo "🚀 Starting Q-Agent Evaluation Framework Web App"
+echo "🚀 Starting AgentLens Web App"
 echo "================================================"
 
 # Check if we're in the webapp directory

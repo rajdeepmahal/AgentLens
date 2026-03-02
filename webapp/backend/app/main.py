@@ -1,7 +1,7 @@
 """
 FastAPI Application Entry Point
 
-Q-Agent Evaluation Framework Web Application
+AgentLens Web Application
 """
 import asyncio
 import logging
@@ -48,7 +48,7 @@ async def _periodic_cleanup(interval_seconds: int = 3600) -> None:
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
-    logger.info("Starting Q-Agent Evaluation Framework Web App...")
+    logger.info("Starting AgentLens Web App...")
 
     # Ensure upload directory exists and purge orphaned files
     upload_dir = Path(settings.UPLOAD_DIR)
@@ -67,7 +67,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Q-Agent Evaluation Framework",
+    title="AgentLens",
     description="Web interface for running and managing QAgent scenario tests",
     version="0.1.0",
     lifespan=lifespan,

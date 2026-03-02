@@ -1,5 +1,5 @@
 """
-Centralized path management for Q-Agent Evaluation Framework.
+Centralized path management for AgentLens.
 """
 from pathlib import Path
 

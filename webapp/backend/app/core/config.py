@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
     
     # Application
-    APP_NAME: str = "Q-Agent Evaluation Framework"
+    APP_NAME: str = "AgentLens"
     DEBUG: bool = False
     
     # Server

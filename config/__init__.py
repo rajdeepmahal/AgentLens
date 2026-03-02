@@ -1,5 +1,5 @@
 """
-Configuration package for Q-Agent Evaluation Framework.
+Configuration package for AgentLens.
 
 Provides:
 - settings: Application settings with environment variable loading

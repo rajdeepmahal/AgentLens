@@ -18,7 +18,7 @@ from src.test_helpers.tool_checker import ToolCheckError
 
 
 # ============================================================================
-# Judge System Prompt for QAgent Evaluation
+# Judge System Prompt for AgentLens Evaluation
 # Evaluates: Relevance & Completeness + Faithfulness (Groundedness)
 # ============================================================================
 
