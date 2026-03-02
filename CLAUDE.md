@@ -30,6 +30,21 @@ When adding or changing user-facing capabilities (new features, new config optio
 
 Do NOT let documentation drift from the actual codebase.
 
+### ARCHITECTURE.md — Diagram Sync Rules
+
+ARCHITECTURE.md contains Mermaid diagrams that mirror the actual codebase. When making changes that affect architecture, update the relevant diagrams:
+
+- **Adding/removing/renaming an API route** → Update the "System Architecture" diagram (API subgraph) and "Backend Service Architecture" table
+- **Adding/removing a service or module** → Update the "System Architecture" diagram (Services/Core subgraphs) and the "Directory Structure" tree
+- **Changing the test execution flow** (new steps, reordering, removing steps) → Update the "Test Run Lifecycle" sequence diagram
+- **Adding/removing an LLM provider or model** → Update the "LLM Judge Evaluation Pipeline" diagram and "Technology Stack" diagram
+- **Changing file upload or EDS flow** → Update the "File Attachment & EDS Upload Flow" sequence diagram
+- **Changing QAgent adapter behavior** (new versions, retry logic, response parsing) → Update the "QAgent Interaction Flow" diagram
+- **Adding/removing a frontend component or page** → Update the "Directory Structure" tree and frontend component table
+- **Adding/removing a dependency** → Update the "Technology Stack" diagram
+
+When in doubt, read the current ARCHITECTURE.md diagrams and check if your change invalidates any node, edge, or label.
+
 ## Code Quality
 
 - Keep the framework domain-agnostic. Do not hardcode column names, metric names, or dataset-specific logic.
