@@ -7,7 +7,6 @@ import {
   Download,
   StopCircle,
   FileSpreadsheet,
-  FileText,
 } from 'lucide-react';
 import { runsAPI, APIError } from '../api/client';
 import ProgressTracker from '../components/ProgressTracker';
@@ -143,13 +142,6 @@ export default function RunDetail() {
         >
           <FileSpreadsheet className="w-4 h-4" />
           Export CSV
-        </button>
-        <button
-          onClick={() => runsAPI.exportPdf(run.id)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 px-4 py-2 rounded-xl shadow-sm shadow-primary-200/40 transition-all"
-        >
-          <FileText className="w-4 h-4" />
-          Export PDF
         </button>
         <button
           onClick={() => runsAPI.exportHtml(run.id)}

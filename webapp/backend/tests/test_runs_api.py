@@ -376,6 +376,7 @@ class TestRunExportCSV:
         run = self._make_run(status=RunStatus.COMPLETED)
         run.results["100_1"] = ScenarioResult(
             testrail_id=100, scenario_name="Test Scenario", iteration=1,
+            prompt="Show top 5 shareholders",
             status=ScenarioStatus.PASSED, judge_verdict="pass",
             duration_ms=1500, tool_calls=["search", "summarize"],
         )
@@ -396,12 +397,14 @@ class TestRunExportCSV:
         assert len(lines) == 3  # header + 2 data rows
         # Verify header matches HTML dashboard columns
         assert "Scenario ID" in lines[0]
+        assert "Prompt" in lines[0]
         assert "Tools Called" in lines[0]
         assert "Judge Reasoning" in lines[0]
-        assert "Grounding Verdict" in lines[0]
+        assert "Factual Grounding Status" in lines[0]
         assert "E2E Latency" in lines[0]
-        # Verify data rows
+        # Verify data rows contain prompt and scenario info
         assert "Test Scenario" in lines[1]
+        assert "Show top 5 shareholders" in lines[1]
         assert "search, summarize" in lines[1]
         assert "Failing Scenario" in lines[2]
 
@@ -416,75 +419,6 @@ class TestRunExportCSV:
         app_state._runs["run-1"] = self._make_run(status=RunStatus.RUNNING)
 
         response = client.get("/api/runs/run-1/export/csv")
-        assert response.status_code == 400
-
-
-# ═══════════════════════════════════════════════════════════════
-# 4c. EXPORT PDF
-# ═══════════════════════════════════════════════════════════════
-
-
-class TestRunExportPDF:
-    """Given a completed run, PDF export should work."""
-
-    @pytest.fixture
-    def client(self):
-        from fastapi.testclient import TestClient
-        from app.api.runs import router
-        from fastapi import FastAPI
-
-        app = FastAPI()
-        app.include_router(router, prefix="/api/runs")
-        return TestClient(app)
-
-    @pytest.fixture(autouse=True)
-    def reset_state(self):
-        from app.core.state import app_state
-        app_state._runs.clear()
-        yield
-        app_state._runs.clear()
-
-    def _make_run(self, run_id="run-1", **overrides) -> TestRun:
-        defaults = dict(
-            id=run_id,
-            scenario_file_id="file-1",
-            scenario_file_name="test.yaml",
-            environment="dev",
-            llm_model="gpt-4o-mini",
-            parallel_workers=3,
-        )
-        defaults.update(overrides)
-        return TestRun(**defaults)
-
-    def test_export_pdf_success(self, client):
-        """Given a completed run with results, when PDF export is requested, then valid PDF is returned."""
-        from app.core.state import app_state
-
-        run = self._make_run(status=RunStatus.COMPLETED)
-        run.results["100_1"] = ScenarioResult(
-            testrail_id=100, scenario_name="Test Scenario", iteration=1,
-            status=ScenarioStatus.PASSED, judge_verdict="pass",
-            duration_ms=1500,
-        )
-        app_state._runs["run-1"] = run
-
-        response = client.get("/api/runs/run-1/export/pdf")
-        assert response.status_code == 200
-        assert response.headers["content-type"] == "application/pdf"
-        assert "content-disposition" in response.headers
-        assert response.content[:5] == b"%PDF-"
-
-    def test_export_pdf_not_found(self, client):
-        """Given no run exists, when PDF export is requested, then 404 is returned."""
-        response = client.get("/api/runs/nonexistent/export/pdf")
-        assert response.status_code == 404
-
-    def test_export_pdf_not_completed(self, client):
-        """Given a pending run, when PDF export is requested, then 400 is returned."""
-        from app.core.state import app_state
-        app_state._runs["run-1"] = self._make_run(status=RunStatus.RUNNING)
-
-        response = client.get("/api/runs/run-1/export/pdf")
         assert response.status_code == 400
 
 

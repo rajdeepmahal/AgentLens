@@ -441,10 +441,15 @@ class TestExecutor:
                 # fall back to raw log_record if needed
                 tool_calls_for_state = result.get("tool_calls") or []
 
+                # Extract prompt from scenario steps
+                steps = scenario.get("steps") or []
+                prompt_text = steps[0].get("user", "") if steps else ""
+
                 scenario_result = ScenarioResult(
                     testrail_id=result["testrail_id"],
                     scenario_name=result["scenario_name"],
                     iteration=result.get("iteration", 1),
+                    prompt=prompt_text or None,
                     status=status_map.get(result["status"], ScenarioStatus.ERROR),
                     judge_verdict=result.get("judge_verdict"),
                     judge_reasoning=result.get("judge_reasoning"),

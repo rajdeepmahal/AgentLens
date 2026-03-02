@@ -118,16 +118,44 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
 export default function ConfigForm({ onConfigChange, initialConfig, rememberSettings = true }: ConfigFormProps) {
   const [config, setConfig] = useState<ConfigFormData>(() => {
     let base = { ...defaultConfig };
-    const saved = localStorage.getItem('qagent_config');
-    if (saved) {
+
+    // Migrate old flat key → per-environment profiles
+    const oldFlat = localStorage.getItem('qagent_config');
+    if (oldFlat) {
       try {
-        base = { ...base, ...JSON.parse(saved) };
+        const parsed = JSON.parse(oldFlat) as Partial<ConfigFormData>;
+        const envId = parsed.environment || defaultConfig.environment;
+        const existing = localStorage.getItem('qagent_config_profiles');
+        const profiles: Record<string, Partial<ConfigFormData>> = existing ? JSON.parse(existing) : {};
+        profiles[envId] = { ...parsed };
+        localStorage.setItem('qagent_config_profiles', JSON.stringify(profiles));
+        localStorage.setItem('qagent_last_environment', envId);
+      } catch { /* ignore bad data */ }
+      localStorage.removeItem('qagent_config');
+    }
+
+    // Restore last active environment so the dropdown picks up where the user left off
+    const lastEnv = localStorage.getItem('qagent_last_environment');
+    if (lastEnv) {
+      base.environment = lastEnv;
+    }
+
+    // Load saved profile for the active environment
+    const profilesRaw = localStorage.getItem('qagent_config_profiles');
+    if (profilesRaw) {
+      try {
+        const profiles: Record<string, Partial<ConfigFormData>> = JSON.parse(profilesRaw);
+        const envProfile = profiles[base.environment];
+        if (envProfile) {
+          base = { ...base, ...envProfile };
+        }
       } catch (e) {
-        console.error('Failed to parse saved config:', e);
+        console.error('Failed to parse saved config profiles:', e);
       }
     }
-    // Restore password & API key from sessionStorage (tab-scoped, cleared on tab close)
-    const secrets = sessionStorage.getItem('qagent_config_secrets');
+
+    // Restore password & API key from sessionStorage (tab-scoped, keyed per environment)
+    const secrets = sessionStorage.getItem(`qagent_config_secrets_${base.environment}`);
     if (secrets) {
       try {
         const parsed = JSON.parse(secrets);
@@ -190,29 +218,71 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         password: '',
         llm_api_key: '',
       };
-      localStorage.setItem('qagent_config', JSON.stringify(configToSave));
+      const profilesRaw = localStorage.getItem('qagent_config_profiles');
+      const profiles: Record<string, Partial<ConfigFormData>> = profilesRaw ? JSON.parse(profilesRaw) : {};
+      profiles[config.environment] = configToSave;
+      localStorage.setItem('qagent_config_profiles', JSON.stringify(profiles));
+      localStorage.setItem('qagent_last_environment', config.environment);
     } else {
-      localStorage.removeItem('qagent_config');
+      localStorage.removeItem('qagent_config_profiles');
+      localStorage.removeItem('qagent_last_environment');
     }
-    // Always save secrets to sessionStorage (tab-scoped, cleared on tab close)
-    sessionStorage.setItem('qagent_config_secrets', JSON.stringify({
+    // Always save secrets to sessionStorage (tab-scoped, keyed per environment)
+    sessionStorage.setItem(`qagent_config_secrets_${config.environment}`, JSON.stringify({
       password: config.password,
       llm_api_key: config.llm_api_key,
     }));
   }, [config, rememberSettings]);
 
   const handleEnvironmentChange = (envId: string) => {
-    const envInfo = options?.environments.find(e => e.id === envId);
-    if (envInfo) {
-      setConfig(prev => ({
-        ...prev,
-        environment: envId,
-        base_url: envInfo.base_url,
-        api_url: envInfo.api_url,
+    setConfig(prev => {
+      const oldEnvId = prev.environment;
+
+      // 1. Save current config to the OLD environment's profile slot
+      if (rememberSettings) {
+        const profilesRaw = localStorage.getItem('qagent_config_profiles');
+        const profiles: Record<string, Partial<ConfigFormData>> = profilesRaw ? JSON.parse(profilesRaw) : {};
+        profiles[oldEnvId] = { ...prev, password: '', llm_api_key: '' };
+        localStorage.setItem('qagent_config_profiles', JSON.stringify(profiles));
+      }
+      // Save secrets keyed by the OLD environment
+      sessionStorage.setItem(`qagent_config_secrets_${oldEnvId}`, JSON.stringify({
+        password: prev.password,
+        llm_api_key: prev.llm_api_key,
       }));
-    } else {
-      setConfig(prev => ({ ...prev, environment: envId }));
-    }
+
+      // 2. Try to load the saved profile for the NEW environment
+      const profilesRaw = localStorage.getItem('qagent_config_profiles');
+      const profiles: Record<string, Partial<ConfigFormData>> = profilesRaw ? JSON.parse(profilesRaw) : {};
+      const savedProfile = profiles[envId];
+
+      let next: ConfigFormData;
+      if (savedProfile) {
+        // Restore saved profile
+        next = { ...defaultConfig, ...savedProfile, environment: envId };
+      } else {
+        // No saved profile — reset credential/org fields, keep execution/LLM defaults
+        const envInfo = options?.environments.find(e => e.id === envId);
+        next = {
+          ...defaultConfig,
+          environment: envId,
+          base_url: envInfo?.base_url ?? '',
+          api_url: envInfo?.api_url ?? '',
+        };
+      }
+
+      // 3. Restore secrets for the NEW environment
+      const newSecrets = sessionStorage.getItem(`qagent_config_secrets_${envId}`);
+      if (newSecrets) {
+        try {
+          const parsed = JSON.parse(newSecrets);
+          if (parsed.password) next.password = parsed.password;
+          if (parsed.llm_api_key) next.llm_api_key = parsed.llm_api_key;
+        } catch { /* ignore */ }
+      }
+
+      return next;
+    });
   };
 
   const updateConfig = (field: keyof ConfigFormData, value: string | number | boolean) => {
@@ -397,12 +467,12 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             >
               {(options?.llm_models.map(m => ({
                 value: m.id,
-                label: `${m.display_name} - ${m.description}`,
+                label: m.display_name,
               })) || [
-                { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku - Fast and cost-effective' },
-                { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 - Balanced quality and speed' },
-                { value: 'claude-opus-4-6', label: 'Claude Opus 4.6 - Highest quality judgments' },
-                { value: 'gpt-4o-mini', label: 'GPT-4o Mini - Fast and cost-effective' },
+                { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku' },
+                { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+                { value: 'claude-opus-4-6', label: 'Claude Opus 4.6' },
+                { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
               ]).map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}

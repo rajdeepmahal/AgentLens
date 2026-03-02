@@ -93,6 +93,7 @@ class ScenarioResult:
     testrail_id: int
     scenario_name: str
     iteration: int = 1
+    prompt: Optional[str] = None
     status: ScenarioStatus = ScenarioStatus.PENDING
     judge_verdict: Optional[str] = None
     judge_reasoning: Optional[str] = None

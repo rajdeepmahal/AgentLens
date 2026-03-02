@@ -221,7 +221,8 @@ export default function NewRun() {
     setRememberSettings(checked);
     localStorage.setItem('qagent_remember_settings', String(checked));
     if (!checked) {
-      localStorage.removeItem('qagent_config');
+      localStorage.removeItem('qagent_config_profiles');
+      localStorage.removeItem('qagent_last_environment');
     }
   };
 
