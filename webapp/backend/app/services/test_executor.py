@@ -426,6 +426,9 @@ class TestExecutor:
                     except Exception as e:
                         logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}", exc_info=True)
 
+                # Reclassify status before storing/broadcasting
+                self._reclassify_result(result)
+
                 completed_count += 1
 
                 # Store result in app state so detail page can read it
@@ -683,6 +686,35 @@ class TestExecutor:
                 "_log_record": log_record,
             }
     
+    def _reclassify_result(self, result: Dict[str, Any]) -> None:
+        """Reclassify a single result status to align with HTML dashboard logic.
+
+        Mutates the result dict in place:
+        - Tool execution errors (from _log_record) → needs_review
+        - Subjective or unknown judge failures → needs_review
+        - Objective failures remain failed
+        """
+        if result["status"] not in ("failed", "passed"):
+            return
+
+        log_record = result.get("_log_record")
+        if not log_record:
+            return
+
+        # Check for tool execution errors
+        from src.test_helpers.html_viewer import HtmlViewer
+        viewer = HtmlViewer.__new__(HtmlViewer)
+        tooling_result = viewer._extract_tooling_result(log_record)
+        if tooling_result["has_error"]:
+            result["status"] = "needs_review"
+            return
+
+        # For failures, reclassify subjective/unknown as needs_review
+        if result["status"] == "failed":
+            failure_type = result.get("failure_type", "unknown")
+            if failure_type != "objective":
+                result["status"] = "needs_review"
+
     async def _mark_run_cancelled(self, run_id: str):
         """Mark a run as cancelled."""
         from app.core.state import app_state, RunStatus
