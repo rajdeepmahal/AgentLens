@@ -702,8 +702,8 @@ class TestExecutor:
             return
 
         # Check for tool execution errors
-        from src.test_helpers.html_viewer import HtmlViewer
-        viewer = HtmlViewer.__new__(HtmlViewer)
+        from src.test_helpers.html_viewer import HTMLViewer
+        viewer = HTMLViewer.__new__(HTMLViewer)
         tooling_result = viewer._extract_tooling_result(log_record)
         if tooling_result["has_error"]:
             result["status"] = "needs_review"
