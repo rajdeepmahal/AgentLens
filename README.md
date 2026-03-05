@@ -62,8 +62,8 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/q4mobile/Q-Agent-Evaluation-Framework.git
-cd Q-Agent-Evaluation-Framework
+git clone https://github.com/q4mobile/AgentLens.git
+cd AgentLens
 ```
 
 ### 2. Install Python Dependencies
@@ -255,7 +255,7 @@ uv run python3 -m pytest webapp/backend/tests/ -v
 ### Project Structure
 
 ```
-Q-Agent-Evaluation-Framework/
+AgentLens/
 ├── config/               # Shared configuration (settings, constants, paths)
 ├── src/                  # Core evaluation engine
 │   ├── adapters/        # QAgent API adapter + response parser

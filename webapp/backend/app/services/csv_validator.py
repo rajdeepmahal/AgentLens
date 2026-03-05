@@ -31,6 +31,9 @@ class CSVValidator:
     """
 
     REQUIRED_COLUMNS = {"prompt", "judge-criteria"}
+    OPTIONAL_COLUMNS = {"filepath"}
+    # Values in the FilePath column that mean "this scenario needs a file upload"
+    _TRUTHY_VALUES = {"y", "yes", "true", "1"}
 
     def validate(self, content: str) -> Tuple[ValidationResult, str]:
         """
@@ -87,6 +90,7 @@ class CSVValidator:
 
         prompt_col = col_map["prompt"]
         criteria_col = col_map["judge-criteria"]
+        filepath_col = col_map.get("filepath")
 
         # Parse rows
         rows = list(reader)
@@ -101,6 +105,11 @@ class CSVValidator:
         for index, row in enumerate(rows):
             prompt = (row.get(prompt_col) or "").strip()
             criteria = (row.get(criteria_col) or "").strip()
+            filepath_raw = (row.get(filepath_col) or "").strip() if filepath_col else ""
+            # Treat Y/Yes/true/1 as a boolean flag; anything else is a real path
+            needs_file = filepath_raw.lower() in self._TRUTHY_VALUES or (
+                bool(filepath_raw) and filepath_raw.lower() not in {"n", "no", "false", "0", ""}
+            )
 
             if not prompt:
                 errors.append(ValidationError(
@@ -128,6 +137,14 @@ class CSVValidator:
                 "judge_criteria": [criteria],
                 "max_turns": 2,
             }
+
+            if needs_file:
+                # Use the raw value if it looks like a path, otherwise use a
+                # placeholder — the webapp UI will prompt the user to upload
+                # the actual file which overrides this at runtime.
+                is_flag = filepath_raw.lower() in self._TRUTHY_VALUES
+                scenario_dict["file_attachment"] = "upload-required" if is_flag else filepath_raw
+
             scenario_dicts.append(scenario_dict)
 
             scenarios.append(ScenarioSummary(
@@ -137,7 +154,7 @@ class CSVValidator:
                 markers=["full"],
                 max_turns=2,
                 is_unscripted=False,
-                has_file_attachment=False,
+                has_file_attachment=needs_file,
             ))
 
         if errors:
