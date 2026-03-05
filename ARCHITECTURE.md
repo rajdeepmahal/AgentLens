@@ -185,8 +185,7 @@ AgentLens/
 │           └── types/             # TypeScript types
 │
 ├── pyproject.toml                  # Python dependencies (uv)
-├── uv.lock                        # Locked dependency versions
-└── .env.example                    # Environment variable reference
+└── uv.lock                        # Locked dependency versions
 ```
 
 ## Core Modules
