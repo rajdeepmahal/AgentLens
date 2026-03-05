@@ -106,6 +106,16 @@ pip install playwright && playwright install chromium
 
 ## Usage
 
+### Sample Prompts
+
+A sample CSV file is included at `sample/sample-prompts.csv` (created automatically by `start.sh`). Open it to see the expected format, add your own prompts, then upload it through the webapp. The CSV columns are:
+
+| Column | Required | Description |
+|--------|----------|-------------|
+| `Prompt` | Yes | The question or instruction to send to the agent |
+| `Judge-Criteria` | Yes | Pass/fail criteria the LLM judge evaluates against |
+| `FilePath` | No | Set to `Y` if the prompt requires a file attachment |
+
 ### 1. Upload Scenarios
 
 Navigate to **New Run** and drag-and-drop your scenario file (`.yaml` or `.csv`). The app validates the file instantly and shows a table preview of all scenarios. Select which scenarios to include in the run.
@@ -243,6 +253,7 @@ uv run python3 -m pytest webapp/backend/tests/ -v
 
 ```
 AgentLens/
+├── sample/               # Sample CSV for getting started
 ├── config/               # Shared configuration (settings, constants, paths)
 ├── src/                  # Core evaluation engine
 │   ├── adapters/        # QAgent API adapter + response parser

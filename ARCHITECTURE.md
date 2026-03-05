@@ -129,6 +129,9 @@ graph TB
 
 ```
 AgentLens/
+├── sample/                          # Sample files for new users
+│   └── sample-prompts.csv          # Example CSV with correct column format
+│
 ├── config/                          # Shared configuration
 │   ├── constants.py                # HTTP timeouts, status codes
 │   ├── paths.py                    # Project paths
