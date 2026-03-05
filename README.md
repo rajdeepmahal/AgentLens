@@ -57,65 +57,52 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 - **Python 3.11+**
 - **Node.js 18+**
-- **[uv](https://github.com/astral-sh/uv#installation)** — Fast Python package manager
 
-### 1. Clone the Repository
+### Get Running
 
 ```bash
 git clone https://github.com/q4mobile/AgentLens.git
 cd AgentLens
+./start.sh
 ```
 
-### 2. Install Python Dependencies
-
-```bash
-# Install uv if you don't have it
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Install all Python dependencies (creates .venv automatically)
-uv sync
-uv pip install -r webapp/backend/requirements.txt
-
-# Install Playwright browsers (needed for Q4 Platform token fetching)
-uv run playwright install chromium
-```
-
-> **What this installs:**
-> - `uv sync` creates a `.venv` and installs the core evaluation engine from `pyproject.toml`
-> - `uv pip install -r requirements.txt` adds webapp dependencies (FastAPI, pandas, etc.) into the same `.venv`
-> - Playwright provides headless browser for Q4 Platform authentication
-
-### 3. Install Frontend Dependencies
-
-```bash
-cd webapp/frontend
-npm install
-cd ../..
-```
-
-### 4. Start the Application
-
-Open **two terminal windows** from the project root:
-
-**Terminal 1 — Backend:**
-```bash
-cd webapp/backend
-uv run uvicorn app.main:app --reload --port 8000
-```
-
-**Terminal 2 — Frontend:**
-```bash
-cd webapp/frontend
-npm run dev
-```
-
-### 5. Open the App
+That's it. The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
 
 | Service | URL |
 |---------|-----|
 | **Frontend** | http://localhost:3000 |
 | **Backend API** | http://localhost:8000 |
 | **API Docs (Swagger)** | http://localhost:8000/docs |
+
+<details>
+<summary>Manual setup (alternative)</summary>
+
+**Install dependencies:**
+```bash
+python3 -m venv webapp/backend/venv
+source webapp/backend/venv/bin/activate
+pip install -r webapp/backend/requirements.txt
+
+cd webapp/frontend && npm install && cd ../..
+```
+
+**Start servers** (two terminals):
+```bash
+# Terminal 1 — Backend
+cd webapp/backend
+source venv/bin/activate
+PYTHONPATH="$(pwd)/../.." uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Terminal 2 — Frontend
+cd webapp/frontend
+npm run dev
+```
+
+**Playwright** (only needed for Q4 Platform token fetching):
+```bash
+pip install playwright && playwright install chromium
+```
+</details>
 
 ## Usage
 
