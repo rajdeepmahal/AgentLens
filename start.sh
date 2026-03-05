@@ -1,19 +1,21 @@
 #!/bin/bash
 
 # AgentLens - One-command startup script
-# Installs all dependencies and starts both backend + frontend servers
+# First run: installs everything. Subsequent runs: just starts the servers.
 
 set -e
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="$PROJECT_ROOT/webapp/backend"
+FRONTEND_DIR="$PROJECT_ROOT/webapp/frontend"
 
 echo "🚀 Starting AgentLens"
 echo "================================================"
 
-# --- Backend ---
+# --- Backend Setup ---
 echo ""
-echo "📦 Setting up Backend (FastAPI)..."
-cd "$PROJECT_ROOT/webapp/backend"
+echo "📦 Backend (FastAPI)..."
+cd "$BACKEND_DIR"
 
 # Create virtual environment if it doesn't exist
 if [ ! -d "venv" ]; then
@@ -21,33 +23,42 @@ if [ ! -d "venv" ]; then
     python3 -m venv venv
 fi
 
-# Activate virtual environment
 source venv/bin/activate
-
-# Install dependencies
-echo "Installing backend dependencies..."
-pip install -r requirements.txt -q
-
-# Add project root to PYTHONPATH for imports
 export PYTHONPATH="$PROJECT_ROOT:$PYTHONPATH"
 
-# Start backend in background
+# Only install if requirements changed or never installed
+REQUIREMENTS_HASH=$(md5 -q requirements.txt 2>/dev/null || md5sum requirements.txt | cut -d' ' -f1)
+HASH_FILE="venv/.requirements_hash"
+
+if [ ! -f "$HASH_FILE" ] || [ "$REQUIREMENTS_HASH" != "$(cat "$HASH_FILE")" ]; then
+    echo "Installing backend dependencies..."
+    pip install -r requirements.txt -q
+    echo "$REQUIREMENTS_HASH" > "$HASH_FILE"
+else
+    echo "Dependencies up to date."
+fi
+
 echo "Starting uvicorn server on port 8000..."
 uvicorn app.main:app --host 0.0.0.0 --port 8000 &
 BACKEND_PID=$!
 
-# --- Frontend ---
+# --- Frontend Setup ---
 echo ""
-echo "🎨 Setting up Frontend (React + Vite)..."
-cd "$PROJECT_ROOT/webapp/frontend"
+echo "🎨 Frontend (React + Vite)..."
+cd "$FRONTEND_DIR"
 
-# Install dependencies if needed
-if [ ! -d "node_modules" ]; then
+# Only npm install if node_modules missing or package-lock changed
+LOCK_HASH=$(md5 -q package-lock.json 2>/dev/null || md5sum package-lock.json 2>/dev/null | cut -d' ' -f1 || echo "none")
+HASH_FILE="node_modules/.lock_hash"
+
+if [ ! -d "node_modules" ] || [ ! -f "$HASH_FILE" ] || [ "$LOCK_HASH" != "$(cat "$HASH_FILE")" ]; then
     echo "Installing frontend dependencies..."
     npm install
+    echo "$LOCK_HASH" > "$HASH_FILE"
+else
+    echo "Dependencies up to date."
 fi
 
-# Start frontend
 echo "Starting Vite dev server on port 3000..."
 npm run dev &
 FRONTEND_PID=$!
@@ -66,8 +77,5 @@ echo ""
 echo "Press Ctrl+C to stop both servers"
 echo "================================================"
 
-# Wait for Ctrl+C
 trap "echo ''; echo 'Shutting down...'; kill $BACKEND_PID $FRONTEND_PID 2>/dev/null; exit 0" INT
-
-# Keep script running
 wait
