@@ -40,7 +40,7 @@ export default function InlinePromptComposer({
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       } catch { /* start fresh */ }
     }
-    return [createEmptyPrompt()];
+    return [];
   });
   const [showBulkAdd, setShowBulkAdd] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -101,30 +101,8 @@ export default function InlinePromptComposer({
 
   return (
     <div className="space-y-3 h-full flex flex-col">
-      {/* Prompt cards */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin space-y-3 pr-1">
-        {prompts.map((prompt, i) => (
-          <InlinePromptEditor
-            key={prompt.id}
-            prompt={prompt}
-            index={i}
-            onChange={handlePromptChange}
-            onRemove={removePrompt}
-            showRemove={prompts.length > 1}
-            disabled={disabled}
-          />
-        ))}
-
-        {/* Ground Truth — same component as file-based flow */}
-        <GroundTruthUpload
-          visible
-          defaultExpanded={false}
-          onGroundTruthChange={onGroundTruthChange}
-        />
-      </div>
-
-      {/* Actions bar */}
-      <div className="flex-shrink-0 flex items-center gap-2 pt-1 border-t border-surface-100">
+      {/* Actions bar — always visible at top */}
+      <div className="flex-shrink-0 flex items-center gap-2 pb-1 border-b border-surface-100">
         <button
           onClick={addPrompt}
           disabled={disabled || prompts.length >= 50}
@@ -189,6 +167,30 @@ export default function InlinePromptComposer({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Ground Truth — always visible */}
+      <GroundTruthUpload
+        visible
+        defaultExpanded={false}
+        onGroundTruthChange={onGroundTruthChange}
+      />
+
+      {/* Prompt cards — only when prompts exist */}
+      {prompts.length > 0 && (
+        <div className="flex-1 overflow-y-auto scrollbar-thin space-y-3 pr-1">
+          {prompts.map((prompt, i) => (
+            <InlinePromptEditor
+              key={prompt.id}
+              prompt={prompt}
+              index={i}
+              onChange={handlePromptChange}
+              onRemove={removePrompt}
+              showRemove={prompts.length > 1}
+              disabled={disabled}
+            />
+          ))}
         </div>
       )}
     </div>

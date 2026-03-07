@@ -99,7 +99,10 @@ export default function ChatPage(): JSX.Element {
               disabled={isRunActive || !inlineReady}
               className="ml-auto btn-primary text-sm !py-1.5"
             >
-              Run {inlinePrompts.filter(p => p.prompt.trim()).length || ''} Prompt{inlinePrompts.filter(p => p.prompt.trim()).length !== 1 ? 's' : ''}
+              {(() => {
+                const count = inlinePrompts.filter(p => p.prompt.trim()).length;
+                return count > 0 ? `Run ${count} Prompt${count !== 1 ? 's' : ''}` : 'Run Prompts';
+              })()}
             </button>
           )}
         </div>
