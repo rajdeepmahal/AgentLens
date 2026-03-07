@@ -70,6 +70,7 @@ export default function InlinePromptComposer({
 
   const addPrompt = (): void => {
     if (prompts.length >= 50) return;
+    setShowBulkAdd(false);
     setPrompts(prev => [...prev, createEmptyPrompt()]);
   };
 
@@ -176,8 +177,8 @@ export default function InlinePromptComposer({
         </div>
       )}
 
-      {/* Prompt cards + Ground Truth — only when prompts exist */}
-      {prompts.length > 0 && (
+      {/* Prompt cards + Ground Truth — only when prompts exist and bulk add is closed */}
+      {prompts.length > 0 && !showBulkAdd && (
         <div className="flex-1 overflow-y-auto scrollbar-thin space-y-3 pr-1">
           {prompts.map((prompt, i) => (
             <InlinePromptEditor
