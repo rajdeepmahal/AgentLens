@@ -106,9 +106,12 @@ export default function InlinePromptComposer({
         <button
           onClick={addPrompt}
           disabled={disabled || prompts.length >= 50}
-          className="flex items-center gap-1.5 text-sm text-primary-600 hover:text-primary-700
-            font-medium px-2.5 py-1.5 rounded-lg hover:bg-primary-50 transition-colors
-            disabled:opacity-40 disabled:cursor-not-allowed"
+          className={`flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+            disabled:opacity-40 disabled:cursor-not-allowed
+            ${!showBulkAdd
+              ? 'text-primary-600 hover:text-primary-700 hover:bg-primary-50'
+              : 'text-surface-500 hover:text-surface-700 hover:bg-surface-50'
+            }`}
         >
           <Plus className="w-3.5 h-3.5" />
           Add Prompt
@@ -117,9 +120,12 @@ export default function InlinePromptComposer({
         <button
           onClick={() => setShowBulkAdd(!showBulkAdd)}
           disabled={disabled || prompts.length >= 50}
-          className="flex items-center gap-1.5 text-sm text-surface-500 hover:text-surface-700
-            font-medium px-2.5 py-1.5 rounded-lg hover:bg-surface-50 transition-colors
-            disabled:opacity-40 disabled:cursor-not-allowed"
+          className={`flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+            disabled:opacity-40 disabled:cursor-not-allowed
+            ${showBulkAdd
+              ? 'text-primary-600 hover:text-primary-700 hover:bg-primary-50'
+              : 'text-surface-500 hover:text-surface-700 hover:bg-surface-50'
+            }`}
         >
           <ListPlus className="w-3.5 h-3.5" />
           Bulk Add
