@@ -1,9 +1,16 @@
+import { useState, useCallback } from 'react';
+import { Upload, PenLine } from 'lucide-react';
 import ChatFeed from '../components/ChatFeed';
 import ChatInput from '../components/ChatInput';
+import InlinePromptComposer from '../components/InlinePromptComposer';
 import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
+import type { InlinePromptData } from '../types';
+import type { GroundTruthConfig } from '../components/GroundTruthUpload';
 
-export default function ChatPage() {
+type InputMode = 'upload' | 'inline';
+
+export default function ChatPage(): JSX.Element {
   const {
     messages,
     isRunActive,
@@ -13,7 +20,35 @@ export default function ChatPage() {
     handleRun,
     handleRunComplete,
     handleConfigChange,
+    handleInlineRun,
   } = useChat();
+
+  const [inputMode, setInputMode] = useState<InputMode>(() => {
+    return (sessionStorage.getItem('qagent_input_mode') as InputMode) || 'upload';
+  });
+  const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
+  const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
+
+  const handleModeSwitch = (mode: InputMode): void => {
+    setInputMode(mode);
+    sessionStorage.setItem('qagent_input_mode', mode);
+  };
+
+  const handleInlinePromptsChange = useCallback((prompts: InlinePromptData[]): void => {
+    setInlinePrompts(prompts);
+  }, []);
+
+  const handleRunInline = (): void => {
+    const validPrompts = inlinePrompts.filter(
+      p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
+    );
+    if (validPrompts.length === 0) return;
+    handleInlineRun(validPrompts, inlineGroundTruth);
+  };
+
+  const inlineReady = inlinePrompts.length > 0 && inlinePrompts.every(
+    p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
+  );
 
   return (
     <div className="flex flex-col h-[calc(100vh-0px)] animate-fade-in">
@@ -25,10 +60,67 @@ export default function ChatPage() {
         onRunComplete={handleRunComplete}
         isRunActive={isRunActive}
       />
-      <ChatInput
-        onSendFile={handleSendFile}
-        disabled={isRunActive}
-      />
+
+      {/* Mode toggle + input area */}
+      <div className="border-t border-primary-100/50 dark:border-surface-700/50 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm">
+        {/* Mode tabs */}
+        <div className="max-w-5xl mx-auto px-4 pt-2 pb-0 flex items-center gap-3">
+          <div className="flex items-center gap-1 bg-surface-100/60 dark:bg-surface-800/60 rounded-lg p-0.5">
+            <button
+              onClick={() => handleModeSwitch('upload')}
+              disabled={isRunActive}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                ${inputMode === 'upload'
+                  ? 'bg-white dark:bg-surface-700 text-primary-700 dark:text-primary-300 shadow-sm'
+                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'
+                } disabled:opacity-50`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload File
+            </button>
+            <button
+              onClick={() => handleModeSwitch('inline')}
+              disabled={isRunActive}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                ${inputMode === 'inline'
+                  ? 'bg-white dark:bg-surface-700 text-primary-700 dark:text-primary-300 shadow-sm'
+                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'
+                } disabled:opacity-50`}
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              Write Prompts
+            </button>
+          </div>
+
+          {/* Run button for inline mode */}
+          {inputMode === 'inline' && (
+            <button
+              onClick={handleRunInline}
+              disabled={isRunActive || !inlineReady}
+              className="ml-auto btn-primary text-sm !py-1.5"
+            >
+              Run {inlinePrompts.filter(p => p.prompt.trim()).length || ''} Prompt{inlinePrompts.filter(p => p.prompt.trim()).length !== 1 ? 's' : ''}
+            </button>
+          )}
+        </div>
+
+        {/* Input content */}
+        {inputMode === 'upload' ? (
+          <ChatInput
+            onSendFile={handleSendFile}
+            disabled={isRunActive}
+          />
+        ) : (
+          <div className="max-w-5xl mx-auto px-4 py-3 max-h-[50vh] overflow-y-auto scrollbar-thin">
+            <InlinePromptComposer
+              onPromptsChange={handleInlinePromptsChange}
+              onGroundTruthChange={setInlineGroundTruth}
+              disabled={isRunActive}
+            />
+          </div>
+        )}
+      </div>
+
       <ConfigSlideOver onConfigChange={handleConfigChange} />
     </div>
   );
