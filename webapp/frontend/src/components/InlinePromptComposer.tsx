@@ -186,7 +186,7 @@ export default function InlinePromptComposer({
               index={i}
               onChange={handlePromptChange}
               onRemove={removePrompt}
-              showRemove={prompts.length > 1}
+              showRemove
               disabled={disabled}
             />
           ))}
