@@ -154,6 +154,7 @@ def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
             "is_unscripted": True,
             "user_query": sc.prompt,
             "judge_criteria": sc.judge_criteria,
+            "tool_checkers": [],
             "file_attachment": None,
             "_file_attachment_id": sc.file_attachment_id,
         })

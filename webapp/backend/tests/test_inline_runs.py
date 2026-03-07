@@ -408,6 +408,7 @@ class TestInlineToScenarioDicts:
         assert d["judge_criteria"] == ["Must include numeric value"]
         assert d["is_unscripted"] is True
         assert d["markers"] == ["inline"]
+        assert d["tool_checkers"] == []
         assert d["max_turns"] == 2
 
     def test_testrail_ids_are_sequential(self):
