@@ -37,6 +37,7 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 ## Features
 
 - **Scenario Upload** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
+- **Inline Prompt Authoring** — Write prompts and judge criteria directly in the UI without a scenario file
 - **Scenario Selection** — Select or deselect individual scenarios before running
 - **Environment Selection** — Switch between Feature, Dev, Stage, and Prod environments
 - **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage

@@ -17,6 +17,8 @@ from app.core.config import settings
 from app.core.state import app_state, TestRun, RunStatus
 from app.schemas.runs import (
     StartTestRunRequest,
+    StartInlineRunRequest,
+    InlineScenario,
     TestRunResponse,
     TestRunDetailResponse,
     ScenarioResultResponse,
@@ -85,46 +87,12 @@ async def start_test_run(
     if not scenario_file:
         raise HTTPException(status_code=404, detail="Scenario file not found")
     
-    # Validate required config fields
-    required_fields = {
-        'environment': request.environment,
-        'user_email': request.user_email,
-        'password': request.password,
-        'organization_id': request.organization_id,
-        'user_id_q4': request.user_id_q4,
-        'llm_model': request.llm_model,
-        'llm_api_key': request.llm_api_key,
-    }
-    
-    missing = [k for k, v in required_fields.items() if not v]
-    if missing:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Missing required fields: {', '.join(missing)}"
-        )
-    
+    _validate_required_fields(request)
+
     # Get environment URLs
     environment = request.environment or "dev"
     env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
-    
-    config_data = {
-        "environment": environment,
-        "base_url": request.base_url or env_urls["base_url"],
-        "api_url": request.api_url or env_urls["api_url"],
-        "user_email": request.user_email,
-        "organization_id": request.organization_id,
-        "user_id_q4": request.user_id_q4,
-        "organization_name": request.organization_name,
-        "symbol": request.symbol,
-        "exchange": request.exchange,
-        "q4_security_id": request.q4_security_id,
-        "llm_model": request.llm_model or "gpt-4o-mini",
-        "q_agent_version": request.q_agent_version,
-        "stream_enabled": request.stream_enabled or False,
-        "parallel_workers": request.parallel_workers or 3,
-        "max_retries": request.max_retries or 0,
-        "timeout_seconds": request.timeout_seconds or 300,
-    }
+    config_data = _build_config_data(request, env_urls)
     
     # Create test run
     run_id = str(uuid.uuid4())
@@ -162,6 +130,149 @@ async def start_test_run(
         tolerance_mode=request.tolerance_mode or "percent",
         run_count=request.run_count or 1,
         file_attachment_id=request.file_attachment_id,
+    )
+
+    return _run_to_response(test_run)
+
+
+# ── Inline ID range: 100_000_001+ (avoids CSV auto-generated IDs in 90M range) ──
+
+INLINE_ID_BASE = 100_000_001
+
+
+def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
+    """Convert inline scenarios to the dict format expected by TestExecutor."""
+    result = []
+    for i, sc in enumerate(inline_scenarios):
+        name = sc.name or (sc.prompt[:57] + "..." if len(sc.prompt) > 60 else sc.prompt)
+        result.append({
+            "testrail_id": INLINE_ID_BASE + i,
+            "name": name,
+            "description": sc.prompt,
+            "markers": ["inline"],
+            "max_turns": sc.max_turns or 2,
+            "is_unscripted": True,
+            "user_query": sc.prompt,
+            "judge_criteria": sc.judge_criteria,
+            "file_attachment": None,
+            "_file_attachment_id": sc.file_attachment_id,
+        })
+    return result
+
+
+def _build_config_data(request, env_urls: dict) -> dict:
+    """Build config_data dict from a RunConfigBase request."""
+    environment = request.environment or "dev"
+    return {
+        "environment": environment,
+        "base_url": request.base_url or env_urls["base_url"],
+        "api_url": request.api_url or env_urls["api_url"],
+        "user_email": request.user_email,
+        "organization_id": request.organization_id,
+        "user_id_q4": request.user_id_q4,
+        "organization_name": request.organization_name,
+        "symbol": request.symbol,
+        "exchange": request.exchange,
+        "q4_security_id": request.q4_security_id,
+        "llm_model": request.llm_model or "gpt-4o-mini",
+        "q_agent_version": request.q_agent_version,
+        "stream_enabled": request.stream_enabled or False,
+        "parallel_workers": request.parallel_workers or 3,
+        "max_retries": request.max_retries or 0,
+        "timeout_seconds": request.timeout_seconds or 300,
+    }
+
+
+def _validate_required_fields(request) -> None:
+    """Validate required config fields, raise HTTPException if missing."""
+    required_fields = {
+        'environment': request.environment,
+        'user_email': request.user_email,
+        'password': request.password,
+        'organization_id': request.organization_id,
+        'user_id_q4': request.user_id_q4,
+        'llm_model': request.llm_model,
+        'llm_api_key': request.llm_api_key,
+    }
+    missing = [k for k, v in required_fields.items() if not v]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing required fields: {', '.join(missing)}"
+        )
+
+
+@router.post("/start-inline", response_model=TestRunResponse)
+async def start_inline_run(
+    request: StartInlineRunRequest,
+    background_tasks: BackgroundTasks,
+):
+    """Start a test run from inline-authored prompts (no scenario file required)."""
+
+    _validate_required_fields(request)
+
+    # Validate per-scenario attachments exist
+    for sc in request.inline_scenarios:
+        if sc.file_attachment_id:
+            attachment = await app_state.get_attachment(sc.file_attachment_id)
+            if not attachment:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"File attachment '{sc.file_attachment_id}' not found"
+                )
+
+    # Validate criteria are non-empty strings
+    for i, sc in enumerate(request.inline_scenarios):
+        non_empty = [c for c in sc.judge_criteria if c.strip()]
+        if not non_empty:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Scenario {i + 1}: at least one non-empty judge criterion is required"
+            )
+
+    # Convert inline scenarios to executor format
+    scenarios = _inline_to_scenario_dicts(request.inline_scenarios)
+
+    # Build config
+    environment = request.environment or "dev"
+    env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
+    config_data = _build_config_data(request, env_urls)
+
+    total_scenarios = len(scenarios) * max(1, min(request.run_count or 1, 10))
+
+    # Create test run
+    run_id = str(uuid.uuid4())
+    test_run = TestRun(
+        id=run_id,
+        scenario_file_id="inline",
+        scenario_file_name="Inline Prompts",
+        environment=config_data["environment"],
+        llm_model=config_data["llm_model"],
+        parallel_workers=config_data["parallel_workers"],
+        status=RunStatus.PENDING,
+        total_scenarios=total_scenarios,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
+        has_grounding=bool(request.ground_truth_file_id),
+    )
+
+    await app_state.add_run(test_run)
+
+    # Start execution in background
+    background_tasks.add_task(
+        test_executor.execute_inline_run,
+        run_id=run_id,
+        scenarios=scenarios,
+        config=config_data,
+        password=request.password,
+        llm_api_key=request.llm_api_key,
+        ground_truth_file_id=request.ground_truth_file_id,
+        data_dictionary_file_id=request.data_dictionary_file_id,
+        tolerance_value=request.tolerance_value or 1.0,
+        tolerance_mode=request.tolerance_mode or "percent",
+        run_count=request.run_count or 1,
     )
 
     return _run_to_response(test_run)

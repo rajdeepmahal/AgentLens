@@ -69,7 +69,7 @@ graph TB
     end
 
     UI -->|"Upload YAML/CSV"| ScenAPI
-    UI -->|"Start Run"| RunAPI
+    UI -->|"Start Run<br/>(file or inline)"| RunAPI
     UI -->|"Upload GT"| GTAPI
     UI -->|"Upload File"| AttAPI
     Config -->|"Settings"| RunAPI
@@ -179,6 +179,8 @@ AgentLens/
 │           ├── components/        # UI components
 │           │   ├── ChatBubble.tsx # Scenario display + run controls
 │           │   ├── ChatInput.tsx  # YAML upload + send
+│           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria editor
+│           │   ├── InlinePromptComposer.tsx # Multi-prompt container
 │           │   ├── ProgressTracker.tsx # Real-time run progress
 │           │   ├── ConfigForm.tsx # Settings form
 │           │   ├── GroundTruthUpload.tsx
@@ -244,7 +246,7 @@ FastAPI application that orchestrates everything:
 | Component | Purpose |
 |-----------|---------|
 | `test_executor.py` | Main orchestrator — sets up env vars, runs scenarios, collects results, generates HTML |
-| `api/runs.py` | REST endpoints for test run CRUD |
+| `api/runs.py` | REST endpoints for test run CRUD (file-based and inline) |
 | `api/scenarios.py` | YAML upload, validation, and management |
 | `api/ground_truth.py` | Ground truth dataset upload and parsing |
 | `api/attachments.py` | File attachment upload for document scenarios |
@@ -258,6 +260,8 @@ React SPA with chat-style interface:
 |-----------|---------|
 | `ChatBubble.tsx` | Renders scenario tables, validation results, and completed run stats |
 | `ChatInput.tsx` | YAML file upload with drag-and-drop |
+| `InlinePromptEditor.tsx` | Single prompt with judge criteria editor |
+| `InlinePromptComposer.tsx` | Multi-prompt container with bulk add |
 | `ProgressTracker.tsx` | Real-time scenario progress with WebSocket |
 | `ConfigForm.tsx` | Settings form (environment, credentials, LLM model) |
 | `GroundTruthUpload.tsx` | Ground truth dataset upload with preview |
@@ -274,6 +278,7 @@ React SPA with chat-style interface:
 | **Standalone HTML reports** | Self-contained dashboard files that can be shared without the webapp |
 | **Lazy settings loading** | `Settings.__getattr__` defers env var reads until first access; `reload()` picks up runtime changes |
 | **Class-based dark mode** | Tailwind `darkMode: 'class'` with localStorage persistence |
+| **Inline prompts converge at executor** | Inline and file-based flows share `_run_scenarios_pipeline()` — all downstream features (parallel execution, WebSocket, grounding, export) work identically |
 
 ## Data Flow
 
@@ -292,22 +297,28 @@ sequenceDiagram
     participant WS as WebSocket
     participant HV as HTML Viewer
 
-    User->>FE: Upload scenario file (YAML/CSV)
-    FE->>API: POST /api/scenarios/upload
-    API->>API: Validate & store
-    API-->>FE: File metadata + scenario preview
+    alt File-based flow
+        User->>FE: Upload scenario file (YAML/CSV)
+        FE->>API: POST /api/scenarios/upload
+        API->>API: Validate & store
+        API-->>FE: File metadata + scenario preview
+        User->>FE: Configure settings & select scenarios
+        User->>FE: Click "Run"
+        FE->>API: POST /api/runs/start
+    else Inline prompt flow
+        User->>FE: Write prompts + criteria in editor
+        User->>FE: Configure settings
+        User->>FE: Click "Run"
+        FE->>API: POST /api/runs/start-inline
+    end
 
-    User->>FE: Configure settings & select scenarios
-    User->>FE: Click "Start Test Run"
-
-    FE->>API: POST /api/runs/start
     API->>API: Create TestRun (PENDING)
     API-->>FE: run_id
     API->>TE: Spawn background task
 
     FE->>WS: Connect /ws/runs/{run_id}
 
-    TE->>TE: Load & filter scenarios
+    TE->>TE: Load/receive scenarios
     TE->>TE: Set environment variables
     TE->>TM: Fetch Q4 auth token (Playwright)
     TM-->>TE: ACCESS_TOKEN

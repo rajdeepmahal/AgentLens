@@ -108,6 +108,11 @@ export const runsAPI = {
     method: 'POST',
     body: JSON.stringify(data),
   }),
+
+  startInline: (data: any) => request<any>('/runs/start-inline', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
   
   list: (limit = 20, offset = 0) => request<any[]>(`/runs/?limit=${limit}&offset=${offset}`),
   
