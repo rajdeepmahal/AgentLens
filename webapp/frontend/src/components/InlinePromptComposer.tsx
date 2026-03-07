@@ -176,14 +176,7 @@ export default function InlinePromptComposer({
         </div>
       )}
 
-      {/* Ground Truth — always visible */}
-      <GroundTruthUpload
-        visible
-        defaultExpanded={false}
-        onGroundTruthChange={onGroundTruthChange}
-      />
-
-      {/* Prompt cards — only when prompts exist */}
+      {/* Prompt cards + Ground Truth — only when prompts exist */}
       {prompts.length > 0 && (
         <div className="flex-1 overflow-y-auto scrollbar-thin space-y-3 pr-1">
           {prompts.map((prompt, i) => (
@@ -197,6 +190,12 @@ export default function InlinePromptComposer({
               disabled={disabled}
             />
           ))}
+
+          <GroundTruthUpload
+            visible
+            defaultExpanded={false}
+            onGroundTruthChange={onGroundTruthChange}
+          />
         </div>
       )}
     </div>
