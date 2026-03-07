@@ -335,6 +335,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     const c = configRef.current!;
+
+    // Clear previous inline run messages so the user always sees a fresh run
+    setMessages([]);
     setIsRunActive(true);
 
     try {
