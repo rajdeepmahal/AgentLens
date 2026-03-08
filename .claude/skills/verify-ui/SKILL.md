@@ -43,9 +43,10 @@ Map changed files to pages/components:
 - `InlinePromptComposer.tsx`, `InlinePromptEditor.tsx` → Write Prompts mode
 - `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel
 - `ProgressTracker.tsx` → Run progress view
-- `RunDetailPage.tsx`, `ScenarioDetail.tsx` → Results pages (`/runs/:id`)
+- `RunDetail.tsx` → Results page (`/runs/:id`)
+- `JudgeReasoning.tsx` → Judge reasoning display (within run detail)
 - `Layout.tsx` → Header/navigation (all pages)
-- `GroundTruthUpload.tsx`, `FileAttachmentUpload.tsx` → Upload sections
+- `GroundTruthUpload.tsx`, `FileAttachmentUpload.tsx`, `FileUpload.tsx` → Upload sections
 
 ### Step 2: Navigate and Verify
 

@@ -113,6 +113,8 @@ Defined in `webapp/frontend/src/index.css`:
 - `.btn-primary` — Purple gradient, white text, gray gradient when disabled
 - `.btn-secondary` — Light gray background, dark text
 - `.btn-ghost` — Transparent background, subtle hover
+- `.btn-danger` — Red background, dark red text (dark: dark red bg, light red text)
+- `.btn-success` — Green background, dark green text (dark: dark green bg, light green text)
 
 ### Icons
 
