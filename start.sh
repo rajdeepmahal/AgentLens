@@ -12,6 +12,16 @@ FRONTEND_DIR="$PROJECT_ROOT/webapp/frontend"
 echo "🚀 Starting AgentLens"
 echo "================================================"
 
+# --- Kill any existing AgentLens processes ---
+EXISTING_BACKEND=$(pgrep -f "uvicorn app.main:app" 2>/dev/null || true)
+EXISTING_FRONTEND=$(pgrep -f "vite.*--port 3000\|vite serve" 2>/dev/null || true)
+if [ -n "$EXISTING_BACKEND" ] || [ -n "$EXISTING_FRONTEND" ]; then
+    echo "🧹 Stopping existing AgentLens processes..."
+    [ -n "$EXISTING_BACKEND" ] && kill $EXISTING_BACKEND 2>/dev/null && echo "   Killed backend (PID: $EXISTING_BACKEND)"
+    [ -n "$EXISTING_FRONTEND" ] && kill $EXISTING_FRONTEND 2>/dev/null && echo "   Killed frontend (PID: $EXISTING_FRONTEND)"
+    sleep 1
+fi
+
 # --- Sample File Setup ---
 SAMPLE_DIR="$PROJECT_ROOT/sample"
 SAMPLE_FILE="$SAMPLE_DIR/sample-prompts.csv"

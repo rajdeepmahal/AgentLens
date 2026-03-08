@@ -11,6 +11,7 @@ import {
   Play,
   ArrowRight,
   Settings,
+  StopCircle,
 } from 'lucide-react';
 import { connectWebSocket, runsAPI } from '../api/client';
 import type { WSEvent, ScenarioCompletedEvent, RunCompletedEvent, ScenarioResult } from '../types';
@@ -75,6 +76,7 @@ interface ProgressTrackerProps {
   totalScenarios: number;
   onComplete?: (results: RunCompletedEvent) => void;
   onViewDetails?: () => void;
+  onCancel?: () => void;
 }
 
 interface ScenarioProgress {
@@ -141,13 +143,14 @@ function InitStep({
   );
 }
 
-export default function ProgressTracker({ runId, totalScenarios: initialTotal, onComplete, onViewDetails }: ProgressTrackerProps) {
+export default function ProgressTracker({ runId, totalScenarios: initialTotal, onComplete, onViewDetails, onCancel }: ProgressTrackerProps) {
   const authPhrase = useRotatingText(AUTH_PHRASES, 4000);
   const initPhrase = useRotatingText(INIT_PHRASES, 4000);
   const runningPhrase = useRotatingText(RUNNING_PHRASES, 5000);
 
   const [scenarios, setScenarios] = useState<Map<string, ScenarioProgress>>(new Map());
   const [completedCount, setCompletedCount] = useState(0);
+  const [isCancelling, setIsCancelling] = useState(false);
   // Backend broadcasts the definitive total (after run_count expansion) in run_started.
   // Use the prop as a starting estimate, then override with the backend value.
   const [totalScenarios, setTotalScenarios] = useState(initialTotal);
@@ -384,6 +387,19 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     ? Math.round((completedCount / totalScenarios) * 100)
     : 0;
 
+  const handleCancel = async (): Promise<void> => {
+    if (!confirm('Are you sure you want to cancel this test run?')) return;
+    setIsCancelling(true);
+    try {
+      await runsAPI.cancel(runId);
+      onCancel?.();
+    } catch (err) {
+      console.error('Failed to cancel:', err);
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   const isFailed = runStatus === 'failed' || runStatus === 'error';
   const isInit = runStatus === 'connecting' || (runStatus === 'running' && scenarios.size === 0);
   // Show init steps also when failed during init (no scenarios ever started)
@@ -453,23 +469,36 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               }
             </p>
           </div>
-          {summary && onViewDetails ? (
-            <button
-              onClick={onViewDetails}
-              className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-            >
-              View Results
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          ) : (
-            <span className={`text-xl font-bold tabular-nums ${
-              runStatus === 'completed' ? 'text-success-600' :
-              isFailed               ? 'text-danger-600'  :
-              'text-primary-600'
-            }`}>
-              {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {/* Cancel button — visible while run is active */}
+            {!summary && !isFailed && (
+              <button
+                onClick={handleCancel}
+                disabled={isCancelling}
+                className="flex items-center gap-1 text-xs font-medium text-danger-600 dark:text-danger-400 hover:text-danger-700 dark:hover:text-danger-300 hover:bg-danger-50 dark:hover:bg-danger-950 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <StopCircle className="w-3.5 h-3.5" />
+                {isCancelling ? 'Cancelling…' : 'Cancel'}
+              </button>
+            )}
+            {summary && onViewDetails ? (
+              <button
+                onClick={onViewDetails}
+                className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+              >
+                View Results
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <span className={`text-xl font-bold tabular-nums ${
+                runStatus === 'completed' ? 'text-success-600' :
+                isFailed               ? 'text-danger-600'  :
+                'text-primary-600'
+              }`}>
+                {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Progress bar */}
