@@ -39,6 +39,7 @@ git diff --name-only HEAD -- webapp/frontend/src/
 ```
 
 Map changed files to pages/components:
+- `NewRun.tsx` → New run page (`/`) — primary UI for creating and running tests
 - `ChatPage.tsx`, `ChatInput.tsx`, `ChatBubble.tsx`, `ChatFeed.tsx` → Main chat page (`/`)
 - `InlinePromptComposer.tsx`, `InlinePromptEditor.tsx` → Write Prompts mode
 - `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel
