@@ -244,6 +244,7 @@ export default function NewRun() {
           prompt: p.prompt,
           judge_criteria: p.criteria.filter(c => c.trim().length > 0),
           ...(p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
         })),
         password: config.password,
         llm_api_key: config.llm_api_key,
@@ -323,8 +324,10 @@ export default function NewRun() {
   };
 
   const uploadScenarioCount = currentSelection?.length ?? uploadedFile?.scenarios.length ?? storedScenarioCount;
-  const inlinePromptCount = inlinePrompts.filter(p => p.prompt.trim().length > 0).length;
-  const scenarioCount = inputMode === 'upload' ? uploadScenarioCount : inlinePromptCount;
+  const validInlineCount = inlinePrompts.filter(
+    p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
+  ).length;
+  const scenarioCount = inputMode === 'upload' ? uploadScenarioCount : validInlineCount;
   const validationError = validateConfig();
 
   // Check if any selected scenarios require a file attachment (upload mode only)
@@ -334,16 +337,14 @@ export default function NewRun() {
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
   const attachmentMissing = hasAttachmentScenarios && !attachmentConfig;
 
-  const inlineReady = inlinePromptCount > 0 && inlinePrompts.every(p =>
-    p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
-  );
+  const inlineReady = validInlineCount > 0;
 
   const canRun = inputMode === 'upload'
     ? (!!uploadedFile && uploadScenarioCount > 0 && validationError === null && !attachmentMissing)
     : (inlineReady && validationError === null);
 
-  // Total page height = 100vh minus Layout's padding (uses largest padding to prevent overflow)
-  const PAGE_HEIGHT = 'calc(100vh - 64px)';
+  // Total page height = 100vh minus top bar (3rem = 48px)
+  const PAGE_HEIGHT = 'calc(100vh - 3rem)';
 
   return (
     <div className="animate-fade-in flex flex-col gap-4" style={{ height: PAGE_HEIGHT }}>
@@ -396,9 +397,7 @@ export default function NewRun() {
                   ? (uploadedFile
                       ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
                       : 'Run Tests')
-                  : (inlinePromptCount > 0
-                      ? `Run ${inlinePromptCount} Prompt${inlinePromptCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${inlineGroundTruth?.datasetFileId ? ' + Grounding' : ''}`
-                      : 'Run Prompts')
+                  : 'Run'
                 }
               </>
             )}
@@ -484,6 +483,8 @@ export default function NewRun() {
                 onPromptsChange={setInlinePrompts}
                 onGroundTruthChange={setInlineGroundTruth}
                 disabled={isRunActive}
+                llmModel={config?.llm_model}
+                llmApiKey={config?.llm_api_key}
               />
             )}
           </div>

@@ -471,6 +471,73 @@ class TestInlineToScenarioDicts:
 
         assert result[0]["_file_attachment_id"] == "att-123"
 
+    def test_expected_tool_populates_tool_checkers(self):
+        """Given a scenario with expected_tool, when converted, then tool_checkers contains the tool name."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is Apple's stock price?",
+                judge_criteria=["Must include numeric value"],
+                expected_tool="get_stock_quote",
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        assert result[0]["tool_checkers"] == ["get_stock_quote"]
+        assert result[0]["judge_criteria"] == ["Must include numeric value"]
+
+    def test_multiple_expected_tools_populate_tool_checkers(self):
+        """Given comma-separated expected tools, when converted, then tool_checkers contains all tool names."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is Apple's stock price and market cap?",
+                judge_criteria=["Must include numeric value"],
+                expected_tool="get_stock_quote, get_market_cap",
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        assert result[0]["tool_checkers"] == ["get_stock_quote", "get_market_cap"]
+        assert result[0]["judge_criteria"] == ["Must include numeric value"]
+
+    def test_no_expected_tool_empty_tool_checkers(self):
+        """Given a scenario without expected_tool, when converted, then tool_checkers is empty."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is Apple's stock price?",
+                judge_criteria=["Must include numeric value"],
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        assert result[0]["tool_checkers"] == []
+        assert result[0]["judge_criteria"] == ["Must include numeric value"]
+
+    def test_empty_expected_tool_empty_tool_checkers(self):
+        """Given a scenario with whitespace-only expected_tool, when converted, then tool_checkers is empty."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is Apple's stock price?",
+                judge_criteria=["Must include numeric value"],
+                expected_tool="  ",
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        assert result[0]["tool_checkers"] == []
+        assert result[0]["judge_criteria"] == ["Must include numeric value"]
+
     def test_inline_id_base_is_100m(self):
         """Given the INLINE_ID_BASE constant, it should be 100_000_001 to avoid CSV ID collisions."""
         from app.api.runs import INLINE_ID_BASE

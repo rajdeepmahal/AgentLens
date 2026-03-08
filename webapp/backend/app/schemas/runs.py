@@ -63,6 +63,7 @@ class InlineScenario(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=10000)
     judge_criteria: List[str] = Field(..., min_length=1)
     file_attachment_id: Optional[str] = None
+    expected_tool: Optional[str] = None
     name: Optional[str] = None
     max_turns: Optional[int] = 2
 

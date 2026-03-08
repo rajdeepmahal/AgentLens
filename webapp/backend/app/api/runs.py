@@ -145,6 +145,11 @@ def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
     result = []
     for i, sc in enumerate(inline_scenarios):
         name = sc.name or (sc.prompt[:57] + "..." if len(sc.prompt) > 60 else sc.prompt)
+        criteria = list(sc.judge_criteria)
+        # Populate tool_checkers for hard (exact match) validation of expected tools
+        tool_checkers = []
+        if sc.expected_tool and sc.expected_tool.strip():
+            tool_checkers = [t.strip() for t in sc.expected_tool.split(",") if t.strip()]
         result.append({
             "testrail_id": INLINE_ID_BASE + i,
             "name": name,
@@ -153,8 +158,8 @@ def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
             "max_turns": sc.max_turns or 2,
             "is_unscripted": True,
             "user_query": sc.prompt,
-            "judge_criteria": sc.judge_criteria,
-            "tool_checkers": [],
+            "judge_criteria": criteria,
+            "tool_checkers": tool_checkers,
             "_file_attachment_id": sc.file_attachment_id,
         })
     return result

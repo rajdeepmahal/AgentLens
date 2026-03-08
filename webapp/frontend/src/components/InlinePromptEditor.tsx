@@ -1,5 +1,5 @@
-import { useRef, useEffect } from 'react';
-import { X, Plus } from 'lucide-react';
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale } from 'lucide-react';
 import type { InlinePromptData } from '../types';
 
 interface InlinePromptEditorProps {
@@ -9,6 +9,19 @@ interface InlinePromptEditorProps {
   onRemove?: (index: number) => void;
   showRemove?: boolean;
   disabled?: boolean;
+  llmModel?: string;
+  llmApiKey?: string;
+}
+
+async function fetchSuggestions(prompt: string, model: string, apiKey: string, existingCriteria: string[]): Promise<string[]> {
+  const resp = await fetch('/api/suggest-criteria', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, llm_model: model, llm_api_key: apiKey, existing_criteria: existingCriteria }),
+  });
+  if (!resp.ok) return [];
+  const data = await resp.json();
+  return data.criteria ?? [];
 }
 
 export default function InlinePromptEditor({
@@ -18,11 +31,61 @@ export default function InlinePromptEditor({
   onRemove,
   showRemove = false,
   disabled = false,
+  llmModel,
+  llmApiKey,
 }: InlinePromptEditorProps): JSX.Element {
   const newCriterionRef = useRef<HTMLInputElement>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  const canSuggest = !!(llmModel && llmApiKey && prompt.prompt.trim().length >= 10);
+
+  const handleSuggest = useCallback((): void => {
+    if (!llmModel || !llmApiKey || prompt.prompt.trim().length < 10) return;
+
+    // Cancel any in-flight request
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setLoadingSuggestions(true);
+    setSuggestions([]);
+
+    const existing = prompt.criteria.filter(c => c.trim().length > 0);
+    fetchSuggestions(prompt.prompt, llmModel, llmApiKey, existing)
+      .then((criteria) => {
+        if (!controller.signal.aborted) {
+          setSuggestions(criteria);
+        }
+      })
+      .catch(() => {
+        // silently ignore
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingSuggestions(false);
+        }
+      });
+  }, [prompt.prompt, prompt.criteria, llmModel, llmApiKey]);
+
+  // Reset suggestions when prompt text changes
+  useEffect(() => {
+    setSuggestions([]);
+  }, [prompt.prompt]);
+
+  // Cleanup abort controller on unmount
+  useEffect(() => {
+    return () => { abortRef.current?.abort(); };
+  }, []);
 
   const updatePrompt = (text: string): void => {
     onChange(index, { ...prompt, prompt: text });
+  };
+
+  const updateExpectedTool = (text: string): void => {
+    onChange(index, { ...prompt, expectedTool: text });
   };
 
   const updateCriterion = (criterionIndex: number, text: string): void => {
@@ -33,12 +96,27 @@ export default function InlinePromptEditor({
 
   const addCriterion = (): void => {
     onChange(index, { ...prompt, criteria: [...prompt.criteria, ''] });
-    // Focus will be handled by useEffect
   };
 
   const removeCriterion = (criterionIndex: number): void => {
     const updated = prompt.criteria.filter((_, i) => i !== criterionIndex);
     onChange(index, { ...prompt, criteria: updated });
+  };
+
+  const applySuggestion = (suggestion: string): void => {
+    // Find the first empty criterion slot, or add a new one
+    const emptyIndex = prompt.criteria.findIndex(c => c.trim() === '');
+    if (emptyIndex >= 0) {
+      const updated = [...prompt.criteria];
+      updated[emptyIndex] = suggestion;
+      onChange(index, { ...prompt, criteria: updated });
+    } else {
+      onChange(index, { ...prompt, criteria: [...prompt.criteria, suggestion] });
+    }
+    // Remove the used suggestion; re-show Suggest button when all are consumed
+    setSuggestions(prev => {
+      return prev.filter(s => s !== suggestion);
+    });
   };
 
   const handleCriterionKeyDown = (
@@ -66,17 +144,18 @@ export default function InlinePromptEditor({
   const hasCriteria = prompt.criteria.some(c => c.trim().length > 0);
 
   return (
-    <div className="bg-white/85 backdrop-blur-sm rounded-xl border border-surface-200/60 shadow-soft p-4 space-y-3">
+    <div className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-surface-500 uppercase tracking-wide">
-          Prompt {index + 1}
-        </span>
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-500 dark:text-surface-400 uppercase tracking-wide">
+          <MessageSquareText className="w-3 h-3" />
+          Prompt
+        </label>
         {showRemove && onRemove && (
           <button
             onClick={() => onRemove(index)}
             disabled={disabled}
-            className="p-1 rounded text-surface-400 hover:text-danger-500 hover:bg-danger-50 transition-colors"
+            className="p-1 rounded text-surface-400 dark:text-surface-500 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-colors"
             aria-label={`Remove prompt ${index + 1}`}
           >
             <X className="w-3.5 h-3.5" />
@@ -91,19 +170,64 @@ export default function InlinePromptEditor({
         disabled={disabled}
         placeholder="Type your prompt here..."
         rows={3}
-        className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 resize-y
+        className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 resize-y
           focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400 transition-colors
-          ${promptError ? 'border-danger-300' : 'border-surface-200'}
+          ${promptError ? 'border-danger-300' : 'border-surface-200 dark:border-surface-600'}
           disabled:opacity-50 disabled:cursor-not-allowed`}
         aria-label={`Prompt ${index + 1} text`}
       />
       {promptError && (
-        <p className="text-xs text-danger-500">Prompt exceeds 10,000 characters</p>
+        <p className="text-xs text-danger-500 dark:text-danger-400">Prompt exceeds 10,000 characters</p>
       )}
+
+      {/* Expected Tool (optional) */}
+      <div className="space-y-1">
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
+          <Wrench className="w-3 h-3" />
+          Expected Tool
+          <span className="text-surface-400 dark:text-surface-500 font-normal normal-case">(optional)</span>
+        </label>
+        <input
+          type="text"
+          value={prompt.expectedTool}
+          onChange={(e) => updateExpectedTool(e.target.value)}
+          disabled={disabled}
+          placeholder="e.g., get_institutional_ownership_aggregate, search_institutions"
+          className="w-full px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
+            bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
+            placeholder:text-surface-400 dark:placeholder:text-surface-500
+            focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400
+            transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label={`Expected tool for prompt ${index + 1}`}
+        />
+      </div>
 
       {/* Judge Criteria */}
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-surface-600">Judge Criteria</label>
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
+            <Scale className="w-3 h-3" />
+            Judge Criteria
+          </label>
+          {canSuggest && !loadingSuggestions && (
+            <button
+              onClick={handleSuggest}
+              disabled={disabled || loadingSuggestions}
+              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full
+                border border-amber-300 dark:border-amber-700/60
+                bg-amber-50 dark:bg-amber-950/40
+                text-amber-700 dark:text-amber-300
+                hover:bg-amber-100 dark:hover:bg-amber-900/50
+                hover:border-amber-400 dark:hover:border-amber-600
+                shadow-sm transition-colors
+                disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Sparkles className="w-3 h-3" />
+              AI Suggest
+            </button>
+          )}
+        </div>
+
         {prompt.criteria.map((criterion, ci) => (
           <div key={ci} className="flex items-center gap-1.5">
             <input
@@ -113,9 +237,11 @@ export default function InlinePromptEditor({
               onChange={(e) => updateCriterion(ci, e.target.value)}
               onKeyDown={(e) => handleCriterionKeyDown(e, ci)}
               disabled={disabled}
-              placeholder="e.g., Response must include a numeric value"
-              className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-surface-200
-                bg-surface-50/50 focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400
+              placeholder="e.g., Q must include a numeric value"
+              className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
+                bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
+                placeholder:text-surface-400 dark:placeholder:text-surface-500
+                focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400
                 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label={`Criterion ${ci + 1} for prompt ${index + 1}`}
             />
@@ -123,7 +249,7 @@ export default function InlinePromptEditor({
               <button
                 onClick={() => removeCriterion(ci)}
                 disabled={disabled}
-                className="p-1 rounded text-surface-400 hover:text-danger-500 hover:bg-danger-50 transition-colors"
+                className="p-1 rounded text-surface-400 dark:text-surface-500 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-colors"
                 aria-label={`Remove criterion ${ci + 1}`}
               >
                 <X className="w-3 h-3" />
@@ -131,11 +257,49 @@ export default function InlinePromptEditor({
             )}
           </div>
         ))}
+
+        {/* Suggestion chips */}
+        {loadingSuggestions && (
+          <div className="flex items-center gap-1.5 text-xs text-surface-400 dark:text-surface-500 py-1">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            Generating suggestions...
+          </div>
+        )}
+        {suggestions.length > 0 && (
+          <div className="flex flex-col gap-1.5 pt-1">
+            {suggestions.map((s, si) => (
+              <div
+                key={si}
+                className="flex items-start gap-1.5 text-xs text-left px-2.5 py-1.5 rounded-lg
+                  border border-amber-200 dark:border-amber-800/60
+                  bg-amber-50 dark:bg-amber-950/40
+                  text-amber-700 dark:text-amber-300"
+              >
+                <button
+                  onClick={() => applySuggestion(s)}
+                  disabled={disabled}
+                  className="flex items-start gap-1.5 flex-1 min-w-0 hover:text-amber-900 dark:hover:text-amber-200 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Plus className="w-3 h-3 flex-shrink-0 mt-0.5" />
+                  <span className="text-left">{s}</span>
+                </button>
+                <button
+                  onClick={() => setSuggestions(prev => prev.filter((_, i) => i !== si))}
+                  className="p-0.5 flex-shrink-0 rounded text-amber-400 dark:text-amber-600 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                  aria-label="Dismiss suggestion"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <button
           onClick={addCriterion}
           disabled={disabled}
-          className="flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700
-            font-medium px-1 py-0.5 rounded hover:bg-primary-50 transition-colors
+          className="flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300
+            font-medium px-1 py-0.5 rounded hover:bg-primary-50 dark:hover:bg-primary-950 transition-colors
             disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Plus className="w-3 h-3" />
@@ -145,7 +309,7 @@ export default function InlinePromptEditor({
 
       {/* Validation hint */}
       {!hasCriteria && prompt.prompt.trim().length > 0 && (
-        <p className="text-xs text-amber-600">Add at least one judge criterion to run this prompt</p>
+        <p className="text-xs text-amber-600 dark:text-amber-400">Add at least one judge criterion to run this prompt</p>
       )}
     </div>
   );

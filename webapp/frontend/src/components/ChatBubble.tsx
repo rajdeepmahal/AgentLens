@@ -44,10 +44,8 @@ function UserFileBubble({ filename, fileSize }: { filename: string; fileSize: nu
 
 function SystemWrapper({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex justify-start">
-      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm border border-primary-100/50 dark:border-surface-700/50 rounded-2xl rounded-tl-md shadow-soft max-w-[90%] w-full">
-        {children}
-      </div>
+    <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm border border-surface-200/60 dark:border-surface-700/60 rounded-xl shadow-soft w-full">
+      {children}
     </div>
   );
 }
@@ -147,62 +145,89 @@ function ScenariosBubble({
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
   const attachmentMissing = hasAttachmentScenarios && !attachmentConfig;
 
+  // Collapsed one-liner when frozen (run started/completed)
+  if (frozen) {
+    const selectedNames = scenarios
+      .filter(s => selectedIds.has(s.testrail_id))
+      .map(s => s.name);
+
+    return (
+      <SystemWrapper>
+        <div className="px-4 py-2.5 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-primary-500 flex-shrink-0" />
+          <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
+          <span className="badge badge-info">{selectedIds.size}</span>
+          <span className="text-sm text-surface-500 dark:text-surface-400 truncate">
+            {selectedNames.join(', ')}
+          </span>
+        </div>
+      </SystemWrapper>
+    );
+  }
+
   return (
     <SystemWrapper>
       <div className="overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-3.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-primary-950 dark:to-indigo-950 border-b border-primary-100/50 dark:border-primary-800/50 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="w-5 h-5 text-primary-500" />
-            <span className="font-semibold text-surface-800 dark:text-surface-200 text-lg">Scenarios</span>
+        <div className="px-4 py-2.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-primary-950 dark:to-indigo-950 border-b border-primary-100/50 dark:border-primary-800/50 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-primary-500" />
+            <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
             <span className="badge badge-info">
               {selectedIds.size} / {scenarios.length}
             </span>
           </div>
-          {!frozen && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => onRun?.(id)}
+              disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
+              title={`Run ${selectedIds.size} scenario${selectedIds.size !== 1 ? 's' : ''}`}
+              className="p-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Play className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => onToggleAll?.(id)}
-              className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors"
+              className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors w-16 text-right"
             >
               {selectedIds.size === scenarios.length ? 'Clear all' : 'Select all'}
             </button>
-          )}
+          </div>
         </div>
 
         {/* Table */}
         <div className="overflow-y-auto overflow-x-hidden max-h-[572px]" style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
-          <table className="w-full text-base border-collapse border-0">
+          <table className="w-full text-sm border-collapse border-0">
             <thead className="bg-surface-50 dark:bg-surface-800 sticky top-0 z-10">
               <tr>
-                <th className="px-5 py-3 w-10"></th>
-                <th className="px-5 py-3 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
-                <th className="px-5 py-3 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Name</th>
+                <th className="px-3 py-2 w-10"></th>
+                <th className="px-3 py-2 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
+                <th className="px-3 py-2 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Name</th>
               </tr>
             </thead>
             <tbody className="[&>tr+tr]:border-t [&>tr+tr]:border-surface-100 dark:[&>tr+tr]:border-surface-700">
               {scenarios.map((s) => (
                 <tr
                   key={s.testrail_id}
-                  onClick={() => !frozen && onToggleScenario?.(id, s.testrail_id)}
-                  className={`transition-colors duration-150 ${frozen ? '' : 'cursor-pointer'} ${
+                  onClick={() => onToggleScenario?.(id, s.testrail_id)}
+                  className={`transition-colors duration-150 cursor-pointer ${
                     selectedIds.has(s.testrail_id)
                       ? 'bg-primary-50/70 hover:bg-primary-100/70 dark:bg-primary-950/50 dark:hover:bg-primary-900/50'
                       : 'hover:bg-surface-50 dark:hover:bg-surface-800'
                   }`}
                 >
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-2">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(s.testrail_id)}
-                      disabled={frozen}
-                      onChange={() => !frozen && onToggleScenario?.(id, s.testrail_id)}
+                      onChange={() => onToggleScenario?.(id, s.testrail_id)}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-[18px] h-[18px] text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors disabled:opacity-50"
+                      className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
                     />
                   </td>
-                  <td className="px-5 py-3 text-surface-400 dark:text-surface-500 text-base">{s.testrail_id}</td>
-                  <td className="px-5 py-3 text-surface-900 dark:text-surface-100 font-medium text-lg">{s.name}</td>
+                  <td className="px-3 py-2 text-surface-400 dark:text-surface-500 text-sm">{s.testrail_id}</td>
+                  <td className="px-3 py-2 text-surface-900 dark:text-surface-100 font-medium text-sm">{s.name}</td>
                 </tr>
               ))}
             </tbody>
@@ -210,38 +235,20 @@ function ScenariosBubble({
         </div>
 
         {/* Ground Truth Upload — between table and Run button */}
-        {!frozen && (
-          <GroundTruthUpload
-            visible
-            defaultExpanded={false}
-            onGroundTruthChange={handleGroundTruthChange}
-          />
-        )}
+        <GroundTruthUpload
+          visible
+          defaultExpanded={false}
+          onGroundTruthChange={handleGroundTruthChange}
+        />
 
         {/* File Attachment Upload — between Ground Truth and Run button */}
-        {!frozen && (
-          <FileAttachmentUpload
-            visible
-            defaultExpanded={hasAttachmentScenarios}
-            hasAttachmentScenarios={hasAttachmentScenarios}
-            onAttachmentChange={handleAttachmentChange}
-          />
-        )}
+        <FileAttachmentUpload
+          visible
+          defaultExpanded={hasAttachmentScenarios}
+          hasAttachmentScenarios={hasAttachmentScenarios}
+          onAttachmentChange={handleAttachmentChange}
+        />
 
-        {/* Run button */}
-        {!frozen && (
-          <div className="px-6 py-3.5 border-t border-surface-100 dark:border-surface-700">
-            <button
-              onClick={() => onRun?.(id)}
-              disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
-              className="btn-primary w-full text-base"
-            >
-              <Play className="w-5 h-5" />
-              Run {selectedIds.size} Scenario{selectedIds.size !== 1 ? 's' : ''}
-              {groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}
-            </button>
-          </div>
-        )}
       </div>
     </SystemWrapper>
   );
@@ -254,17 +261,13 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
 }) {
   const navigate = useNavigate();
   return (
-    <div className="flex justify-start">
-      <div className="max-w-[90%] w-full">
-        <ProgressTracker
-          key={runId}
-          runId={runId}
-          totalScenarios={totalScenarios}
-          onComplete={onRunComplete}
-          onViewDetails={() => navigate(`/runs/${runId}`)}
-        />
-      </div>
-    </div>
+    <ProgressTracker
+      key={runId}
+      runId={runId}
+      totalScenarios={totalScenarios}
+      onComplete={onRunComplete}
+      onViewDetails={() => navigate(`/runs/${runId}`)}
+    />
   );
 }
 

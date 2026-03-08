@@ -86,9 +86,9 @@ export default function RunDetail() {
         </div>
         <h2 className="text-xl font-semibold text-surface-900 dark:text-surface-100 mb-2">Error Loading Run</h2>
         <p className="text-surface-500 dark:text-surface-400 mb-6">{error || 'Test run not found'}</p>
-        <Link to="/chat" className="btn-primary">
+        <Link to="/" className="btn-primary">
           <ArrowLeft className="w-4 h-4" />
-          Back to Chat
+          Back to Home
         </Link>
       </div>
     );
@@ -102,7 +102,7 @@ export default function RunDetail() {
     return (
       <div className="space-y-6 animate-fade-in p-4 lg:p-6 xl:p-8">
         <div className="flex items-center gap-4">
-          <Link to="/chat" className="p-2.5 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl transition-colors">
+          <Link to="/" className="p-2.5 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl transition-colors">
             <ArrowLeft className="w-5 h-5 text-surface-500" />
           </Link>
           <div className="flex-1">
@@ -132,7 +132,7 @@ export default function RunDetail() {
     <div className="flex flex-col h-screen animate-fade-in">
       {/* Top bar */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 dark:border-surface-700 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm flex-shrink-0">
-        <Link to="/chat" className="p-2 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors">
+        <Link to="/" className="p-2 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors">
           <ArrowLeft className="w-5 h-5 text-surface-600 dark:text-surface-400" />
         </Link>
         <div className="flex-1" />
@@ -173,9 +173,9 @@ export default function RunDetail() {
           <div className="text-center">
             <XCircle className="w-8 h-8 text-surface-300 mx-auto mb-3" />
             <p className="text-sm text-surface-500">HTML dashboard not available for this run</p>
-            <Link to="/chat" className="btn-primary mt-4 text-sm">
+            <Link to="/" className="btn-primary mt-4 text-sm">
               <ArrowLeft className="w-4 h-4" />
-              Back to Chat
+              Back to Home
             </Link>
           </div>
         </div>

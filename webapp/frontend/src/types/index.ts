@@ -216,6 +216,7 @@ export interface InlineScenarioRequest {
   prompt: string;
   judge_criteria: string[];
   file_attachment_id?: string;
+  expected_tool?: string;
   name?: string;
   max_turns?: number;
 }
@@ -251,6 +252,7 @@ export interface InlinePromptData {
   id: string;
   prompt: string;
   criteria: string[];
+  expectedTool: string;
   attachmentId: string | null;
   attachmentName: string | null;
 }

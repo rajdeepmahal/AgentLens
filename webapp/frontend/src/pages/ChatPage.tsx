@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Upload, PenLine } from 'lucide-react';
+import { Upload, PenLine, Play } from 'lucide-react';
 import ChatFeed from '../components/ChatFeed';
 import ChatInput from '../components/ChatInput';
 import InlinePromptComposer from '../components/InlinePromptComposer';
@@ -21,6 +21,7 @@ export default function ChatPage(): JSX.Element {
     handleRunComplete,
     handleConfigChange,
     handleInlineRun,
+    config,
   } = useChat();
 
   const [inputMode, setInputMode] = useState<InputMode>(() => {
@@ -46,12 +47,12 @@ export default function ChatPage(): JSX.Element {
     handleInlineRun(validPrompts, inlineGroundTruth);
   };
 
-  const inlineReady = inlinePrompts.length > 0 && inlinePrompts.every(
+  const inlineReady = inlinePrompts.some(
     p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
   );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-0px)] animate-fade-in">
+    <div className="flex flex-col h-[calc(100vh-3rem)] animate-fade-in">
       <ChatFeed
         messages={messages}
         onToggleScenario={handleToggleScenario}
@@ -62,7 +63,7 @@ export default function ChatPage(): JSX.Element {
       />
 
       {/* Mode toggle + input area */}
-      <div className="border-t border-primary-100/50 dark:border-surface-700/50 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm">
+      <div className="border-t border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-900 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_8px_rgba(0,0,0,0.2)]">
         {/* Mode tabs */}
         <div className="max-w-5xl mx-auto px-4 pt-2 pb-0 flex items-center gap-3">
           <div className="flex items-center gap-1 bg-surface-100/60 dark:bg-surface-800/60 rounded-lg p-0.5">
@@ -97,31 +98,33 @@ export default function ChatPage(): JSX.Element {
             <button
               onClick={handleRunInline}
               disabled={isRunActive || !inlineReady}
-              className="ml-auto btn-primary text-sm !py-1.5"
+              title="Run prompts"
+              className="ml-auto p-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {(() => {
-                const count = inlinePrompts.filter(p => p.prompt.trim()).length;
-                return count > 0 ? `Run ${count} Prompt${count !== 1 ? 's' : ''}` : 'Run Prompts';
-              })()}
+              <Play className="w-5 h-5" />
             </button>
           )}
         </div>
 
-        {/* Input content */}
-        {inputMode === 'upload' ? (
-          <ChatInput
-            onSendFile={handleSendFile}
-            disabled={isRunActive}
-          />
-        ) : (
-          <div className="max-w-5xl mx-auto px-4 py-3 max-h-[50vh] overflow-y-auto scrollbar-thin">
-            <InlinePromptComposer
-              onPromptsChange={handleInlinePromptsChange}
-              onGroundTruthChange={setInlineGroundTruth}
+        {/* Input content — consistent min-height to prevent layout shift on tab switch */}
+        <div className="min-h-[72px]">
+          {inputMode === 'upload' ? (
+            <ChatInput
+              onSendFile={handleSendFile}
               disabled={isRunActive}
             />
-          </div>
-        )}
+          ) : (
+            <div className="max-w-5xl mx-auto px-4 py-3 max-h-[65vh] overflow-y-auto scrollbar-thin">
+              <InlinePromptComposer
+                onPromptsChange={handleInlinePromptsChange}
+                onGroundTruthChange={setInlineGroundTruth}
+                disabled={isRunActive}
+                llmModel={config?.llm_model}
+                llmApiKey={config?.llm_api_key}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <ConfigSlideOver onConfigChange={handleConfigChange} />

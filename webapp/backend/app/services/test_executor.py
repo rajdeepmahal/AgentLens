@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.services.progress_manager import progress_manager
+from src.test_helpers.tool_checker import ToolCheckError
 
 logger = logging.getLogger(__name__)
 
@@ -736,6 +737,28 @@ class TestExecutor:
                 "status": "passed",
                 "judge_verdict": "pass",
                 "judge_reasoning": log_record.get("reasoning") if log_record else None,
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
+            }
+
+        except ToolCheckError as e:
+            # Tool checker failed — expected tool was not called (hard/exact match)
+            error_msg = str(e)
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "judge_verdict": "fail",
+                "judge_reasoning": error_msg,
+                "failure_type": "objective",
+                "error_type": "tool_check",
                 "tool_calls": tool_call_names,
                 "_log_record": log_record,
             }
