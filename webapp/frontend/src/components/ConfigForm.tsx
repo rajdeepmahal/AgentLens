@@ -257,18 +257,24 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       const savedProfile = profiles[envId];
 
       let next: ConfigFormData;
+      const envInfo = options?.environments.find(e => e.id === envId);
       if (savedProfile) {
         // Restore saved profile
         next = { ...defaultConfig, ...savedProfile, environment: envId };
       } else {
         // No saved profile — reset credential/org fields, keep execution/LLM defaults
-        const envInfo = options?.environments.find(e => e.id === envId);
         next = {
           ...defaultConfig,
           environment: envId,
           base_url: envInfo?.base_url ?? '',
           api_url: envInfo?.api_url ?? '',
         };
+      }
+
+      // Always override URLs with preset values for non-feature environments
+      if (envInfo?.base_url) {
+        next.base_url = envInfo.base_url;
+        next.api_url = envInfo.api_url;
       }
 
       // 3. Restore secrets for the NEW environment
@@ -321,26 +327,28 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </select>
           </InputField>
 
-          {!urlsArePreset && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <InputField label="Base URL" required>
-                <input
-                  type="text"
-                  value={config.base_url}
-                  onChange={(e) => updateConfig('base_url', e.target.value)}
-                  className="input"
-                />
-              </InputField>
-              <InputField label="API URL" required>
-                <input
-                  type="text"
-                  value={config.api_url}
-                  onChange={(e) => updateConfig('api_url', e.target.value)}
-                  className="input"
-                />
-              </InputField>
-            </div>
-          )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <InputField label="Base URL" required>
+              <input
+                type="text"
+                value={config.base_url}
+                onChange={(e) => updateConfig('base_url', e.target.value)}
+                className="input"
+                disabled={urlsArePreset}
+                readOnly={urlsArePreset}
+              />
+            </InputField>
+            <InputField label="API URL" required>
+              <input
+                type="text"
+                value={config.api_url}
+                onChange={(e) => updateConfig('api_url', e.target.value)}
+                className="input"
+                disabled={urlsArePreset}
+                readOnly={urlsArePreset}
+              />
+            </InputField>
+          </div>
         </div>
       </div>
 
