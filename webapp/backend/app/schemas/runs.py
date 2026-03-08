@@ -9,18 +9,13 @@ from pydantic import BaseModel, Field
 from app.schemas.ground_truth import GroundingResultResponse
 
 
-class StartTestRunRequest(BaseModel):
-    """Request to start a new test run."""
-    scenario_file_id: str
-    
+class RunConfigBase(BaseModel):
+    """Shared configuration fields for all run types."""
     # Runtime credentials (not stored)
     password: str = Field(..., min_length=1)
     llm_api_key: str = Field(..., min_length=1)
-    
-    # Optional: use saved config or provide inline
-    config_id: Optional[str] = None
-    
-    # Inline config (used if config_id not provided)
+
+    # Config
     environment: Optional[str] = None
     base_url: Optional[str] = None
     api_url: Optional[str] = None
@@ -37,9 +32,23 @@ class StartTestRunRequest(BaseModel):
     parallel_workers: Optional[int] = 3
     max_retries: Optional[int] = 0
     timeout_seconds: Optional[int] = 300
-    
+
     # Execution
     run_count: Optional[int] = 1  # How many times to run each scenario (1-10)
+
+    # Ground truth (optional)
+    ground_truth_file_id: Optional[str] = None
+    data_dictionary_file_id: Optional[str] = None
+    tolerance_value: Optional[float] = 1.0
+    tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
+
+
+class StartTestRunRequest(RunConfigBase):
+    """Request to start a new test run from an uploaded scenario file."""
+    scenario_file_id: str
+
+    # Optional: use saved config or provide inline
+    config_id: Optional[str] = None
 
     # Scenario filters
     markers: Optional[List[str]] = None  # Run only scenarios with these markers
@@ -48,11 +57,20 @@ class StartTestRunRequest(BaseModel):
     # File attachment (optional — for scenarios with file_attachment)
     file_attachment_id: Optional[str] = None
 
-    # Ground truth (optional)
-    ground_truth_file_id: Optional[str] = None
-    data_dictionary_file_id: Optional[str] = None
-    tolerance_value: Optional[float] = 1.0
-    tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
+
+class InlineScenario(BaseModel):
+    """A single inline-authored scenario."""
+    prompt: str = Field(..., min_length=1, max_length=10000)
+    judge_criteria: List[str] = Field(..., min_length=1)
+    file_attachment_id: Optional[str] = None
+    expected_tool: Optional[str] = None
+    name: Optional[str] = None
+    max_turns: Optional[int] = 2
+
+
+class StartInlineRunRequest(RunConfigBase):
+    """Request to start a test run from inline-authored prompts."""
+    inline_scenarios: List[InlineScenario] = Field(..., min_length=1, max_length=50)
 
 
 class TestRunResponse(BaseModel):

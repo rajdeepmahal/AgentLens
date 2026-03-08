@@ -102,22 +102,22 @@ function InitStep({
   errorText?: string;
 }) {
   return (
-    <div className={`flex items-center gap-3.5 transition-opacity duration-300 ${state === 'pending' ? 'opacity-35' : 'opacity-100'}`}>
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border ${
+    <div className={`flex items-center gap-2.5 transition-opacity duration-300 ${state === 'pending' ? 'opacity-35' : 'opacity-100'}`}>
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 border ${
         state === 'failed' ? 'bg-danger-50 dark:bg-danger-950 border-danger-200 dark:border-danger-800' : 'bg-surface-50 dark:bg-surface-800 border-surface-200 dark:border-surface-600'
       }`}>
         {state === 'done' ? (
-          <CheckCircle className="w-5 h-5 text-success-500" />
+          <CheckCircle className="w-4 h-4 text-success-500" />
         ) : state === 'active' ? (
-          <Loader2 className="w-5 h-5 text-primary-500 animate-spin" />
+          <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />
         ) : state === 'failed' ? (
-          <XCircle className="w-5 h-5 text-danger-500" />
+          <XCircle className="w-4 h-4 text-danger-500" />
         ) : (
-          <Icon className="w-5 h-5 text-surface-300" />
+          <Icon className="w-4 h-4 text-surface-300" />
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className={`text-base font-medium leading-tight ${
+        <p className={`text-sm font-medium leading-tight ${
           state === 'done' ? 'text-surface-500' :
           state === 'active' ? 'text-surface-900 dark:text-surface-100' :
           state === 'failed' ? 'text-danger-700 dark:text-danger-400' :
@@ -126,7 +126,7 @@ function InitStep({
           {state === 'failed' ? (errorText || 'Failed') : label}
         </p>
         {sublabel && state === 'active' && (
-          <p className="text-sm text-primary-500 mt-0.5">
+          <p className="text-xs text-primary-500 mt-0.5">
             <TypewriterText text={sublabel} />
           </p>
         )}
@@ -336,12 +336,12 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
 
   const getStatusIcon = (status: ScenarioProgress['status']) => {
     switch (status) {
-      case 'passed':      return <CheckCircle className="w-5 h-5 text-success-500" />;
-      case 'failed':      return <XCircle className="w-5 h-5 text-danger-500" />;
-      case 'needs_review':return <AlertTriangle className="w-5 h-5 text-warning-500" />;
-      case 'skipped':     return <Clock className="w-5 h-5 text-surface-400" />;
-      case 'running':     return <Settings className="w-5 h-5 text-primary-500 animate-spin" />;
-      default:            return <div className="w-5 h-5 rounded-full border-2 border-surface-200" />;
+      case 'passed':      return <CheckCircle className="w-4 h-4 text-success-500" />;
+      case 'failed':      return <XCircle className="w-4 h-4 text-danger-500" />;
+      case 'needs_review':return <AlertTriangle className="w-4 h-4 text-warning-500" />;
+      case 'skipped':     return <Clock className="w-4 h-4 text-surface-400" />;
+      case 'running':     return <Settings className="w-4 h-4 text-primary-500 animate-spin" />;
+      default:            return <div className="w-4 h-4 rounded-full border-2 border-surface-200" />;
     }
   };
 
@@ -396,35 +396,55 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       )}
 
       {/* Progress card */}
-      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 dark:border-surface-700/50 shadow-soft p-6">
+      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft p-4">
 
         {/* Header row */}
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-lg font-semibold text-surface-900 dark:text-surface-100">
-              {runStatus === 'connecting' && 'Connecting…'}
-              {runStatus === 'running'    && (isInit ? 'Preparing run…' : 'Running tests')}
-              {runStatus === 'completed'  && 'Completed'}
-              {isFailed && 'Failed'}
+            <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">
+              {summary
+                ? (summary.status === 'completed' ? 'Completed' : 'Failed')
+                : isFailed
+                  ? 'Failed'
+                  : isInit
+                    ? 'Preparing run…'
+                    : 'Running tests'
+              }
             </p>
-            <p className="text-base text-surface-400 dark:text-surface-500 mt-0.5">
-              {isFailed && showInitSteps
-                ? (errorMessage || 'Run failed during initialization')
-                : isInit
-                  ? <TypewriterText text={initPhrase} />
-                  : completedCount === 0 && scenarios.size > 0
-                    ? <TypewriterText text={runningPhrase} />
-                    : `${completedCount} of ${totalScenarios} completed`
+            <p className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">
+              {summary
+                ? (summary.duration_seconds > 0
+                  ? `Finished in ${summary.duration_seconds >= 60
+                      ? `${Math.floor(summary.duration_seconds / 60)}m ${Math.round(summary.duration_seconds % 60)}s`
+                      : `${Math.round(summary.duration_seconds)}s`}`
+                  : `${summary.total_scenarios} scenario${summary.total_scenarios !== 1 ? 's' : ''}`)
+                : isFailed && showInitSteps
+                  ? (errorMessage || 'Run failed during initialization')
+                  : isInit
+                    ? <TypewriterText text={initPhrase} />
+                    : completedCount === 0 && scenarios.size > 0
+                      ? <TypewriterText text={runningPhrase} />
+                      : `${completedCount} of ${totalScenarios} completed`
               }
             </p>
           </div>
-          <span className={`text-3xl font-bold tabular-nums ${
-            runStatus === 'completed' ? 'text-success-600' :
-            isFailed               ? 'text-danger-600'  :
-            'text-primary-600'
-          }`}>
-            {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
-          </span>
+          {summary && onViewDetails ? (
+            <button
+              onClick={onViewDetails}
+              className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+            >
+              View Results
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className={`text-xl font-bold tabular-nums ${
+              runStatus === 'completed' ? 'text-success-600' :
+              isFailed               ? 'text-danger-600'  :
+              'text-primary-600'
+            }`}>
+              {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
+            </span>
+          )}
         </div>
 
         {/* Progress bar */}
@@ -459,8 +479,8 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
 
         {/* Completion summary */}
         {summary && (
-          <div className="mt-6 animate-fade-in-up space-y-4">
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="mt-4 animate-fade-in-up space-y-3">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
               {[
                 { label: 'Passed',  value: summary.passed,       color: 'text-success-700 dark:text-success-400', bg: 'bg-success-50 dark:bg-success-950', border: 'border-success-200 dark:border-success-800' },
                 { label: 'Failed',  value: summary.failed,       color: 'text-danger-700 dark:text-danger-400',  bg: 'bg-danger-50 dark:bg-danger-950',  border: 'border-danger-200 dark:border-danger-800' },
@@ -475,34 +495,25 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
                   border: 'border-primary-200 dark:border-primary-800',
                 },
               ].map(({ label, value, color, bg, border }) => (
-                <div key={label} className={`text-center p-5 rounded-xl border ${bg} ${border}`}>
-                  <p className={`text-3xl font-bold ${color}`}>{value}</p>
-                  <p className={`text-base font-medium mt-1 ${color} opacity-80`}>{label}</p>
+                <div key={label} className={`text-center p-3 rounded-lg border ${bg} ${border}`}>
+                  <p className={`text-xl font-bold ${color}`}>{value}</p>
+                  <p className={`text-xs font-medium mt-0.5 ${color} opacity-80`}>{label}</p>
                 </div>
               ))}
             </div>
-            {onViewDetails && (
-              <button
-                onClick={onViewDetails}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-base font-medium transition-colors"
-              >
-                View Full Results
-                <ArrowRight className="w-5 h-5" />
-              </button>
-            )}
           </div>
         )}
       </div>
 
-      {/* Scenario list / init steps */}
-      <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-2xl border border-primary-100/50 dark:border-surface-700/50 shadow-soft overflow-hidden">
-        <div className="px-6 py-4 border-b border-surface-100 dark:border-surface-700 flex items-center justify-between">
-          <p className="text-lg font-semibold text-surface-800 dark:text-surface-200">Scenario Progress</p>
+      {/* Scenario list / init steps — hide once run is complete (View Full Results replaces it) */}
+      {!summary && <div className="bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-surface-100 dark:border-surface-700 flex items-center justify-between">
+          <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Scenario Progress</p>
         </div>
 
         <div className="max-h-[640px] overflow-y-auto scrollbar-thin">
           {showInitSteps ? (
-            <div className="px-5 py-5 space-y-4">
+            <div className="px-4 py-3 space-y-3">
               <InitStep
                 icon={KeyRound}
                 label="Authentication in progress"
@@ -523,13 +534,13 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               {sortedScenarios.map((scenario) => (
                 <div
                   key={scenario._key}
-                  className={`px-6 py-4 flex items-center gap-3 transition-all duration-200 ${getRowStyles(scenario.status)}`}
+                  className={`px-4 py-2.5 flex items-center gap-2.5 transition-all duration-200 ${getRowStyles(scenario.status)}`}
                 >
                   {getStatusIcon(scenario.status)}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-base text-surface-400 dark:text-surface-500 flex-shrink-0">{scenario.testrail_id}</span>
-                      <span className="text-lg font-medium text-surface-900 dark:text-surface-100 truncate">{scenario.scenario_name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">{scenario.testrail_id}</span>
+                      <span className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">{scenario.scenario_name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {scenario.failure_type && (
@@ -553,7 +564,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
                     </div>
                   </div>
                   {scenario.duration_ms && (
-                    <span className={`text-sm font-medium flex-shrink-0 ${
+                    <span className={`text-xs font-medium flex-shrink-0 ${
                       scenario.status === 'passed'       ? 'text-success-600' :
                       scenario.status === 'failed'       ? 'text-danger-600'  :
                       scenario.status === 'needs_review' ? 'text-warning-600' :
@@ -570,7 +581,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -7,14 +7,20 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Settings2,
+  Upload,
+  PenLine,
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
+import InlinePromptComposer from '../components/InlinePromptComposer';
 import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
-import GroundTruthUpload, { GroundTruthConfig } from '../components/GroundTruthUpload';
+import { GroundTruthConfig } from '../components/GroundTruthUpload';
+import GroundTruthUpload from '../components/GroundTruthUpload';
 import FileAttachmentUpload, { AttachmentConfig } from '../components/FileAttachmentUpload';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
-import type { ScenarioSummary, RunCompletedEvent } from '../types';
+import type { ScenarioSummary, RunCompletedEvent, InlinePromptData } from '../types';
+
+type InputMode = 'upload' | 'inline';
 
 interface UploadedFile {
   id: string;
@@ -46,6 +52,11 @@ export default function NewRun() {
   const [configCollapsed, setConfigCollapsed] = useState(false);
   const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
   const [attachmentConfig, setAttachmentConfig] = useState<AttachmentConfig | null>(null);
+  const [inputMode, setInputMode] = useState<InputMode>(() => {
+    return (sessionStorage.getItem('qagent_input_mode') as InputMode) || 'upload';
+  });
+  const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
+  const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
 
   // On mount, verify any stored runId is still alive on the backend.
   // If the run finished or the backend was restarted, clear it so we don't
@@ -201,6 +212,89 @@ export default function NewRun() {
     }
   };
 
+  const handleStartInlineRun = async () => {
+    if (!config || inlinePrompts.length === 0) return;
+
+    const err = validateConfig();
+    if (err) {
+      setError(err);
+      setConfigCollapsed(false);
+      focusFirstEmptyField();
+      return;
+    }
+
+    // Validate all prompts have text and at least one criterion
+    for (let i = 0; i < inlinePrompts.length; i++) {
+      if (!inlinePrompts[i].prompt.trim()) {
+        setError(`Prompt ${i + 1} is empty`);
+        return;
+      }
+      if (!inlinePrompts[i].criteria.some(c => c.trim().length > 0)) {
+        setError(`Prompt ${i + 1} needs at least one judge criterion`);
+        return;
+      }
+    }
+
+    setIsStarting(true);
+    setError(null);
+
+    try {
+      const result = await runsAPI.startInline({
+        inline_scenarios: inlinePrompts.map(p => ({
+          prompt: p.prompt,
+          judge_criteria: p.criteria.filter(c => c.trim().length > 0),
+          ...(p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
+        })),
+        password: config.password,
+        llm_api_key: config.llm_api_key,
+        environment: config.environment,
+        base_url: config.base_url,
+        api_url: config.api_url,
+        user_email: config.user_email,
+        organization_id: config.organization_id,
+        user_id_q4: config.user_id_q4,
+        organization_name: config.organization_name,
+        symbol: config.symbol,
+        exchange: config.exchange,
+        q4_security_id: config.q4_security_id,
+        llm_model: config.llm_model,
+        q_agent_version: config.q_agent_version,
+        stream_enabled: config.stream_enabled,
+        parallel_workers: config.parallel_workers,
+        max_retries: config.max_retries,
+        timeout_seconds: config.timeout_seconds,
+        run_count: config.run_count,
+        ...(inlineGroundTruth?.datasetFileId ? {
+          ground_truth_file_id: inlineGroundTruth.datasetFileId,
+          data_dictionary_file_id: inlineGroundTruth.dictionaryFileId,
+          tolerance_value: inlineGroundTruth.toleranceValue,
+          tolerance_mode: inlineGroundTruth.toleranceMode,
+        } : {}),
+      });
+
+      const totalWithRunCount = inlinePrompts.length * (config.run_count || 1);
+      setRunId(result.id);
+      setIsRunActive(true);
+      sessionStorage.setItem('qagent_active_run', result.id);
+      sessionStorage.setItem('qagent_active_run_total', String(totalWithRunCount));
+    } catch (err) {
+      if (err instanceof APIError) {
+        setError(err.message);
+      } else {
+        setError('Failed to start inline run');
+      }
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const handleModeSwitch = (mode: InputMode) => {
+    setInputMode(mode);
+    sessionStorage.setItem('qagent_input_mode', mode);
+    setError(null);
+  };
+
   const handleRunComplete = (results: RunCompletedEvent) => {
     console.log('Run completed:', results);
     setIsRunActive(false);
@@ -211,6 +305,9 @@ export default function NewRun() {
     setCurrentSelection(null);
     setGroundTruthConfig(null);
     setAttachmentConfig(null);
+    setInlinePrompts([]);
+    setInlineGroundTruth(null);
+    sessionStorage.removeItem('qagent_inline_prompts');
     clearRunSession();
     setError(null);
     setIsStarting(false);
@@ -226,20 +323,28 @@ export default function NewRun() {
     }
   };
 
-  const scenarioCount = currentSelection?.length ?? uploadedFile?.scenarios.length ?? storedScenarioCount;
+  const uploadScenarioCount = currentSelection?.length ?? uploadedFile?.scenarios.length ?? storedScenarioCount;
+  const validInlineCount = inlinePrompts.filter(
+    p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
+  ).length;
+  const scenarioCount = inputMode === 'upload' ? uploadScenarioCount : validInlineCount;
   const validationError = validateConfig();
 
-  // Check if any selected scenarios require a file attachment
+  // Check if any selected scenarios require a file attachment (upload mode only)
   const selectedScenarios = uploadedFile?.scenarios.filter(s =>
     currentSelection === null || currentSelection.includes(s.testrail_id)
   ) ?? [];
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
   const attachmentMissing = hasAttachmentScenarios && !attachmentConfig;
 
-  const canRun = !!uploadedFile && scenarioCount > 0 && validationError === null && !attachmentMissing;
+  const inlineReady = validInlineCount > 0;
 
-  // Total page height = 100vh minus Layout's padding (uses largest padding to prevent overflow)
-  const PAGE_HEIGHT = 'calc(100vh - 64px)';
+  const canRun = inputMode === 'upload'
+    ? (!!uploadedFile && uploadScenarioCount > 0 && validationError === null && !attachmentMissing)
+    : (inlineReady && validationError === null);
+
+  // Total page height = 100vh minus top bar (3rem = 48px)
+  const PAGE_HEIGHT = 'calc(100vh - 3rem)';
 
   return (
     <div className="animate-fade-in flex flex-col gap-4" style={{ height: PAGE_HEIGHT }}>
@@ -276,7 +381,7 @@ export default function NewRun() {
 
           {/* Run */}
           <button
-            onClick={handleStartRun}
+            onClick={inputMode === 'upload' ? handleStartRun : handleStartInlineRun}
             disabled={isStarting || isRunActive || !canRun}
             className="btn-primary text-sm"
           >
@@ -288,9 +393,11 @@ export default function NewRun() {
             ) : (
               <>
                 <Play className="w-4 h-4 flex-shrink-0" />
-                {uploadedFile
-                  ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
-                  : 'Run Tests'
+                {inputMode === 'upload'
+                  ? (uploadedFile
+                      ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
+                      : 'Run Tests')
+                  : 'Run'
                 }
               </>
             )}
@@ -314,31 +421,73 @@ export default function NewRun() {
       {/* ── Split panel — fills all remaining height ── */}
       <div className={`flex gap-5 flex-1 min-h-0 transition-opacity ${isRunActive ? 'opacity-50 pointer-events-none select-none' : ''}`}>
 
-        {/* Left — file upload + scenario list, grows when config is collapsed */}
-        <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
-          <FileUpload
-            key={uploadKey}
-            onUploadSuccess={handleUploadSuccess}
-            onSelectionChange={handleSelectionChange}
-            onClear={handleFileClear}
-            afterUploadSlot={
-              <>
-                <GroundTruthUpload
-                  key={`gt-${uploadKey}`}
-                  visible
-                  defaultExpanded
-                  onGroundTruthChange={setGroundTruthConfig}
-                />
-                <FileAttachmentUpload
-                  key={`att-${uploadKey}`}
-                  visible
-                  defaultExpanded={hasAttachmentScenarios}
-                  hasAttachmentScenarios={hasAttachmentScenarios}
-                  onAttachmentChange={setAttachmentConfig}
-                />
-              </>
-            }
-          />
+        {/* Left — mode toggle + content */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Mode toggle */}
+          <div className="flex-shrink-0 flex items-center gap-1 mb-3 bg-surface-100/60 rounded-lg p-0.5 w-fit">
+            <button
+              onClick={() => handleModeSwitch('upload')}
+              disabled={isRunActive}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                ${inputMode === 'upload'
+                  ? 'bg-white text-primary-700 shadow-sm'
+                  : 'text-surface-500 hover:text-surface-700'
+                } disabled:opacity-50`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload File
+            </button>
+            <button
+              onClick={() => handleModeSwitch('inline')}
+              disabled={isRunActive}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                ${inputMode === 'inline'
+                  ? 'bg-white text-primary-700 shadow-sm'
+                  : 'text-surface-500 hover:text-surface-700'
+                } disabled:opacity-50`}
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              Write Prompts
+            </button>
+          </div>
+
+          {/* Content area */}
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
+            {inputMode === 'upload' ? (
+              <FileUpload
+                key={uploadKey}
+                onUploadSuccess={handleUploadSuccess}
+                onSelectionChange={handleSelectionChange}
+                onClear={handleFileClear}
+                afterUploadSlot={
+                  <>
+                    <GroundTruthUpload
+                      key={`gt-${uploadKey}`}
+                      visible
+                      defaultExpanded
+                      onGroundTruthChange={setGroundTruthConfig}
+                    />
+                    <FileAttachmentUpload
+                      key={`att-${uploadKey}`}
+                      visible
+                      defaultExpanded={hasAttachmentScenarios}
+                      hasAttachmentScenarios={hasAttachmentScenarios}
+                      onAttachmentChange={setAttachmentConfig}
+                    />
+                  </>
+                }
+              />
+            ) : (
+              <InlinePromptComposer
+                key={uploadKey}
+                onPromptsChange={setInlinePrompts}
+                onGroundTruthChange={setInlineGroundTruth}
+                disabled={isRunActive}
+                llmModel={config?.llm_model}
+                llmApiKey={config?.llm_api_key}
+              />
+            )}
+          </div>
         </div>
 
         {/* Right — collapsible config panel */}

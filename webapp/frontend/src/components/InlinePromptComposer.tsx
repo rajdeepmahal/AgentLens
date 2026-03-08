@@ -1,0 +1,129 @@
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { Plus } from 'lucide-react';
+import InlinePromptEditor from './InlinePromptEditor';
+import GroundTruthUpload, { GroundTruthConfig } from './GroundTruthUpload';
+import type { InlinePromptData } from '../types';
+
+const SESSION_KEY = 'qagent_inline_prompts';
+
+function createEmptyPrompt(): InlinePromptData {
+  return {
+    id: crypto.randomUUID(),
+    prompt: '',
+    criteria: [''],
+    expectedTool: '',
+    attachmentId: null,
+    attachmentName: null,
+  };
+}
+
+export interface InlineRunPayload {
+  prompts: InlinePromptData[];
+  groundTruthConfig: GroundTruthConfig | null;
+}
+
+interface InlinePromptComposerProps {
+  onPromptsChange: (prompts: InlinePromptData[]) => void;
+  onGroundTruthChange: (config: GroundTruthConfig | null) => void;
+  disabled?: boolean;
+  llmModel?: string;
+  llmApiKey?: string;
+}
+
+export default function InlinePromptComposer({
+  onPromptsChange,
+  onGroundTruthChange,
+  disabled = false,
+  llmModel,
+  llmApiKey,
+}: InlinePromptComposerProps): JSX.Element {
+  const [prompts, setPrompts] = useState<InlinePromptData[]>(() => {
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as InlinePromptData[];
+        if (Array.isArray(parsed) && parsed.some(p => p.prompt?.trim())) return parsed;
+      } catch { /* start fresh */ }
+    }
+    return [];
+  });
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Debounced save to sessionStorage
+  useEffect(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(prompts));
+    }, 500);
+    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+  }, [prompts]);
+
+  // Notify parent on change
+  useEffect(() => {
+    onPromptsChange(prompts);
+  }, [prompts, onPromptsChange]);
+
+  const handlePromptChange = useCallback((index: number, data: InlinePromptData): void => {
+    setPrompts(prev => {
+      const updated = [...prev];
+      updated[index] = data;
+      return updated;
+    });
+  }, []);
+
+  const addPrompt = (): void => {
+    if (prompts.length >= 50) return;
+    setPrompts(prev => [...prev, createEmptyPrompt()]);
+  };
+
+  const removePrompt = (index: number): void => {
+    setPrompts(prev => prev.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="space-y-3 h-full flex flex-col">
+      {/* Actions bar — sticky at top */}
+      <div className="flex-shrink-0 sticky top-0 z-10 flex items-center gap-2 py-2 bg-white/95 dark:bg-surface-900/95 backdrop-blur-sm -mx-1 px-1">
+        <button
+          onClick={addPrompt}
+          disabled={disabled || prompts.length >= 50}
+          className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+            disabled:opacity-40 disabled:cursor-not-allowed
+            text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Add Prompt
+        </button>
+
+        <span className="ml-auto text-xs font-medium text-amber-600 dark:text-amber-400 pr-2">
+          {prompts.length}/50 prompts
+        </span>
+      </div>
+
+      {/* Prompt cards + Ground Truth */}
+      {prompts.length > 0 && (
+        <div className="flex-1 space-y-3">
+          {prompts.map((prompt, i) => (
+            <InlinePromptEditor
+              key={prompt.id}
+              prompt={prompt}
+              index={i}
+              onChange={handlePromptChange}
+              onRemove={removePrompt}
+              showRemove
+              disabled={disabled}
+              llmModel={llmModel}
+              llmApiKey={llmApiKey}
+            />
+          ))}
+
+          <GroundTruthUpload
+            visible
+            defaultExpanded={false}
+            onGroundTruthChange={onGroundTruthChange}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

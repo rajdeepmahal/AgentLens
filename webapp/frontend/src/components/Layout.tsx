@@ -1,24 +1,19 @@
 import { useState, useEffect } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
-import { Play, Settings2, ChevronLeft, Moon, Sun } from 'lucide-react';
+import { Outlet } from 'react-router-dom';
+import { Settings2, Moon, Sun } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
-import detectiveIcon from '../assets/detective.apng';
 
-const navItems = [
-  { label: 'New Run', icon: Play, to: '/chat' },
-];
 
-export default function Layout() {
+export default function Layout(): JSX.Element {
   const { toggle } = useConfigPanel();
-  const { isRunActive, clearMessages } = useChat();
-  const [collapsed, setCollapsed] = useState(false);
+  const { isRunActive } = useChat();
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('theme');
       if (stored) return stored === 'dark';
     }
-    return false; // default to light mode
+    return false;
   });
 
   useEffect(() => {
@@ -26,82 +21,38 @@ export default function Layout() {
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  const sidebarWidth = collapsed ? 'w-14' : 'w-40';
-  const mainMargin = collapsed ? 'ml-14' : 'ml-40';
-
   return (
-    <div className="flex min-h-screen">
-      {/* Fixed Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 ${sidebarWidth} bg-gradient-to-b from-[#1e1b4b] to-[#312e81] dark:from-[#1e1b4b]/40 dark:to-[#312e81]/40 dark:backdrop-blur-xl border-r border-indigo-900/50 flex flex-col z-40 transition-all duration-300 ease-out`}>
-        {/* Logo + collapse toggle */}
-        <div
-          className="flex items-center justify-center h-16 border-b border-white/10 flex-shrink-0 group relative"
-        >
-          <button
-            onClick={() => collapsed && setCollapsed(false)}
-            className={`${collapsed ? 'cursor-pointer hover:scale-105 transition-transform' : ''}`}
-            title={collapsed ? 'Expand sidebar' : undefined}
-          >
-            <img
-              src={detectiveIcon}
-              alt="Q-Agent"
-              className="w-10 h-10 animate-logo-entrance drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]"
-            />
-          </button>
-          {!collapsed && (
-            <button
-              onClick={() => setCollapsed(true)}
-              className="absolute right-2 p-1 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-all opacity-0 group-hover:opacity-100"
-              title="Collapse sidebar"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+    <div className="flex flex-col min-h-screen">
+      {/* Top bar */}
+      <header className="flex-shrink-0 h-12 flex items-center justify-between px-4 border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm z-30">
+        {/* Logo + app name */}
+        <span className="text-base font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-tight">
+          AgentLens
+        </span>
 
-        {/* Navigation */}
-        <nav className={`flex-1 ${collapsed ? 'px-1.5' : 'px-3'} py-4 space-y-0.5 overflow-y-auto scrollbar-hide`}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/chat'}
-              title={collapsed ? item.label : undefined}
-              onClick={() => !isRunActive && clearMessages()}
-              className={({ isActive }) =>
-                `sidebar-nav-link ${collapsed ? 'justify-center px-0' : ''} ${isActive ? 'active' : ''}`
-              }
-            >
-              <item.icon className="w-4 h-4 flex-shrink-0" />
-              {!collapsed && item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        {/* Settings + Theme toggle */}
-        <div className={`${collapsed ? 'px-1.5' : 'px-3'} py-3 border-t border-white/10 flex-shrink-0 space-y-0.5`}>
+        {/* Actions */}
+        <div className="flex items-center gap-1">
           <button
             onClick={() => setDarkMode(!darkMode)}
-            title={collapsed ? (darkMode ? 'Light mode' : 'Dark mode') : undefined}
-            className={`sidebar-nav-link w-full ${collapsed ? 'justify-center px-0' : ''}`}
+            title={darkMode ? 'Light mode' : 'Dark mode'}
+            className="p-2 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
           >
-            {darkMode ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
-            {!collapsed && (darkMode ? 'Light Mode' : 'Dark Mode')}
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
           <button
             onClick={toggle}
             disabled={isRunActive}
-            title={collapsed ? 'Settings' : undefined}
-            className={`sidebar-nav-link w-full ${collapsed ? 'justify-center px-0' : ''} ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
+            title="Settings"
+            className={`p-2 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors
+              ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
-            <Settings2 className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && 'Settings'}
+            <Settings2 className="w-4 h-4" />
           </button>
         </div>
-      </aside>
+      </header>
 
       {/* Main Content */}
-      <main className={`${mainMargin} flex-1 min-w-0 transition-all duration-300 ease-out`}>
+      <main className="flex-1 min-w-0">
         <Outlet />
       </main>
     </div>

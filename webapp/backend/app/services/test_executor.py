@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.services.progress_manager import progress_manager
+from src.test_helpers.tool_checker import ToolCheckError
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,77 @@ class TestExecutor:
         """Check if a run has been cancelled."""
         return run_id in self._cancelled_runs
     
+    async def execute_inline_run(
+        self,
+        run_id: str,
+        scenarios: List[Dict[str, Any]],
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+        ground_truth_file_id: Optional[str] = None,
+        data_dictionary_file_id: Optional[str] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
+        run_count: int = 1,
+    ):
+        """
+        Execute a test run from inline-authored scenarios.
+
+        This is a separate entry point for inline prompts.  It shares all
+        execution logic with execute_test_run via _execute_scenarios().
+        """
+        from app.core.state import app_state, RunStatus
+
+        logger.info(f"Starting inline test run {run_id} with {len(scenarios)} scenarios")
+
+        try:
+            # Resolve per-scenario file attachments
+            for scenario in scenarios:
+                att_id = scenario.pop("_file_attachment_id", None)
+                if att_id:
+                    attachment = await app_state.get_attachment(att_id)
+                    if attachment:
+                        scenario["file_attachment"] = str(Path(attachment.file_path).resolve())
+                        logger.info(f"Inline attachment resolved: {attachment.filename}")
+
+            # Expand by run_count
+            run_count = max(1, min(run_count, 10))
+            expanded = []
+            for s in scenarios:
+                for iteration in range(1, run_count + 1):
+                    copy = dict(s)
+                    copy["_iteration"] = iteration
+                    expanded.append(copy)
+            scenarios = expanded
+
+            total_scenarios = len(scenarios)
+
+            await self._run_scenarios_pipeline(
+                run_id=run_id,
+                scenarios=scenarios,
+                total_scenarios=total_scenarios,
+                config=config,
+                password=password,
+                llm_api_key=llm_api_key,
+                ground_truth_file_id=ground_truth_file_id,
+                data_dictionary_file_id=data_dictionary_file_id,
+                tolerance_value=tolerance_value,
+                tolerance_mode=tolerance_mode,
+                uploaded_attachment_path=None,
+            )
+
+        except asyncio.CancelledError:
+            logger.info(f"Inline test run {run_id} was cancelled")
+            await self._mark_run_cancelled(run_id)
+
+        except Exception as e:
+            logger.error(f"Inline test run {run_id} failed: {e}", exc_info=True)
+            await self._mark_run_failed(run_id, str(e))
+
+        finally:
+            self._cancelled_runs.discard(run_id)
+            self._active_runs.pop(run_id, None)
+
     async def execute_test_run(
         self,
         run_id: str,
@@ -64,27 +136,27 @@ class TestExecutor:
     ):
         """
         Execute a test run with all scenarios.
-        
+
         This is the main entry point called from the API background task.
         """
         from app.core.state import app_state, RunStatus, ScenarioResult, ScenarioStatus
-        
+
         logger.info(f"Starting test run {run_id}")
 
         try:
             # Load scenarios from file
             with open(scenario_file_path, "r") as f:
                 data = yaml.safe_load(f)
-            
+
             scenarios = data.get("scenarios", [])
-            
+
             # Filter scenarios if needed
             if markers:
                 scenarios = [
                     s for s in scenarios
                     if any(m in s.get("markers", []) for m in markers)
                 ]
-            
+
             if scenario_ids:
                 scenarios = [
                     s for s in scenarios
@@ -103,132 +175,30 @@ class TestExecutor:
             scenarios = expanded_scenarios
 
             total_scenarios = len(scenarios)
-            
-            # Update run status to running
-            await app_state.update_run(
-                run_id,
-                status=RunStatus.RUNNING,
-                started_at=datetime.utcnow(),
-                total_scenarios=total_scenarios
-            )
-            
-            # Broadcast run started
-            await progress_manager.broadcast(run_id, {
-                "type": "run_started",
-                "run_id": run_id,
-                "total_scenarios": total_scenarios,
-                "environment": config["environment"],
-                "llm_model": config["llm_model"],
-            })
-            
-            # Set env vars that src/ modules still read (scenario_logger, reasoning_normalizer)
-            self._set_shared_env_vars(config, llm_api_key)
-
-            # Fetch token once before running tests
-            token = await self._fetch_token(config, password)
-            if not token:
-                raise Exception("Failed to fetch authentication token")
-
-            logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
-
-            # Build a synchronous token-refresh callback for the QAgent adapter.
-            # When the adapter gets a 401 it calls this to refresh the token.
-            self._token_refresh_fn = self._make_token_refresh_fn(config, password)
 
             # Resolve uploaded file attachment path if provided
             uploaded_attachment_path = None
             if file_attachment_id:
                 attachment = await app_state.get_attachment(file_attachment_id)
                 if attachment:
-                    # Ensure absolute path so _validate_file_attachment
-                    # recognises it as an uploaded file and skips testdata resolution.
                     uploaded_attachment_path = str(Path(attachment.file_path).resolve())
                     logger.info(f"File attachment resolved: {attachment.filename} -> {uploaded_attachment_path}")
                 else:
                     logger.warning(f"File attachment {file_attachment_id} not found in state")
 
-            # Load ground truth data if provided
-            gt_data = None
-            synonym_map = None
-            if ground_truth_file_id:
-                gt_data, synonym_map = await self._load_ground_truth(
-                    ground_truth_file_id, data_dictionary_file_id
-                )
-                logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries)")
-            else:
-                logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
-
-            # Execute scenarios
-            results = await self._execute_scenarios(
+            await self._run_scenarios_pipeline(
                 run_id=run_id,
                 scenarios=scenarios,
+                total_scenarios=total_scenarios,
                 config=config,
-                parallel_workers=config.get("parallel_workers", 3),
-                gt_data=gt_data,
-                synonym_map=synonym_map,
+                password=password,
+                llm_api_key=llm_api_key,
+                ground_truth_file_id=ground_truth_file_id,
+                data_dictionary_file_id=data_dictionary_file_id,
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
-                llm_api_key=llm_api_key,
                 uploaded_attachment_path=uploaded_attachment_path,
-                token=token,
-                password=password,
             )
-            
-            # Calculate summary
-            passed = sum(1 for r in results if r["status"] == "passed")
-            failed = sum(1 for r in results if r["status"] == "failed")
-            needs_review = sum(1 for r in results if r["status"] == "needs_review")
-            skipped = sum(1 for r in results if r["status"] == "skipped")
-            
-            # Calculate grounding summary
-            grounding_passed = sum(
-                1 for r in results
-                if r.get("grounding_result") and r["grounding_result"].verdict == "pass"
-            )
-            grounding_failed = sum(
-                1 for r in results
-                if r.get("grounding_result") and r["grounding_result"].verdict in ("fail", "partial")
-            )
-
-            # Get test run for duration calculation
-            test_run = await app_state.get_run(run_id)
-            completed_at = datetime.utcnow()
-            duration_seconds = None
-            if test_run and test_run.started_at:
-                duration_seconds = (completed_at - test_run.started_at).total_seconds()
-            
-            # Generate HTML export
-            html_export = await self._generate_html_export(run_id, results, config)
-            
-            # Update run with final results
-            await app_state.update_run(
-                run_id,
-                status=RunStatus.COMPLETED,
-                completed_at=completed_at,
-                passed=passed,
-                failed=failed,
-                needs_review=needs_review,
-                skipped=skipped,
-                duration_seconds=duration_seconds,
-                html_export=html_export,
-                grounding_passed=grounding_passed,
-                grounding_failed=grounding_failed,
-            )
-            
-            # Broadcast run completed
-            await progress_manager.broadcast(run_id, {
-                "type": "run_completed",
-                "run_id": run_id,
-                "status": "completed",
-                "total_scenarios": total_scenarios,
-                "passed": passed,
-                "failed": failed,
-                "needs_review": needs_review,
-                "skipped": skipped,
-                "duration_seconds": duration_seconds,
-            })
-            
-            logger.info(f"Test run {run_id} completed: {passed}/{total_scenarios} passed")
             
         except asyncio.CancelledError:
             logger.info(f"Test run {run_id} was cancelled")
@@ -242,6 +212,141 @@ class TestExecutor:
             self._cancelled_runs.discard(run_id)
             self._active_runs.pop(run_id, None)
     
+    async def _run_scenarios_pipeline(
+        self,
+        run_id: str,
+        scenarios: List[Dict[str, Any]],
+        total_scenarios: int,
+        config: Dict[str, Any],
+        password: str,
+        llm_api_key: str,
+        ground_truth_file_id: Optional[str] = None,
+        data_dictionary_file_id: Optional[str] = None,
+        tolerance_value: float = 1.0,
+        tolerance_mode: str = "percent",
+        uploaded_attachment_path: Optional[str] = None,
+    ):
+        """
+        Shared execution pipeline used by both file-based and inline runs.
+
+        Handles: status update, token fetch, ground truth loading, scenario
+        execution, result aggregation, HTML export, and completion broadcast.
+        """
+        from app.core.state import app_state, RunStatus
+
+        # Update run status to running
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.RUNNING,
+            started_at=datetime.utcnow(),
+            total_scenarios=total_scenarios
+        )
+
+        # Broadcast run started
+        await progress_manager.broadcast(run_id, {
+            "type": "run_started",
+            "run_id": run_id,
+            "total_scenarios": total_scenarios,
+            "environment": config["environment"],
+            "llm_model": config["llm_model"],
+        })
+
+        # Set env vars that src/ modules still read
+        self._set_shared_env_vars(config, llm_api_key)
+
+        # Fetch token
+        token = await self._fetch_token(config, password)
+        if not token:
+            raise Exception("Failed to fetch authentication token")
+
+        logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
+
+        # Build token-refresh callback for QAgent adapter 401 retries
+        self._token_refresh_fn = self._make_token_refresh_fn(config, password)
+
+        # Load ground truth data if provided
+        gt_data = None
+        synonym_map = None
+        if ground_truth_file_id:
+            gt_data, synonym_map = await self._load_ground_truth(
+                ground_truth_file_id, data_dictionary_file_id
+            )
+            logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries)")
+        else:
+            logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
+
+        # Execute scenarios
+        results = await self._execute_scenarios(
+            run_id=run_id,
+            scenarios=scenarios,
+            config=config,
+            parallel_workers=config.get("parallel_workers", 3),
+            gt_data=gt_data,
+            synonym_map=synonym_map,
+            tolerance_value=tolerance_value,
+            tolerance_mode=tolerance_mode,
+            llm_api_key=llm_api_key,
+            uploaded_attachment_path=uploaded_attachment_path,
+            token=token,
+            password=password,
+        )
+
+        # Calculate summary
+        passed = sum(1 for r in results if r["status"] == "passed")
+        failed = sum(1 for r in results if r["status"] == "failed")
+        needs_review = sum(1 for r in results if r["status"] == "needs_review")
+        skipped = sum(1 for r in results if r["status"] == "skipped")
+
+        # Calculate grounding summary
+        grounding_passed = sum(
+            1 for r in results
+            if r.get("grounding_result") and r["grounding_result"].verdict == "pass"
+        )
+        grounding_failed = sum(
+            1 for r in results
+            if r.get("grounding_result") and r["grounding_result"].verdict in ("fail", "partial")
+        )
+
+        # Duration
+        test_run = await app_state.get_run(run_id)
+        completed_at = datetime.utcnow()
+        duration_seconds = None
+        if test_run and test_run.started_at:
+            duration_seconds = (completed_at - test_run.started_at).total_seconds()
+
+        # Generate HTML export
+        html_export = await self._generate_html_export(run_id, results, config)
+
+        # Update run with final results
+        await app_state.update_run(
+            run_id,
+            status=RunStatus.COMPLETED,
+            completed_at=completed_at,
+            passed=passed,
+            failed=failed,
+            needs_review=needs_review,
+            skipped=skipped,
+            duration_seconds=duration_seconds,
+            html_export=html_export,
+            grounding_passed=grounding_passed,
+            grounding_failed=grounding_failed,
+        )
+
+        # Broadcast run completed
+        await progress_manager.broadcast(run_id, {
+            "type": "run_completed",
+            "run_id": run_id,
+            "status": "completed",
+            "total_scenarios": total_scenarios,
+            "passed": passed,
+            "failed": failed,
+            "needs_review": needs_review,
+            "skipped": skipped,
+            "duration_seconds": duration_seconds,
+        })
+
+        logger.info(f"Test run {run_id} completed: {passed}/{total_scenarios} passed")
+
     def _set_shared_env_vars(
         self,
         config: Dict[str, Any],
@@ -632,6 +737,28 @@ class TestExecutor:
                 "status": "passed",
                 "judge_verdict": "pass",
                 "judge_reasoning": log_record.get("reasoning") if log_record else None,
+                "tool_calls": tool_call_names,
+                "_log_record": log_record,
+            }
+
+        except ToolCheckError as e:
+            # Tool checker failed — expected tool was not called (hard/exact match)
+            error_msg = str(e)
+            log_record = captured_records[0] if captured_records else None
+            self._enrich_log_record_from_agent(log_record, agent)
+            tool_calls_raw = log_record.get("tool_calls", []) if log_record else []
+            tool_call_names = [
+                tc.get("function", {}).get("name", str(tc)) if isinstance(tc, dict) else str(tc)
+                for tc in tool_calls_raw
+            ]
+            return {
+                "testrail_id": scenario.get("testrail_id", 0),
+                "scenario_name": scenario.get("name", "Unknown"),
+                "status": "failed",
+                "judge_verdict": "fail",
+                "judge_reasoning": error_msg,
+                "failure_type": "objective",
+                "error_type": "tool_check",
                 "tool_calls": tool_call_names,
                 "_log_record": log_record,
             }

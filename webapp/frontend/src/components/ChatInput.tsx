@@ -56,7 +56,7 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="border-t border-primary-100/50 dark:border-surface-700/50 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm px-4 py-3"
+      className="px-4 py-3"
     >
       <div className="max-w-5xl mx-auto flex items-center gap-2">
         {/* Main input area */}

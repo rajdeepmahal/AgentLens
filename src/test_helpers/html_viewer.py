@@ -143,6 +143,24 @@ class HTMLViewer:
             if msg.get("role") == "assistant" and msg.get("content"):
                 return msg["content"]
 
+        # Try extracting the agent's actual response from raw_qagent_response
+        # (e.g. when ToolCheckError fires, the agent DID respond but
+        # assistant_responses wasn't populated by the judge path)
+        raw_resp = record.get("raw_qagent_response")
+        if raw_resp:
+            try:
+                from src.adapters.q_agent_parser import QAgentResponseParser
+                responses = raw_resp if isinstance(raw_resp, list) else [raw_resp]
+                for resp in reversed(responses):
+                    messages = QAgentResponseParser._extract_messages_from_response(resp)
+                    ai_msg = QAgentResponseParser._find_last_ai_message(messages)
+                    if ai_msg:
+                        content = ai_msg.get("content", "")
+                        if isinstance(content, str) and content.strip():
+                            return content
+            except Exception:
+                pass
+
         if record.get("error"):
             return f"[Error] {record['error']}"
 
@@ -1717,10 +1735,10 @@ class HTMLViewer:
 
         .copy-icon {{
             position: absolute;
-            top: 20px;
-            right: 24px;
-            width: 24px;
-            height: 24px;
+            top: 8px;
+            right: 8px;
+            width: 20px;
+            height: 20px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1734,7 +1752,7 @@ class HTMLViewer:
         }}
 
         .copy-icon .material-icons {{
-            font-size: 16px;
+            font-size: 13px;
             color: var(--md-sys-color-on-surface-variant);
         }}
 

@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   SystemScenariosMessage,
   RunCompletedEvent,
+  InlinePromptData,
 } from '../types';
 import type { ConfigFormData } from '../components/ConfigForm';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
@@ -29,6 +30,7 @@ interface ChatState {
   handleConfigChange: (config: ConfigFormData) => void;
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
+  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null) => void;
   clearMessages: () => void;
 }
 
@@ -323,6 +325,83 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [openConfig, addMessage, updateScenariosMessage]);
 
+  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null) => {
+    if (isRunActive || prompts.length === 0) return;
+
+    const emptyFieldId = findFirstEmptyField();
+    if (emptyFieldId) {
+      focusConfigField(emptyFieldId);
+      return;
+    }
+
+    const c = configRef.current!;
+
+    // Clear previous inline run messages so the user always sees a fresh run
+    setMessages([]);
+    setIsRunActive(true);
+
+    try {
+      const result = await runsAPI.startInline({
+        inline_scenarios: prompts.map(p => ({
+          prompt: p.prompt,
+          judge_criteria: p.criteria.filter(cr => cr.trim().length > 0),
+          ...(p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
+        })),
+        password: c.password,
+        llm_api_key: c.llm_api_key,
+        environment: c.environment,
+        base_url: c.base_url,
+        api_url: c.api_url,
+        user_email: c.user_email,
+        organization_id: c.organization_id,
+        user_id_q4: c.user_id_q4,
+        organization_name: c.organization_name,
+        symbol: c.symbol,
+        exchange: c.exchange,
+        q4_security_id: c.q4_security_id,
+        llm_model: c.llm_model,
+        q_agent_version: c.q_agent_version,
+        stream_enabled: c.stream_enabled,
+        parallel_workers: c.parallel_workers,
+        max_retries: c.max_retries,
+        timeout_seconds: c.timeout_seconds,
+        run_count: c.run_count,
+        ...(groundTruth?.datasetFileId ? {
+          ground_truth_file_id: groundTruth.datasetFileId,
+          data_dictionary_file_id: groundTruth.dictionaryFileId,
+          tolerance_value: groundTruth.toleranceValue,
+          tolerance_mode: groundTruth.toleranceMode,
+        } : {}),
+      });
+
+      const runCount = c.run_count || 1;
+      const expandedTotal = prompts.length * runCount;
+      sessionStorage.setItem('qagent_active_run', result.id);
+      sessionStorage.setItem('qagent_active_run_total', String(expandedTotal));
+
+      addMessage({
+        id: msgId(),
+        timestamp: Date.now(),
+        type: 'system_running',
+        runId: result.id,
+        totalScenarios: expandedTotal,
+      });
+    } catch (err) {
+      const errorText = err instanceof APIError ? err.message : 'Failed to start inline run';
+      addMessage({
+        id: msgId(),
+        timestamp: Date.now(),
+        type: 'system_validation_error',
+        filename: '',
+        errorText,
+        errors: [],
+        warnings: [],
+      });
+      setIsRunActive(false);
+    }
+  }, [isRunActive, openConfig, addMessage]);
+
   const handleRunComplete = useCallback((_results: RunCompletedEvent) => {
     sessionStorage.removeItem('qagent_active_run');
     sessionStorage.removeItem('qagent_active_run_total');
@@ -344,6 +423,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handleConfigChange,
       handleGroundTruthChange,
       handleAttachmentChange,
+      handleInlineRun,
       clearMessages,
     }}>
       {children}

@@ -210,6 +210,53 @@ export interface RunCompletedEvent extends WSEvent {
   duration_seconds: number;
 }
 
+// Inline Prompt Types
+
+export interface InlineScenarioRequest {
+  prompt: string;
+  judge_criteria: string[];
+  file_attachment_id?: string;
+  expected_tool?: string;
+  name?: string;
+  max_turns?: number;
+}
+
+export interface StartInlineRunRequest {
+  inline_scenarios: InlineScenarioRequest[];
+  password: string;
+  llm_api_key: string;
+  environment?: string;
+  base_url?: string;
+  api_url?: string;
+  user_email?: string;
+  organization_id?: string;
+  user_id_q4?: string;
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+  q4_security_id?: string;
+  llm_model?: string;
+  q_agent_version?: string;
+  stream_enabled?: boolean;
+  parallel_workers?: number;
+  max_retries?: number;
+  timeout_seconds?: number;
+  run_count?: number;
+  ground_truth_file_id?: string;
+  data_dictionary_file_id?: string;
+  tolerance_value?: number;
+  tolerance_mode?: string;
+}
+
+export interface InlinePromptData {
+  id: string;
+  prompt: string;
+  criteria: string[];
+  expectedTool: string;
+  attachmentId: string | null;
+  attachmentName: string | null;
+}
+
 // Chat Message Types (discriminated union)
 
 interface ChatMessageBase {

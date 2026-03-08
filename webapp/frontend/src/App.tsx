@@ -12,9 +12,9 @@ function App() {
         <ChatProvider>
           <Routes>
             <Route path="/" element={<Layout />}>
-              <Route index element={<Navigate to="/chat" replace />} />
-              <Route path="chat" element={<ChatPage />} />
-              <Route path="new-run" element={<Navigate to="/chat" replace />} />
+              <Route index element={<ChatPage />} />
+              <Route path="chat" element={<Navigate to="/" replace />} />
+              <Route path="new-run" element={<Navigate to="/" replace />} />
               <Route path="runs/:runId" element={<RunDetail />} />
             </Route>
           </Routes>
