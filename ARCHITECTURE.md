@@ -26,8 +26,10 @@ graph TB
 
         subgraph Services["Services"]
             TE["Test Executor<br/>(Orchestrator)"]
-            YV[YAML/CSV Validator]
+            YV[YAML Validator]
+            CV[CSV Validator]
             GTP[Ground Truth Parser]
+            GEV2[Grounded Evaluator]
             PM[Progress Manager]
             TM[Token Manager]
         end
@@ -79,6 +81,7 @@ graph TB
     RD -->|"Fetch results"| RunAPI
 
     ScenAPI --> YV
+    ScenAPI --> CV
     ScenAPI --> AS
     RunAPI --> TE
     RunAPI --> AS
@@ -93,6 +96,7 @@ graph TB
     TE --> PM
     TE --> HV
     TE --> GE
+    TE --> GEV2
 
     SR --> QA
     SR --> JA
@@ -169,10 +173,15 @@ AgentLens/
 │   │   │   │   ├── suggest_criteria.py # AI criteria generation
 │   │   │   │   └── websocket.py  # Real-time progress
 │   │   │   ├── core/              # App configuration and state
-│   │   │   ├── schemas/           # Pydantic request/response models
 │   │   │   └── services/         # Business logic
-│   │   │       └── test_executor.py # Orchestrates scenario runs
-│   │   └── tests/                 # Backend test suite (421 tests)
+│   │   │       ├── test_executor.py      # Orchestrates scenario runs
+│   │   │       ├── csv_validator.py      # CSV file validation
+│   │   │       ├── yaml_validator.py     # YAML file validation
+│   │   │       ├── ground_truth_parser.py# Ground truth dataset parsing
+│   │   │       ├── grounded_evaluator.py # LLM-based factual grounding
+│   │   │       ├── progress_manager.py   # WebSocket progress broadcasting
+│   │   │       └── token_manager.py      # Q4 Platform auth token management
+│   │   └── tests/                 # Backend test suite
 │   │
 │   └── frontend/                   # React + Vite + Tailwind
 │       └── src/
@@ -192,9 +201,11 @@ AgentLens/
 │           │   ├── JudgeReasoning.tsx      # Formatted judge verdict display
 │           │   └── Layout.tsx             # Top bar with branding + dark mode toggle
 │           ├── contexts/          # React context providers
-│           │   └── ChatContext.tsx # Chat state, run orchestration, inline run support
+│           │   ├── ChatContext.tsx        # Chat state, run orchestration, inline run support
+│           │   └── ConfigPanelContext.tsx # Settings panel open/close state
 │           ├── pages/             # Page components
 │           │   ├── ChatPage.tsx   # Home page — upload/inline mode toggle + chat feed
+│           │   ├── NewRun.tsx     # New run setup — file upload, inline prompts, config, execution
 │           │   └── RunDetail.tsx  # Results viewer with export options
 │           └── types/             # TypeScript type definitions
 │
@@ -255,6 +266,12 @@ FastAPI application that orchestrates everything:
 | Component | Purpose |
 |-----------|---------|
 | `test_executor.py` | Main orchestrator — sets up env vars, runs scenarios, collects results, generates HTML |
+| `csv_validator.py` | CSV file validation and parsing |
+| `yaml_validator.py` | YAML file validation and parsing |
+| `ground_truth_parser.py` | Ground truth dataset parsing (CSV, XLSX, PDF, DOCX, TXT) |
+| `grounded_evaluator.py` | LLM-based factual grounding — claim extraction and semantic matching |
+| `progress_manager.py` | WebSocket progress broadcasting for real-time updates |
+| `token_manager.py` | Q4 Platform auth token management via Playwright browser login |
 | `api/runs.py` | REST endpoints for test run CRUD (file-based via `start`, inline via `start-inline`) |
 | `api/scenarios.py` | YAML/CSV upload, validation, and management |
 | `api/ground_truth.py` | Ground truth dataset upload and parsing |
@@ -269,6 +286,7 @@ React SPA with chat-style interface:
 | Component | Purpose |
 |-----------|---------|
 | `ChatPage.tsx` | Home page with mode toggle (Upload File / Write Prompts) |
+| `NewRun.tsx` | New run setup — file upload, inline prompts, config, and execution |
 | `RunDetail.tsx` | Results viewer with summary stats and export (HTML, CSV, PDF) |
 | `ChatBubble.tsx` | Renders scenario tables with selection; collapses to one-liner when frozen |
 | `ChatFeed.tsx` | Scrollable message list with auto-scroll on new messages |
@@ -284,6 +302,7 @@ React SPA with chat-style interface:
 | `JudgeReasoning.tsx` | Formatted display of judge verdict and reasoning |
 | `Layout.tsx` | App shell — top bar with AgentLens branding, dark mode toggle, settings gear |
 | `ChatContext.tsx` | React context — chat state, run orchestration, inline run support |
+| `ConfigPanelContext.tsx` | React context — settings panel open/close state |
 
 ## Key Design Decisions
 

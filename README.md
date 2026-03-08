@@ -307,12 +307,12 @@ AgentLens/
 │   │   │   ├── core/       # App state, models
 │   │   │   ├── schemas/    # Pydantic request/response models
 │   │   │   └── services/   # Test executor, token manager, validators
-│   │   └── tests/          # Backend test suite (421 tests)
+│   │   └── tests/          # Backend test suite
 │   └── frontend/
 │       └── src/
 │           ├── components/  # ChatBubble, ProgressTracker, InlinePromptEditor, etc.
-│           ├── contexts/    # ChatContext (state management)
-│           └── pages/       # ChatPage (home), RunDetail (results)
+│           ├── contexts/    # ChatContext (state management), ConfigPanelContext (settings panel)
+│           └── pages/       # ChatPage (home), NewRun (run setup), RunDetail (results)
 ├── pyproject.toml           # Core Python dependencies
 └── uv.lock                  # Locked dependency versions
 ```
