@@ -45,7 +45,7 @@ export default function InlinePromptComposer({
         if (Array.isArray(parsed) && parsed.some(p => p.prompt?.trim())) return parsed;
       } catch { /* start fresh */ }
     }
-    return [];
+    return [createEmptyPrompt()];
   });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,9 +85,9 @@ export default function InlinePromptComposer({
   };
 
   return (
-    <div className="space-y-3 h-full flex flex-col">
-      {/* Actions bar — sticky at top */}
-      <div className="flex-shrink-0 sticky top-0 z-10 flex items-center gap-2 py-2 bg-white/95 dark:bg-surface-900/95 backdrop-blur-sm -mx-1 px-1">
+    <div className="flex-1 min-h-0 flex flex-col">
+      {/* Actions bar — outside scroll container, never scrolls */}
+      <div className="flex-shrink-0 flex items-center gap-2 py-2">
         <button
           onClick={addPrompt}
           disabled={disabled || prompts.length >= 50}
@@ -104,9 +104,9 @@ export default function InlinePromptComposer({
         </span>
       </div>
 
-      {/* Prompt cards + Ground Truth */}
+      {/* Scrollable prompt cards + Ground Truth */}
       {prompts.length > 0 && (
-        <div className="flex-1 space-y-3">
+        <div className="overflow-y-auto overflow-x-hidden space-y-3 scrollbar-thin max-h-[320px]">
           {prompts.map((prompt, i) => (
             <InlinePromptEditor
               key={prompt.id}

@@ -73,7 +73,7 @@ export default function ChatPage(): JSX.Element {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
                 ${inputMode === 'upload'
                   ? 'bg-white dark:bg-surface-700 text-primary-700 dark:text-primary-300 shadow-sm'
-                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'
+                  : 'text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100'
                 } disabled:opacity-50`}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -85,7 +85,7 @@ export default function ChatPage(): JSX.Element {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
                 ${inputMode === 'inline'
                   ? 'bg-white dark:bg-surface-700 text-primary-700 dark:text-primary-300 shadow-sm'
-                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'
+                  : 'text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100'
                 } disabled:opacity-50`}
             >
               <PenLine className="w-3.5 h-3.5" />
@@ -106,15 +106,17 @@ export default function ChatPage(): JSX.Element {
           )}
         </div>
 
-        {/* Input content — consistent min-height to prevent layout shift on tab switch */}
-        <div className="min-h-[72px]">
-          {inputMode === 'upload' ? (
+        {/* Input content */}
+        {inputMode === 'upload' ? (
+          <div className="min-h-[72px]">
             <ChatInput
               onSendFile={handleSendFile}
               disabled={isRunActive}
             />
-          ) : (
-            <div className="max-w-5xl mx-auto px-4 py-3 max-h-[65vh] overflow-y-auto scrollbar-thin">
+          </div>
+        ) : (
+          <div className="max-h-[65vh] flex flex-col">
+            <div className="max-w-5xl mx-auto px-4 py-3 flex-1 min-h-0 flex flex-col w-full">
               <InlinePromptComposer
                 onPromptsChange={handleInlinePromptsChange}
                 onGroundTruthChange={setInlineGroundTruth}
@@ -123,8 +125,8 @@ export default function ChatPage(): JSX.Element {
                 llmApiKey={config?.llm_api_key}
               />
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <ConfigSlideOver onConfigChange={handleConfigChange} />

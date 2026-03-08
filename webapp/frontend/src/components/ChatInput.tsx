@@ -95,7 +95,7 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
           ) : (
             <>
               <Upload className={`w-4.5 h-4.5 flex-shrink-0 transition-colors ${isDragging ? 'text-primary-500' : 'text-primary-400'}`} />
-              <span className={`text-base select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-500 dark:text-surface-400'}`}>
+              <span className={`text-base select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-500 dark:text-surface-300'}`}>
                 {isDragging ? 'Drop your file here...' : 'Drop a scenario file here or click to browse'}
               </span>
               <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-primary-500 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-700/50 px-2.5 py-0.5 rounded-lg flex-shrink-0 ml-auto">
