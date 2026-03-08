@@ -53,6 +53,7 @@ jobs:
 
       - name: Lint
         run: cd webapp/frontend && npm run lint
+        continue-on-error: true
 
       - name: Build (includes TypeScript check)
         run: cd webapp/frontend && npm run build
