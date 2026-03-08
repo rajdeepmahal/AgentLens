@@ -155,7 +155,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   const [summary, setSummary] = useState<RunCompletedEvent | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Track whether any scenario ever started — if not, failure happened during init
   const hadScenariosRef = useRef(false);
   // Stable ref for onComplete to avoid recreating pollRunStatus on every render

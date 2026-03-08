@@ -139,7 +139,7 @@ function ScenariosBubble({
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
-  const { groundTruthConfig, handleGroundTruthChange, attachmentConfig, handleAttachmentChange } = useChat();
+  const { handleGroundTruthChange, attachmentConfig, handleAttachmentChange } = useChat();
 
   const selectedScenarios = scenarios.filter(s => selectedIds.has(s.testrail_id));
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
