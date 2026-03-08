@@ -1,6 +1,6 @@
 ---
 name: audit-ui
-description: Deep audit of AgentLens frontend for dark mode gaps, design system violations, accessibility, and CSS anti-patterns
+description: Deep audit of AgentLens frontend for dark mode gaps, design system violations, accessibility, CSS anti-patterns, and state management
 depends_on:
   - CLAUDE.md#Design System
   - CLAUDE.md#Dark Mode (Mandatory)
@@ -30,6 +30,7 @@ Optional scope filter:
 - `/audit-ui design` — Only design system compliance
 - `/audit-ui accessibility` — Only accessibility checks
 - `/audit-ui css` — Only CSS anti-patterns
+- `/audit-ui state` — Only state management patterns
 - `/audit-ui` (no args) — Run all audits
 
 ## Workflow
@@ -170,7 +171,39 @@ Report format:
 | ... | ... | ... | ... |
 ```
 
-### Step 6: Summary Report
+### Step 6: State Management Patterns Audit
+
+Scan for violations of the AgentLens state management conventions (CLAUDE.md#State Management Conventions):
+
+**Session/Local Storage usage:**
+- `sessionStorage` should be used for: prompt data (with debounced saves), input mode (`upload` | `inline`)
+- `localStorage` should be used for: config profiles
+- Flag any `sessionStorage`/`localStorage` usage that doesn't follow these conventions
+- Flag missing validation when restoring state from storage (look for `JSON.parse` without try/catch or schema checks)
+- Flag restoration of empty/blank data (e.g., restoring an array of empty prompts)
+
+**Props flow violations:**
+- LLM config (`llm_model`, `llm_api_key`) should flow from ConfigForm/ChatContext → page → InlinePromptComposer → InlinePromptEditor
+- Flag components that read LLM config directly from storage instead of receiving via props
+- Flag components that bypass the `onPromptsChange` callback pattern
+
+**Cleanup rules:**
+- When Bulk Add runs, empty prompt cards should be removed before appending
+- When all suggestions are consumed, suggestion state should reset
+- When prompt text changes, suggestion-related state should reset
+- Flag missing cleanup logic in components that manage prompt/suggestion state
+
+Report format:
+```
+### State Management Patterns
+
+| File | Line | Category | Issue |
+|------|------|----------|-------|
+| InlinePromptComposer.tsx | 45 | Storage | JSON.parse without validation |
+| ... | ... | ... | ... |
+```
+
+### Step 7: Summary Report
 
 ```
 ## UI Audit Report - AgentLens
@@ -181,6 +214,7 @@ Report format:
 | Design System         | 97%    | 3      | 1        |
 | Accessibility         | 88%    | 6      | 2        |
 | CSS Anti-Patterns     | 100%   | 0      | 0        |
+| State Management      | 95%    | 1      | 1        |
 
 ### Priority Fixes (by impact):
 1. [HIGH] ChatBubble.tsx:42 — Missing dark mode pair for bg-white

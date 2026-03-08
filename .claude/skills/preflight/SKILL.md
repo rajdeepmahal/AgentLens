@@ -106,6 +106,21 @@ For new files in `webapp/backend/app/`:
 - For new API routes: check tests cover success, 400, 404 responses
 - For new services: check tests cover happy path + error path
 
+#### Check 7: Judge Criteria Format (if backend changes)
+
+Scan changed backend files for LLM judge criteria strings. All criteria MUST use the format **"Q must ..."** (not "QAgent must", not "Response must", not "The agent must").
+
+```bash
+# Search changed backend files for criteria patterns
+grep -n -E "(QAgent must|Response must|The agent must|The response must)" <changed-backend-files>
+```
+
+Also check prompt templates and system prompts in:
+- `webapp/backend/app/services/` — evaluator and criteria generation logic
+- `webapp/backend/app/api/suggest_criteria.py` — criteria suggestion endpoint
+
+Flag any criteria string that doesn't start with "Q must" as a **FAIL**.
+
 ### Step 3: Aggregate Results
 
 Present a single summary table:
@@ -121,6 +136,7 @@ Present a single summary table:
 | Design System Compliance | PASS   | No violations                  |
 | Regression Impact        | PASS   | No broken references           |
 | Test Coverage            | FAIL   | Missing tests for new_route.py |
+| Judge Criteria Format    | PASS   | All criteria use "Q must ..."  |
 
 ### Overall: FAIL - 1 blocking issue
 
@@ -162,6 +178,7 @@ Present a single summary table:
 | Design System       | PASS   | No violations       |
 | Regression Impact   | PASS   | No broken refs      |
 | Test Coverage       | PASS   | All new code tested |
+| Judge Criteria      | PASS   | All use "Q must ..." |
 
 ### Overall: PASS
 Ready to commit. Run `/push` when ready.
