@@ -36,21 +36,30 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ## Features
 
+### Input Modes
 - **Scenario Upload** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
-- **Inline Prompt Authoring** — Write prompts and judge criteria directly in the UI without a scenario file
+- **Inline Prompt Authoring** — Write prompts and judge criteria directly in the UI without a scenario file; add up to 50 prompts with optional expected tool fields
+- **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM (inline mode)
+
+### Test Execution
 - **Scenario Selection** — Select or deselect individual scenarios before running
 - **Environment Selection** — Switch between Feature, Dev, Stage, and Prod environments
-- **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
-- **Real-time Progress** — WebSocket-based live updates with animated progress bar and status messages
+- **Run Multiplication** — Repeat each scenario N times in a single run for consistency testing
+- **Parallel Execution** — Run up to 10 scenarios concurrently
+- **Real-time Progress** — WebSocket-based live updates with animated progress bar, duration tracking, and status messages
+- **Session Resume** — Refresh the page mid-run without losing progress
+
+### Evaluation
 - **LLM Judge** — Evaluate responses with Claude (Haiku, Sonnet, Opus) or GPT-4o Mini
 - **Failure Classification** — Results categorized as objective (factual error) or subjective (judgment-based)
 - **Factual Grounding** — Upload ground truth datasets with tolerance thresholds for numerical accuracy
 - **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
-- **Run Multiplication** — Repeat each scenario N times in a single run for consistency testing
-- **Parallel Execution** — Run up to 10 scenarios concurrently
+- **Tool Verification** — Validate that the agent calls expected tools during execution
+
+### Results & Configuration
 - **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
-- **Session Resume** — Refresh the page mid-run without losing progress
-- **Dark Mode** — Full dark mode support with sidebar toggle
+- **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
+- **Dark Mode** — Full dark mode support with top bar toggle
 
 ## Quick Start
 
@@ -67,7 +76,7 @@ cd AgentLens
 ./start.sh
 ```
 
-That's it. The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
+That's it. The script creates a virtual environment, installs all Python and Node dependencies, starts both servers, and generates a sample CSV file at `sample/sample-prompts.csv`.
 
 | Service | URL |
 |---------|-----|
@@ -109,7 +118,7 @@ pip install playwright && playwright install chromium
 
 ### Sample Prompts
 
-A sample CSV file is included at `sample/sample-prompts.csv` (created automatically by `start.sh`). Open it to see the expected format, add your own prompts, then upload it through the webapp. The CSV columns are:
+Running `./start.sh` generates a sample CSV file at `sample/sample-prompts.csv`. Open it to see the expected format, add your own prompts, then upload it through the webapp. The CSV columns are:
 
 | Column | Required | Description |
 |--------|----------|-------------|
@@ -117,13 +126,24 @@ A sample CSV file is included at `sample/sample-prompts.csv` (created automatica
 | `Judge-Criteria` | Yes | Pass/fail criteria the LLM judge evaluates against |
 | `FilePath` | No | Set to `Y` if the prompt requires a file attachment |
 
-### 1. Upload Scenarios
+### Two Ways to Create Tests
 
-Navigate to **New Run** and drag-and-drop your scenario file (`.yaml` or `.csv`). The app validates the file instantly and shows a table preview of all scenarios. Select which scenarios to include in the run.
+AgentLens offers two input modes, toggled at the bottom of the home page:
 
-### 2. Configure Test Run
+**Upload File** — Best for repeatable test suites. Drag-and-drop a YAML or CSV file. The app validates it and shows a table preview. Select which scenarios to include, then click the play button to start.
 
-Click the **Settings** gear icon in the sidebar to configure:
+**Write Prompts** — Best for quick ad-hoc testing. Click **Add Prompt** to create prompts directly in the UI. Each prompt card has:
+- A text area for the prompt
+- An optional **Expected Tool** field
+- **Judge Criteria** inputs (press Enter to add more)
+- **AI Suggest** button — generates criteria from your prompt using the configured LLM (appears when prompt is 10+ characters and LLM is configured)
+- Dismiss (X) buttons on each AI suggestion chip
+
+### Workflow
+
+#### 1. Configure Settings
+
+Click the **Settings** gear icon in the top bar to configure:
 
 | Section | Fields |
 |---------|--------|
@@ -131,28 +151,37 @@ Click the **Settings** gear icon in the sidebar to configure:
 | **Q4 Credentials** | Organization ID, User ID, Email, Password |
 | **Organization Metadata** | Organization name, Symbol, Exchange, Q4 Security ID |
 | **LLM Judge** | Model selection, API key |
-| **Execution** | Q-Agent version, parallel workers (1–10), retries (0–5), timeout, run count (1–10), streaming |
+| **Execution** | Q-Agent version, parallel workers (1-10), retries (0-5), timeout, run count (1-10), streaming |
 
 Settings persist in localStorage between sessions. Passwords and API keys are stored in sessionStorage (cleared when the tab closes).
 
-### 3. (Optional) Add Ground Truth
+#### 2. Create Test Scenarios
+
+Choose **Upload File** or **Write Prompts** mode:
+
+- **Upload File**: Drag-and-drop your `.yaml` or `.csv` file. Select scenarios from the table preview.
+- **Write Prompts**: Click **Add Prompt** to author prompts and criteria inline. Use **AI Suggest** for criteria recommendations.
+
+#### 3. (Optional) Add Ground Truth
 
 Expand the **Factual Grounding** section below the scenario table to:
 - Upload a ground truth dataset (CSV, XLSX, PDF, DOCX, or TXT)
 - Upload an optional data dictionary (CSV or XLSX) for synonym mapping
 - Set tolerance for numerical comparisons (percent or absolute)
 
-### 4. (Optional) Attach Files
+Ground truth is available in both Upload File and Write Prompts modes.
+
+#### 4. (Optional) Attach Files
 
 If your scenarios reference `file_attachment`, expand the **File Attachments** section and upload the file. The app flags this as "Required" when needed.
 
-### 5. Run Tests
+#### 5. Run Tests
 
-Click **Start Test Run**. Monitor real-time progress — each scenario shows its status, duration, failure type, and grounding verdict as it completes.
+Click the **play button** to start. The scenario list collapses to a compact summary and a progress tracker appears showing real-time status, duration, and completion stats.
 
-### 6. Review & Export Results
+#### 6. Review & Export Results
 
-After completion, an interactive HTML dashboard appears with:
+After completion, click **View Results** to open the interactive results dashboard with:
 - Summary statistics (Total, Passed, Failed, Needs Review, Pass Rate)
 - Full conversation viewer for each scenario
 - LLM Judge reasoning with formatted pass/fail criteria
@@ -247,24 +276,39 @@ scenarios:
 
 ```bash
 # Run all backend tests (from project root)
-uv run python3 -m pytest webapp/backend/tests/ -v
+python3 -m pytest webapp/backend/tests/ -v
 ```
 
 ### Project Structure
 
 ```
 AgentLens/
-├── sample/               # Sample CSV for getting started
-├── config/               # Shared configuration (settings, constants, paths)
-├── src/                  # Core evaluation engine
-│   ├── adapters/        # QAgent API adapter + response parser
-│   ├── services/eds/    # Edge Data Service client (file uploads)
-│   └── test_helpers/    # Scenario runner, logger, HTML viewer, normalizer
+├── config/                  # Shared configuration (settings, constants, paths)
+├── src/                     # Core evaluation engine
+│   ├── adapters/           # QAgent API adapter + response parser
+│   ├── services/eds/       # Edge Data Service client (file uploads)
+│   └── test_helpers/       # Scenario runner, logger, HTML viewer, normalizer
 ├── webapp/
-│   ├── backend/         # FastAPI backend (API, WebSocket, test executor)
-│   └── frontend/        # React + Vite + Tailwind frontend
-├── pyproject.toml       # Core Python dependencies
-└── uv.lock              # Locked dependency versions
+│   ├── backend/
+│   │   ├── app/
+│   │   │   ├── api/        # REST + WebSocket endpoints
+│   │   │   │   ├── runs.py             # Run lifecycle (start, status, results, cancel)
+│   │   │   │   ├── scenarios.py        # Scenario file upload + validation
+│   │   │   │   ├── ground_truth.py     # Ground truth dataset upload
+│   │   │   │   ├── attachments.py      # File attachment upload
+│   │   │   │   ├── suggest_criteria.py # AI criteria generation (inline mode)
+│   │   │   │   └── websocket.py        # Real-time progress streaming
+│   │   │   ├── core/       # App state, models
+│   │   │   ├── schemas/    # Pydantic request/response models
+│   │   │   └── services/   # Test executor, token manager, validators
+│   │   └── tests/          # Backend test suite (421 tests)
+│   └── frontend/
+│       └── src/
+│           ├── components/  # ChatBubble, ProgressTracker, InlinePromptEditor, etc.
+│           ├── contexts/    # ChatContext (state management)
+│           └── pages/       # ChatPage (home), RunDetail (results)
+├── pyproject.toml           # Core Python dependencies
+└── uv.lock                  # Locked dependency versions
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed system design.
@@ -283,8 +327,8 @@ Supports multiple LLM providers via LiteLLM. API keys are entered at runtime in 
 ### Backend won't start
 
 1. Make sure you're in `webapp/backend/` when running uvicorn
-2. Verify dependencies: `uv run python3 -c "import fastapi; import pandas; print('OK')"`
-3. If imports fail, run `uv pip install -r webapp/backend/requirements.txt`
+2. Verify dependencies: `python3 -c "import fastapi; import pandas; print('OK')"`
+3. If imports fail, run `pip install -r webapp/backend/requirements.txt`
 
 ### Frontend won't start
 
@@ -296,7 +340,7 @@ Supports multiple LLM providers via LiteLLM. API keys are entered at runtime in 
 
 1. Verify Q4 Platform credentials in the Settings form
 2. Check VPN connection
-3. Ensure Playwright browsers are installed: `uv run playwright install chromium`
+3. Ensure Playwright browsers are installed: `playwright install chromium`
 
 ### WebSocket disconnects
 

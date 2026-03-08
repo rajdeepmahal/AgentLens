@@ -8,7 +8,7 @@ System architecture for the AgentLens web application.
 graph TB
     subgraph Frontend["Frontend (React SPA — Vite + Tailwind)"]
         UI[Chat Interface]
-        Config[Config Panel]
+        Config[Config SlideOver]
         PT[Progress Tracker]
         RD[Run Detail Page]
     end
@@ -20,6 +20,7 @@ graph TB
             RunAPI["/api/runs"]
             GTAPI["/api/ground-truth"]
             AttAPI["/api/attachments"]
+            SugAPI["/api/suggest-criteria"]
             WS["WebSocket /ws/runs/{id}"]
         end
 
@@ -72,6 +73,7 @@ graph TB
     UI -->|"Start Run<br/>(file or inline)"| RunAPI
     UI -->|"Upload GT"| GTAPI
     UI -->|"Upload File"| AttAPI
+    UI -->|"AI Suggest"| SugAPI
     Config -->|"Settings"| RunAPI
     WS -->|"Real-time events"| PT
     RD -->|"Fetch results"| RunAPI
@@ -83,6 +85,7 @@ graph TB
     GTAPI --> GTP
     GTAPI --> AS
     AttAPI --> AS
+    SugAPI -->|"LiteLLM"| LLM
 
     TE --> SL
     TE --> SR
@@ -129,9 +132,6 @@ graph TB
 
 ```
 AgentLens/
-├── sample/                          # Sample files for new users
-│   └── sample-prompts.csv          # Example CSV with correct column format
-│
 ├── config/                          # Shared configuration
 │   ├── constants.py                # HTTP timeouts, status codes
 │   ├── paths.py                    # Project paths
@@ -162,32 +162,41 @@ AgentLens/
 │   ├── backend/                    # FastAPI backend
 │   │   ├── app/
 │   │   │   ├── api/               # REST + WebSocket endpoints
-│   │   │   │   ├── runs.py       # Test run management
-│   │   │   │   ├── scenarios.py  # YAML upload and validation
+│   │   │   │   ├── runs.py       # Test run management (file + inline)
+│   │   │   │   ├── scenarios.py  # YAML/CSV upload and validation
 │   │   │   │   ├── ground_truth.py# Ground truth datasets
 │   │   │   │   ├── attachments.py# File attachment uploads
+│   │   │   │   ├── suggest_criteria.py # AI criteria generation
 │   │   │   │   └── websocket.py  # Real-time progress
 │   │   │   ├── core/              # App configuration and state
 │   │   │   ├── schemas/           # Pydantic request/response models
 │   │   │   └── services/         # Business logic
 │   │   │       └── test_executor.py # Orchestrates scenario runs
-│   │   └── tests/                 # Backend test suite
+│   │   └── tests/                 # Backend test suite (421 tests)
 │   │
 │   └── frontend/                   # React + Vite + Tailwind
 │       └── src/
-│           ├── api/               # API client
+│           ├── api/               # API client (REST + WebSocket)
 │           ├── components/        # UI components
-│           │   ├── ChatBubble.tsx # Scenario display + run controls
-│           │   ├── ChatInput.tsx  # YAML upload + send
-│           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria editor
-│           │   ├── InlinePromptComposer.tsx # Multi-prompt container
-│           │   ├── ProgressTracker.tsx # Real-time run progress
-│           │   ├── ConfigForm.tsx # Settings form
-│           │   ├── GroundTruthUpload.tsx
-│           │   └── FileAttachmentUpload.tsx
-│           ├── pages/             # Page components
+│           │   ├── ChatBubble.tsx          # Scenario table, selection, frozen summary
+│           │   ├── ChatFeed.tsx            # Message list with auto-scroll
+│           │   ├── ChatInput.tsx           # YAML/CSV file upload with drag-and-drop
+│           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria + AI suggest
+│           │   ├── InlinePromptComposer.tsx# Multi-prompt container (up to 50)
+│           │   ├── ProgressTracker.tsx     # Real-time run progress with WebSocket
+│           │   ├── ConfigForm.tsx          # Settings form fields
+│           │   ├── ConfigSlideOver.tsx     # Slide-over panel for settings
+│           │   ├── GroundTruthUpload.tsx   # Ground truth dataset upload
+│           │   ├── FileAttachmentUpload.tsx# File attachment upload
+│           │   ├── FileUpload.tsx          # Generic file upload component
+│           │   ├── JudgeReasoning.tsx      # Formatted judge verdict display
+│           │   └── Layout.tsx             # Top bar with branding + dark mode toggle
 │           ├── contexts/          # React context providers
-│           └── types/             # TypeScript types
+│           │   └── ChatContext.tsx # Chat state, run orchestration, inline run support
+│           ├── pages/             # Page components
+│           │   ├── ChatPage.tsx   # Home page — upload/inline mode toggle + chat feed
+│           │   └── RunDetail.tsx  # Results viewer with export options
+│           └── types/             # TypeScript type definitions
 │
 ├── pyproject.toml                  # Python dependencies (uv)
 └── uv.lock                        # Locked dependency versions
@@ -246,10 +255,11 @@ FastAPI application that orchestrates everything:
 | Component | Purpose |
 |-----------|---------|
 | `test_executor.py` | Main orchestrator — sets up env vars, runs scenarios, collects results, generates HTML |
-| `api/runs.py` | REST endpoints for test run CRUD (file-based and inline) |
-| `api/scenarios.py` | YAML upload, validation, and management |
+| `api/runs.py` | REST endpoints for test run CRUD (file-based via `start`, inline via `start-inline`) |
+| `api/scenarios.py` | YAML/CSV upload, validation, and management |
 | `api/ground_truth.py` | Ground truth dataset upload and parsing |
 | `api/attachments.py` | File attachment upload for document scenarios |
+| `api/suggest_criteria.py` | AI-powered judge criteria generation for inline prompts |
 | `api/websocket.py` | WebSocket endpoint for real-time progress |
 
 ### webapp/frontend/
@@ -258,15 +268,22 @@ React SPA with chat-style interface:
 
 | Component | Purpose |
 |-----------|---------|
-| `ChatBubble.tsx` | Renders scenario tables, validation results, and completed run stats |
-| `ChatInput.tsx` | YAML file upload with drag-and-drop |
-| `InlinePromptEditor.tsx` | Single prompt with judge criteria editor |
-| `InlinePromptComposer.tsx` | Multi-prompt container with bulk add |
-| `ProgressTracker.tsx` | Real-time scenario progress with WebSocket |
-| `ConfigForm.tsx` | Settings form (environment, credentials, LLM model) |
-| `GroundTruthUpload.tsx` | Ground truth dataset upload with preview |
-| `FileAttachmentUpload.tsx` | File attachment upload for document scenarios |
-| `Layout.tsx` | App shell with sidebar, dark mode toggle |
+| `ChatPage.tsx` | Home page with mode toggle (Upload File / Write Prompts) |
+| `RunDetail.tsx` | Results viewer with summary stats and export (HTML, CSV, PDF) |
+| `ChatBubble.tsx` | Renders scenario tables with selection; collapses to one-liner when frozen |
+| `ChatFeed.tsx` | Scrollable message list with auto-scroll on new messages |
+| `ChatInput.tsx` | YAML/CSV file upload with drag-and-drop |
+| `InlinePromptEditor.tsx` | Single prompt card with criteria inputs, expected tool, and AI suggest |
+| `InlinePromptComposer.tsx` | Multi-prompt container — add up to 50 prompts with ground truth |
+| `ProgressTracker.tsx` | Real-time scenario progress via WebSocket with duration tracking |
+| `ConfigForm.tsx` | Settings form (environment, credentials, LLM model, execution params) |
+| `ConfigSlideOver.tsx` | Slide-over panel that wraps ConfigForm, triggered from top bar |
+| `GroundTruthUpload.tsx` | Ground truth dataset upload with tolerance settings |
+| `FileAttachmentUpload.tsx` | File attachment upload for document analysis scenarios |
+| `FileUpload.tsx` | Reusable file upload component with drag-and-drop |
+| `JudgeReasoning.tsx` | Formatted display of judge verdict and reasoning |
+| `Layout.tsx` | App shell — top bar with AgentLens branding, dark mode toggle, settings gear |
+| `ChatContext.tsx` | React context — chat state, run orchestration, inline run support |
 
 ## Key Design Decisions
 
@@ -279,6 +296,8 @@ React SPA with chat-style interface:
 | **Lazy settings loading** | `Settings.__getattr__` defers env var reads until first access; `reload()` picks up runtime changes |
 | **Class-based dark mode** | Tailwind `darkMode: 'class'` with localStorage persistence |
 | **Inline prompts converge at executor** | Inline and file-based flows share `_run_scenarios_pipeline()` — all downstream features (parallel execution, WebSocket, grounding, export) work identically |
+| **Frozen scenario collapse** | When a run starts, the scenario table collapses to a compact one-liner to save screen space while keeping context visible |
+| **AI criteria suggestion** | The `/api/suggest-criteria` endpoint uses the configured LLM to auto-generate judge criteria from prompt text, reducing manual effort in inline mode |
 
 ## Data Flow
 
@@ -303,12 +322,17 @@ sequenceDiagram
         API->>API: Validate & store
         API-->>FE: File metadata + scenario preview
         User->>FE: Configure settings & select scenarios
-        User->>FE: Click "Run"
+        User->>FE: Click play button
         FE->>API: POST /api/runs/start
     else Inline prompt flow
         User->>FE: Write prompts + criteria in editor
+        opt AI Suggest
+            FE->>API: POST /api/suggest-criteria
+            API->>API: Generate criteria via LLM
+            API-->>FE: Suggested criteria list
+        end
         User->>FE: Configure settings
-        User->>FE: Click "Run"
+        User->>FE: Click play button
         FE->>API: POST /api/runs/start-inline
     end
 
@@ -355,7 +379,8 @@ sequenceDiagram
     TE->>WS: Broadcast run_completed
     WS-->>FE: run_completed event
 
-    User->>FE: View results / Export (HTML, CSV)
+    User->>FE: View Results → Run Detail page
+    User->>FE: Export (HTML, CSV, PDF)
 ```
 
 ### File Attachment & EDS Upload Flow
