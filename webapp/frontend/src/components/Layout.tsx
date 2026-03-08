@@ -32,22 +32,22 @@ export default function Layout(): JSX.Element {
         </span>
 
         {/* Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => setDarkMode(!darkMode)}
             title={darkMode ? 'Light mode' : 'Dark mode'}
-            className="p-2 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+            className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
           >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
           <button
             onClick={toggle}
             disabled={isRunActive}
             title="Settings"
-            className={`p-2 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors
+            className={`p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors
               ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
-            <Settings2 className="w-4 h-4" />
+            <Settings2 className="w-5 h-5" />
           </button>
         </div>
       </header>
