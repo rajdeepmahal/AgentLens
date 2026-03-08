@@ -59,8 +59,13 @@ else
     echo "Dependencies up to date."
 fi
 
-echo "Starting uvicorn server on port 8000..."
-uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+if [ "$1" = "--debug" ]; then
+    echo "Starting uvicorn server on port 8000 (debug mode: reload + verbose logging)..."
+    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug &
+else
+    echo "Starting uvicorn server on port 8000..."
+    uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+fi
 BACKEND_PID=$!
 
 # --- Frontend Setup ---

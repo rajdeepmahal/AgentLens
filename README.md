@@ -46,7 +46,7 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **Environment Selection** — Switch between Feature, Dev, Stage, and Prod environments
 - **Run Multiplication** — Repeat each scenario N times in a single run for consistency testing
 - **Parallel Execution** — Run up to 10 scenarios concurrently
-- **Real-time Progress** — WebSocket-based live updates with animated progress bar, duration tracking, and status messages
+- **Real-time Progress** — WebSocket-based live updates with animated progress bar, duration tracking, status messages, and automatic reconnection
 - **Session Resume** — Refresh the page mid-run without losing progress
 
 ### Evaluation
@@ -59,7 +59,7 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 ### Results & Configuration
 - **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
 - **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
-- **Dark Mode** — Full dark mode support with top bar toggle
+- **Dark Mode** — Full dark mode support with top bar toggle; auto-detects OS preference on first visit
 
 ## Quick Start
 
@@ -77,6 +77,12 @@ cd AgentLens
 ```
 
 That's it. The script creates a virtual environment, installs all Python and Node dependencies, starts both servers, and generates a sample CSV file at `sample/sample-prompts.csv`.
+
+**Debug mode** — run with `--debug` for auto-reload on code changes and verbose logging:
+
+```bash
+./start.sh --debug
+```
 
 | Service | URL |
 |---------|-----|

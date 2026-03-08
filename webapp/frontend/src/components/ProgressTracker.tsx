@@ -250,19 +250,44 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   }, [runId]);
 
   useEffect(() => {
-    const ws = connectWebSocket(runId, handleMessage);
-    wsRef.current = ws;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempts = 0;
+    let disposed = false;
 
-    ws.onopen = () => {
-      setRunStatus('running');
-      pollIntervalRef.current = setInterval(pollRunStatus, 3000);
+    const createWs = (): void => {
+      if (disposed || didCompleteRef.current) return;
+
+      const ws = connectWebSocket(runId, handleMessage);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        reconnectAttempts = 0;
+        setRunStatus('running');
+        if (!pollIntervalRef.current) {
+          pollIntervalRef.current = setInterval(pollRunStatus, 3000);
+        }
+      };
+
+      ws.onclose = () => {
+        if (disposed || didCompleteRef.current) return;
+        pollRunStatus();
+        // Reconnect with exponential backoff (1s, 2s, 4s, max 8s)
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 8000);
+        reconnectAttempts++;
+        reconnectTimeout = setTimeout(createWs, delay);
+      };
+
+      ws.onerror = () => {
+        // onclose fires after onerror, reconnection handled there
+      };
     };
 
-    ws.onclose = () => { pollRunStatus(); };
-    ws.onerror = () => { pollRunStatus(); };
+    createWs();
 
     return () => {
-      ws.close();
+      disposed = true;
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      wsRef.current?.close();
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
   }, [runId, pollRunStatus]);

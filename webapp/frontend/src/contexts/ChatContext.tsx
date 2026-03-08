@@ -335,9 +335,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     const c = configRef.current!;
-
-    // Clear previous inline run messages so the user always sees a fresh run
-    setMessages([]);
     setIsRunActive(true);
 
     try {
@@ -375,6 +372,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         } : {}),
       });
 
+      // Clear previous messages only after API call succeeds
+      setMessages([]);
+
       const runCount = c.run_count || 1;
       const expandedTotal = prompts.length * runCount;
       sessionStorage.setItem('qagent_active_run', result.id);
@@ -402,10 +402,29 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [isRunActive, openConfig, addMessage]);
 
-  const handleRunComplete = useCallback((_results: RunCompletedEvent) => {
+  const handleRunComplete = useCallback((results: RunCompletedEvent) => {
     sessionStorage.removeItem('qagent_active_run');
     sessionStorage.removeItem('qagent_active_run_total');
     setIsRunActive(false);
+    // Replace the system_running message with a lightweight completed summary
+    // so the ProgressTracker doesn't re-mount and show "Preparing run..."
+    setMessages(prev => prev.map(m => {
+      if (m.type === 'system_running') {
+        return {
+          id: m.id,
+          timestamp: Date.now(),
+          type: 'system_completed' as const,
+          runId: m.runId,
+          status: results.status,
+          passed: results.passed,
+          failed: results.failed,
+          needsReview: results.needs_review,
+          totalScenarios: results.total_scenarios,
+          durationSeconds: results.duration_seconds,
+        };
+      }
+      return m;
+    }));
   }, []);
 
   return (

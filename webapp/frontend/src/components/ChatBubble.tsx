@@ -5,6 +5,9 @@ import {
   Sparkles,
   Play,
   AlertTriangle,
+  CheckCircle,
+  XCircle,
+  ArrowRight,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
@@ -14,6 +17,7 @@ import { useChat } from '../contexts/ChatContext';
 import type {
   ChatMessage,
   SystemScenariosMessage,
+  SystemCompletedMessage,
   RunCompletedEvent,
 } from '../types';
 
@@ -153,11 +157,11 @@ function ScenariosBubble({
 
     return (
       <SystemWrapper>
-        <div className="px-4 py-2.5 flex items-center gap-2">
+        <div className="px-4 py-2.5 flex items-center gap-2 min-w-0">
           <Sparkles className="w-4 h-4 text-primary-500 flex-shrink-0" />
-          <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
-          <span className="badge badge-info">{selectedIds.size}</span>
-          <span className="text-sm text-surface-500 dark:text-surface-400 truncate">
+          <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm flex-shrink-0">Scenarios</span>
+          <span className="badge badge-info flex-shrink-0">{selectedIds.size}</span>
+          <span className="text-sm text-surface-500 dark:text-surface-400 truncate min-w-0">
             {selectedNames.join(', ')}
           </span>
         </div>
@@ -271,6 +275,49 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
   );
 }
 
+function CompletedBubble({ message }: { message: SystemCompletedMessage }) {
+  const navigate = useNavigate();
+  const hasFailures = message.failed > 0;
+  const hasNeedsReview = message.needsReview > 0;
+  const isSuccess = message.status === 'completed' && message.passed > 0 && !hasFailures && !hasNeedsReview;
+  const isNeedsReview = !hasFailures && hasNeedsReview;
+  const passRate = message.totalScenarios > 0
+    ? Math.round((message.passed / message.totalScenarios) * 100)
+    : 0;
+  const mins = Math.floor(message.durationSeconds / 60);
+  const secs = Math.round(message.durationSeconds % 60);
+  const duration = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
+  const label = isSuccess ? 'Run Completed' : isNeedsReview ? 'Run Needs Review' : 'Run Failed';
+  const Icon = isSuccess ? CheckCircle : isNeedsReview ? AlertTriangle : XCircle;
+  const iconColor = isSuccess ? 'text-success-500' : isNeedsReview ? 'text-warning-500' : 'text-danger-500';
+
+  return (
+    <SystemWrapper>
+      <div className="px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <Icon className={`w-5 h-5 ${iconColor} flex-shrink-0`} />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">
+              {label}
+            </p>
+            <p className="text-xs text-surface-500 dark:text-surface-400">
+              {message.passed} passed · {message.failed} failed · {message.needsReview} needs review · {passRate}% pass rate · {duration}
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => navigate(`/runs/${message.runId}`)}
+          className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex-shrink-0"
+        >
+          View Results
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </SystemWrapper>
+  );
+}
+
 export default function ChatBubble({
   message,
   onToggleScenario,
@@ -314,6 +361,9 @@ export default function ChatBubble({
           onRunComplete={onRunComplete}
         />
       );
+
+    case 'system_completed':
+      return <CompletedBubble message={message} />;
 
     default:
       return null;

@@ -265,29 +265,62 @@ def _enrich_from_agent(
         else:
             log_record["raw_qagent_response"] = all_responses
 
-    # ── Tool calls ──
-    if all_responses and not log_record.get("tool_calls"):
+    # ── Tool calls & conversation reconstruction ──
+    if all_responses:
         try:
             from src.adapters.q_agent_parser import QAgentResponseParser
 
             all_tool_calls: List[Dict[str, Any]] = []
             all_tool_results: List[Dict[str, Any]] = []
+            all_user_prompts: List[str] = []
+            all_assistant_responses: List[str] = []
+            all_conversation: List[Dict[str, Any]] = []
+
             for raw in all_responses:
                 messages = QAgentResponseParser._extract_messages_from_response(raw)
+
+                # Reconstruct conversation from raw API messages
+                for msg in messages:
+                    role = msg.get("role", "")
+                    content = msg.get("content", "")
+                    if role == "human":
+                        all_user_prompts.append(content)
+                        all_conversation.append({"role": "user", "content": content})
+                    elif role == "ai":
+                        all_assistant_responses.append(content)
+                        all_conversation.append({"role": "assistant", "content": content})
+
                 ai_message = QAgentResponseParser._find_last_ai_message(messages)
                 if ai_message:
                     tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
                     all_tool_calls.extend(tool_calls)
                     all_tool_results.extend(tool_responses)
 
-            if all_tool_calls:
+            if all_tool_calls and not log_record.get("tool_calls"):
                 log_record["tool_calls"] = all_tool_calls
             if all_tool_results and not log_record.get("tool_results"):
                 log_record["tool_results"] = [
                     tr.get("content", "") for tr in all_tool_results
                 ]
+
+            # Backfill conversation when build_log_record had empty messages
+            # (e.g. ToolCheckError raised before result was assigned)
+            if all_conversation and not log_record.get("full_conversation"):
+                # QAgent API responses don't include the user's question —
+                # prepend it from the log record so the conversation viewer
+                # shows the full exchange.
+                user_query = log_record.get("user_query")
+                if user_query and (not all_conversation or all_conversation[0].get("role") != "user"):
+                    all_conversation.insert(0, {"role": "user", "content": user_query})
+                    all_user_prompts.insert(0, user_query)
+                log_record["full_conversation"] = all_conversation
+                log_record["message_count"] = len(all_conversation)
+            if all_user_prompts and not log_record.get("user_prompts"):
+                log_record["user_prompts"] = all_user_prompts
+            if all_assistant_responses and not log_record.get("assistant_responses"):
+                log_record["assistant_responses"] = all_assistant_responses
         except Exception:
-            pass  # tool call enrichment is best-effort
+            pass  # enrichment is best-effort
 
 
 async def preprocess_file_attachment(

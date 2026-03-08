@@ -53,7 +53,11 @@ export default function InlinePromptComposer({
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(prompts));
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(prompts));
+      } catch {
+        // Quota exceeded — silently ignore, prompts live in React state
+      }
     }, 500);
     return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
   }, [prompts]);

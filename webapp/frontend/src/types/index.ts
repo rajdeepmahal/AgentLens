@@ -299,9 +299,21 @@ export interface SystemRunningMessage extends ChatMessageBase {
   totalScenarios: number;
 }
 
+export interface SystemCompletedMessage extends ChatMessageBase {
+  type: 'system_completed';
+  runId: string;
+  status: string;
+  passed: number;
+  failed: number;
+  needsReview: number;
+  totalScenarios: number;
+  durationSeconds: number;
+}
+
 export type ChatMessage =
   | UserFileMessage
   | SystemValidatingMessage
   | SystemValidationErrorMessage
   | SystemScenariosMessage
-  | SystemRunningMessage;
+  | SystemRunningMessage
+  | SystemCompletedMessage;

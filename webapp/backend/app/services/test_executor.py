@@ -32,16 +32,19 @@ class TestExecutor:
     
     def __init__(self):
         self._cancelled_runs: Set[str] = set()
-        self._active_runs: Dict[str, asyncio.Task] = {}
         # Synchronous token refresh callback injected into QAgent adapters so
         # that 401 retries use the webapp's TokenManager.
         self._token_refresh_fn = None
-    
+        self._token_refresh_pool = None
+
     def cancel_run(self, run_id: str):
-        """Signal a run to be cancelled."""
+        """Signal a run to be cancelled.
+
+        Runs check is_cancelled() before each scenario starts.
+        FastAPI BackgroundTasks don't expose asyncio.Task handles,
+        so cancellation is cooperative via this flag.
+        """
         self._cancelled_runs.add(run_id)
-        if run_id in self._active_runs:
-            self._active_runs[run_id].cancel()
     
     def is_cancelled(self, run_id: str) -> bool:
         """Check if a run has been cancelled."""
@@ -116,7 +119,9 @@ class TestExecutor:
 
         finally:
             self._cancelled_runs.discard(run_id)
-            self._active_runs.pop(run_id, None)
+            if self._token_refresh_pool:
+                self._token_refresh_pool.shutdown(wait=False)
+                self._token_refresh_pool = None
 
     async def execute_test_run(
         self,
@@ -210,8 +215,10 @@ class TestExecutor:
             
         finally:
             self._cancelled_runs.discard(run_id)
-            self._active_runs.pop(run_id, None)
-    
+            if self._token_refresh_pool:
+                self._token_refresh_pool.shutdown(wait=False)
+                self._token_refresh_pool = None
+
     async def _run_scenarios_pipeline(
         self,
         run_id: str,
@@ -233,6 +240,15 @@ class TestExecutor:
         execution, result aggregation, HTML export, and completion broadcast.
         """
         from app.core.state import app_state, RunStatus
+
+        # Check if run was cancelled before execution started
+        if self.is_cancelled(run_id):
+            await app_state.update_run(
+                run_id,
+                status=RunStatus.CANCELLED,
+                completed_at=datetime.utcnow(),
+            )
+            return
 
         # Update run status to running
         await app_state.update_run(
@@ -409,8 +425,10 @@ class TestExecutor:
         base_url = config.get("base_url", "")
         email = config.get("user_email", "")
         environment = config["environment"]
-        # Single-thread pool kept alive for the duration of the run
+        # Single-thread pool kept alive for the duration of the run;
+        # stored on self so it can be shut down when the run completes.
         _pool = ThreadPoolExecutor(max_workers=1)
+        self._token_refresh_pool = _pool
 
         def _run_in_thread() -> Optional[str]:
             loop = _asyncio.new_event_loop()
@@ -919,29 +937,61 @@ class TestExecutor:
         if adapter_auth_retries and not log_record.get("auth_retry_count"):
             log_record["auth_retry_count"] = adapter_auth_retries
 
-        # Extract tool calls from ALL turns (for Tools Called column)
-        if not log_record.get("tool_calls"):
-            try:
-                from src.adapters.q_agent_parser import QAgentResponseParser
+        # Extract tool calls & reconstruct conversation from ALL turns
+        try:
+            from src.adapters.q_agent_parser import QAgentResponseParser
 
-                all_tool_calls = []
-                all_tool_results = []
-                for raw in all_responses:
-                    messages = QAgentResponseParser._extract_messages_from_response(raw)
-                    ai_message = QAgentResponseParser._find_last_ai_message(messages)
-                    if ai_message:
-                        tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
-                        all_tool_calls.extend(tool_calls)
-                        all_tool_results.extend(tool_responses)
+            all_tool_calls = []
+            all_tool_results = []
+            all_user_prompts: list[str] = []
+            all_assistant_responses: list[str] = []
+            all_conversation: list[dict] = []
 
-                if all_tool_calls:
-                    log_record["tool_calls"] = all_tool_calls
-                if all_tool_results and not log_record.get("tool_results"):
-                    log_record["tool_results"] = [
-                        tr.get("content", "") for tr in all_tool_results
-                    ]
-            except Exception as exc:
-                logger.warning(f"Could not extract tool data from agent: {exc}")
+            for raw in all_responses:
+                messages = QAgentResponseParser._extract_messages_from_response(raw)
+
+                # Reconstruct conversation from raw API messages
+                for msg in messages:
+                    role = msg.get("role", "")
+                    content = msg.get("content", "")
+                    if role == "human":
+                        all_user_prompts.append(content)
+                        all_conversation.append({"role": "user", "content": content})
+                    elif role == "ai":
+                        all_assistant_responses.append(content)
+                        all_conversation.append({"role": "assistant", "content": content})
+
+                ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                if ai_message:
+                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                    all_tool_calls.extend(tool_calls)
+                    all_tool_results.extend(tool_responses)
+
+            if all_tool_calls and not log_record.get("tool_calls"):
+                log_record["tool_calls"] = all_tool_calls
+            if all_tool_results and not log_record.get("tool_results"):
+                log_record["tool_results"] = [
+                    tr.get("content", "") for tr in all_tool_results
+                ]
+
+            # Backfill conversation when build_log_record had empty messages
+            # (e.g. ToolCheckError raised before result was assigned)
+            if all_conversation and not log_record.get("full_conversation"):
+                # QAgent API responses don't include the user's question —
+                # prepend it from the log record so the conversation viewer
+                # shows the full exchange.
+                user_query = log_record.get("user_query")
+                if user_query and (not all_conversation or all_conversation[0].get("role") != "user"):
+                    all_conversation.insert(0, {"role": "user", "content": user_query})
+                    all_user_prompts.insert(0, user_query)
+                log_record["full_conversation"] = all_conversation
+                log_record["message_count"] = len(all_conversation)
+            if all_user_prompts and not log_record.get("user_prompts"):
+                log_record["user_prompts"] = all_user_prompts
+            if all_assistant_responses and not log_record.get("assistant_responses"):
+                log_record["assistant_responses"] = all_assistant_responses
+        except Exception as exc:
+            logger.warning(f"Could not extract data from agent: {exc}")
 
     async def _load_ground_truth(
         self,
@@ -1038,7 +1088,7 @@ class TestExecutor:
             from src.test_helpers.html_viewer import HTMLViewer
             import tempfile
             import json
-            
+
             # Create temporary JSONL file in the exact format HTMLViewer expects.
             # Prefer the rich _log_record captured during execution (contains full
             # conversation, tool calls, reasoning, etc.). Fall back to a minimal
@@ -1103,23 +1153,25 @@ class TestExecutor:
 
                     f.write(json.dumps(jsonl_record) + '\n')
                 temp_jsonl = f.name
-            
-            # Generate HTML - generate() writes to file and returns path
-            viewer = HTMLViewer(temp_jsonl)
-            html_file_path = viewer.generate()
 
-            # Read the actual HTML content from the generated file
-            html_content = ""
-            if html_file_path:
-                with open(html_file_path, "r", encoding="utf-8") as f:
-                    html_content = f.read()
-                os.unlink(html_file_path)
+            try:
+                # Generate HTML - generate() writes to file and returns path
+                viewer = HTMLViewer(temp_jsonl)
+                html_file_path = viewer.generate()
 
-            # Clean up temp JSONL file
-            os.unlink(temp_jsonl)
+                # Read the actual HTML content from the generated file
+                html_content = ""
+                if html_file_path:
+                    with open(html_file_path, "r", encoding="utf-8") as f:
+                        html_content = f.read()
+                    os.unlink(html_file_path)
 
-            return html_content
-            
+                return html_content
+            finally:
+                # Always clean up temp JSONL file
+                if os.path.exists(temp_jsonl):
+                    os.unlink(temp_jsonl)
+
         except Exception as e:
             logger.error(f"Failed to generate HTML export: {e}")
             return f"<html><body><h1>Export Error</h1><p>{str(e)}</p></body></html>"
