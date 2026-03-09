@@ -48,15 +48,16 @@ async function request<T>(
 
 // Scenarios API
 export const scenariosAPI = {
-  validate: async (file: File) => {
+  validate: async (file: File, signal?: AbortSignal) => {
     const formData = new FormData();
     formData.append('file', file);
-    
+
     const response = await fetch(`${API_BASE}/scenarios/validate`, {
       method: 'POST',
       body: formData,
+      signal,
     });
-    
+
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new APIError(
@@ -65,19 +66,20 @@ export const scenariosAPI = {
         data
       );
     }
-    
+
     return response.json();
   },
-  
-  upload: async (file: File) => {
+
+  upload: async (file: File, signal?: AbortSignal) => {
     const formData = new FormData();
     formData.append('file', file);
-    
+
     const response = await fetch(`${API_BASE}/scenarios/upload`, {
       method: 'POST',
       body: formData,
+      signal,
     });
-    
+
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new APIError(
@@ -86,7 +88,7 @@ export const scenariosAPI = {
         data
       );
     }
-    
+
     return response.json();
   },
   

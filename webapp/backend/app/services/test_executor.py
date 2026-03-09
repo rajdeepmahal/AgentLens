@@ -25,27 +25,35 @@ logger = logging.getLogger(__name__)
 class TestExecutor:
     """
     Executes scenario tests with parallel support and progress reporting.
-    
+
     This service bridges the web app with the existing test framework,
     running scenarios and reporting progress via WebSocket.
     """
-    
+
     def __init__(self):
         self._cancelled_runs: Set[str] = set()
+        self._active_tasks: Dict[str, asyncio.Task] = {}
         # Synchronous token refresh callback injected into QAgent adapters so
         # that 401 retries use the webapp's TokenManager.
         self._token_refresh_fn = None
         self._token_refresh_pool = None
 
-    def cancel_run(self, run_id: str):
-        """Signal a run to be cancelled.
+    def register_task(self, run_id: str, task: asyncio.Task) -> None:
+        """Register an asyncio.Task handle for a run so it can be cancelled."""
+        self._active_tasks[run_id] = task
 
-        Runs check is_cancelled() before each scenario starts.
-        FastAPI BackgroundTasks don't expose asyncio.Task handles,
-        so cancellation is cooperative via this flag.
+    def cancel_run(self, run_id: str) -> None:
+        """Cancel a running test run aggressively.
+
+        Sets the cooperative flag (checked between scenarios) AND cancels
+        the asyncio.Task, which raises CancelledError in any in-flight
+        await — killing active HTTP requests immediately.
         """
         self._cancelled_runs.add(run_id)
-    
+        task = self._active_tasks.get(run_id)
+        if task and not task.done():
+            task.cancel()
+
     def is_cancelled(self, run_id: str) -> bool:
         """Check if a run has been cancelled."""
         return run_id in self._cancelled_runs
@@ -119,6 +127,7 @@ class TestExecutor:
 
         finally:
             self._cancelled_runs.discard(run_id)
+            self._active_tasks.pop(run_id, None)
             if self._token_refresh_pool:
                 self._token_refresh_pool.shutdown(wait=False)
                 self._token_refresh_pool = None
@@ -208,13 +217,14 @@ class TestExecutor:
         except asyncio.CancelledError:
             logger.info(f"Test run {run_id} was cancelled")
             await self._mark_run_cancelled(run_id)
-            
+
         except Exception as e:
             logger.error(f"Test run {run_id} failed: {e}", exc_info=True)
             await self._mark_run_failed(run_id, str(e))
-            
+
         finally:
             self._cancelled_runs.discard(run_id)
+            self._active_tasks.pop(run_id, None)
             if self._token_refresh_pool:
                 self._token_refresh_pool.shutdown(wait=False)
                 self._token_refresh_pool = None
@@ -306,6 +316,14 @@ class TestExecutor:
             token=token,
             password=password,
         )
+
+        # If cancelled, skip all post-processing (summary, HTML export, broadcast).
+        # The cancel endpoint already set the run status to CANCELLED and the
+        # executor's CancelledError handler broadcasts run_completed.
+        if self.is_cancelled(run_id):
+            logger.info(f"Run {run_id} was cancelled — skipping post-processing")
+            await self._mark_run_cancelled(run_id)
+            return
 
         # Calculate summary
         passed = sum(1 for r in results if r["status"] == "passed")
@@ -510,6 +528,11 @@ class TestExecutor:
                     )
                     result["iteration"] = iteration
 
+                except asyncio.CancelledError:
+                    # Aggressive cancel: task was cancelled mid-flight.
+                    # Re-raise so asyncio.gather sees it as cancellation.
+                    raise
+
                 except Exception as e:
                     result = {
                         "testrail_id": scenario.get("testrail_id", 0),
@@ -519,7 +542,17 @@ class TestExecutor:
                         "error_message": str(e),
                         "error_type": "infrastructure",
                     }
-                
+
+                # If run was cancelled while scenario was in-flight, skip all
+                # post-processing (grounding, reclassification, broadcasting).
+                # The in-flight HTTP calls can't be killed, but we stop doing
+                # unnecessary work the moment they return.
+                if self.is_cancelled(run_id):
+                    logger.info(f"Skipping post-processing for '{scenario.get('name')}' — run was cancelled")
+                    result["status"] = "skipped"
+                    result["error_message"] = "Run was cancelled"
+                    return result
+
                 end_time = datetime.utcnow()
                 duration_ms = int((end_time - start_time).total_seconds() * 1000)
                 result["duration_ms"] = duration_ms
@@ -608,7 +641,7 @@ class TestExecutor:
                     "total_scenarios": total,
                     "grounding_verdict": grounding_verdict,
                 })
-                
+
                 return result
         
         # Run all scenarios with controlled parallelism
@@ -618,7 +651,12 @@ class TestExecutor:
         ]
         
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        
+
+        # If any result is a CancelledError, the run was aggressively cancelled.
+        # Re-raise so the caller (execute_test_run / execute_inline_run) handles it.
+        if any(isinstance(r, asyncio.CancelledError) for r in results):
+            raise asyncio.CancelledError()
+
         # Convert exceptions to error results
         final_results = []
         for i, r in enumerate(results):

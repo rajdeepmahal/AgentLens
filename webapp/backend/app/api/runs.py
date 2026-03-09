@@ -3,13 +3,14 @@ Test Runs API Router
 
 Handles test execution, status, and results.
 """
+import asyncio
 import csv
 import io
 import uuid
 from datetime import datetime
 from typing import List
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 
@@ -73,7 +74,6 @@ async def get_config_options():
 @router.post("/start", response_model=TestRunResponse)
 async def start_test_run(
     request: StartTestRunRequest,
-    background_tasks: BackgroundTasks,
 ):
     """
     Start a new test run.
@@ -114,23 +114,25 @@ async def start_test_run(
     
     await app_state.add_run(test_run)
     
-    # Start execution in background
-    background_tasks.add_task(
-        test_executor.execute_test_run,
-        run_id=run_id,
-        scenario_file_path=scenario_file.file_path,
-        config=config_data,
-        password=request.password,
-        llm_api_key=request.llm_api_key,
-        markers=request.markers,
-        scenario_ids=request.scenario_ids,
-        ground_truth_file_id=request.ground_truth_file_id,
-        data_dictionary_file_id=request.data_dictionary_file_id,
-        tolerance_value=request.tolerance_value or 1.0,
-        tolerance_mode=request.tolerance_mode or "percent",
-        run_count=request.run_count or 1,
-        file_attachment_id=request.file_attachment_id,
+    # Start execution as an asyncio task (cancellable)
+    task = asyncio.create_task(
+        test_executor.execute_test_run(
+            run_id=run_id,
+            scenario_file_path=scenario_file.file_path,
+            config=config_data,
+            password=request.password,
+            llm_api_key=request.llm_api_key,
+            markers=request.markers,
+            scenario_ids=request.scenario_ids,
+            ground_truth_file_id=request.ground_truth_file_id,
+            data_dictionary_file_id=request.data_dictionary_file_id,
+            tolerance_value=request.tolerance_value or 1.0,
+            tolerance_mode=request.tolerance_mode or "percent",
+            run_count=request.run_count or 1,
+            file_attachment_id=request.file_attachment_id,
+        )
     )
+    test_executor.register_task(run_id, task)
 
     return _run_to_response(test_run)
 
@@ -210,7 +212,6 @@ def _validate_required_fields(request) -> None:
 @router.post("/start-inline", response_model=TestRunResponse)
 async def start_inline_run(
     request: StartInlineRunRequest,
-    background_tasks: BackgroundTasks,
 ):
     """Start a test run from inline-authored prompts (no scenario file required)."""
 
@@ -265,20 +266,22 @@ async def start_inline_run(
 
     await app_state.add_run(test_run)
 
-    # Start execution in background
-    background_tasks.add_task(
-        test_executor.execute_inline_run,
-        run_id=run_id,
-        scenarios=scenarios,
-        config=config_data,
-        password=request.password,
-        llm_api_key=request.llm_api_key,
-        ground_truth_file_id=request.ground_truth_file_id,
-        data_dictionary_file_id=request.data_dictionary_file_id,
-        tolerance_value=request.tolerance_value or 1.0,
-        tolerance_mode=request.tolerance_mode or "percent",
-        run_count=request.run_count or 1,
+    # Start execution as an asyncio task (cancellable)
+    task = asyncio.create_task(
+        test_executor.execute_inline_run(
+            run_id=run_id,
+            scenarios=scenarios,
+            config=config_data,
+            password=request.password,
+            llm_api_key=request.llm_api_key,
+            ground_truth_file_id=request.ground_truth_file_id,
+            data_dictionary_file_id=request.data_dictionary_file_id,
+            tolerance_value=request.tolerance_value or 1.0,
+            tolerance_mode=request.tolerance_mode or "percent",
+            run_count=request.run_count or 1,
+        )
     )
+    test_executor.register_task(run_id, task)
 
     return _run_to_response(test_run)
 

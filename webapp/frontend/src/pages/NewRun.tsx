@@ -298,6 +298,9 @@ export default function NewRun() {
   const handleRunComplete = (results: RunCompletedEvent) => {
     console.log('Run completed:', results);
     setIsRunActive(false);
+    // Clear session so a page refresh doesn't re-lock the UI
+    sessionStorage.removeItem('qagent_active_run');
+    sessionStorage.removeItem('qagent_active_run_total');
   };
 
   const handleReset = () => {

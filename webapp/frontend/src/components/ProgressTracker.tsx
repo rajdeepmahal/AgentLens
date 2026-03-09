@@ -166,9 +166,13 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   onCompleteRef.current = onComplete;
   // Guard: ensure onComplete is only fired once (WS + polling can both detect terminal state)
   const didCompleteRef = useRef(false);
+  // Prevent concurrent poll calls from overlapping
+  const isPollingRef = useRef(false);
 
   const pollRunStatus = useCallback(async () => {
     if (didCompleteRef.current) return; // already handled
+    if (isPollingRef.current) return; // another poll is in-flight
+    isPollingRef.current = true;
     try {
       const status = await runsAPI.getStatus(runId);
       // Always sync total from backend (handles run_count expansion)
@@ -249,6 +253,8 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       }
     } catch (err) {
       console.error('Failed to poll run status:', err);
+    } finally {
+      isPollingRef.current = false;
     }
   }, [runId]);
 
@@ -388,14 +394,45 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     : 0;
 
   const handleCancel = async (): Promise<void> => {
-    if (!confirm('Are you sure you want to cancel this test run?')) return;
     setIsCancelling(true);
     try {
       await runsAPI.cancel(runId);
+      // Immediately transition to terminal state so the UI updates
+      // without waiting for WebSocket or polling to detect it.
+      setRunStatus('failed');
+      setSummary(prev => prev ?? {
+        type: 'run_completed' as const,
+        run_id: runId,
+        status: 'cancelled',
+        total_scenarios: totalScenarios,
+        passed: 0,
+        failed: 0,
+        needs_review: 0,
+        skipped: 0,
+        duration_seconds: 0,
+      });
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+      didCompleteRef.current = true;
+      wsRef.current?.close();
+      // Notify parent so it can unlock the UI (e.g., isRunActive = false)
+      const cancelledEvent: RunCompletedEvent = {
+        type: 'run_completed',
+        run_id: runId,
+        status: 'cancelled',
+        total_scenarios: totalScenarios,
+        passed: 0,
+        failed: 0,
+        needs_review: 0,
+        skipped: 0,
+        duration_seconds: 0,
+      };
+      onCompleteRef.current?.(cancelledEvent);
       onCancel?.();
     } catch (err) {
       console.error('Failed to cancel:', err);
-    } finally {
       setIsCancelling(false);
     }
   };

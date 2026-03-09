@@ -52,8 +52,10 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
   });
   const allScenariosRef = useRef<ScenarioSummary[]>(restoredFile?.scenarios ?? []);
   const restoredRef = useRef(false);
+  // Abort in-flight validate/upload if user selects a new file or component unmounts
+  const abortRef = useRef<AbortController | null>(null);
 
-  // On mount, notify parent of restored state
+  // On mount, notify parent of restored state; on unmount, abort in-flight requests
   useEffect(() => {
     if (restoredFile && !restoredRef.current) {
       restoredRef.current = true;
@@ -64,6 +66,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
         selectedScenarioIds: restoredFile.selectedScenarioIds,
       });
     }
+    return () => { abortRef.current?.abort(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -93,10 +96,10 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
     }
   }, [selectedIds, isUploaded]);
 
-  const doUpload = async (uploadFile: File, _scenarios: ScenarioSummary[], initialIds: Set<number>) => {
+  const doUpload = async (uploadFile: File, _scenarios: ScenarioSummary[], initialIds: Set<number>, signal?: AbortSignal) => {
     setIsUploading(true);
     try {
-      const result = await scenariosAPI.upload(uploadFile);
+      const result = await scenariosAPI.upload(uploadFile, signal);
       allScenariosRef.current = result.scenarios;
       setIsUploaded(true);
       const allIds = result.scenarios.map((s: ScenarioSummary) => s.testrail_id);
@@ -117,6 +120,13 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
   };
 
   const handleFileSelect = async (selectedFile: File) => {
+    // Abort any in-flight validate/upload from a previous file selection
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    // Auto-timeout after 30 seconds to prevent infinite hangs
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+
     setError(null);
     setValidationResult(null);
     setIsUploaded(false);
@@ -125,6 +135,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
 
     if (!selectedFile.name.endsWith('.yaml') && !selectedFile.name.endsWith('.yml') && !selectedFile.name.endsWith('.csv')) {
       setError('Please select a YAML (.yaml, .yml) or CSV (.csv) file');
+      clearTimeout(timeout);
       return;
     }
 
@@ -132,15 +143,17 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
     setIsValidating(true);
 
     try {
-      const result = await scenariosAPI.validate(selectedFile);
+      const result = await scenariosAPI.validate(selectedFile, controller.signal);
       setValidationResult(result);
       if (result.valid && result.scenarios.length > 0) {
         const ids = new Set<number>(result.scenarios.map((s: ScenarioSummary) => s.testrail_id));
         setSelectedIds(ids);
         // Auto-upload — the user's only job is to pick scenarios, not manage uploads
-        await doUpload(selectedFile, result.scenarios, ids);
+        await doUpload(selectedFile, result.scenarios, ids, controller.signal);
       }
     } catch (err) {
+      // Ignore aborted requests (user selected a new file or component unmounted)
+      if (controller.signal.aborted) return;
       if (err instanceof APIError) {
         setError(err.message);
         if (err.data?.errors) {
@@ -153,15 +166,22 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
           });
         }
       } else {
-        setError('Failed to validate file');
+        setError('Failed to validate file. The server may be busy — please try again.');
       }
     } finally {
-      setIsValidating(false);
+      clearTimeout(timeout);
+      // Only clear isValidating if this controller is still the active one
+      // (prevents a stale callback from hiding a newer validation's spinner)
+      if (abortRef.current === controller) {
+        setIsValidating(false);
+      }
     }
   };
 
   const handleClear = () => {
+    abortRef.current?.abort();
     setFile(null);
+    setIsValidating(false);
     setValidationResult(null);
     setError(null);
     setSelectedIds(new Set());
@@ -254,9 +274,11 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
 
       {/* Validating */}
       {isValidating && (
-        <div className="flex items-center gap-3 p-4 bg-surface-50 rounded-xl animate-fade-in">
+        <div className="flex items-center gap-3 p-4 bg-surface-50 dark:bg-surface-800 rounded-xl animate-fade-in">
           <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-          <span className="text-surface-600 text-sm">Validating file...</span>
+          <span className="text-surface-600 dark:text-surface-400 text-sm">
+            Validating {file ? <strong>{file.name}</strong> : 'file'}…
+          </span>
         </div>
       )}
 
