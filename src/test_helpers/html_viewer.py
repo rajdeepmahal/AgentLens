@@ -582,6 +582,27 @@ class HTMLViewer:
         q_agent_version = first.get("q_agent_version", "")
         env_badge_class = run_env if run_env in ("dev", "stage", "prod", "feature") else "unknown"
 
+        # Pre-compute conditional HTML blocks outside the main f-string
+        # so that nested f-strings are not required (Python 3.11 compat).
+        grounding_stats_html = (
+            f'<div class="stat-card grounding-pass">'
+            f'<div class="stat-label">GT Verified</div>'
+            f'<div class="stat-value">{gt_verified}</div>'
+            f'</div>'
+            f'<div class="stat-card grounding-fail">'
+            f'<div class="stat-label">GT Failed</div>'
+            f'<div class="stat-value">{gt_failed}</div>'
+            f'</div>'
+        ) if has_grounding else ""
+
+        agent_version_html = (
+            f'<div class="env-item">'
+            f'<span class="material-icons">sell</span>'
+            f'<span class="env-item-label">Agent Version</span>'
+            f'<span class="env-item-value">{q_agent_version}</span>'
+            f'</div>'
+        ) if q_agent_version else ""
+
         html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2317,14 +2338,7 @@ class HTMLViewer:
             <div class="stat-label">Needs Review</div>
             <div class="stat-value">{needs_review}</div>
         </div>
-        {f"""<div class="stat-card grounding-pass">
-            <div class="stat-label">GT Verified</div>
-            <div class="stat-value">{gt_verified}</div>
-        </div>
-        <div class="stat-card grounding-fail">
-            <div class="stat-label">GT Failed</div>
-            <div class="stat-value">{gt_failed}</div>
-        </div>""" if has_grounding else ""}
+        {grounding_stats_html}
     </section>
 
     <!-- Legend -->
@@ -2402,11 +2416,7 @@ class HTMLViewer:
                     <span class="env-item-label">Environment</span>
                     <span class="env-badge {env_badge_class}">{run_env}</span>
                 </div>
-                {f'''<div class="env-item">
-                    <span class="material-icons">sell</span>
-                    <span class="env-item-label">Agent Version</span>
-                    <span class="env-item-value">{q_agent_version}</span>
-                </div>''' if q_agent_version else ''}
+                {agent_version_html}
             </div>
         </div>
     </section>
