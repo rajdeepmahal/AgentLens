@@ -78,6 +78,19 @@ else
 fi
 BACKEND_PID=$!
 
+# Wait for backend to be ready before starting frontend (avoids proxy ECONNREFUSED errors)
+echo "Waiting for backend to be ready..."
+for i in $(seq 1 30); do
+    if curl -s http://localhost:8000/docs > /dev/null 2>&1; then
+        echo "Backend is ready."
+        break
+    fi
+    if [ "$i" -eq 30 ]; then
+        echo "⚠️  Backend did not respond in time, starting frontend anyway..."
+    fi
+    sleep 0.3
+done
+
 # --- Frontend Setup ---
 echo ""
 echo "🎨 Frontend (React + Vite)..."

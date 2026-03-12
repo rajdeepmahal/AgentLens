@@ -258,6 +258,20 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     }
   }, [runId]);
 
+  // Reset all transient state when runId changes so the component starts clean
+  useEffect(() => {
+    didCompleteRef.current = false;
+    hadScenariosRef.current = false;
+    isPollingRef.current = false;
+    setScenarios(new Map());
+    setCompletedCount(0);
+    setIsCancelling(false);
+    setRunStatus('connecting');
+    setSummary(null);
+    setErrorMessage(null);
+    setTotalScenarios(initialTotal);
+  }, [runId, initialTotal]);
+
   useEffect(() => {
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let reconnectAttempts = 0;

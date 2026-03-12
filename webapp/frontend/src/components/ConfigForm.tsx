@@ -191,8 +191,14 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         if (opts.environments.length > 0) {
           const selectedEnv = opts.environments.find((e: { id: string }) => e.id === prev.environment);
           if (selectedEnv) {
-            updates.base_url = selectedEnv.base_url;
-            updates.api_url = selectedEnv.api_url;
+            // Only override with backend values if they're preset (non-empty).
+            // For feature environments (empty URLs), preserve user-entered values from localStorage.
+            if (selectedEnv.base_url) {
+              updates.base_url = selectedEnv.base_url;
+            }
+            if (selectedEnv.api_url) {
+              updates.api_url = selectedEnv.api_url;
+            }
           }
         }
 
