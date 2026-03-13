@@ -121,10 +121,9 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled}
-          className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all flex-shrink-0
-            border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800
-            text-surface-700 dark:text-surface-200
-            hover:border-primary-300 dark:hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-sm
+          className="flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
+            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
+            hover:bg-success-100 dark:hover:bg-success-900/50
             disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Upload className="w-4 h-4" />
@@ -135,10 +134,9 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
         <button
           onClick={onSwitchToInline}
           disabled={disabled}
-          className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all flex-shrink-0
-            border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800
-            text-surface-700 dark:text-surface-200
-            hover:border-primary-300 dark:hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-sm
+          className="flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
+            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
+            hover:bg-success-100 dark:hover:bg-success-900/50
             disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <PenLine className="w-4 h-4" />
@@ -152,7 +150,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
           className={`
             p-2.5 rounded-xl transition-all flex-shrink-0
             ${stagedFile && !disabled
-              ? 'bg-gradient-to-br from-primary-600 to-indigo-600 text-white shadow-md shadow-primary-300/30 hover:shadow-lg hover:shadow-primary-300/40 hover:scale-105 active:scale-95'
+              ? 'bg-gradient-to-br from-primary-600 to-indigo-600 dark:from-success-600 dark:to-success-500 text-white shadow-md shadow-primary-300/30 dark:shadow-success-900/30 hover:shadow-lg hover:shadow-primary-300/40 hover:scale-105 active:scale-95'
               : 'bg-surface-100 dark:bg-surface-700 text-surface-300 dark:text-surface-500 cursor-not-allowed'
             }
           `}

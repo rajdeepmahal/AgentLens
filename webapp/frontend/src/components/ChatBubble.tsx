@@ -36,7 +36,7 @@ interface ChatBubbleProps {
 function UserFileBubble({ filename, fileSize }: { filename: string; fileSize: number }) {
   return (
     <div className="flex justify-end">
-      <div className="bg-gradient-to-br from-primary-600 to-indigo-600 text-white rounded-2xl rounded-tr-md px-5 py-3 max-w-xs shadow-md shadow-primary-300/20">
+      <div className="bg-gradient-to-br from-primary-600 to-indigo-600 dark:from-surface-700 dark:to-surface-600 text-white rounded-2xl rounded-tr-md px-5 py-3 max-w-xs shadow-md shadow-primary-300/20 dark:shadow-none">
         <div className="flex items-center gap-2.5">
           <FileText className="w-5 h-5 flex-shrink-0 opacity-80" />
           <div className="min-w-0">
@@ -178,9 +178,9 @@ function ScenariosBubble({
     <SystemWrapper>
       <div className="overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-2.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-primary-950 dark:to-indigo-950 border-b border-primary-100/50 dark:border-primary-800/50 flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-surface-800 dark:to-surface-800 border-b border-primary-100/50 dark:border-surface-700 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-primary-500" />
+            <Sparkles className="w-4 h-4 text-primary-500 dark:text-surface-400" />
             <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
             <span className="badge badge-info">
               {selectedIds.size} / {scenarios.length}
@@ -304,8 +304,11 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
 function CompletedBubble({ message, isRunActive }: { message: SystemCompletedMessage; isRunActive?: boolean }) {
   const navigate = useNavigate();
   const { handleRerun, messages } = useChat();
-  // Only show Rerun on the most recent completed bubble
-  const canRerun = messages.filter(m => m.type === 'system_completed').pop()?.id === message.id;
+  // Only show Rerun on the most recent completed bubble AND only if no newer scenarios have been loaded
+  const isLatestCompleted = messages.filter(m => m.type === 'system_completed').pop()?.id === message.id;
+  const completedIdx = messages.findIndex(m => m.id === message.id);
+  const hasNewerScenarios = messages.slice(completedIdx + 1).some(m => m.type === 'system_scenarios' || m.type === 'system_running');
+  const canRerun = isLatestCompleted && !hasNewerScenarios;
   const hasFailures = message.failed > 0;
   const hasNeedsReview = message.needsReview > 0;
   const isSuccess = message.status === 'completed' && message.passed > 0 && !hasFailures && !hasNeedsReview;
@@ -323,36 +326,62 @@ function CompletedBubble({ message, isRunActive }: { message: SystemCompletedMes
 
   return (
     <SystemWrapper>
-      <div className="px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon className={`w-5 h-5 ${iconColor} flex-shrink-0`} />
-          <div className="min-w-0">
+      <div className="px-4 py-3 space-y-3">
+        {/* Top row: label + buttons */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <Icon className={`w-5 h-5 ${iconColor} flex-shrink-0`} />
             <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">
               {label}
             </p>
-            <p className="text-xs text-surface-500 dark:text-surface-400">
-              {message.passed} passed · {message.failed} failed · {message.needsReview} needs review · {passRate}% pass rate · {duration}
-            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {canRerun && (
+              <button
+                onClick={() => handleRerun(message.id)}
+                disabled={isRunActive}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50 hover:bg-primary-100 dark:hover:bg-primary-900/50 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Rerun
+              </button>
+            )}
+            <button
+              onClick={() => navigate(`/runs/${message.runId}`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
+            >
+              View Results
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {canRerun && (
-            <button
-              onClick={() => handleRerun(message.id)}
-              disabled={isRunActive}
-              className="flex items-center gap-1 text-sm font-medium text-surface-500 dark:text-surface-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Rerun
-            </button>
+        {/* Stats row */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-md bg-success-50 dark:bg-success-950/50 text-success-600 dark:text-success-300 border border-success-200 dark:border-success-800">
+            {message.passed} passed
+          </span>
+          <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-md border ${
+            message.failed > 0
+              ? 'bg-danger-50 dark:bg-danger-950/50 text-danger-600 dark:text-danger-300 border-danger-200 dark:border-danger-800'
+              : 'bg-surface-50 dark:bg-surface-800/50 text-surface-400 dark:text-surface-500 border-surface-200 dark:border-surface-700'
+          }`}>
+            {message.failed} failed
+          </span>
+          <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-md border ${
+            message.needsReview > 0
+              ? 'bg-warning-50 dark:bg-warning-950/50 text-warning-600 dark:text-warning-300 border-warning-200 dark:border-warning-800'
+              : 'bg-surface-50 dark:bg-surface-800/50 text-surface-400 dark:text-surface-500 border-surface-200 dark:border-surface-700'
+          }`}>
+            {message.needsReview} review
+          </span>
+          {passRate < 100 && (
+            <>
+              <span className="text-xs text-surface-400 dark:text-surface-500">·</span>
+              <span className="text-xs font-medium text-surface-600 dark:text-surface-300">{passRate}% pass rate</span>
+            </>
           )}
-          <button
-            onClick={() => navigate(`/runs/${message.runId}`)}
-            className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-          >
-            View Results
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <span className="text-xs text-surface-400 dark:text-surface-500">·</span>
+          <span className="text-xs text-surface-500 dark:text-surface-400">{duration}</span>
         </div>
       </div>
     </SystemWrapper>

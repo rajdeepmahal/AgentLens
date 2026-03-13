@@ -138,14 +138,14 @@ export default function RunDetail() {
         <div className="flex-1" />
         <button
           onClick={() => runsAPI.exportCsv(run.id)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 px-4 py-2 rounded-xl shadow-sm shadow-primary-200/40 transition-all"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
         >
           <FileSpreadsheet className="w-4 h-4" />
           Export CSV
         </button>
         <button
           onClick={() => runsAPI.exportHtml(run.id)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 px-4 py-2 rounded-xl shadow-sm shadow-primary-200/40 transition-all"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
         >
           <Download className="w-4 h-4" />
           Export HTML

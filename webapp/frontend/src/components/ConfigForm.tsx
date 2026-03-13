@@ -72,8 +72,8 @@ function SectionHeader({
 }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40">
-        <Icon className="w-3.5 h-3.5 text-white" />
+      <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 dark:from-surface-600 dark:to-surface-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40 dark:shadow-none">
+        <Icon className="w-3.5 h-3.5 text-white dark:text-surface-200" />
       </div>
       <span className="text-sm font-semibold text-surface-800 dark:text-surface-200">{title}</span>
       {required && (
@@ -147,6 +147,10 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         const envProfile = profiles[base.environment];
         if (envProfile) {
           base = { ...base, ...envProfile };
+          // Migrate removed q_agent_version values to default
+          if (base.q_agent_version === 'legacy') {
+            base.q_agent_version = defaultConfig.q_agent_version;
+          }
         }
       } catch (e) {
         console.error('Failed to parse saved config profiles:', e);
@@ -304,16 +308,18 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       const next = { ...prev, [field]: value };
       if (field === 'conversation_mode') {
         if (value === 'shared') {
-          // Save current workers value before overwriting
+          // Save current values before overwriting
           savedWorkersRef.current = prev.parallel_workers;
           next.parallel_workers = 1;
+          next.run_count = 1;
         } else if (value === 'isolated') {
           // Restore the saved value
           next.parallel_workers = savedWorkersRef.current;
         }
       } else if (next.conversation_mode === 'shared') {
-        // Keep workers at 1 regardless of other field changes
+        // Keep workers and run_count at 1 regardless of other field changes
         next.parallel_workers = 1;
+        next.run_count = 1;
       }
       return next;
     });
@@ -374,7 +380,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Platform Credentials */}
       <div>
@@ -437,7 +443,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Organization Metadata */}
       <div>
@@ -483,7 +489,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* LLM Judge */}
       <div>
@@ -542,7 +548,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Execution Settings */}
       <div>
@@ -617,7 +623,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         </div>
       </div>
 
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Conversation Mode */}
       <div>

@@ -128,7 +128,7 @@ function InitStep({
           {state === 'failed' ? (errorText || 'Failed') : label}
         </p>
         {sublabel && state === 'active' && (
-          <p className="text-xs text-primary-500 mt-0.5">
+          <p className="text-xs text-warning-500 dark:text-warning-400 mt-0.5">
             <TypewriterText text={sublabel} />
           </p>
         )}
@@ -225,7 +225,12 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       }
       if (status.status === 'failed' || status.status === 'completed' || status.status === 'cancelled') {
         setRunStatus(status.status === 'completed' ? 'completed' : 'failed');
-        setCompletedCount(status.passed + status.failed + status.needs_review + status.skipped);
+        // Only mark auth done if scenarios actually ran (avoids masking auth failures)
+        const totalProgress = status.passed + status.failed + status.needs_review + status.skipped;
+        if (totalProgress > 0) {
+          setAuthDone(true);
+        }
+        setCompletedCount(totalProgress);
         if (status.status !== 'completed') {
           setErrorMessage(prev => prev || 'Test run failed');
         }
@@ -320,6 +325,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
 
   useEffect(() => {
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let pollRampTimeout: ReturnType<typeof setTimeout> | null = null;
     let reconnectAttempts = 0;
     let disposed = false;
 
@@ -334,8 +340,17 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         setRunStatus('running');
         // Immediate poll to catch up on events missed before WS connected
         pollRunStatus();
+        // Fast polling for the first 6 seconds (every 1s) to catch rapid runs,
+        // then switch to normal 3s interval
         if (!pollIntervalRef.current) {
-          pollIntervalRef.current = setInterval(pollRunStatus, 3000);
+          pollIntervalRef.current = setInterval(pollRunStatus, 1000);
+          pollRampTimeout = setTimeout(() => {
+            if (disposed || didCompleteRef.current) return;
+            if (pollIntervalRef.current) {
+              clearInterval(pollIntervalRef.current);
+              pollIntervalRef.current = setInterval(pollRunStatus, 3000);
+            }
+          }, 6000);
         }
       };
 
@@ -358,6 +373,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     return () => {
       disposed = true;
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (pollRampTimeout) clearTimeout(pollRampTimeout);
       wsRef.current?.close();
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
@@ -559,7 +575,11 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
                     : 'Running tests'
               }
             </p>
-            <p className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">
+            <p className={`text-xs mt-0.5 ${
+              summary || isFailed || (!isInit && completedCount > 0)
+                ? 'text-surface-400 dark:text-surface-500'
+                : 'text-warning-500 dark:text-warning-400'
+            }`}>
               {summary
                 ? (summary.duration_seconds > 0
                   ? `Finished in ${summary.duration_seconds >= 60
@@ -627,7 +647,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               <div className="h-full w-full bg-gradient-to-r from-danger-400 to-danger-500 rounded-full" />
             ) : isIndeterminate ? (
               <div className="relative h-full w-full">
-                <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 to-transparent animate-scan rounded-full" />
+                <div className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-primary-400 dark:via-surface-400 to-transparent animate-scan rounded-full" />
               </div>
             ) : (
               <div

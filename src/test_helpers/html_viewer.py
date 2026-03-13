@@ -722,9 +722,9 @@ class HTMLViewer:
             --md-sys-color-on-success-container: #B7F397;
 
             --md-sys-color-surface: #141218;
-            --md-sys-color-on-surface: #E6E0E9;
+            --md-sys-color-on-surface: #C8C2CF;
             --md-sys-color-surface-variant: #49454F;
-            --md-sys-color-on-surface-variant: #CAC4D0;
+            --md-sys-color-on-surface-variant: #B0ABB8;
             --md-sys-color-surface-container: #211F26;
             --md-sys-color-surface-container-low: #1D1B20;
             --md-sys-color-surface-container-high: #2B2930;

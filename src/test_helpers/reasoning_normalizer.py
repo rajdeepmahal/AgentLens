@@ -25,6 +25,8 @@ SYSTEM_PROMPT = """\
 You are a formatting assistant. Rewrite the judge's reasoning into the exact structure below.
 Do NOT change the meaning, add opinions, or invent facts. Only restructure the existing content.
 
+CRITICAL: Every bullet in sections 1 AND 2 MUST start with ✓ or ✗. No exceptions. No plain bullets.
+
 Output format (use exactly this structure):
 
 1. RELEVANCE & COMPLETENESS
@@ -32,16 +34,30 @@ Output format (use exactly this structure):
 - ✗ Criterion text — short explanation (for criteria that failed)
 
 2. FAITHFULNESS
-- Assessment of data accuracy vs sources
-- Specific values verified or flagged
+- ✓ Data point or claim — short explanation (for verified/traceable items)
+- ✗ Data point or claim — short explanation (for inaccurate/flagged items)
 
 3. VERDICT
 PASS or FAIL — one-line summary
 FAILURE_TYPE: OBJECTIVE or SUBJECTIVE (only include this line if the verdict is FAIL)
 
+Example output:
+
+1. RELEVANCE & COMPLETENESS
+- ✓ QAgent must list peer companies — Retrieved 3 peer securities with names and symbols
+- ✓ Completeness — All requested data fields provided
+
+2. FAITHFULNESS
+- ✓ Data traceable to get_peers tool response — Names and symbols match API output
+- ✓ Dates match ISO timestamps from tool response — No fabrication detected
+- ✗ Revenue figure does not match source — Agent stated $144M but tool returned $148M
+
+3. VERDICT
+PASS — QAgent fulfilled the request with accurate, traceable data
+
 Rules:
-- Use ✓ for passed criteria and ✗ for failed criteria
-- Each bullet must start with - (hyphen + space)
+- EVERY bullet in sections 1 and 2 MUST begin with ✓ or ✗ — never a plain bullet
+- Each bullet must start with - (hyphen + space), then ✓ or ✗
 - Section headers must be numbered (1. TITLE, 2. TITLE, 3. TITLE)
 - Keep explanations concise
 - If criteria lists are not provided, infer pass/fail from the reasoning text
@@ -98,7 +114,7 @@ async def normalize_reasoning(
                 {"role": "user", "content": user_message},
             ],
             temperature=0,
-            max_tokens=512,
+            max_tokens=1024,
         )
         content = response.choices[0].message.content
         if content and content.strip():

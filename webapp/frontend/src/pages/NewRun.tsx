@@ -425,15 +425,15 @@ export default function NewRun() {
         {/* Left — mode toggle + content */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Mode toggle */}
-          <div className="flex-shrink-0 flex items-center gap-1 mb-3 bg-surface-100/60 rounded-lg p-0.5 w-fit">
+          <div className="flex-shrink-0 flex items-center gap-2 mb-3">
             <button
               onClick={() => handleModeSwitch('upload')}
               disabled={isRunActive}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
                 ${inputMode === 'upload'
-                  ? 'bg-white text-primary-700 shadow-sm'
-                  : 'text-surface-500 hover:text-surface-700'
-                } disabled:opacity-50`}
+                  ? 'border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50'
+                  : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <Upload className="w-3.5 h-3.5" />
               Upload File
@@ -441,11 +441,11 @@ export default function NewRun() {
             <button
               onClick={() => handleModeSwitch('inline')}
               disabled={isRunActive}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
                 ${inputMode === 'inline'
-                  ? 'bg-white text-primary-700 shadow-sm'
-                  : 'text-surface-500 hover:text-surface-700'
-                } disabled:opacity-50`}
+                  ? 'border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50'
+                  : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <PenLine className="w-3.5 h-3.5" />
               Write Prompts
@@ -500,7 +500,7 @@ export default function NewRun() {
           `}
         >
           {/* Header with collapse toggle */}
-          <div className={`px-3 py-3.5 flex-shrink-0 flex items-center gap-2 ${configCollapsed ? 'border-b border-primary-100/30' : 'bg-gradient-to-r from-primary-600 to-indigo-600'}`}>
+          <div className={`px-3 py-3.5 flex-shrink-0 flex items-center gap-2 ${configCollapsed ? 'border-b border-primary-100/30 dark:border-surface-700' : 'bg-gradient-to-r from-primary-600 to-indigo-600 dark:from-surface-800 dark:to-surface-800 dark:border-b dark:border-surface-700'}`}>
             {configCollapsed ? (
               <button
                 onClick={() => setConfigCollapsed(false)}

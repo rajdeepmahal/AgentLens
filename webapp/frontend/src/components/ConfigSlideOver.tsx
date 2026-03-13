@@ -42,12 +42,12 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
         `}
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-primary-600 to-indigo-600 flex items-center gap-3 flex-shrink-0">
-          <Settings2 className="w-5 h-5 text-white/80" />
-          <h2 className="text-base font-semibold text-white flex-1">Configuration</h2>
+        <div className="px-6 py-4 bg-gradient-to-r from-primary-600 to-indigo-600 dark:from-surface-800 dark:to-surface-800 dark:border-b dark:border-surface-700 flex items-center gap-3 flex-shrink-0">
+          <Settings2 className="w-5 h-5 text-white/80 dark:text-surface-400" />
+          <h2 className="text-base font-semibold text-white dark:text-surface-100 flex-1">Configuration</h2>
           <button
             onClick={close}
-            className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/15 transition-colors"
+            className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/15 dark:text-surface-500 dark:hover:text-surface-200 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
