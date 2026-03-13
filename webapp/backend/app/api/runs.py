@@ -187,6 +187,7 @@ def _build_config_data(request, env_urls: dict) -> dict:
         "parallel_workers": request.parallel_workers or 3,
         "max_retries": request.max_retries or 0,
         "timeout_seconds": request.timeout_seconds or 300,
+        "conversation_mode": request.conversation_mode or "isolated",
     }
 
 

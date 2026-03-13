@@ -113,12 +113,6 @@ export default function FileAttachmentUpload({
             <p className="text-xs text-danger-600 dark:text-danger-400 bg-danger-50 dark:bg-danger-950 px-3 py-2 rounded-lg">{error}</p>
           )}
 
-          {hasAttachmentScenarios && !attachment && (
-            <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-100/60 dark:bg-amber-900/60 px-3 py-2 rounded-lg">
-              Some scenarios require a file attachment (e.g., PDF for analysis). Upload the file below.
-            </p>
-          )}
-
           {!attachment ? (
             <div
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}

@@ -20,7 +20,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from app.services.token_manager import TokenManager, _is_jwt_expired
+from app.services.token_manager import TokenManager, _is_jwt_expired, _get_jwt_expiry
 
 
 def _build_jwt(payload: dict) -> str:
@@ -69,6 +69,48 @@ class TestIsJwtExpired:
 
 
 # ═══════════════════════════════════════════════════════════════
+# 1b. _get_jwt_expiry
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestGetJwtExpiry:
+    """Given a JWT string, _get_jwt_expiry should extract the expiry correctly."""
+
+    def test_valid_token_returns_datetime(self):
+        """When token has exp claim, then returns datetime adjusted by buffer."""
+        exp_ts = time.time() + 3600
+        token = _build_jwt({"exp": exp_ts})
+        result = _get_jwt_expiry(token, buffer_seconds=300)
+        assert result is not None
+        # Should be exp - buffer (5 min)
+        from datetime import datetime
+        expected = datetime.utcfromtimestamp(exp_ts - 300)
+        assert abs((result - expected).total_seconds()) < 1
+
+    def test_no_exp_returns_none(self):
+        """When token has no exp claim, then returns None."""
+        token = _build_jwt({"sub": "user"})
+        assert _get_jwt_expiry(token) is None
+
+    def test_invalid_token_returns_none(self):
+        """When token is unparseable, then returns None."""
+        assert _get_jwt_expiry("not.a.valid.jwt") is None
+
+    def test_single_part_returns_none(self):
+        """When token has fewer than 2 parts, then returns None."""
+        assert _get_jwt_expiry("onlyonepart") is None
+
+    def test_expired_token_returns_past_datetime(self):
+        """When token exp is in the past, then returns a datetime in the past."""
+        exp_ts = time.time() - 100
+        token = _build_jwt({"exp": exp_ts})
+        result = _get_jwt_expiry(token, buffer_seconds=300)
+        assert result is not None
+        from datetime import datetime
+        assert result < datetime.utcnow()
+
+
+# ═══════════════════════════════════════════════════════════════
 # 2. TOKEN MANAGER — CACHE
 # ═══════════════════════════════════════════════════════════════
 
@@ -111,6 +153,45 @@ class TestTokenManagerCache:
         assert t1 == valid_token
         assert t2 == valid_token
         mock_fetch.assert_awaited_once()  # Only called once
+
+    @pytest.mark.asyncio
+    async def test_cache_uses_jwt_expiry(self, tm):
+        """When token has valid exp claim, then cache expiry is derived from JWT exp."""
+        exp_ts = time.time() + 7200  # 2 hours from now
+        valid_token = _build_jwt({"exp": exp_ts})
+
+        with patch.object(tm, "_fetch_token", new_callable=AsyncMock) as mock_fetch, \
+             patch("app.services.token_manager.settings") as mock_settings:
+            mock_settings.TOKEN_CACHE_DURATION_MINUTES = 60  # fallback = 1 hour
+            mock_fetch.return_value = valid_token
+
+            await tm.get_token("https://a.com", "u@t.com", "pass", "dev")
+
+        cache_key = tm._make_cache_key("https://a.com", "u@t.com", "dev")
+        _, expires_at = tm._cache[cache_key]
+        # Cache expiry should be ~exp - 5min buffer = ~115 min from now
+        # NOT the fallback 60 min
+        expected = datetime.utcfromtimestamp(exp_ts - 300)
+        assert abs((expires_at - expected).total_seconds()) < 2
+
+    @pytest.mark.asyncio
+    async def test_cache_falls_back_to_ttl_for_unparseable_jwt(self, tm):
+        """When JWT exp cannot be extracted, then cache uses static TTL fallback."""
+        # A token that's not a real JWT but passes through fetch
+        fake_token = "not-a-jwt"
+
+        with patch.object(tm, "_fetch_token", new_callable=AsyncMock) as mock_fetch, \
+             patch("app.services.token_manager.settings") as mock_settings:
+            mock_settings.TOKEN_CACHE_DURATION_MINUTES = 60
+            mock_fetch.return_value = fake_token
+
+            await tm.get_token("https://a.com", "u@t.com", "pass", "dev")
+
+        cache_key = tm._make_cache_key("https://a.com", "u@t.com", "dev")
+        _, expires_at = tm._cache[cache_key]
+        # Should use fallback: ~60 min from now
+        diff_minutes = (expires_at - datetime.utcnow()).total_seconds() / 60
+        assert 59 < diff_minutes < 61
 
     @pytest.mark.asyncio
     async def test_cache_ttl_expired_triggers_refetch(self, tm):

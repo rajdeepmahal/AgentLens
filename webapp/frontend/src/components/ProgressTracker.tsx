@@ -155,6 +155,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   // Use the prop as a starting estimate, then override with the backend value.
   const [totalScenarios, setTotalScenarios] = useState(initialTotal);
   const [runStatus, setRunStatus] = useState<'connecting' | 'running' | 'completed' | 'failed' | 'error'>('connecting');
+  const [authDone, setAuthDone] = useState(false);
   const [summary, setSummary] = useState<RunCompletedEvent | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -168,6 +169,8 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
   const didCompleteRef = useRef(false);
   // Prevent concurrent poll calls from overlapping
   const isPollingRef = useRef(false);
+  // Guard: only do one catch-up detail fetch per mount (for rerun / late WS connect)
+  const catchUpDoneRef = useRef(false);
 
   const pollRunStatus = useCallback(async () => {
     if (didCompleteRef.current) return; // already handled
@@ -178,6 +181,47 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       // Always sync total from backend (handles run_count expansion)
       if (status.total_scenarios > 0) {
         setTotalScenarios(status.total_scenarios);
+      }
+      // If any scenarios have completed, auth is definitely done.
+      // Use setCompletedCount with Math.max to never regress below WS-driven values.
+      const scenarioProgress = status.passed + status.failed + status.needs_review + status.skipped;
+      if (scenarioProgress > 0) {
+        setAuthDone(true);
+        setCompletedCount(prev => Math.max(prev, scenarioProgress));
+      }
+      // One-time catch-up: if WS missed early events (e.g. rerun), backfill
+      // scenario results from the full detail endpoint ONCE, then let WS take over.
+      if (status.status === 'running' && scenarioProgress > 0 && !catchUpDoneRef.current) {
+        catchUpDoneRef.current = true;
+        try {
+          const detail = await runsAPI.get(runId);
+          const results: ScenarioResult[] = detail.results ?? [];
+          if (results.length > 0) {
+            hadScenariosRef.current = true;
+            setScenarios(prev => {
+              if (prev.size >= results.length) return prev;
+              const next = new Map(prev);
+              for (const r of results) {
+                const iteration = r.iteration || 1;
+                const key = `${r.testrail_id}_${iteration}`;
+                if (!next.has(key)) {
+                  next.set(key, {
+                    testrail_id: r.testrail_id,
+                    scenario_name: iteration > 1 ? `${r.scenario_name} #${iteration}` : r.scenario_name,
+                    status: (r.status === 'error' ? 'failed' : r.status) as ScenarioProgress['status'],
+                    duration_ms: r.duration_ms,
+                    judge_verdict: r.judge_verdict,
+                    failure_type: r.failure_type,
+                    grounding_verdict: r.grounding_result?.verdict,
+                  });
+                }
+              }
+              return next;
+            });
+          }
+        } catch {
+          // Detail fetch failed — WS will deliver future events
+        }
       }
       if (status.status === 'failed' || status.status === 'completed' || status.status === 'cancelled') {
         setRunStatus(status.status === 'completed' ? 'completed' : 'failed');
@@ -263,10 +307,12 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
     didCompleteRef.current = false;
     hadScenariosRef.current = false;
     isPollingRef.current = false;
+    catchUpDoneRef.current = false;
     setScenarios(new Map());
     setCompletedCount(0);
     setIsCancelling(false);
     setRunStatus('connecting');
+    setAuthDone(false);
     setSummary(null);
     setErrorMessage(null);
     setTotalScenarios(initialTotal);
@@ -286,6 +332,8 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
       ws.onopen = () => {
         reconnectAttempts = 0;
         setRunStatus('running');
+        // Immediate poll to catch up on events missed before WS connected
+        pollRunStatus();
         if (!pollIntervalRef.current) {
           pollIntervalRef.current = setInterval(pollRunStatus, 3000);
         }
@@ -323,6 +371,10 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         if (data.total_scenarios) {
           setTotalScenarios(data.total_scenarios);
         }
+        break;
+
+      case 'auth_completed':
+        setAuthDone(true);
         break;
 
       case 'scenario_started':
@@ -467,12 +519,16 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
 
   // Determine init step states — show failure on the right step
   const authState: 'done' | 'active' | 'pending' | 'failed' =
-    isFailed && scenarios.size === 0 ? 'failed' :
-    runStatus === 'connecting' || (runStatus === 'running' && scenarios.size === 0) ? 'active' :
+    isFailed && scenarios.size === 0 && !authDone ? 'failed' :
+    authDone || scenarios.size > 0 ? 'done' :
+    runStatus === 'connecting' || runStatus === 'running' ? 'active' :
     'done';
 
   const executionState: 'done' | 'active' | 'pending' | 'failed' =
-    scenarios.size > 0 ? 'done' : 'pending';
+    scenarios.size > 0 ? 'done' :
+    isFailed && authDone ? 'failed' :
+    authDone ? 'active' :
+    'pending';
 
   return (
     <div className="space-y-4">
@@ -621,15 +677,17 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
             <div className="px-4 py-3 space-y-3">
               <InitStep
                 icon={KeyRound}
-                label="Authentication in progress"
-                sublabel={authPhrase}
+                label={authDone ? 'Authenticated' : 'Authenticating'}
+                sublabel={authState === 'active' ? authPhrase : undefined}
                 state={authState}
                 errorText={errorMessage || 'Authentication failed'}
               />
               <InitStep
                 icon={Play}
-                label={initPhrase}
+                label="Preparing scenarios"
+                sublabel={executionState === 'active' ? initPhrase : undefined}
                 state={executionState}
+                errorText={errorMessage || 'Initialization failed'}
               />
             </div>
           ) : sortedScenarios.length === 0 ? (

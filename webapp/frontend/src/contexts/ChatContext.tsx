@@ -31,7 +31,9 @@ interface ChatState {
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
   handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null) => void;
+  handleRerun: (completedMessageId: string) => void;
   clearMessages: () => void;
+  removeMessage: (id: string) => void;
 }
 
 const ChatContext = createContext<ChatState | null>(null);
@@ -45,6 +47,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const groundTruthRef = useRef<GroundTruthConfig | null>(null);
   const attachmentRef = useRef<AttachmentConfig | null>(null);
   const configRef = useRef<ConfigFormData | null>(null);
+  // Store last inline run params so rerun can replay them
+  const lastInlineRunRef = useRef<{ prompts: InlinePromptData[]; groundTruth: GroundTruthConfig | null } | null>(null);
   const { open: openConfig } = useConfigPanel();
 
   // Keep refs in sync
@@ -102,6 +106,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const clearMessages = useCallback(() => {
     if (isRunActive) return;
     setMessages([]);
+  }, [isRunActive]);
+
+  const removeMessage = useCallback((id: string) => {
+    if (isRunActive) return;
+    setMessages(prev => {
+      const idx = prev.findIndex(m => m.id === id);
+      if (idx === -1) return prev;
+      const idsToRemove = new Set<string>([id]);
+      // Also remove the preceding user_file message if dismissing a scenarios card
+      if (prev[idx].type === 'system_scenarios' && idx > 0 && prev[idx - 1].type === 'user_file') {
+        idsToRemove.add(prev[idx - 1].id);
+      }
+      return prev.filter(m => !idsToRemove.has(m.id));
+    });
   }, [isRunActive]);
 
   const REQUIRED_FIELDS: { key: keyof ConfigFormData; fieldId: string }[] = [
@@ -280,6 +298,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         q4_security_id: c.q4_security_id,
         llm_model: c.llm_model,
         q_agent_version: c.q_agent_version,
+        conversation_mode: c.conversation_mode,
         stream_enabled: c.stream_enabled,
         parallel_workers: c.parallel_workers,
         max_retries: c.max_retries,
@@ -336,6 +355,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const c = configRef.current!;
     setIsRunActive(true);
+    // Save params so rerun can replay this inline run
+    lastInlineRunRef.current = { prompts, groundTruth };
 
     try {
       const result = await runsAPI.startInline({
@@ -359,6 +380,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         q4_security_id: c.q4_security_id,
         llm_model: c.llm_model,
         q_agent_version: c.q_agent_version,
+        conversation_mode: c.conversation_mode,
         stream_enabled: c.stream_enabled,
         parallel_workers: c.parallel_workers,
         max_retries: c.max_retries,
@@ -427,6 +449,36 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const handleRerun = useCallback((completedMessageId: string) => {
+    if (isRunActive) return;
+
+    const currentMessages = messagesRef.current;
+    const idx = currentMessages.findIndex(m => m.id === completedMessageId);
+    if (idx === -1) return;
+
+    // Check if there's a scenarios message (file-based run) or saved inline params
+    let scenariosMessageId: string | null = null;
+    const next = currentMessages.filter(m => m.id !== completedMessageId);
+    for (let i = Math.min(idx - 1, next.length - 1); i >= 0; i--) {
+      if (next[i].type === 'system_scenarios') {
+        next[i] = { ...(next[i] as SystemScenariosMessage), frozen: false };
+        scenariosMessageId = next[i].id;
+        break;
+      }
+    }
+
+    if (scenariosMessageId) {
+      // File-based run: unfreeze scenarios and trigger handleRun
+      messagesRef.current = next;
+      setMessages(next);
+      handleRun(scenariosMessageId);
+    } else if (lastInlineRunRef.current) {
+      // Inline run: replay with saved prompts and ground truth
+      const { prompts, groundTruth } = lastInlineRunRef.current;
+      handleInlineRun(prompts, groundTruth);
+    }
+  }, [isRunActive, handleRun, handleInlineRun]);
+
   return (
     <ChatContext.Provider value={{
       messages,
@@ -443,7 +495,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handleGroundTruthChange,
       handleAttachmentChange,
       handleInlineRun,
+      handleRerun,
       clearMessages,
+      removeMessage,
     }}>
       {children}
     </ChatContext.Provider>

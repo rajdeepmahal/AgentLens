@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Eye,
   EyeOff,
@@ -8,6 +8,7 @@ import {
   Brain,
   Cog,
   Lock,
+  MessageSquare,
 } from 'lucide-react';
 import { configAPI } from '../api/client';
 import type { AvailableOptions } from '../types';
@@ -33,6 +34,7 @@ export interface ConfigFormData {
   llm_model: string;
   llm_api_key: string;
   q_agent_version: string;
+  conversation_mode: 'isolated' | 'shared';
   stream_enabled: boolean;
   parallel_workers: number;
   max_retries: number;
@@ -55,6 +57,7 @@ const defaultConfig: ConfigFormData = {
   llm_model: 'gpt-4o-mini',
   llm_api_key: '',
   q_agent_version: 'sidecar-v1',
+  conversation_mode: 'isolated',
   stream_enabled: false,
   parallel_workers: 3,
   max_retries: 0,
@@ -169,6 +172,9 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   const [options, setOptions] = useState<AvailableOptions | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+  // Stash the user's parallel_workers value so we can restore it when switching
+  // back from shared → isolated conversation mode.
+  const savedWorkersRef = useRef<number>(config.parallel_workers);
 
   useEffect(() => {
     loadOptions();
@@ -298,7 +304,23 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   };
 
   const updateConfig = (field: keyof ConfigFormData, value: string | number | boolean) => {
-    setConfig(prev => ({ ...prev, [field]: value }));
+    setConfig(prev => {
+      const next = { ...prev, [field]: value };
+      if (field === 'conversation_mode') {
+        if (value === 'shared') {
+          // Save current workers value before overwriting
+          savedWorkersRef.current = prev.parallel_workers;
+          next.parallel_workers = 1;
+        } else if (value === 'isolated') {
+          // Restore the saved value
+          next.parallel_workers = savedWorkersRef.current;
+        }
+      } else if (next.conversation_mode === 'shared') {
+        // Keep workers at 1 regardless of other field changes
+        next.parallel_workers = 1;
+      }
+      return next;
+    });
   };
 
   const urlsArePreset = !!(options?.environments.find(e => e.id === config.environment)?.base_url);
@@ -552,14 +574,18 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
           </InputField>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <InputField label="Parallel Workers" hint="1–10">
+            <InputField
+              label="Parallel Workers"
+              hint={config.conversation_mode === 'shared' ? 'Disabled — shared chat runs sequentially' : '1–10'}
+            >
               <input
                 type="number"
-                value={config.parallel_workers}
+                value={config.conversation_mode === 'shared' ? 1 : config.parallel_workers}
                 onChange={(e) => updateConfig('parallel_workers', parseInt(e.target.value) || 1)}
                 min={1}
                 max={10}
                 className="input"
+                disabled={config.conversation_mode === 'shared'}
               />
             </InputField>
             <InputField label="Max Retries" hint="0–5">
@@ -609,6 +635,64 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               Enable streaming responses
             </label>
           </div>
+        </div>
+      </div>
+
+      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 dark:via-primary-800/40 to-transparent" />
+
+      {/* Conversation Mode */}
+      <div>
+        <SectionHeader icon={MessageSquare} title="Conversation Mode" />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => updateConfig('conversation_mode', 'isolated')}
+              className={`p-3 rounded-xl border-2 text-left transition-all ${
+                config.conversation_mode === 'isolated'
+                  ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
+                  : 'border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 hover:border-surface-300 dark:hover:border-surface-600'
+              }`}
+            >
+              <div className={`text-sm font-semibold mb-0.5 ${
+                config.conversation_mode === 'isolated'
+                  ? 'text-primary-700 dark:text-primary-300'
+                  : 'text-surface-700 dark:text-surface-300'
+              }`}>
+                Separate chats
+              </div>
+              <div className="text-xs text-surface-500 dark:text-surface-400">
+                Each prompt starts a fresh conversation
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateConfig('conversation_mode', 'shared')}
+              className={`p-3 rounded-xl border-2 text-left transition-all ${
+                config.conversation_mode === 'shared'
+                  ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
+                  : 'border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 hover:border-surface-300 dark:hover:border-surface-600'
+              }`}
+            >
+              <div className={`text-sm font-semibold mb-0.5 ${
+                config.conversation_mode === 'shared'
+                  ? 'text-primary-700 dark:text-primary-300'
+                  : 'text-surface-700 dark:text-surface-300'
+              }`}>
+                Single chat session
+              </div>
+              <div className="text-xs text-surface-500 dark:text-surface-400">
+                All prompts sent back-to-back in one conversation
+              </div>
+            </button>
+          </div>
+          {config.conversation_mode === 'shared' && (
+            <div className="flex items-start gap-2 p-2.5 bg-warning-50 dark:bg-warning-950/40 border border-warning-200 dark:border-warning-800 rounded-lg">
+              <span className="text-xs text-warning-700 dark:text-warning-400">
+                Prompts will run sequentially in a single chat thread. This is slower but preserves conversation context between prompts.
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

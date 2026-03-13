@@ -9,6 +9,7 @@ interface ChatFeedProps {
   onToggleAll: (messageId: string) => void;
   onRun: (messageId: string) => void;
   onRunComplete: (results: RunCompletedEvent) => void;
+  onRemoveMessage: (messageId: string) => void;
   isRunActive: boolean;
 }
 
@@ -41,6 +42,7 @@ export default function ChatFeed({
   onToggleAll,
   onRun,
   onRunComplete,
+  onRemoveMessage,
   isRunActive,
 }: ChatFeedProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -69,6 +71,7 @@ export default function ChatFeed({
             onToggleAll={onToggleAll}
             onRun={onRun}
             onRunComplete={onRunComplete}
+            onRemoveMessage={onRemoveMessage}
             isRunActive={isRunActive}
           />
         ))}
