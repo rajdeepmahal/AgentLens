@@ -182,8 +182,6 @@ export default function NewRun() {
         conversation_mode: config.conversation_mode,
         stream_enabled: config.stream_enabled,
         parallel_workers: config.parallel_workers,
-        max_retries: config.max_retries,
-        timeout_seconds: config.timeout_seconds,
         run_count: config.run_count,
         scenario_ids: currentSelection,
         ...(groundTruthConfig?.datasetFileId ? {
@@ -264,8 +262,6 @@ export default function NewRun() {
         conversation_mode: config.conversation_mode,
         stream_enabled: config.stream_enabled,
         parallel_workers: config.parallel_workers,
-        max_retries: config.max_retries,
-        timeout_seconds: config.timeout_seconds,
         run_count: config.run_count,
         ...(inlineGroundTruth?.datasetFileId ? {
           ground_truth_file_id: inlineGroundTruth.datasetFileId,

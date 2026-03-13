@@ -301,8 +301,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         conversation_mode: c.conversation_mode,
         stream_enabled: c.stream_enabled,
         parallel_workers: c.parallel_workers,
-        max_retries: c.max_retries,
-        timeout_seconds: c.timeout_seconds,
         run_count: c.run_count,
         scenario_ids: scenarioIds,
         ...(gt?.datasetFileId ? {
@@ -383,8 +381,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         conversation_mode: c.conversation_mode,
         stream_enabled: c.stream_enabled,
         parallel_workers: c.parallel_workers,
-        max_retries: c.max_retries,
-        timeout_seconds: c.timeout_seconds,
         run_count: c.run_count,
         ...(groundTruth?.datasetFileId ? {
           ground_truth_file_id: groundTruth.datasetFileId,

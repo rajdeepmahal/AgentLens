@@ -113,8 +113,6 @@ export interface TestConfig {
   q_agent_version?: string;
   stream_enabled: boolean;
   parallel_workers: number;
-  max_retries: number;
-  timeout_seconds: number;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -240,8 +238,6 @@ export interface StartInlineRunRequest {
   conversation_mode?: 'isolated' | 'shared';
   stream_enabled?: boolean;
   parallel_workers?: number;
-  max_retries?: number;
-  timeout_seconds?: number;
   run_count?: number;
   ground_truth_file_id?: string;
   data_dictionary_file_id?: string;

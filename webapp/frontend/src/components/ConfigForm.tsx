@@ -37,8 +37,6 @@ export interface ConfigFormData {
   conversation_mode: 'isolated' | 'shared';
   stream_enabled: boolean;
   parallel_workers: number;
-  max_retries: number;
-  timeout_seconds: number;
   run_count: number;
 }
 
@@ -60,8 +58,6 @@ const defaultConfig: ConfigFormData = {
   conversation_mode: 'isolated',
   stream_enabled: false,
   parallel_workers: 3,
-  max_retries: 0,
-  timeout_seconds: 300,
   run_count: 1,
 };
 
@@ -573,10 +569,10 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </select>
           </InputField>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField
-              label="Parallel Workers"
-              hint={config.conversation_mode === 'shared' ? 'Disabled — shared chat runs sequentially' : '1–10'}
+              label="Parallel Runs"
+              hint={config.conversation_mode === 'shared' ? 'Disabled — shared chat runs sequentially' : 'Number of concurrent scenario runs'}
             >
               <input
                 type="number"
@@ -588,29 +584,6 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 disabled={config.conversation_mode === 'shared'}
               />
             </InputField>
-            <InputField label="Max Retries" hint="0–5">
-              <input
-                type="number"
-                value={config.max_retries}
-                onChange={(e) => updateConfig('max_retries', parseInt(e.target.value) || 0)}
-                min={0}
-                max={5}
-                className="input"
-              />
-            </InputField>
-            <InputField label="Timeout (s)" hint="60–1800">
-              <input
-                type="number"
-                value={config.timeout_seconds}
-                onChange={(e) => updateConfig('timeout_seconds', parseInt(e.target.value) || 300)}
-                min={60}
-                max={1800}
-                className="input"
-              />
-            </InputField>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <InputField label="Run Count" hint="Repeat each scenario 1–10 times">
               <input
                 type="number"
