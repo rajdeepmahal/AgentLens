@@ -80,4 +80,4 @@ Ready to commit: YES / NO (fix issues first)
 - **Be quiet on success**: If everything passes, keep the summary brief.
 - **Be loud on failure**: If something fails, show exactly what and where.
 - **Don't auto-fix**: Report issues, let the user decide.
-- **Run from project root**: All paths are relative to /Users/rajdeepmahal/Desktop/AgentLens
+- **Run from project root**: All paths are relative to the repository root

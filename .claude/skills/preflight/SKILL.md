@@ -156,7 +156,7 @@ Present a single summary table:
 
 ## Important Notes
 
-- **Always run from the project root** (`/Users/rajdeepmahal/Desktop/AgentLens` or subdirectory)
+- **Always run from the project root** (the repository root or a subdirectory)
 - **Parallel execution is critical** — run all checks simultaneously
 - **Only scan changed files** for dark mode / design system (not entire codebase)
 - **Do NOT auto-fix** — report only, let the user decide

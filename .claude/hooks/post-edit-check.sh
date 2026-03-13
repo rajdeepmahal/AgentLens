@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-cd /Users/rajdeepmahal/Desktop/AgentLens
+cd "$(git rev-parse --show-toplevel)"
 
 # Extract file_path from the JSON input
 FILE_PATH=$(python3 -c "
