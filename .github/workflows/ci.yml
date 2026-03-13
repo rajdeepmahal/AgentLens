@@ -53,7 +53,48 @@ jobs:
 
       - name: Lint
         run: cd webapp/frontend && npm run lint
-        continue-on-error: true
 
-      - name: Build (includes TypeScript check)
+      - name: TypeScript check
+        run: cd webapp/frontend && npx tsc --noEmit
+
+      - name: Build
         run: cd webapp/frontend && npm run build
+
+  dark-mode-check:
+    name: Dark Mode Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for missing dark mode variants
+        run: |
+          echo "Scanning .tsx files for missing dark: variants..."
+          ISSUES=0
+
+          for f in $(find webapp/frontend/src -name "*.tsx"); do
+            # Check className lines for bg-white without dark:
+            PROBLEMS=$(grep -n 'className' "$f" | grep -E '\bbg-white\b' | grep -v 'dark:' || true)
+            if [ -n "$PROBLEMS" ]; then
+              echo "❌ $f:"
+              echo "$PROBLEMS" | sed 's/^/   /'
+              ISSUES=$((ISSUES + 1))
+            fi
+
+            # Check for text-surface-900 without dark: on same className
+            PROBLEMS=$(grep -n 'className' "$f" | grep 'text-surface-900' | grep -v 'dark:' || true)
+            if [ -n "$PROBLEMS" ]; then
+              echo "❌ $f:"
+              echo "$PROBLEMS" | sed 's/^/   /'
+              ISSUES=$((ISSUES + 1))
+            fi
+          done
+
+          if [ $ISSUES -gt 0 ]; then
+            echo ""
+            echo "⚠️  Found $ISSUES file(s) with potential dark mode gaps."
+            echo "Each className with bg-white or text-surface-900 should have a dark: counterpart."
+            # Non-blocking for now — set to exit 1 to enforce
+            exit 0
+          else
+            echo "✅ All .tsx files have proper dark: variants"
+          fi

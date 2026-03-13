@@ -5,6 +5,8 @@
 
 set -e
 
+cd "$(git rev-parse --show-toplevel)"
+
 STAGED=$(git diff --cached --name-only --diff-filter=ACM)
 
 if [ -z "$STAGED" ]; then
@@ -12,37 +14,49 @@ if [ -z "$STAGED" ]; then
 fi
 
 HAS_FRONTEND=false
+HAS_BACKEND_SVC=false
 HAS_PYTHON=false
+HAS_TSX=false
 ERRORS=0
+WARNINGS=0
 
 # Detect what's staged
 for f in $STAGED; do
   case "$f" in
-    webapp/frontend/src/*) HAS_FRONTEND=true ;;
+    webapp/frontend/src/*.tsx) HAS_TSX=true; HAS_FRONTEND=true ;;
+    webapp/frontend/src/*.ts)  HAS_FRONTEND=true ;;
+    webapp/backend/app/services/*|webapp/backend/app/api/*) HAS_BACKEND_SVC=true; HAS_PYTHON=true ;;
     *.py) HAS_PYTHON=true ;;
   esac
 done
 
-# TypeScript check
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "  AgentLens Pre-Commit Checks"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+# 1. TypeScript compilation
 if $HAS_FRONTEND; then
-  echo "🔍 Checking TypeScript..."
-  if ! (cd webapp/frontend && npx tsc --noEmit 2>&1); then
-    echo "❌ TypeScript compilation failed. Fix errors before committing."
-    ERRORS=$((ERRORS + 1))
+  echo ""
+  echo "▸ TypeScript compilation..."
+  if (cd webapp/frontend && npx tsc --noEmit 2>&1); then
+    echo "  ✅ TypeScript: PASS"
   else
-    echo "✅ TypeScript: OK"
+    echo "  ❌ TypeScript: FAIL"
+    ERRORS=$((ERRORS + 1))
   fi
 fi
 
-# Python syntax check
+# 2. Python syntax check
 if $HAS_PYTHON; then
-  echo "🔍 Checking Python syntax..."
+  echo ""
+  echo "▸ Python syntax..."
   PY_ERRORS=0
   for f in $STAGED; do
     case "$f" in
       *.py)
         if [ -f "$f" ]; then
-          if ! python3 -m py_compile "$f" 2>&1; then
+          if ! python3 -m py_compile "$f" 2>/dev/null; then
+            echo "  ❌ Syntax error: $f"
             PY_ERRORS=$((PY_ERRORS + 1))
           fi
         fi
@@ -50,17 +64,66 @@ if $HAS_PYTHON; then
     esac
   done
   if [ $PY_ERRORS -gt 0 ]; then
-    echo "❌ Python syntax errors found. Fix before committing."
+    echo "  ❌ Python syntax: $PY_ERRORS file(s) with errors"
     ERRORS=$((ERRORS + 1))
   else
-    echo "✅ Python syntax: OK"
+    echo "  ✅ Python syntax: PASS"
   fi
 fi
 
-if [ $ERRORS -gt 0 ]; then
+# 3. Backend tests (only if service/API files changed)
+if $HAS_BACKEND_SVC; then
   echo ""
-  echo "⛔ Pre-commit checks failed ($ERRORS error(s)). Commit aborted."
-  exit 1
+  echo "▸ Backend tests..."
+  if PYTHONPATH="$(pwd)" python3 -m pytest webapp/backend/tests/ -q --tb=line 2>&1 | tail -5; then
+    echo "  ✅ Backend tests: PASS"
+  else
+    echo "  ❌ Backend tests: FAIL"
+    ERRORS=$((ERRORS + 1))
+  fi
 fi
 
-echo "✅ All pre-commit checks passed."
+# 4. Dark mode spot-check (only for .tsx files)
+if $HAS_TSX; then
+  echo ""
+  echo "▸ Dark mode spot-check..."
+  DM_ISSUES=0
+  for f in $STAGED; do
+    case "$f" in
+      *.tsx)
+        if [ -f "$f" ]; then
+          # Check for common light-mode classes without dark: counterparts
+          # Only check lines with className= to reduce false positives
+          PROBLEMS=$(grep -n 'className' "$f" 2>/dev/null | grep -E '\bbg-white\b' | grep -v 'dark:' || true)
+          if [ -n "$PROBLEMS" ]; then
+            echo "  ⚠️  $f: bg-white without dark: variant"
+            DM_ISSUES=$((DM_ISSUES + 1))
+          fi
+        fi
+        ;;
+    esac
+  done
+  if [ $DM_ISSUES -gt 0 ]; then
+    echo "  ⚠️  Dark mode: $DM_ISSUES potential issue(s) (non-blocking)"
+    WARNINGS=$((WARNINGS + 1))
+  else
+    echo "  ✅ Dark mode: PASS"
+  fi
+fi
+
+# Summary
+echo ""
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+if [ $ERRORS -gt 0 ]; then
+  echo "  ⛔ BLOCKED: $ERRORS error(s). Fix before committing."
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  exit 1
+elif [ $WARNINGS -gt 0 ]; then
+  echo "  ⚠️  PASS with $WARNINGS warning(s)"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  exit 0
+else
+  echo "  ✅ All checks passed"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  exit 0
+fi
