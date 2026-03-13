@@ -63,9 +63,16 @@ Scenario: {scenario_description}
 Criteria:
 {criteria_str}
 
+VISUALIZATIONS & UI-RENDERED CONTENT:
+QAgent can create charts, graphs, tables, and other visual elements (pie charts, bar charts, line graphs, etc.) by invoking tools. These visualizations are rendered in the user's browser — you CANNOT see the rendered output, only the tool call and its parameters.
+- If a criterion asks the agent to "provide", "show", or "display" a visualization, treat the appropriate tool call with correct parameters (chart type, data fields, labels) as FULFILLING that criterion.
+- Do NOT fail a criterion because the visual is "missing" from the text response — the tool call IS the delivery mechanism.
+- DO evaluate whether the tool call parameters match the request (e.g., correct chart type, relevant data categories).
+- If the agent acknowledges the visualization in its text response (e.g., "Here is the pie chart of..."), treat this as additional evidence of fulfillment.
+
 PASS if: question addressed, info provided (or unavailability explained), claims traceable to sources.
 FAIL if: question ignored, key info missing without explanation, claims contradict sources or fabricated.
-Do NOT penalize: clarifying questions, options, "data unavailable", multi-turn progress, referencing user context.
+Do NOT penalize: clarifying questions, options, "data unavailable", multi-turn progress, referencing user context, UI-rendered visualizations delivered via tool calls.
 Uncertainty: If can't verify, mark inconclusive, not hallucination.
 
 When calling finish_test, if verdict is "fail", include one of these exact strings in your reasoning:

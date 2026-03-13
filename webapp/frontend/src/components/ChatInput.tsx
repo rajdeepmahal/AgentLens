@@ -1,36 +1,37 @@
 import { useState, useCallback, useRef } from 'react';
-import { Upload, Send, X, FileText } from 'lucide-react';
+import { Send, X, FileText, Upload, PenLine } from 'lucide-react';
 
 interface ChatInputProps {
   onSendFile: (file: File) => void;
+  onSwitchToInline: () => void;
   disabled?: boolean;
 }
 
-export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
+export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: ChatInputProps): JSX.Element {
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isValidFile = (file: File) =>
+  const isValidFile = (file: File): boolean =>
     file.name.endsWith('.yaml') || file.name.endsWith('.yml') || file.name.endsWith('.csv');
 
-  const handleFileSelect = useCallback((file: File) => {
+  const handleFileSelect = useCallback((file: File): void => {
     if (isValidFile(file)) {
       setStagedFile(file);
     }
   }, []);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
+  const handleDragOver = useCallback((e: React.DragEvent): void => {
     e.preventDefault();
     if (!disabled) setIsDragging(true);
   }, [disabled]);
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
+  const handleDragLeave = useCallback((e: React.DragEvent): void => {
     e.preventDefault();
     setIsDragging(false);
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  const handleDrop = useCallback((e: React.DragEvent): void => {
     e.preventDefault();
     setIsDragging(false);
     if (disabled) return;
@@ -38,13 +39,13 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
     if (file) handleFileSelect(file);
   }, [disabled, handleFileSelect]);
 
-  const handleSend = () => {
+  const handleSend = (): void => {
     if (!stagedFile || disabled) return;
     onSendFile(stagedFile);
     setStagedFile(null);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -56,17 +57,16 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="px-4 py-3"
+      className="py-3"
     >
-      <div className="max-w-5xl mx-auto flex items-center gap-2">
-        {/* Main input area */}
+      <div className="max-w-5xl mx-auto px-4 flex items-center gap-2">
+        {/* Drop zone — drag-only */}
         <div
-          onClick={() => !stagedFile && !disabled && fileInputRef.current?.click()}
           onKeyDown={handleKeyDown}
           tabIndex={0}
           className={`
             flex-1 min-w-0 flex items-center gap-3 px-5 py-3
-            border rounded-2xl transition-all duration-200 cursor-pointer
+            border rounded-2xl transition-all duration-200
             ${isDragging
               ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80 shadow-md shadow-primary-200/30 dark:shadow-primary-900/30'
               : stagedFile
@@ -86,25 +86,25 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
                 </span>
               </div>
               <button
-                onClick={(e) => { e.stopPropagation(); setStagedFile(null); }}
+                onClick={() => setStagedFile(null)}
                 className="p-1 hover:bg-primary-100 dark:hover:bg-primary-900 rounded-lg transition-colors flex-shrink-0"
               >
                 <X className="w-3.5 h-3.5 text-surface-400" />
               </button>
             </>
           ) : (
-            <>
-              <Upload className={`w-4.5 h-4.5 flex-shrink-0 transition-colors ${isDragging ? 'text-primary-500' : 'text-primary-400'}`} />
-              <span className={`text-base select-none transition-colors ${isDragging ? 'text-primary-600 font-medium' : 'text-surface-500 dark:text-surface-300'}`}>
-                {isDragging ? 'Drop your file here...' : 'Drop a scenario file here or click to browse'}
+            <div className="flex-1 min-w-0 select-none">
+              <span className={`text-base transition-colors ${isDragging ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-700 dark:text-surface-200'}`}>
+                {isDragging ? 'Drop your file here...' : 'Drag and drop your scenario file here'}
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-primary-500 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-700/50 px-2.5 py-0.5 rounded-lg flex-shrink-0 ml-auto">
-                .yaml .csv
+              <span className={`text-sm transition-colors block sm:inline sm:ml-2 ${isDragging ? 'text-primary-500' : 'text-surface-400 dark:text-surface-500'}`}>
+                Supports YAML and CSV formats
               </span>
-            </>
+            </div>
           )}
         </div>
 
+        {/* Hidden file input */}
         <input
           ref={fileInputRef}
           type="file"
@@ -116,6 +116,34 @@ export default function ChatInput({ onSendFile, disabled }: ChatInputProps) {
             e.target.value = '';
           }}
         />
+
+        {/* Upload File button — opens file browser */}
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={disabled}
+          className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all flex-shrink-0
+            border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800
+            text-surface-700 dark:text-surface-200
+            hover:border-primary-300 dark:hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-sm
+            disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Upload className="w-4 h-4" />
+          Upload File
+        </button>
+
+        {/* Write Prompts button — switches to inline mode */}
+        <button
+          onClick={onSwitchToInline}
+          disabled={disabled}
+          className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all flex-shrink-0
+            border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800
+            text-surface-700 dark:text-surface-200
+            hover:border-primary-300 dark:hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-sm
+            disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <PenLine className="w-4 h-4" />
+          Write Prompts
+        </button>
 
         {/* Send button */}
         <button

@@ -61,13 +61,12 @@ class QAgent(scenario.AgentAdapter):
                 f"Using as-is, but API may reject it."
             )
         
-        # Use shared client if provided, otherwise create a new one
-        self.client = client
-        self._own_client = False
-        
-        if self.client is None:
-            self.client = httpx.AsyncClient(timeout=HTTPTimeout.DEFAULT_API)
-            self._own_client = True
+        # Store shared client if provided; otherwise we create a fresh
+        # per-request client in _get_client() to avoid cross-event-loop
+        # TCP transport issues (scenario.run() spawns a new loop per call).
+        self._shared_client = client
+        self._own_client = client is None
+        self._client_timeout = HTTPTimeout.DEFAULT_API
             
         # Optional token refresh callback (webapp injects this for 401 retry)
         self._token_refresh_fn = config.token_refresh_fn
@@ -86,11 +85,17 @@ class QAgent(scenario.AgentAdapter):
             await self.close()
 
     def _get_is_async(self) -> bool:
-        return isinstance(self.client, httpx.AsyncClient)
+        if self._shared_client is not None:
+            return isinstance(self._shared_client, httpx.AsyncClient)
+        return True  # per-request clients are always async
 
     async def _post(self, url: str, retry_on_401: bool = True, **kwargs) -> tuple[httpx.Response, float, bool]:
         """
         Execute a POST request with automatic retry on 401.
+
+        When no shared client was provided, creates a fresh httpx.AsyncClient
+        for each request to avoid TCP transport errors across event loops
+        (the scenario framework runs each scenario in a new thread/loop).
 
         Returns:
             Tuple of (response, e2e_latency_ms, auth_retry_occurred) where:
@@ -105,12 +110,19 @@ class QAgent(scenario.AgentAdapter):
         # Capture start time using monotonic clock (immune to system clock changes)
         start_time = time.monotonic()
 
-        if self._get_is_async():
-            resp = await self.client.post(url, **kwargs)
+        if self._shared_client is not None:
+            # Shared client provided — use it directly
+            if self._get_is_async():
+                resp = await self._shared_client.post(url, **kwargs)
+            else:
+                resp = await anyio.to_thread.run_sync(
+                    lambda: self._shared_client.post(url, **kwargs)
+                )
         else:
-            resp = await anyio.to_thread.run_sync(
-                lambda: self.client.post(url, **kwargs)
-            )
+            # No shared client — create a fresh async client per request
+            # to avoid stale TCP transports across event loops.
+            async with httpx.AsyncClient(timeout=self._client_timeout) as client:
+                resp = await client.post(url, **kwargs)
 
         # Capture end time and calculate latency for this request only
         end_time = time.monotonic()
@@ -233,12 +245,31 @@ class QAgent(scenario.AgentAdapter):
             
             # Determine if this is a new chat or continuation
             is_new_chat = len(self.message_history) == 0
-            
+
+            logger.info(
+                f"[SharedSession] is_new_chat={is_new_chat}, "
+                f"message_history_len={len(self.message_history)}, "
+                f"chat_id={self.chat_id}, adapter_id={id(self)}"
+            )
+
             if is_new_chat:
                 response, e2e_latency_ms, auth_retry_occurred = await self._create_chat(last_user_message, files=files)
+                # Update chat_id from the API response in case the server
+                # assigned a different ID than the one we sent.
+                response_chat_id = response.get("id") or response.get("chatId") or response.get("chat_id")
+                if response_chat_id and response_chat_id != self.chat_id:
+                    logger.info(
+                        f"[SharedSession] Server returned different chat_id: "
+                        f"sent={self.chat_id}, received={response_chat_id}. Updating."
+                    )
+                    self.chat_id = response_chat_id
+                elif response_chat_id:
+                    logger.info(f"[SharedSession] Chat created with id={response_chat_id}")
+                else:
+                    logger.warning(f"[SharedSession] No chat_id found in create response keys: {list(response.keys())}")
             else:
                 response, e2e_latency_ms, auth_retry_occurred = await self._add_message(last_user_message, files=files)
-            
+
             # Store raw response for debugging/analysis
             self.raw_api_responses.append(response)
             self.raw_api_response = response  # last turn shortcut
@@ -352,7 +383,8 @@ class QAgent(scenario.AgentAdapter):
     
     async def close(self):
         """Clean up resources"""
-        if self._get_is_async():
-            await self.client.aclose()
-        elif hasattr(self.client, "close"):
-            self.client.close()
+        if self._shared_client is not None:
+            if self._get_is_async():
+                await self._shared_client.aclose()
+            elif hasattr(self._shared_client, "close"):
+                self._shared_client.close()

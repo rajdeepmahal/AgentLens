@@ -54,6 +54,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
   const restoredRef = useRef(false);
   // Abort in-flight validate/upload if user selects a new file or component unmounts
   const abortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // On mount, notify parent of restored state; on unmount, abort in-flight requests
   useEffect(() => {
@@ -214,8 +215,9 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onClick={() => !file && fileInputRef.current?.click()}
         className={`
-          relative rounded-xl transition-all duration-200 overflow-hidden border-2 border-dashed
+          relative rounded-xl transition-all duration-200 overflow-hidden border-2 border-dashed cursor-pointer
           ${isDragging
             ? 'border-primary-400 bg-primary-50/80 shadow-lg shadow-primary-200/30'
             : file
@@ -233,10 +235,11 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
             <p className="text-surface-700 font-medium mb-1">Drop your YAML or CSV file here</p>
             <p className="text-sm text-surface-500">or click to browse</p>
             <input
+              ref={fileInputRef}
               type="file"
               accept=".yaml,.yml,.csv"
               onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              className="hidden"
             />
           </div>
         ) : (

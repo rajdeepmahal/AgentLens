@@ -8,6 +8,8 @@ import {
   CheckCircle,
   XCircle,
   ArrowRight,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
@@ -27,6 +29,7 @@ interface ChatBubbleProps {
   onToggleAll?: (messageId: string) => void;
   onRun?: (messageId: string) => void;
   onRunComplete?: (results: RunCompletedEvent) => void;
+  onRemoveMessage?: (messageId: string) => void;
   isRunActive?: boolean;
 }
 
@@ -134,12 +137,14 @@ function ScenariosBubble({
   onToggleScenario,
   onToggleAll,
   onRun,
+  onRemoveMessage,
   isRunActive,
 }: {
   message: SystemScenariosMessage;
   onToggleScenario?: (messageId: string, scenarioId: number) => void;
   onToggleAll?: (messageId: string) => void;
   onRun?: (messageId: string) => void;
+  onRemoveMessage?: (messageId: string) => void;
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
@@ -197,6 +202,16 @@ function ScenariosBubble({
             >
               {selectedIds.size === scenarios.length ? 'Clear all' : 'Select all'}
             </button>
+            <button
+              onClick={() => onRemoveMessage?.(id)}
+              title="Dismiss"
+              className="p-1.5 rounded-lg transition-all
+                text-surface-400 dark:text-surface-500
+                hover:text-danger-600 dark:hover:text-danger-400
+                hover:bg-danger-50 dark:hover:bg-danger-950"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -238,6 +253,16 @@ function ScenariosBubble({
           </table>
         </div>
 
+        {/* Attachment required banner — draws attention when scenarios need a file */}
+        {hasAttachmentScenarios && !attachmentConfig && (
+          <div className="mx-4 mt-3 mb-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 animate-fade-in">
+            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 animate-pulse" />
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+              Some selected scenarios require a file attachment. Upload one below to enable the Run button.
+            </p>
+          </div>
+        )}
+
         {/* Ground Truth Upload — between table and Run button */}
         <GroundTruthUpload
           visible
@@ -275,8 +300,11 @@ function RunningBubble({ runId, totalScenarios, onRunComplete }: {
   );
 }
 
-function CompletedBubble({ message }: { message: SystemCompletedMessage }) {
+function CompletedBubble({ message, isRunActive }: { message: SystemCompletedMessage; isRunActive?: boolean }) {
   const navigate = useNavigate();
+  const { handleRerun, messages } = useChat();
+  // Only show Rerun on the most recent completed bubble
+  const canRerun = messages.filter(m => m.type === 'system_completed').pop()?.id === message.id;
   const hasFailures = message.failed > 0;
   const hasNeedsReview = message.needsReview > 0;
   const isSuccess = message.status === 'completed' && message.passed > 0 && !hasFailures && !hasNeedsReview;
@@ -306,13 +334,25 @@ function CompletedBubble({ message }: { message: SystemCompletedMessage }) {
             </p>
           </div>
         </div>
-        <button
-          onClick={() => navigate(`/runs/${message.runId}`)}
-          className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex-shrink-0"
-        >
-          View Results
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          {canRerun && (
+            <button
+              onClick={() => handleRerun(message.id)}
+              disabled={isRunActive}
+              className="flex items-center gap-1 text-sm font-medium text-surface-500 dark:text-surface-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Rerun
+            </button>
+          )}
+          <button
+            onClick={() => navigate(`/runs/${message.runId}`)}
+            className="flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+          >
+            View Results
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </SystemWrapper>
   );
@@ -324,6 +364,7 @@ export default function ChatBubble({
   onToggleAll,
   onRun,
   onRunComplete,
+  onRemoveMessage,
   isRunActive,
 }: ChatBubbleProps) {
   switch (message.type) {
@@ -349,6 +390,7 @@ export default function ChatBubble({
           onToggleScenario={onToggleScenario}
           onToggleAll={onToggleAll}
           onRun={onRun}
+          onRemoveMessage={onRemoveMessage}
           isRunActive={isRunActive}
         />
       );
@@ -363,7 +405,7 @@ export default function ChatBubble({
       );
 
     case 'system_completed':
-      return <CompletedBubble message={message} />;
+      return <CompletedBubble message={message} isRunActive={isRunActive} />;
 
     default:
       return null;

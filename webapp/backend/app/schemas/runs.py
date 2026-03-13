@@ -3,7 +3,7 @@ Test Run Schemas
 
 Pydantic models for test execution and results.
 """
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.ground_truth import GroundingResultResponse
@@ -28,6 +28,7 @@ class RunConfigBase(BaseModel):
     q4_security_id: Optional[str] = None
     llm_model: Optional[str] = "gpt-4o-mini"
     q_agent_version: Optional[str] = "sidecar-v1"
+    conversation_mode: Optional[Literal["isolated", "shared"]] = "isolated"
     stream_enabled: Optional[bool] = False
     parallel_workers: Optional[int] = 3
     max_retries: Optional[int] = 0

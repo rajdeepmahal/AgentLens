@@ -19,6 +19,35 @@ _MAX_FETCH_RETRIES = 3
 _RETRY_DELAY_SECONDS = 2
 
 
+def _get_jwt_expiry(token: str, buffer_seconds: int = 300) -> Optional[datetime]:
+    """
+    Extract the expiry from a JWT and return it as a datetime, adjusted by buffer.
+
+    Returns None if the token cannot be parsed or has no ``exp`` claim.
+    The returned datetime is ``exp - buffer_seconds`` so callers can treat it
+    as the latest safe-to-use deadline.
+    """
+    try:
+        import base64
+        import json as _json
+
+        parts = token.split(".")
+        if len(parts) < 2:
+            return None
+
+        payload_b64 = parts[1]
+        payload_b64 += "=" * (-len(payload_b64) % 4)
+        payload = _json.loads(base64.urlsafe_b64decode(payload_b64))
+
+        exp = payload.get("exp")
+        if exp is None:
+            return None
+
+        return datetime.utcfromtimestamp(exp - buffer_seconds)
+    except Exception:
+        return None
+
+
 def _is_jwt_expired(token: str, buffer_seconds: int = 300) -> bool:
     """
     Check whether a JWT token is expired (or will expire within buffer_seconds).
@@ -109,10 +138,17 @@ class TokenManager:
         token = await self._fetch_token(base_url, email, password)
 
         if token:
-            # Cache the token
-            expires_at = datetime.utcnow() + timedelta(
-                minutes=settings.TOKEN_CACHE_DURATION_MINUTES
-            )
+            # Derive cache expiry from actual JWT exp claim (with 5-min buffer).
+            # Falls back to static TOKEN_CACHE_DURATION_MINUTES if JWT can't be parsed.
+            jwt_expiry = _get_jwt_expiry(token, buffer_seconds=300)
+            if jwt_expiry and jwt_expiry > datetime.utcnow():
+                expires_at = jwt_expiry
+                logger.info(f"Token JWT expires at {jwt_expiry.isoformat()} (with 5-min buffer)")
+            else:
+                expires_at = datetime.utcnow() + timedelta(
+                    minutes=settings.TOKEN_CACHE_DURATION_MINUTES
+                )
+                logger.info(f"Could not extract JWT expiry, using fallback TTL of {settings.TOKEN_CACHE_DURATION_MINUTES} min")
             async with self._lock:
                 self._cache[cache_key] = (token, expires_at)
             logger.info(f"Token cached until {expires_at.isoformat()}")

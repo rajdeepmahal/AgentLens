@@ -237,6 +237,7 @@ export interface StartInlineRunRequest {
   q4_security_id?: string;
   llm_model?: string;
   q_agent_version?: string;
+  conversation_mode?: 'isolated' | 'shared';
   stream_enabled?: boolean;
   parallel_workers?: number;
   max_retries?: number;
