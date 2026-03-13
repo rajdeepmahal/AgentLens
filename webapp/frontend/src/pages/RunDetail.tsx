@@ -26,6 +26,31 @@ export default function RunDetail() {
     if (runId) loadRunDetail();
   }, [runId]);
 
+  // Sync parent dark mode into the HTML viewer iframe
+  useEffect(() => {
+    const syncThemeToIframe = (): void => {
+      const iframe = iframeRef.current;
+      if (!iframe?.contentDocument) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      iframe.contentDocument.documentElement.classList.toggle('dark', isDark);
+    };
+
+    // Watch for class changes on <html> (the dark mode toggle)
+    const observer = new MutationObserver(syncThemeToIframe);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // Also sync on iframe load
+    const iframe = iframeRef.current;
+    if (iframe) {
+      iframe.addEventListener('load', syncThemeToIframe);
+    }
+
+    return () => {
+      observer.disconnect();
+      if (iframe) iframe.removeEventListener('load', syncThemeToIframe);
+    };
+  }, [htmlContent]);
+
   const loadRunDetail = async () => {
     if (!runId) return;
     try {

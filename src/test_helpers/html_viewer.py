@@ -875,8 +875,6 @@ class HTMLViewer:
         }}
 
         .app-bar-content {{
-            max-width: 1900px;
-            margin: 0 auto;
             display: flex;
             align-items: center;
             gap: 16px;
@@ -903,8 +901,7 @@ class HTMLViewer:
 
         /* Stats Cards */
         .stats-container {{
-            max-width: 1900px;
-            margin: 24px auto;
+            margin: 24px 0;
             padding: 0 24px;
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1113,8 +1110,7 @@ class HTMLViewer:
 
         /* Legend */
         .legend-container {{
-            max-width: 1900px;
-            margin: 0 auto 24px;
+            margin: 0 0 24px;
             padding: 0 24px;
         }}
 
@@ -1275,8 +1271,7 @@ class HTMLViewer:
 
         /* Run Environment */
         .env-container {{
-            max-width: 1900px;
-            margin: 0 auto 24px;
+            margin: 0 0 24px;
             padding: 0 24px;
         }}
 
@@ -1368,8 +1363,7 @@ class HTMLViewer:
 
         /* Filter */
         .filter-container {{
-            max-width: 1900px;
-            margin: 0 auto 24px;
+            margin: 0 0 24px;
             padding: 0 24px;
         }}
 
