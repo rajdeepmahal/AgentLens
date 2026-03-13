@@ -242,5 +242,58 @@ When in doubt, read the current ARCHITECTURE.md diagrams and check if your chang
 - Prefer editing existing files over creating new ones. Only create new files when the feature is clearly a separate concern (new API router, new component).
 - When adding new Tailwind classes, always check `tailwind.config.js` for available custom values before using arbitrary values.
 
+---
+
+## Automation Rules
+
+### After Every Implementation Task
+
+When you finish writing or modifying code (before the user asks to commit), **proactively run `/post-change`** to catch issues early. This is a lightweight check that only runs what's relevant to the files you changed.
+
+### Before Every Commit
+
+Never commit without quality checks. The workflow is:
+
+1. Run `/post-change` (if not already done)
+2. If `/post-change` reports failures, fix them first
+3. Stage and commit
+
+The git pre-commit hook (`.githooks/pre-commit`) enforces TypeScript compilation and Python syntax as a safety net. To activate it:
+```bash
+git config core.hooksPath .githooks
+```
+
+### After UI Changes
+
+When frontend component or page files are modified, Claude should proactively:
+1. Run `/post-change` (catches TypeScript errors and dark mode gaps)
+2. Suggest running `/verify-ui` if the changes are visual (layout, colors, states)
+
+Do NOT automatically run `/verify-ui` or `/audit-ui` — these are heavier and should be explicitly requested or suggested.
+
+### Before Pushing
+
+Always use `git push` only after `/post-change` passes. For major features, suggest `/preflight` for a comprehensive check.
+
+### Skill Quick Reference
+
+| Skill | When to Use | Weight |
+|-------|-------------|--------|
+| `/post-change` | After every code change (auto-triggered) | Light — seconds |
+| `/preflight` | Before major commits, before pushing | Medium — ~30s |
+| `/verify-ui` | After visual/layout changes (suggest to user) | Heavy — minutes |
+| `/audit-ui` | Periodic health checks, onboarding | Heavy — minutes |
+| `/scaffold` | Creating new components, pages, routes, services | Light — seconds |
+| `/debug-ui` | When CSS/layout issues arise | Medium — interactive |
+| `/doc-sync` | Before releases, after major refactors | Medium — ~30s |
+| `/sync-skills` | After repo refactors that rename files/paths | Light — seconds |
+
+### Agent Quick Reference
+
+| Agent | When to Use |
+|-------|-------------|
+| `exploratory-tester` | QA sweeps, pre-release, bug hunting, verifying a feature end-to-end |
+| `code-quality-checker` | After making code changes, before committing |
+
 # currentDate
-Today's date is 2026-03-07.
+Today's date is 2026-03-13.

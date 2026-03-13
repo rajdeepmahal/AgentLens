@@ -1,0 +1,66 @@
+#!/bin/bash
+# AgentLens pre-commit hook
+# Runs targeted quality checks based on staged files.
+# Install: git config core.hooksPath .githooks
+
+set -e
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+
+if [ -z "$STAGED" ]; then
+  exit 0
+fi
+
+HAS_FRONTEND=false
+HAS_PYTHON=false
+ERRORS=0
+
+# Detect what's staged
+for f in $STAGED; do
+  case "$f" in
+    webapp/frontend/src/*) HAS_FRONTEND=true ;;
+    *.py) HAS_PYTHON=true ;;
+  esac
+done
+
+# TypeScript check
+if $HAS_FRONTEND; then
+  echo "🔍 Checking TypeScript..."
+  if ! (cd webapp/frontend && npx tsc --noEmit 2>&1); then
+    echo "❌ TypeScript compilation failed. Fix errors before committing."
+    ERRORS=$((ERRORS + 1))
+  else
+    echo "✅ TypeScript: OK"
+  fi
+fi
+
+# Python syntax check
+if $HAS_PYTHON; then
+  echo "🔍 Checking Python syntax..."
+  PY_ERRORS=0
+  for f in $STAGED; do
+    case "$f" in
+      *.py)
+        if [ -f "$f" ]; then
+          if ! python3 -m py_compile "$f" 2>&1; then
+            PY_ERRORS=$((PY_ERRORS + 1))
+          fi
+        fi
+        ;;
+    esac
+  done
+  if [ $PY_ERRORS -gt 0 ]; then
+    echo "❌ Python syntax errors found. Fix before committing."
+    ERRORS=$((ERRORS + 1))
+  else
+    echo "✅ Python syntax: OK"
+  fi
+fi
+
+if [ $ERRORS -gt 0 ]; then
+  echo ""
+  echo "⛔ Pre-commit checks failed ($ERRORS error(s)). Commit aborted."
+  exit 1
+fi
+
+echo "✅ All pre-commit checks passed."
