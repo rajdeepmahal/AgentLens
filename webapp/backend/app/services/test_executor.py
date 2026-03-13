@@ -553,6 +553,7 @@ class TestExecutor:
                         token=token, password=password, llm_api_key=llm_api_key,
                     )
                     result["iteration"] = iteration
+                    result["judge_criteria"] = scenario.get("judge_criteria", [])
 
                 except asyncio.CancelledError:
                     # Aggressive cancel: task was cancelled mid-flight.
@@ -797,6 +798,7 @@ class TestExecutor:
                     file_metadata=file_metadata,
                 )
                 result["iteration"] = iteration
+                result["judge_criteria"] = scenario.get("judge_criteria", [])
 
             except asyncio.CancelledError:
                 raise
@@ -1558,6 +1560,7 @@ class TestExecutor:
                         jsonl_record["status"] = status_upper
                         jsonl_record.setdefault("testrail_id", str(result["testrail_id"]))
                         jsonl_record.setdefault("name", result["scenario_name"])
+                        jsonl_record.setdefault("judge_criteria", result.get("judge_criteria", []))
                         jsonl_record.setdefault("failure_type", result.get("failure_type", ""))
                         jsonl_record.setdefault("error_message", result.get("error_message", ""))
                         jsonl_record["iteration"] = result.get("iteration", 1)
@@ -1580,6 +1583,7 @@ class TestExecutor:
                             "description": "",
                             "status": status_upper,
                             "reasoning": result.get("judge_reasoning", ""),
+                            "judge_criteria": result.get("judge_criteria", []),
                             "passed_criteria": [],
                             "failed_criteria": [],
                             "user_prompts": [],

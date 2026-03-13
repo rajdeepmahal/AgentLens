@@ -496,6 +496,7 @@ class HTMLViewer:
             status = record.get("status", "FAILED")
             final_response = self._extract_final_response(record)
             reasoning = record.get("reasoning", "")
+            judge_criteria = record.get("judge_criteria", [])
             passed_criteria = record.get("passed_criteria", [])
             failed_criteria = record.get("failed_criteria", [])
 
@@ -545,6 +546,7 @@ class HTMLViewer:
                 "status": status,
                 "final_response": final_response,
                 "reasoning": reasoning,
+                "judge_criteria": judge_criteria,
                 "passed_criteria": passed_criteria,
                 "failed_criteria": failed_criteria,
                 "full_record": full_record,
@@ -1064,7 +1066,7 @@ class HTMLViewer:
             font-style: italic;
         }}
         .cell-grounding {{
-            min-width: 340px;
+            min-width: 400px;
         }}
 
         /* Grounding claims modal table */
@@ -1458,8 +1460,8 @@ class HTMLViewer:
 
         /* Table Container */
         .table-container {{
-            max-width: 1900px;
-            margin: 0 auto;
+            max-width: none;
+            margin: 0;
             padding: 0 24px 48px;
         }}
 
@@ -1471,7 +1473,7 @@ class HTMLViewer:
         }}
 
         .results-table {{
-            width: 100%;
+            min-width: 3200px;
             border-collapse: collapse;
             background: var(--md-sys-color-surface);
         }}
@@ -1484,9 +1486,10 @@ class HTMLViewer:
             font: var(--md-sys-typescale-label-large);
             color: var(--md-sys-color-on-surface-variant);
             text-align: left;
-            padding: 16px 20px;
+            padding: 14px 16px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
+            white-space: nowrap;
             border-bottom: 1px solid var(--md-sys-color-outline-variant);
         }}
 
@@ -1496,7 +1499,7 @@ class HTMLViewer:
         }}
 
         .results-table td {{
-            padding: 16px 20px;
+            padding: 14px 16px;
             border-bottom: 1px solid var(--md-sys-color-outline-variant);
             vertical-align: top;
         }}
@@ -1622,8 +1625,10 @@ class HTMLViewer:
 
         /* Cell Content */
         .cell-prompt {{
-            max-width: 350px;
-            min-width: 250px;
+            min-width: 350px;
+            max-width: 500px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
 
         .prompt-id {{
@@ -1637,10 +1642,10 @@ class HTMLViewer:
             color: var(--md-sys-color-on-surface);
             white-space: pre-wrap;
             word-break: break-word;
-            max-height: 350px;
-            overflow-y: auto;
             line-height: 1.5;
-            padding-right: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 4px;
         }}
         
         /* Scrollbar for prompt text */
@@ -1663,17 +1668,19 @@ class HTMLViewer:
         }}
 
         .cell-response {{
+            min-width: 550px;
             max-width: 800px;
-            min-width: 500px;
             position: relative;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
 
         .response-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 350px;
+            max-height: 400px;
             overflow-y: auto;
-            padding-right: 8px;
+            padding-right: 4px;
         }}
 
         /* Markdown rendered content inside response cells */
@@ -1794,8 +1801,10 @@ class HTMLViewer:
         }}
 
         .cell-tooling {{
-            max-width: 400px;
-            min-width: 300px;
+            min-width: 180px;
+            max-width: 300px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
 
         .tooling-content {{
@@ -1804,17 +1813,19 @@ class HTMLViewer:
         }}
 
         .cell-tool-errors {{
-            max-width: 450px;
-            min-width: 280px;
+            min-width: 180px;
+            max-width: 350px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
 
         .tool-errors-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-error);
-            max-height: 350px;
-            overflow-y: auto;
             white-space: pre-wrap;
-            padding-right: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 4px;
         }}
 
         .tool-errors-text::-webkit-scrollbar {{
@@ -1834,21 +1845,24 @@ class HTMLViewer:
         .tool-errors-empty {{
             color: var(--md-sys-color-on-surface-variant);
             font-style: italic;
+            text-align: center;
         }}
 
         .cell-reasoning {{
-            max-width: 800px;
             min-width: 500px;
+            max-width: 800px;
             position: relative;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
 
         .reasoning-text {{
             font: var(--md-sys-typescale-body-small);
             color: var(--md-sys-color-on-surface);
-            max-height: 350px;
-            overflow-y: auto;
             white-space: pre-wrap;
-            padding-right: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 4px;
         }}
 
         /* Scrollbar styling for reasoning column */
@@ -2457,6 +2471,7 @@ class HTMLViewer:
                     <th>Factual Grounding Status</th>
                     <th>Response Log</th>
                     <th>Conversation</th>
+                    <th>Judge Criteria</th>
                     <th style="text-align: center;">E2E Latency</th>
                 </tr>
             </thead>
@@ -2505,6 +2520,20 @@ class HTMLViewer:
                 </button>
             </div>
             <div class="modal-body" id="groundingModalBody">
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Judge Criteria -->
+    <div class="modal-overlay" id="criteriaModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="criteriaModalTitle">Judge Criteria</h2>
+                <button class="modal-close" onclick="closeModal('criteriaModal')">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            <div class="modal-body" id="criteriaModalBody">
             </div>
         </div>
     </div>
@@ -2785,7 +2814,7 @@ class HTMLViewer:
                             </button>
                         </div>`;
                 }} else {{
-                    groundingHtml = '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">—</span>';
+                    groundingHtml = '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic; display: block; text-align: center;">—</span>';
                 }}
 
                 tr.innerHTML = `
@@ -2833,6 +2862,17 @@ class HTMLViewer:
                                 <span class="material-icons">chat</span>
                                 Conversation
                             </button>
+                        </div>
+                    </td>
+                    <td class="cell-actions">
+                        <div class="action-buttons">
+                            ${{(row.judge_criteria && row.judge_criteria.length > 0)
+                                ? `<button class="md-button md-button-outlined" onclick="showCriteria(${{row.idx}})">
+                                    <span class="material-icons">checklist</span>
+                                    Criteria (${{row.judge_criteria.length}})
+                                   </button>`
+                                : '<span style="color: var(--md-sys-color-on-surface-variant); font-size: 0.8rem;">—</span>'
+                            }}
                         </div>
                     </td>
                     <td class="cell-latency">
@@ -2995,6 +3035,35 @@ class HTMLViewer:
             html += '</div>';
             body.innerHTML = html;
 
+            modal.classList.add('active');
+        }}
+
+        // Show judge criteria modal
+        function showCriteria(idx) {{
+            const row = scenarioData[idx];
+            const modal = document.getElementById('criteriaModal');
+            const title = document.getElementById('criteriaModalTitle');
+            const body = document.getElementById('criteriaModalBody');
+
+            title.textContent = `Judge Criteria - ${{row.testrail_id}}`;
+
+            const criteria = row.judge_criteria || [];
+            let html = '';
+            if (criteria.length === 0) {{
+                html = `
+                    <div class="empty-state">
+                        <span class="material-icons">checklist</span>
+                        <p>No judge criteria available</p>
+                    </div>
+                `;
+            }} else {{
+                html = '<ol style="margin: 0; padding: 0 0 0 1.5rem; list-style: decimal;">';
+                criteria.forEach(c => {{
+                    html += `<li style="padding: 8px 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-on-surface); font-size: 0.9rem; line-height: 1.5;">${{escapeHtml(c)}}</li>`;
+                }});
+                html += '</ol>';
+            }}
+            body.innerHTML = html;
             modal.classList.add('active');
         }}
 

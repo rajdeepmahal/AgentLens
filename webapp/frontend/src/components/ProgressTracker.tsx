@@ -565,7 +565,13 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
         {/* Header row */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">
+            <p className={`text-sm font-semibold ${
+              summary
+                ? 'text-surface-900 dark:text-surface-100'
+                : isFailed
+                  ? 'text-surface-900 dark:text-surface-100'
+                  : 'text-surface-900 dark:text-warning-300'
+            }`}>
               {summary
                 ? (summary.status === 'completed' ? 'Completed' : 'Failed')
                 : isFailed
@@ -576,7 +582,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               }
             </p>
             <p className={`text-xs mt-0.5 ${
-              summary || isFailed || (!isInit && completedCount > 0)
+              summary || isFailed
                 ? 'text-surface-400 dark:text-surface-500'
                 : 'text-warning-500 dark:text-warning-400'
             }`}>
@@ -620,7 +626,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               <span className={`text-xl font-bold tabular-nums ${
                 runStatus === 'completed' ? 'text-success-600' :
                 isFailed               ? 'text-danger-600'  :
-                'text-primary-600'
+                'text-primary-600 dark:text-warning-400'
               }`}>
                 {isFailed ? '' : isIndeterminate ? '' : `${progressPercent}%`}
               </span>

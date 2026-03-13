@@ -205,6 +205,7 @@ def build_log_record(
         **run_env_meta,
         "status": "PASSED" if getattr(result, "success", False) else "FAILED",
         "reasoning": getattr(result, "reasoning", None),
+        "judge_criteria": scenario_def.get("judge_criteria", []),
         "passed_criteria": getattr(result, "passed_criteria", None),
         "failed_criteria": getattr(result, "failed_criteria", None),
         "user_prompts": _extract_text_by_role(messages, "user"),
