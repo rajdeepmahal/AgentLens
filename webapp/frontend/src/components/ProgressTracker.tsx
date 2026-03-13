@@ -582,7 +582,7 @@ export default function ProgressTracker({ runId, totalScenarios: initialTotal, o
               <button
                 onClick={handleCancel}
                 disabled={isCancelling}
-                className="flex items-center gap-1 text-xs font-medium text-danger-600 dark:text-danger-400 hover:text-danger-700 dark:hover:text-danger-300 hover:bg-danger-50 dark:hover:bg-danger-950 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-danger-300 dark:border-danger-700 text-danger-600 dark:text-danger-300 bg-danger-50 dark:bg-danger-950/50 hover:bg-danger-100 dark:hover:bg-danger-900/50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <StopCircle className="w-3.5 h-3.5" />
                 {isCancelling ? 'Cancelling…' : 'Cancel'}

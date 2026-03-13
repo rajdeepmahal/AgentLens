@@ -191,14 +191,15 @@ function ScenariosBubble({
               onClick={() => onRun?.(id)}
               disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
               title={`Run ${selectedIds.size} scenario${selectedIds.size !== 1 ? 's' : ''}`}
-              className="p-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Play className="w-4 h-4" />
+              <Play className="w-3.5 h-3.5" />
+              Run
             </button>
             <button
               type="button"
               onClick={() => onToggleAll?.(id)}
-              className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors w-16 text-right"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50 hover:bg-primary-100 dark:hover:bg-primary-900/50"
             >
               {selectedIds.size === scenarios.length ? 'Clear all' : 'Select all'}
             </button>

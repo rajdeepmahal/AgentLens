@@ -61,7 +61,6 @@ async def get_config_options():
     q_agent_versions = [
         "sidecar-v1",
         "sidecar-v1-memory",
-        "legacy",
     ]
     
     return {

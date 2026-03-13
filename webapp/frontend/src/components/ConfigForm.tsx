@@ -54,10 +54,10 @@ const defaultConfig: ConfigFormData = {
   q4_security_id: '',
   llm_model: 'gpt-4o-mini',
   llm_api_key: '',
-  q_agent_version: 'sidecar-v1',
+  q_agent_version: 'sidecar-v1-memory',
   conversation_mode: 'isolated',
   stream_enabled: false,
-  parallel_workers: 3,
+  parallel_workers: 2,
   run_count: 1,
 };
 
@@ -109,7 +109,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
         )}
       </div>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-surface-500 dark:text-surface-400">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-warning-600 dark:text-warning-400">{hint}</p>}
     </div>
   );
 }
@@ -351,28 +351,26 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             </select>
           </InputField>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <InputField label="Base URL" required>
-              <input
-                type="text"
-                value={config.base_url}
-                onChange={(e) => updateConfig('base_url', e.target.value)}
-                className="input"
-                disabled={urlsArePreset}
-                readOnly={urlsArePreset}
-              />
-            </InputField>
-            <InputField label="API URL" required>
-              <input
-                type="text"
-                value={config.api_url}
-                onChange={(e) => updateConfig('api_url', e.target.value)}
-                className="input"
-                disabled={urlsArePreset}
-                readOnly={urlsArePreset}
-              />
-            </InputField>
-          </div>
+          {!urlsArePreset && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <InputField label="Base URL" required>
+                <input
+                  type="text"
+                  value={config.base_url}
+                  onChange={(e) => updateConfig('base_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+              <InputField label="API URL" required>
+                <input
+                  type="text"
+                  value={config.api_url}
+                  onChange={(e) => updateConfig('api_url', e.target.value)}
+                  className="input"
+                />
+              </InputField>
+            </div>
+          )}
         </div>
       </div>
 
@@ -550,29 +548,10 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       <div>
         <SectionHeader icon={Cog} title="Execution Settings" />
         <div className="space-y-3">
-          <InputField label="Q-Agent Version">
-            <select
-              value={config.q_agent_version}
-              onChange={(e) => updateConfig('q_agent_version', e.target.value)}
-              className="select"
-            >
-              {(options?.q_agent_versions.map(v => ({
-                value: v,
-                label: v,
-              })) || [
-                { value: 'sidecar-v1', label: 'sidecar-v1' },
-                { value: 'sidecar-v1-memory', label: 'sidecar-v1-memory' },
-                { value: 'legacy', label: 'legacy' },
-              ]).map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </InputField>
-
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <InputField
               label="Parallel Runs"
-              hint={config.conversation_mode === 'shared' ? 'Disabled — shared chat runs sequentially' : 'Number of concurrent scenario runs'}
+              hint={config.conversation_mode === 'shared' ? 'Only 1 run allowed in single chat mode' : 'Number of concurrent scenario runs'}
             >
               <input
                 type="number"
@@ -584,19 +563,46 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 disabled={config.conversation_mode === 'shared'}
               />
             </InputField>
-            <InputField label="Run Count" hint="Repeat each scenario 1–10 times">
+            <InputField
+              label="Run Count"
+              hint={config.conversation_mode === 'shared' ? 'Only 1 run in single chat mode' : 'Repeat each scenario 1–10 times'}
+            >
               <input
                 type="number"
-                value={config.run_count}
+                value={config.conversation_mode === 'shared' ? 1 : config.run_count}
                 onChange={(e) => updateConfig('run_count', parseInt(e.target.value) || 1)}
                 min={1}
                 max={10}
                 className="input"
+                disabled={config.conversation_mode === 'shared'}
               />
             </InputField>
           </div>
 
-          <div className="flex items-center gap-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-xl">
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="q_agent_version"
+                checked={config.q_agent_version === 'sidecar-v1-memory'}
+                onChange={() => updateConfig('q_agent_version', 'sidecar-v1-memory')}
+                className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
+              />
+              <span className="text-sm text-surface-700 dark:text-surface-300">Sidecar V1 Memory</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="q_agent_version"
+                checked={config.q_agent_version === 'sidecar-v1'}
+                onChange={() => updateConfig('q_agent_version', 'sidecar-v1')}
+                className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
+              />
+              <span className="text-sm text-surface-700 dark:text-surface-300">Sidecar V1</span>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2.5">
             <input
               type="checkbox"
               id="stream_enabled"
@@ -659,7 +665,13 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               </div>
             </button>
           </div>
-          {config.conversation_mode === 'shared' && (
+          {config.conversation_mode === 'isolated' ? (
+            <div className="flex items-start gap-2 p-2.5 bg-warning-50 dark:bg-warning-950/40 border border-warning-200 dark:border-warning-800 rounded-lg">
+              <span className="text-xs text-warning-700 dark:text-warning-400">
+                Each prompt runs in its own chat session. Faster with parallel execution but no shared context between prompts.
+              </span>
+            </div>
+          ) : (
             <div className="flex items-start gap-2 p-2.5 bg-warning-50 dark:bg-warning-950/40 border border-warning-200 dark:border-warning-800 rounded-lg">
               <span className="text-xs text-warning-700 dark:text-warning-400">
                 Prompts will run sequentially in a single chat thread. This is slower but preserves conversation context between prompts.
