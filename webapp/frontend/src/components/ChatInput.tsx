@@ -13,7 +13,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isValidFile = (file: File): boolean =>
-    file.name.endsWith('.yaml') || file.name.endsWith('.yml') || file.name.endsWith('.csv');
+    file.name.endsWith('.csv');
 
   const handleFileSelect = useCallback((file: File): void => {
     if (isValidFile(file)) {
@@ -98,7 +98,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
                 {isDragging ? 'Drop your file here...' : 'Drag and drop your scenario file here'}
               </span>
               <span className={`text-sm transition-colors block sm:inline sm:ml-2 ${isDragging ? 'text-primary-500' : 'text-surface-400 dark:text-surface-500'}`}>
-                Supports YAML and CSV formats
+                Supports CSV format
               </span>
             </div>
           )}
@@ -108,7 +108,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
         <input
           ref={fileInputRef}
           type="file"
-          accept=".yaml,.yml,.csv"
+          accept=".csv"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
