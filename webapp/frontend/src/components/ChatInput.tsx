@@ -59,7 +59,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
       onDrop={handleDrop}
       className="py-3"
     >
-      <div className="max-w-5xl mx-auto px-4 flex items-center gap-2">
+      <div className="max-w-5xl mx-auto px-4 flex items-stretch gap-2">
         {/* Drop zone — drag-only */}
         <div
           onKeyDown={handleKeyDown}
@@ -117,11 +117,11 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
           }}
         />
 
-        {/* Upload File button — opens file browser */}
+        {/* Upload File button */}
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled}
-          className="flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
+          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
             border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
             hover:bg-success-100 dark:hover:bg-success-900/50
             disabled:opacity-50 disabled:cursor-not-allowed"
@@ -130,11 +130,11 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
           Upload File
         </button>
 
-        {/* Write Prompts button — switches to inline mode */}
+        {/* Write Prompts button */}
         <button
           onClick={onSwitchToInline}
           disabled={disabled}
-          className="flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
+          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
             border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
             hover:bg-success-100 dark:hover:bg-success-900/50
             disabled:opacity-50 disabled:cursor-not-allowed"
@@ -148,7 +148,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
           onClick={handleSend}
           disabled={!stagedFile || disabled}
           className={`
-            p-2.5 rounded-xl transition-all flex-shrink-0
+            px-3.5 rounded-xl transition-all flex-shrink-0
             ${stagedFile && !disabled
               ? 'bg-gradient-to-br from-primary-600 to-indigo-600 dark:from-success-600 dark:to-success-500 text-white shadow-md shadow-primary-300/30 dark:shadow-success-900/30 hover:shadow-lg hover:shadow-primary-300/40 hover:scale-105 active:scale-95'
               : 'bg-surface-100 dark:bg-surface-700 text-surface-300 dark:text-surface-500 cursor-not-allowed'
@@ -156,7 +156,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
           `}
           title="Send"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-6 h-6" />
         </button>
       </div>
     </div>
