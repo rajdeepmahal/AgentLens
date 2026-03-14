@@ -4,9 +4,13 @@ CSV Scenario File Validator
 Parses CSV files with Prompt and Judge-Criteria columns,
 auto-generates full scenario objects with sensible defaults,
 and converts to YAML format for the test executor.
+
+Supports multiple judge-criteria columns (Judge-Criteria-1, Judge-Criteria-2, etc.)
+and an optional Expected-Tool column for tool checker assertions.
 """
 import csv
 import io
+import re
 from typing import List, Tuple
 
 import yaml
@@ -21,17 +25,22 @@ from app.schemas.scenarios import (
 # High range to avoid collisions with real testrail IDs
 _TESTRAIL_ID_START = 90_000_001
 
+# Matches column names like "judge-criteria", "judge-criteria-1",
+# "judgecriteria", "judgecriteria2", etc. (case-insensitive)
+_CRITERIA_COL_RE = re.compile(r"^judge-?criteria(?:[- ]?\d+)?$", re.IGNORECASE)
+
 
 class CSVValidator:
     """
     Validates CSV scenario files and converts them to YAML.
 
-    Expects two columns: Prompt and Judge-Criteria (case-insensitive).
+    Expects columns: Prompt and at least one Judge-Criteria column
+    (case-insensitive). Supports multiple criteria columns like
+    Judge-Criteria-1, Judge-Criteria-2, etc.
     Generates full scenario dicts with defaults for all technical fields.
     """
 
-    REQUIRED_COLUMNS = {"prompt", "judge-criteria"}
-    OPTIONAL_COLUMNS = {"filepath"}
+    OPTIONAL_COLUMNS = {"filepath", "expected-tool"}
     # Values in the FilePath column that mean "this scenario needs a file upload"
     _TRUTHY_VALUES = {"y", "yes", "true", "1"}
 
@@ -79,18 +88,34 @@ class CSVValidator:
 
         # Build case-insensitive column mapping
         col_map = {col.strip().lower(): col for col in fieldnames}
-        missing = self.REQUIRED_COLUMNS - set(col_map.keys())
-        if missing:
+
+        # Check for required "prompt" column
+        if "prompt" not in col_map:
             errors.append(ValidationError(
                 scenario_index=-1,
-                message=f"CSV is missing required columns: {', '.join(sorted(missing))}. "
+                message=f"CSV is missing required columns: prompt. "
+                        f"Found columns: {', '.join(fieldnames)}",
+            ))
+            return ValidationResult(valid=False, errors=errors), ""
+
+        # Find ALL judge-criteria columns (supports Judge-Criteria,
+        # Judge-Criteria-1, JudgeCriteria2, etc.)
+        criteria_cols: List[str] = []
+        for lower_name, original_name in col_map.items():
+            if _CRITERIA_COL_RE.match(lower_name):
+                criteria_cols.append(original_name)
+
+        if not criteria_cols:
+            errors.append(ValidationError(
+                scenario_index=-1,
+                message=f"CSV is missing required columns: judge-criteria. "
                         f"Found columns: {', '.join(fieldnames)}",
             ))
             return ValidationResult(valid=False, errors=errors), ""
 
         prompt_col = col_map["prompt"]
-        criteria_col = col_map["judge-criteria"]
         filepath_col = col_map.get("filepath")
+        expected_tool_col = col_map.get("expected-tool")
 
         # Parse rows
         rows = list(reader)
@@ -104,12 +129,28 @@ class CSVValidator:
         scenario_dicts = []
         for index, row in enumerate(rows):
             prompt = (row.get(prompt_col) or "").strip()
-            criteria = (row.get(criteria_col) or "").strip()
+
+            # Collect non-empty criteria from ALL criteria columns
+            judge_criteria: List[str] = []
+            for cc in criteria_cols:
+                val = (row.get(cc) or "").strip()
+                if val:
+                    judge_criteria.append(val)
+
             filepath_raw = (row.get(filepath_col) or "").strip() if filepath_col else ""
             # Treat Y/Yes/true/1 as a boolean flag; anything else is a real path
             needs_file = filepath_raw.lower() in self._TRUTHY_VALUES or (
                 bool(filepath_raw) and filepath_raw.lower() not in {"n", "no", "false", "0", ""}
             )
+
+            # Parse expected-tool column into tool_checkers list
+            tool_checkers: List[str] = []
+            if expected_tool_col:
+                raw_tools = (row.get(expected_tool_col) or "").strip()
+                if raw_tools:
+                    tool_checkers = [
+                        t.strip() for t in raw_tools.split(",") if t.strip()
+                    ]
 
             if not prompt:
                 errors.append(ValidationError(
@@ -118,7 +159,7 @@ class CSVValidator:
                 ))
                 continue
 
-            if not criteria:
+            if not judge_criteria:
                 errors.append(ValidationError(
                     scenario_index=index,
                     message=f"Row {index + 1}: Judge-Criteria column is empty",
@@ -133,8 +174,8 @@ class CSVValidator:
                 "description": prompt,
                 "markers": ["full"],
                 "user_query": prompt,
-                "tool_checkers": [],
-                "judge_criteria": [criteria],
+                "tool_checkers": tool_checkers,
+                "judge_criteria": judge_criteria,
                 "max_turns": 2,
             }
 

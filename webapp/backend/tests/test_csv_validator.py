@@ -6,6 +6,9 @@ Covers:
   2. Row-level validation (empty prompt, empty criteria)
   3. FilePath column support (optional file attachment column)
   4. YAML conversion output
+  5. Multiple Judge-Criteria columns (Judge-Criteria-1, Judge-Criteria-2, ...)
+  6. Expected-Tool column (comma-separated tool names)
+  7. Full format backward compatibility
 """
 import os
 import sys
@@ -209,3 +212,343 @@ class TestCSVFilePathBooleanFlag:
         assert data["scenarios"][1]["file_attachment"] == "upload-required"
         assert data["scenarios"][2]["file_attachment"] == "documents/file.pdf"
         assert "file_attachment" not in data["scenarios"][3]
+
+
+# ═══════════════════════════════════════════════════════════════
+# 4. MULTIPLE JUDGE-CRITERIA COLUMNS
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestCSVMultipleCriteriaColumns:
+    """Given CSV with one or more Judge-Criteria columns, criteria should be collected into a list."""
+
+    def test_single_judge_criteria_column_still_works(self, validator):
+        """
+        Given a CSV with the original 'Judge-Criteria' column (no number suffix),
+        When the CSV is validated,
+        Then judge_criteria is a list with that single criterion.
+        """
+        csv_content = "Prompt,Judge-Criteria\nWhat is 2+2?,Q must answer 4\n"
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["judge_criteria"] == ["Q must answer 4"]
+
+    def test_numbered_criteria_columns(self, validator):
+        """
+        Given a CSV with Judge-Criteria-1 and Judge-Criteria-2 both populated,
+        When the CSV is validated,
+        Then judge_criteria contains both criteria in order.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2\n"
+            "What is 2+2?,Q must answer 4,Q must show work\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["judge_criteria"] == [
+            "Q must answer 4",
+            "Q must show work",
+        ]
+
+    def test_three_criteria_columns_with_some_empty(self, validator):
+        """
+        Given a CSV with Judge-Criteria-1, Judge-Criteria-2, Judge-Criteria-3
+            where only the 1st and 3rd are filled,
+        When the CSV is validated,
+        Then judge_criteria contains only the non-empty criteria (2 items).
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2,Judge-Criteria-3\n"
+            "What is 2+2?,Q must answer 4,,Q must be concise\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        criteria = data["scenarios"][0]["judge_criteria"]
+        assert len(criteria) == 2
+        assert "Q must answer 4" in criteria
+        assert "Q must be concise" in criteria
+
+    def test_all_criteria_empty_returns_error(self, validator):
+        """
+        Given a CSV with Judge-Criteria-1 and Judge-Criteria-2 both empty,
+        When the CSV is validated,
+        Then validation fails with an error about empty criteria.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2\n"
+            "What is 2+2?,,\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert not result.valid
+        assert any(
+            "judge-criteria" in e.message.lower() and "empty" in e.message.lower()
+            for e in result.errors
+        )
+
+    def test_criteria_whitespace_stripped(self, validator):
+        """
+        Given a criteria value with leading/trailing whitespace,
+        When the CSV is validated,
+        Then the criteria value is stripped.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria\n"
+            "What is 2+2?,  Q must do X  \n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["judge_criteria"] == ["Q must do X"]
+
+    def test_mixed_numbered_and_unnumbered(self, validator):
+        """
+        Given a CSV with both 'Judge-Criteria' and 'Judge-Criteria-1' columns,
+        When the CSV is validated,
+        Then both criteria are collected into judge_criteria list.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Judge-Criteria-1\n"
+            "What is 2+2?,Q must answer 4,Q must be polite\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        criteria = data["scenarios"][0]["judge_criteria"]
+        assert len(criteria) == 2
+        assert "Q must answer 4" in criteria
+        assert "Q must be polite" in criteria
+
+    def test_criteria_in_yaml_output(self, validator):
+        """
+        Given a CSV with multiple criteria columns,
+        When the CSV is validated,
+        Then the YAML output has judge_criteria as a list with all non-empty values.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2,Judge-Criteria-3\n"
+            "Explain gravity,Q must mention Newton,Q must mention mass,\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        criteria = data["scenarios"][0]["judge_criteria"]
+        assert isinstance(criteria, list)
+        assert len(criteria) == 2
+        assert criteria[0] == "Q must mention Newton"
+        assert criteria[1] == "Q must mention mass"
+
+    def test_case_insensitive_criteria_columns(self, validator):
+        """
+        Given criteria columns with mixed casing like 'JUDGE-CRITERIA-1' and 'judge-criteria-2',
+        When the CSV is validated,
+        Then both are recognized and collected.
+        """
+        csv_content = (
+            "Prompt,JUDGE-CRITERIA-1,judge-criteria-2\n"
+            "What is 2+2?,Q must answer 4,Q must show steps\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        criteria = data["scenarios"][0]["judge_criteria"]
+        assert len(criteria) == 2
+        assert "Q must answer 4" in criteria
+        assert "Q must show steps" in criteria
+
+
+# ═══════════════════════════════════════════════════════════════
+# 5. EXPECTED-TOOL COLUMN
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestCSVExpectedToolColumn:
+    """Given CSV with an optional Expected-Tool column, tool_checkers should be populated."""
+
+    def test_expected_tool_sets_tool_checkers(self, validator):
+        """
+        Given a CSV with Expected-Tool column containing a single tool name,
+        When the CSV is validated,
+        Then tool_checkers contains that tool name.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Expected-Tool\n"
+            "Get AAPL price,Q must return price,get_stock_quote\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == ["get_stock_quote"]
+
+    def test_multiple_tools_comma_separated(self, validator):
+        """
+        Given a CSV with Expected-Tool containing comma-separated tool names,
+        When the CSV is validated,
+        Then tool_checkers contains all tool names as separate list items.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Expected-Tool\n"
+            "Get AAPL info,Q must return data,\"get_stock_quote, search_securities\"\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == [
+            "get_stock_quote",
+            "search_securities",
+        ]
+
+    def test_empty_expected_tool_produces_empty_list(self, validator):
+        """
+        Given a CSV with Expected-Tool column but the cell is empty,
+        When the CSV is validated,
+        Then tool_checkers is an empty list.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Expected-Tool\n"
+            "What is 2+2?,Q must answer 4,\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == []
+
+    def test_no_expected_tool_column_backward_compat(self, validator):
+        """
+        Given a CSV without the Expected-Tool column,
+        When the CSV is validated,
+        Then tool_checkers defaults to an empty list (backward compatibility).
+        """
+        csv_content = "Prompt,Judge-Criteria\nWhat is 2+2?,Q must answer 4\n"
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == []
+
+    def test_tool_names_whitespace_stripped(self, validator):
+        """
+        Given Expected-Tool values with extra whitespace around tool names,
+        When the CSV is validated,
+        Then each tool name is trimmed.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Expected-Tool\n"
+            "Get AAPL info,Q must return data,\" get_stock_quote , search_securities \"\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == [
+            "get_stock_quote",
+            "search_securities",
+        ]
+
+    def test_expected_tool_in_yaml_output(self, validator):
+        """
+        Given a CSV with Expected-Tool populated,
+        When the CSV is validated,
+        Then the YAML dict has tool_checkers with the correct tool names.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,Expected-Tool\n"
+            "Get AAPL price,Q must return price,get_stock_quote\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert "tool_checkers" in scenario
+        assert scenario["tool_checkers"] == ["get_stock_quote"]
+
+    def test_case_insensitive_column_name(self, validator):
+        """
+        Given Expected-Tool column with mixed casing like 'EXPECTED-TOOL' or 'Expected-tool',
+        When the CSV is validated,
+        Then the column is still recognized.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria,EXPECTED-TOOL\n"
+            "Get AAPL price,Q must return price,get_stock_quote\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["tool_checkers"] == ["get_stock_quote"]
+
+
+# ═══════════════════════════════════════════════════════════════
+# 6. FULL FORMAT BACKWARD COMPATIBILITY
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestCSVFullFormatBackwardCompat:
+    """Given CSVs in old or new format, backward compatibility is maintained."""
+
+    def test_minimal_csv_still_works(self, validator):
+        """
+        Given a CSV with only Prompt and Judge-Criteria (no new columns),
+        When the CSV is validated,
+        Then it works exactly as before with judge_criteria list and empty tool_checkers.
+        """
+        csv_content = "Prompt,Judge-Criteria\nWhat is 2+2?,Q must answer 4\n"
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        assert result.scenario_count == 1
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert scenario["judge_criteria"] == ["Q must answer 4"]
+        assert scenario["tool_checkers"] == []
+        assert scenario["user_query"] == "What is 2+2?"
+
+    def test_all_columns_together(self, validator):
+        """
+        Given a CSV with Prompt, Judge-Criteria-1, Judge-Criteria-2, Expected-Tool,
+            and FilePath all populated,
+        When the CSV is validated,
+        Then everything is parsed correctly into the scenario dict.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2,Expected-Tool,FilePath\n"
+            "Analyze report,Q must summarize,Q must identify risks,"
+            "\"get_document, analyze_text\",documents/report.pdf\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        assert result.scenario_count == 1
+
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert scenario["user_query"] == "Analyze report"
+        assert scenario["judge_criteria"] == [
+            "Q must summarize",
+            "Q must identify risks",
+        ]
+        assert scenario["tool_checkers"] == ["get_document", "analyze_text"]
+        assert scenario["file_attachment"] == "documents/report.pdf"
+
+    def test_scenario_summary_populated(self, validator):
+        """
+        Given a CSV with enhanced format columns,
+        When the CSV is validated,
+        Then ScenarioSummary objects have correct name and has_file_attachment.
+        """
+        csv_content = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2,Expected-Tool,FilePath\n"
+            "Analyze report,Q must summarize,Q must identify risks,"
+            "get_document,documents/report.pdf\n"
+            "Simple question,Q must answer,,get_info,\n"
+        )
+        result, yaml_out = validator.validate(csv_content)
+        assert result.valid
+        assert result.scenario_count == 2
+        assert len(result.scenarios) == 2
+
+        # First scenario has file attachment
+        assert result.scenarios[0].name == "Analyze report"
+        assert result.scenarios[0].has_file_attachment is True
+
+        # Second scenario has no file attachment
+        assert result.scenarios[1].name == "Simple question"
+        assert result.scenarios[1].has_file_attachment is False
