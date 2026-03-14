@@ -8,7 +8,7 @@ import csv
 import io
 import uuid
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -128,7 +128,9 @@ async def start_test_run(
             tolerance_value=request.tolerance_value or 1.0,
             tolerance_mode=request.tolerance_mode or "percent",
             run_count=request.run_count or 1,
-            file_attachment_id=request.file_attachment_id,
+            file_attachment_ids=_merge_attachment_ids(
+                request.file_attachment_id, request.file_attachment_ids,
+            ),
         )
     )
     test_executor.register_task(run_id, task)
@@ -161,7 +163,9 @@ def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
             "user_query": sc.prompt,
             "judge_criteria": criteria,
             "tool_checkers": tool_checkers,
-            "_file_attachment_id": sc.file_attachment_id,
+            "_file_attachment_ids": _merge_attachment_ids(
+                sc.file_attachment_id, sc.file_attachment_ids,
+            ),
         })
     return result
 
@@ -209,6 +213,17 @@ def _validate_required_fields(request) -> None:
         )
 
 
+def _merge_attachment_ids(
+    singular: Optional[str],
+    plural: Optional[List[str]],
+) -> List[str]:
+    """Normalize file_attachment_id + file_attachment_ids into a single list."""
+    ids: List[str] = list(plural) if plural else []
+    if singular and singular not in ids:
+        ids.insert(0, singular)
+    return ids
+
+
 @router.post("/start-inline", response_model=TestRunResponse)
 async def start_inline_run(
     request: StartInlineRunRequest,
@@ -219,12 +234,13 @@ async def start_inline_run(
 
     # Validate per-scenario attachments exist
     for sc in request.inline_scenarios:
-        if sc.file_attachment_id:
-            attachment = await app_state.get_attachment(sc.file_attachment_id)
+        merged_ids = _merge_attachment_ids(sc.file_attachment_id, sc.file_attachment_ids)
+        for att_id in merged_ids:
+            attachment = await app_state.get_attachment(att_id)
             if not attachment:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"File attachment '{sc.file_attachment_id}' not found"
+                    detail=f"File attachment '{att_id}' not found"
                 )
 
     # Validate criteria are non-empty strings

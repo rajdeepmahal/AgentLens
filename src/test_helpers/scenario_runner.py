@@ -336,21 +336,29 @@ async def preprocess_file_attachment(
     eds_base_url: Optional[str] = None,
     eds_auth_token: Optional[str] = None,
 ) -> Optional[List[Dict[str, Any]]]:
-    if "file_attachment" not in scenario_def:
+    # Collect paths: plural key first, then singular fallback
+    paths: List[str] = []
+    if "file_attachments" in scenario_def:
+        paths = list(scenario_def["file_attachments"])
+    elif "file_attachment" in scenario_def:
+        paths = [scenario_def["file_attachment"]]
+
+    if not paths:
         return None
 
-    file_path = scenario_def["file_attachment"]
-    print(f"\n📂 Processing file attachment: {file_path}")
-
+    all_metadata: List[Dict[str, Any]] = []
     async with EDSClient(base_url=eds_base_url, auth_token=eds_auth_token) as client:
         processor = EDSFileProcessor(client)
-        metadata = await processor.process_file(file_path)
+        for file_path in paths:
+            print(f"\n📂 Processing file attachment: {file_path}")
+            metadata = await processor.process_file(file_path)
+            print(
+                "✓ File processed. Original ID: "
+                f"{metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}"
+            )
+            all_metadata.append(metadata)
 
-    print(
-        "✓ File processed. Original ID: "
-        f"{metadata['originalFileS3Id']}, Parsed ID: {metadata['parsedFileS3Id']}"
-    )
-    return [metadata]
+    return all_metadata
 
 
 async def run_scenario_test(

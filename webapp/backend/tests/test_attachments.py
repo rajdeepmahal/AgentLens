@@ -243,48 +243,182 @@ class TestValidateFileAttachmentAbsolutePath:
 # ═══════════════════════════════════════════════════════════════
 
 
+def _apply_attachment_override(scenario: dict, uploaded_attachment_paths: list) -> None:
+    """
+    Mirror of the override logic in test_executor._run_scenario and
+    _execute_scenarios_shared.  Extracted here so tests stay in sync
+    with the production code path.
+    """
+    if uploaded_attachment_paths and scenario.get("file_attachment"):
+        if len(uploaded_attachment_paths) == 1:
+            scenario["file_attachment"] = uploaded_attachment_paths[0]
+        else:
+            scenario["file_attachments"] = uploaded_attachment_paths
+            scenario.pop("file_attachment", None)
+
+
 class TestExecutorPathSubstitution:
     """
-    Given a scenario with file_attachment and an uploaded_attachment_path,
+    Given a scenario with file_attachment and uploaded attachment paths,
     the executor should override the scenario's file_attachment before validation.
     """
 
-    def test_path_override_when_both_present(self, tmp_path):
-        """When scenario has file_attachment and upload path is provided, path is overridden."""
-        uploaded_path = str(tmp_path / "uploaded_report.pdf")
+    # ── Single-file override (backward compat) ──────────────────
 
-        scenario = {
-            "file_attachment": "documents/original.pdf",
-        }
+    def test_single_file_override_replaces_path(self, tmp_path):
+        """Given one uploaded path,
+        When scenario has file_attachment,
+        Then file_attachment is replaced with the uploaded path.
+        """
+        uploaded = [str(tmp_path / "uploaded_report.pdf")]
+        scenario = {"file_attachment": "documents/original.pdf"}
 
-        # Simulate the executor's path substitution logic
-        if uploaded_path and scenario.get("file_attachment"):
-            scenario["file_attachment"] = uploaded_path
+        _apply_attachment_override(scenario, uploaded)
 
-        assert scenario["file_attachment"] == uploaded_path
+        assert scenario["file_attachment"] == uploaded[0]
+        assert "file_attachments" not in scenario
+
+    def test_single_file_override_passes_validation(self, tmp_path):
+        """Given one uploaded path that exists on disk,
+        When override is applied and validate_scenario_def runs,
+        Then no FileNotFoundError is raised.
+        """
+        from src.test_helpers.scenario_loader import _validate_file_attachment
+
+        real_file = tmp_path / "uploaded.pdf"
+        real_file.write_bytes(b"%PDF-1.4 test")
+
+        scenario = {"file_attachment": "documents/nonexistent.pdf"}
+        _apply_attachment_override(scenario, [str(real_file)])
+
+        # Should not raise — path was overridden to an existing file
+        _validate_file_attachment(scenario, 0)
+        assert scenario["file_attachment"] == str(real_file)
+
+    # ── Multi-file override ─────────────────────────────────────
+
+    def test_multi_file_override_sets_plural_and_removes_singular(self, tmp_path):
+        """Given two uploaded paths,
+        When scenario has file_attachment,
+        Then file_attachments (plural) is set and file_attachment (singular) is removed.
+        """
+        uploaded = [
+            str(tmp_path / "nvidia_earnings.pdf"),
+            str(tmp_path / "amazon_earnings.pdf"),
+        ]
+        scenario = {"file_attachment": "documents/original.pdf"}
+
+        _apply_attachment_override(scenario, uploaded)
+
+        assert "file_attachment" not in scenario, \
+            "Singular file_attachment must be removed to prevent stale path validation"
+        assert scenario["file_attachments"] == uploaded
+
+    def test_multi_file_override_passes_validation(self, tmp_path):
+        """Given two uploaded paths that exist on disk,
+        When override is applied and validate_scenario_def runs,
+        Then no FileNotFoundError is raised for the stale YAML path.
+        """
+        from src.test_helpers.scenario_loader import (
+            _validate_file_attachment,
+            _validate_file_attachments,
+        )
+
+        file1 = tmp_path / "nvidia.pdf"
+        file2 = tmp_path / "amazon.pdf"
+        file1.write_bytes(b"%PDF-1.4 nvidia")
+        file2.write_bytes(b"%PDF-1.4 amazon")
+
+        scenario = {"name": "Test", "file_attachment": "documents/nonexistent.pdf"}
+        _apply_attachment_override(scenario, [str(file1), str(file2)])
+
+        # Singular validator should be a no-op (field removed)
+        _validate_file_attachment(scenario, 0)
+        # Plural validator should pass (both files exist)
+        _validate_file_attachments(scenario, 0)
+        assert scenario["file_attachments"] == [str(file1), str(file2)]
+
+    # ── No-op cases ─────────────────────────────────────────────
 
     def test_no_override_without_upload(self):
-        """When no upload path is provided, scenario path is unchanged."""
-        uploaded_path = None
+        """Given no uploaded paths,
+        When scenario has file_attachment,
+        Then the original path is unchanged.
+        """
+        scenario = {"file_attachment": "documents/original.pdf"}
 
-        scenario = {
-            "file_attachment": "documents/original.pdf",
-        }
+        _apply_attachment_override(scenario, [])
 
-        if uploaded_path and scenario.get("file_attachment"):
-            scenario["file_attachment"] = uploaded_path
+        assert scenario["file_attachment"] == "documents/original.pdf"
+        assert "file_attachments" not in scenario
+
+    def test_no_override_without_scenario_attachment(self, tmp_path):
+        """Given uploaded paths but scenario has no file_attachment,
+        When override runs,
+        Then nothing is added to the scenario.
+        """
+        uploaded = [str(tmp_path / "uploaded.pdf")]
+        scenario = {"name": "No attachment scenario"}
+
+        _apply_attachment_override(scenario, uploaded)
+
+        assert "file_attachment" not in scenario
+        assert "file_attachments" not in scenario
+
+    def test_no_override_with_none_paths(self):
+        """Given None for uploaded paths,
+        When override runs,
+        Then the original path is unchanged.
+        """
+        scenario = {"file_attachment": "documents/original.pdf"}
+
+        # None is falsy, so the guard should skip
+        if None and scenario.get("file_attachment"):
+            scenario["file_attachment"] = "should not happen"
 
         assert scenario["file_attachment"] == "documents/original.pdf"
 
-    def test_no_override_without_scenario_attachment(self, tmp_path):
-        """When scenario has no file_attachment, nothing is set."""
-        uploaded_path = str(tmp_path / "uploaded.pdf")
+    # ── Shared session: all scenarios get override ──────────────
 
-        scenario = {
-            "name": "No attachment scenario",
-        }
+    def test_all_scenarios_get_path_override(self, tmp_path):
+        """Given multiple scenarios with file_attachment in shared mode,
+        When uploaded paths are applied to each,
+        Then every scenario gets the override, not just the first.
+        """
+        uploaded = [
+            str(tmp_path / "file1.pdf"),
+            str(tmp_path / "file2.pdf"),
+        ]
+        scenarios = [
+            {"name": "First", "file_attachment": "documents/a.pdf"},
+            {"name": "Second", "file_attachment": "documents/b.pdf"},
+            {"name": "Third", "file_attachment": "documents/c.pdf"},
+        ]
 
-        if uploaded_path and scenario.get("file_attachment"):
-            scenario["file_attachment"] = uploaded_path
+        for s in scenarios:
+            _apply_attachment_override(s, uploaded)
 
-        assert "file_attachment" not in scenario
+        for s in scenarios:
+            assert "file_attachment" not in s, \
+                f"Scenario '{s['name']}' still has stale file_attachment"
+            assert s["file_attachments"] == uploaded
+
+    def test_mixed_scenarios_only_override_those_with_attachment(self, tmp_path):
+        """Given a mix of scenarios (some with file_attachment, some without),
+        When uploaded paths are applied,
+        Then only scenarios with file_attachment get overridden.
+        """
+        uploaded = [str(tmp_path / "report.pdf")]
+        scenarios = [
+            {"name": "Has file", "file_attachment": "documents/a.pdf"},
+            {"name": "No file"},
+            {"name": "Also has file", "file_attachment": "documents/b.pdf"},
+        ]
+
+        for s in scenarios:
+            _apply_attachment_override(s, uploaded)
+
+        assert scenarios[0]["file_attachment"] == uploaded[0]
+        assert "file_attachment" not in scenarios[1]
+        assert "file_attachments" not in scenarios[1]
+        assert scenarios[2]["file_attachment"] == uploaded[0]

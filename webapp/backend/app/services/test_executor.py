@@ -84,12 +84,22 @@ class TestExecutor:
         try:
             # Resolve per-scenario file attachments
             for scenario in scenarios:
-                att_id = scenario.pop("_file_attachment_id", None)
-                if att_id:
-                    attachment = await app_state.get_attachment(att_id)
-                    if attachment:
-                        scenario["file_attachment"] = str(Path(attachment.file_path).resolve())
-                        logger.info(f"Inline attachment resolved: {attachment.filename}")
+                att_ids = scenario.pop("_file_attachment_ids", [])
+                # Backward compat: also check singular key
+                singular_id = scenario.pop("_file_attachment_id", None)
+                if singular_id and singular_id not in att_ids:
+                    att_ids.insert(0, singular_id)
+                if att_ids:
+                    paths = []
+                    for att_id in att_ids:
+                        attachment = await app_state.get_attachment(att_id)
+                        if attachment:
+                            paths.append(str(Path(attachment.file_path).resolve()))
+                            logger.info(f"Inline attachment resolved: {attachment.filename}")
+                    if len(paths) == 1:
+                        scenario["file_attachment"] = paths[0]
+                    elif paths:
+                        scenario["file_attachments"] = paths
 
             # Expand by run_count
             run_count = max(1, min(run_count, 10))
@@ -114,7 +124,7 @@ class TestExecutor:
                 data_dictionary_file_id=data_dictionary_file_id,
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
-                uploaded_attachment_path=None,
+                uploaded_attachment_paths=None,
             )
 
         except asyncio.CancelledError:
@@ -146,7 +156,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         run_count: int = 1,
-        file_attachment_id: Optional[str] = None,
+        file_attachment_ids: Optional[List[str]] = None,
     ):
         """
         Execute a test run with all scenarios.
@@ -190,15 +200,16 @@ class TestExecutor:
 
             total_scenarios = len(scenarios)
 
-            # Resolve uploaded file attachment path if provided
-            uploaded_attachment_path = None
-            if file_attachment_id:
-                attachment = await app_state.get_attachment(file_attachment_id)
+            # Resolve uploaded file attachment paths if provided
+            uploaded_attachment_paths: List[str] = []
+            for att_id in (file_attachment_ids or []):
+                attachment = await app_state.get_attachment(att_id)
                 if attachment:
-                    uploaded_attachment_path = str(Path(attachment.file_path).resolve())
-                    logger.info(f"File attachment resolved: {attachment.filename} -> {uploaded_attachment_path}")
+                    path = str(Path(attachment.file_path).resolve())
+                    uploaded_attachment_paths.append(path)
+                    logger.info(f"File attachment resolved: {attachment.filename} -> {path}")
                 else:
-                    logger.warning(f"File attachment {file_attachment_id} not found in state")
+                    logger.warning(f"File attachment {att_id} not found in state")
 
             await self._run_scenarios_pipeline(
                 run_id=run_id,
@@ -211,7 +222,7 @@ class TestExecutor:
                 data_dictionary_file_id=data_dictionary_file_id,
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
-                uploaded_attachment_path=uploaded_attachment_path,
+                uploaded_attachment_paths=uploaded_attachment_paths,
             )
             
         except asyncio.CancelledError:
@@ -241,7 +252,7 @@ class TestExecutor:
         data_dictionary_file_id: Optional[str] = None,
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
-        uploaded_attachment_path: Optional[str] = None,
+        uploaded_attachment_paths: Optional[List[str]] = None,
     ):
         """
         Shared execution pipeline used by both file-based and inline runs.
@@ -323,7 +334,7 @@ class TestExecutor:
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 llm_api_key=llm_api_key,
-                uploaded_attachment_path=uploaded_attachment_path,
+                uploaded_attachment_paths=uploaded_attachment_paths,
                 token=token,
                 password=password,
             )
@@ -338,7 +349,7 @@ class TestExecutor:
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 llm_api_key=llm_api_key,
-                uploaded_attachment_path=uploaded_attachment_path,
+                uploaded_attachment_paths=uploaded_attachment_paths,
                 token=token,
                 password=password,
             )
@@ -505,7 +516,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         llm_api_key: Optional[str] = None,
-        uploaded_attachment_path: Optional[str] = None,
+        uploaded_attachment_paths: Optional[List[str]] = None,
         token: str = "",
         password: str = "",
     ) -> List[Dict[str, Any]]:
@@ -549,7 +560,7 @@ class TestExecutor:
                 try:
                     # Execute the scenario using the existing framework
                     result = await self._run_scenario(
-                        scenario, run_id, config, uploaded_attachment_path,
+                        scenario, run_id, config, uploaded_attachment_paths,
                         token=token, password=password, llm_api_key=llm_api_key,
                     )
                     result["iteration"] = iteration
@@ -711,7 +722,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         llm_api_key: Optional[str] = None,
-        uploaded_attachment_path: Optional[str] = None,
+        uploaded_attachment_paths: Optional[List[str]] = None,
         token: str = "",
         password: str = "",
     ) -> List[Dict[str, Any]]:
@@ -779,12 +790,18 @@ class TestExecutor:
             start_time = datetime.utcnow()
 
             try:
-                # Process file attachment only on the first scenario that has one.
-                # In shared mode the file persists in the chat context after upload.
+                # Override file_attachment with uploaded paths for every scenario.
+                # EDS processing only happens on the first scenario — in shared mode
+                # the file persists in the chat context after upload.
+                if uploaded_attachment_paths and scenario.get("file_attachment"):
+                    if len(uploaded_attachment_paths) == 1:
+                        scenario["file_attachment"] = uploaded_attachment_paths[0]
+                    else:
+                        scenario["file_attachments"] = uploaded_attachment_paths
+                        scenario.pop("file_attachment", None)
+
                 file_metadata = None
                 if not first_attachment_processed:
-                    if uploaded_attachment_path and scenario.get("file_attachment"):
-                        scenario["file_attachment"] = uploaded_attachment_path
                     file_metadata = await self._preprocess_attachment(scenario, config, token)
                     if file_metadata is not None:
                         shared_file_metadata = file_metadata
@@ -1094,7 +1111,7 @@ class TestExecutor:
         scenario: Dict[str, Any],
         run_id: str,
         config: Dict[str, Any],
-        uploaded_attachment_path: Optional[str] = None,
+        uploaded_attachment_paths: Optional[List[str]] = None,
         token: str = "",
         password: str = "",
         llm_api_key: Optional[str] = None,
@@ -1136,9 +1153,13 @@ class TestExecutor:
         try:
             logger.info(f"Running scenario: {scenario.get('name')} (testrail_id: {scenario.get('testrail_id')})")
 
-            # Override file_attachment with uploaded file path if provided
-            if uploaded_attachment_path and scenario.get("file_attachment"):
-                scenario["file_attachment"] = uploaded_attachment_path
+            # Override file_attachment with uploaded file paths if provided
+            if uploaded_attachment_paths and scenario.get("file_attachment"):
+                if len(uploaded_attachment_paths) == 1:
+                    scenario["file_attachment"] = uploaded_attachment_paths[0]
+                else:
+                    scenario["file_attachments"] = uploaded_attachment_paths
+                    scenario.pop("file_attachment", None)
 
             # Validate scenario
             validate_scenario_def(scenario, 0)

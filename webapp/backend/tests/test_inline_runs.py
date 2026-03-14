@@ -469,7 +469,44 @@ class TestInlineToScenarioDicts:
         ]
         result = _inline_to_scenario_dicts(scenarios)
 
-        assert result[0]["_file_attachment_id"] == "att-123"
+        assert result[0]["_file_attachment_ids"] == ["att-123"]
+
+    def test_file_attachment_ids_plural_carried_through(self):
+        """Given a scenario with file_attachment_ids (plural), when converted, then list is in the dict."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="Compare these two earnings calls",
+                judge_criteria=["Must reference both documents"],
+                file_attachment_ids=["att-nvidia", "att-amazon"],
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        assert result[0]["_file_attachment_ids"] == ["att-nvidia", "att-amazon"]
+
+    def test_file_attachment_ids_merged_with_singular(self):
+        """Given both file_attachment_id and file_attachment_ids, when converted, then they are merged."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="Analyze these documents",
+                judge_criteria=["Must reference documents"],
+                file_attachment_id="att-old",
+                file_attachment_ids=["att-new-1", "att-new-2"],
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        # Singular ID should be merged into the list (inserted at front if not already present)
+        ids = result[0]["_file_attachment_ids"]
+        assert "att-old" in ids
+        assert "att-new-1" in ids
+        assert "att-new-2" in ids
 
     def test_expected_tool_populates_tool_checkers(self):
         """Given a scenario with expected_tool, when converted, then tool_checkers contains the tool name."""

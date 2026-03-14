@@ -119,6 +119,45 @@ def _validate_file_attachment(scenario_def: dict, index: int) -> None:
     scenario_def["file_attachment"] = str(abs_path)
 
 
+def _validate_file_attachments(scenario_def: dict, index: int) -> None:
+    """Validate and resolve file_attachments (plural) field if present."""
+    if "file_attachments" not in scenario_def:
+        return
+
+    paths = scenario_def["file_attachments"]
+    if not isinstance(paths, list):
+        raise ValueError(
+            f"{_error_prefix(scenario_def, index, include_name=False)}"
+            f"Field 'file_attachments' must be a list of file paths"
+        )
+
+    resolved = []
+    for file_path_str in paths:
+        if not isinstance(file_path_str, str):
+            raise ValueError(
+                f"{_error_prefix(scenario_def, index, include_name=False)}"
+                f"Each entry in 'file_attachments' must be a string path"
+            )
+        candidate = Path(file_path_str)
+        if candidate.is_absolute() and candidate.exists():
+            resolved.append(file_path_str)
+            continue
+
+        if file_path_str.startswith("testdata/"):
+            file_path_str = file_path_str.removeprefix("testdata/")
+
+        abs_path = get_testdata_path(file_path_str)
+        if not abs_path.exists():
+            raise FileNotFoundError(
+                f"\n❌ Scenario '{scenario_def.get('name', 'UNNAMED')}' at index {index} "
+                f"references missing file: {file_path_str}\n"
+                f"  Resolved to: {abs_path}\n"
+            )
+        resolved.append(str(abs_path))
+
+    scenario_def["file_attachments"] = resolved
+
+
 # ============================================================================
 # Main Validation Function
 # ============================================================================
@@ -146,8 +185,9 @@ def validate_scenario_def(scenario_def: dict, index: int) -> None:
             f"Note: Also requires either 'user_query', 'user_queries' or 'user_goal' (validated separately)"
         )
 
-    # Validate and resolve file_attachment if present
+    # Validate and resolve file attachment(s) if present
     _validate_file_attachment(scenario_def, index)
+    _validate_file_attachments(scenario_def, index)
 
     # Validate testrail_id is a positive integer
     _validate_positive_int(scenario_def, index, "testrail_id")

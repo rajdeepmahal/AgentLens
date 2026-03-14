@@ -309,8 +309,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           tolerance_value: gt.toleranceValue,
           tolerance_mode: gt.toleranceMode,
         } : {}),
-        ...(att?.fileId ? {
-          file_attachment_id: att.fileId,
+        ...(att?.fileIds?.length ? {
+          file_attachment_ids: att.fileIds,
         } : {}),
       });
 
@@ -361,7 +361,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         inline_scenarios: prompts.map(p => ({
           prompt: p.prompt,
           judge_criteria: p.criteria.filter(cr => cr.trim().length > 0),
-          ...(p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.attachmentIds?.length ? { file_attachment_ids: p.attachmentIds } : p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
           ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
         })),
         password: c.password,

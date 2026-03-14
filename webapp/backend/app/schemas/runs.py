@@ -56,14 +56,16 @@ class StartTestRunRequest(RunConfigBase):
     scenario_ids: Optional[List[int]] = None  # Run only specific testrail_ids
 
     # File attachment (optional — for scenarios with file_attachment)
-    file_attachment_id: Optional[str] = None
+    file_attachment_id: Optional[str] = None  # Single file (backward compat)
+    file_attachment_ids: Optional[List[str]] = None  # Multiple files
 
 
 class InlineScenario(BaseModel):
     """A single inline-authored scenario."""
     prompt: str = Field(..., min_length=1, max_length=10000)
     judge_criteria: List[str] = Field(..., min_length=1)
-    file_attachment_id: Optional[str] = None
+    file_attachment_id: Optional[str] = None  # Single file (backward compat)
+    file_attachment_ids: Optional[List[str]] = None  # Multiple files
     expected_tool: Optional[str] = None
     name: Optional[str] = None
     max_turns: Optional[int] = 2

@@ -14,6 +14,8 @@ function createEmptyPrompt(): InlinePromptData {
     expectedTool: '',
     attachmentId: null,
     attachmentName: null,
+    attachmentIds: [],
+    attachmentNames: [],
   };
 }
 

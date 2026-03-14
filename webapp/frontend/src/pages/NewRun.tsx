@@ -190,8 +190,8 @@ export default function NewRun() {
           tolerance_value: groundTruthConfig.toleranceValue,
           tolerance_mode: groundTruthConfig.toleranceMode,
         } : {}),
-        ...(attachmentConfig?.fileId ? {
-          file_attachment_id: attachmentConfig.fileId,
+        ...(attachmentConfig?.fileIds?.length ? {
+          file_attachment_ids: attachmentConfig.fileIds,
         } : {}),
       });
 
@@ -242,7 +242,7 @@ export default function NewRun() {
         inline_scenarios: inlinePrompts.map(p => ({
           prompt: p.prompt,
           judge_criteria: p.criteria.filter(c => c.trim().length > 0),
-          ...(p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.attachmentIds?.length ? { file_attachment_ids: p.attachmentIds } : p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
           ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
         })),
         password: config.password,

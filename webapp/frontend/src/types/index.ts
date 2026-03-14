@@ -214,6 +214,7 @@ export interface InlineScenarioRequest {
   prompt: string;
   judge_criteria: string[];
   file_attachment_id?: string;
+  file_attachment_ids?: string[];
   expected_tool?: string;
   name?: string;
   max_turns?: number;
@@ -252,6 +253,8 @@ export interface InlinePromptData {
   expectedTool: string;
   attachmentId: string | null;
   attachmentName: string | null;
+  attachmentIds: string[];
+  attachmentNames: string[];
 }
 
 // Chat Message Types (discriminated union)

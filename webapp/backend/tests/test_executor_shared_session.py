@@ -378,17 +378,19 @@ class TestExecuteScenariosShared:
         assert results[1]["status"] == "passed"
 
     @pytest.mark.asyncio
-    async def test_attachment_preprocessed_only_once(self, executor, mock_agent, base_config):
-        """Given two scenarios with file_attachment in shared mode,
+    async def test_single_file_attachment_preprocessed_only_once(self, executor, mock_agent, base_config):
+        """Given two scenarios with file_attachment and one uploaded path,
         When _execute_scenarios_shared is called,
-        Then _preprocess_attachment is called only for the first scenario.
+        Then _preprocess_attachment is called only for the first scenario
+        and both scenarios have file_attachment overridden.
         """
         scenarios = [
-            {**make_scenario(1, "Has file"), "file_attachment": "/path/to/doc.pdf"},
-            {**make_scenario(2, "Also has file"), "file_attachment": "/path/to/doc.pdf"},
+            {**make_scenario(1, "Has file"), "file_attachment": "/yaml/path/doc.pdf"},
+            {**make_scenario(2, "Also has file"), "file_attachment": "/yaml/path/doc.pdf"},
         ]
 
         file_metadata_values_seen = []
+        scenarios_seen = []
 
         with patch.object(executor, "_create_agent", return_value=mock_agent), \
              patch.object(executor, "_preprocess_attachment", new_callable=AsyncMock,
@@ -398,8 +400,9 @@ class TestExecuteScenariosShared:
              patch.object(executor, "_run_scenario_with_agent", new_callable=AsyncMock) as mock_run, \
              patch.object(executor, "_reclassify_result"):
 
-            async def capture_file_metadata(scenario, run_id, config, agent, file_metadata=None):
+            async def capture(scenario, run_id, config, agent, file_metadata=None):
                 file_metadata_values_seen.append(file_metadata)
+                scenarios_seen.append(dict(scenario))
                 return {
                     "testrail_id": scenario["testrail_id"],
                     "scenario_name": scenario["name"],
@@ -408,13 +411,13 @@ class TestExecuteScenariosShared:
                     "tool_calls": [],
                 }
 
-            mock_run.side_effect = capture_file_metadata
+            mock_run.side_effect = capture
 
             await executor._execute_scenarios_shared(
                 run_id="run-attach",
                 scenarios=scenarios,
                 config=base_config,
-                uploaded_attachment_path="/uploads/doc.pdf",
+                uploaded_attachment_paths=["/uploads/doc.pdf"],
                 token="tok",
                 password="pw",
             )
@@ -424,6 +427,61 @@ class TestExecuteScenariosShared:
         # First scenario received file_metadata; second received None
         assert file_metadata_values_seen[0] == [{"originalFileS3Id": "abc"}]
         assert file_metadata_values_seen[1] is None
+        # Both scenarios should have file_attachment overridden to the uploaded path
+        assert scenarios_seen[0]["file_attachment"] == "/uploads/doc.pdf"
+        assert scenarios_seen[1]["file_attachment"] == "/uploads/doc.pdf"
+
+    @pytest.mark.asyncio
+    async def test_multi_file_override_removes_singular_field(self, executor, mock_agent, base_config):
+        """Given two scenarios with file_attachment and TWO uploaded paths,
+        When _execute_scenarios_shared is called,
+        Then file_attachment (singular) is removed and file_attachments (plural) is set
+        on both scenarios, preventing stale path validation errors.
+        """
+        scenarios = [
+            {**make_scenario(1, "Has file"), "file_attachment": "/yaml/path/doc.pdf"},
+            {**make_scenario(2, "Also has file"), "file_attachment": "/yaml/path/other.pdf"},
+        ]
+
+        scenarios_seen = []
+
+        with patch.object(executor, "_create_agent", return_value=mock_agent), \
+             patch.object(executor, "_preprocess_attachment", new_callable=AsyncMock,
+                          return_value=[{"originalFileS3Id": "abc"}, {"originalFileS3Id": "def"}]) as mock_preprocess, \
+             patch("app.services.progress_manager.progress_manager.broadcast", new_callable=AsyncMock), \
+             patch("app.core.state.app_state.add_scenario_result", new_callable=AsyncMock), \
+             patch.object(executor, "_run_scenario_with_agent", new_callable=AsyncMock) as mock_run, \
+             patch.object(executor, "_reclassify_result"):
+
+            async def capture(scenario, run_id, config, agent, file_metadata=None):
+                scenarios_seen.append(dict(scenario))
+                return {
+                    "testrail_id": scenario["testrail_id"],
+                    "scenario_name": scenario["name"],
+                    "status": "passed",
+                    "judge_verdict": "pass",
+                    "tool_calls": [],
+                }
+
+            mock_run.side_effect = capture
+
+            await executor._execute_scenarios_shared(
+                run_id="run-multi",
+                scenarios=scenarios,
+                config=base_config,
+                uploaded_attachment_paths=["/uploads/nvidia.pdf", "/uploads/amazon.pdf"],
+                token="tok",
+                password="pw",
+            )
+
+        # Both scenarios should have singular removed and plural set
+        for i, s in enumerate(scenarios_seen):
+            assert "file_attachment" not in s, \
+                f"Scenario {i} still has stale file_attachment — would cause validation error"
+            assert s["file_attachments"] == ["/uploads/nvidia.pdf", "/uploads/amazon.pdf"]
+
+        # EDS processing only happens once
+        assert mock_preprocess.call_count == 1
 
 
 # ═══════════════════════════════════════════════════════════════
