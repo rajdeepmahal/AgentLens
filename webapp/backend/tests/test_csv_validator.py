@@ -9,6 +9,8 @@ Covers:
   5. Multiple Judge-Criteria columns (Judge-Criteria-1, Judge-Criteria-2, ...)
   6. Expected-Tool column (comma-separated tool names)
   7. Full format backward compatibility
+  8. Max-Turns column (conversation turn limit)
+  9. Unscripted column (UserSimulatorAgent-driven scenarios)
 """
 import os
 import sys
@@ -552,3 +554,186 @@ class TestCSVFullFormatBackwardCompat:
         # Second scenario has no file attachment
         assert result.scenarios[1].name == "Simple question"
         assert result.scenarios[1].has_file_attachment is False
+
+
+# ═══════════════════════════════════════════════════════════════
+# 7. MAX-TURNS COLUMN
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestCSVMaxTurnsColumn:
+    """Given CSV with optional Max-Turns column, max_turns should be parsed correctly."""
+
+    def test_max_turns_sets_value(self, validator):
+        """Given a row with Max-Turns=6, then scenario max_turns is 6."""
+        csv = "Prompt,Judge-Criteria,Max-Turns\nSchedule meeting,Q must confirm,6\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 6
+        assert result.scenarios[0].max_turns == 6
+
+    def test_max_turns_default_is_2(self, validator):
+        """Given a row without Max-Turns column, then max_turns defaults to 2."""
+        csv = "Prompt,Judge-Criteria\nWhat is 2+2?,Q must answer 4\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 2
+        assert result.scenarios[0].max_turns == 2
+
+    def test_max_turns_empty_cell_uses_default(self, validator):
+        """Given Max-Turns column with empty cell, then max_turns defaults to 2."""
+        csv = "Prompt,Judge-Criteria,Max-Turns\nWhat is 2+2?,Q must answer 4,\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 2
+
+    def test_max_turns_invalid_value_warns(self, validator):
+        """Given invalid Max-Turns value, then a warning is generated and default is used."""
+        csv = "Prompt,Judge-Criteria,Max-Turns\nWhat is 2+2?,Q must answer 4,abc\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        assert len(result.warnings) == 1
+        assert "max-turns" in result.warnings[0].message.lower()
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 2
+
+    def test_max_turns_less_than_1_uses_default(self, validator):
+        """Given Max-Turns=0 or negative, then default of 2 is used."""
+        csv = "Prompt,Judge-Criteria,Max-Turns\nWhat is 2+2?,Q must answer 4,0\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 2
+
+    def test_max_turns_case_insensitive(self, validator):
+        """Given Max-Turns column with different casing, then it is recognized."""
+        csv = "Prompt,Judge-Criteria,MAX-TURNS\nWhat is 2+2?,Q must answer 4,5\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 5
+
+    def test_mixed_max_turns_values(self, validator):
+        """Given rows with different Max-Turns values, each is set correctly."""
+        csv = (
+            "Prompt,Judge-Criteria,Max-Turns\n"
+            "Q1,Criteria 1,2\n"
+            "Q2,Criteria 2,8\n"
+            "Q3,Criteria 3,\n"
+        )
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert data["scenarios"][0]["max_turns"] == 2
+        assert data["scenarios"][1]["max_turns"] == 8
+        assert data["scenarios"][2]["max_turns"] == 2  # default
+
+
+# ═══════════════════════════════════════════════════════════════
+# 8. UNSCRIPTED COLUMN
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestCSVUnscriptedColumn:
+    """Given CSV with optional Unscripted column, unscripted scenarios should be generated."""
+
+    @pytest.mark.parametrize("flag", ["Y", "y", "Yes", "yes", "true", "True", "1"])
+    def test_unscripted_truthy_creates_unscripted_scenario(self, validator, flag):
+        """Given Unscripted=Y, then scenario has unscripted=True, user_goal, and no user_query."""
+        csv = f"Prompt,Judge-Criteria,Unscripted,Max-Turns\nSchedule a meeting with John,Q must confirm,{flag},6\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert scenario["unscripted"] is True
+        assert scenario["description"] == "Schedule a meeting with John"
+        assert scenario["user_goal"] == "Schedule a meeting with John"
+        assert "user_query" not in scenario
+        assert scenario["max_turns"] == 6
+        assert result.scenarios[0].is_unscripted is True
+
+    def test_unscripted_false_creates_scripted_scenario(self, validator):
+        """Given Unscripted column with empty/falsy value, then scenario is scripted."""
+        csv = "Prompt,Judge-Criteria,Unscripted\nWhat is 2+2?,Q must answer 4,\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert "unscripted" not in scenario
+        assert scenario["user_query"] == "What is 2+2?"
+        assert result.scenarios[0].is_unscripted is False
+
+    def test_no_unscripted_column_backward_compat(self, validator):
+        """Given CSV without Unscripted column, then all scenarios are scripted."""
+        csv = "Prompt,Judge-Criteria\nWhat is 2+2?,Q must answer 4\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert "unscripted" not in data["scenarios"][0]
+        assert data["scenarios"][0]["user_query"] == "What is 2+2?"
+        assert result.scenarios[0].is_unscripted is False
+
+    def test_unscripted_scenario_name_truncated(self, validator):
+        """Given an unscripted scenario with a long prompt, name is truncated to 100 chars."""
+        long_prompt = "A" * 150
+        csv = f"Prompt,Judge-Criteria,Unscripted\n{long_prompt},Q must respond,Y\n"
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        assert len(data["scenarios"][0]["name"]) == 100
+        assert data["scenarios"][0]["description"] == long_prompt
+
+    def test_mixed_scripted_and_unscripted(self, validator):
+        """Given rows with mixed scripted and unscripted, each is handled correctly."""
+        csv = (
+            "Prompt,Judge-Criteria,Unscripted,Max-Turns\n"
+            "What is 2+2?,Q must answer 4,,2\n"
+            "Schedule a meeting with John,Q must confirm,Y,6\n"
+            "Show me news,Q must show news,,2\n"
+        )
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        assert result.scenario_count == 3
+        data = yaml.safe_load(yaml_out)
+
+        # First: scripted
+        assert data["scenarios"][0]["user_query"] == "What is 2+2?"
+        assert "unscripted" not in data["scenarios"][0]
+        assert result.scenarios[0].is_unscripted is False
+
+        # Second: unscripted
+        assert data["scenarios"][1]["description"] == "Schedule a meeting with John"
+        assert data["scenarios"][1]["unscripted"] is True
+        assert data["scenarios"][1]["max_turns"] == 6
+        assert "user_query" not in data["scenarios"][1]
+        assert result.scenarios[1].is_unscripted is True
+
+        # Third: scripted
+        assert data["scenarios"][2]["user_query"] == "Show me news"
+        assert "unscripted" not in data["scenarios"][2]
+        assert result.scenarios[2].is_unscripted is False
+
+    def test_all_enhanced_columns_together(self, validator):
+        """Given a CSV with all enhanced columns, everything is parsed correctly."""
+        csv = (
+            "Prompt,Judge-Criteria-1,Judge-Criteria-2,Expected-Tool,FilePath,Max-Turns,Unscripted\n"
+            "Schedule meeting with John from Vanguard,Q must search contacts,Q must confirm scheduled,"
+            "search_contacts,documents/brief.pdf,8,Y\n"
+        )
+        result, yaml_out = validator.validate(csv)
+        assert result.valid
+        data = yaml.safe_load(yaml_out)
+        scenario = data["scenarios"][0]
+        assert scenario["unscripted"] is True
+        assert scenario["description"] == "Schedule meeting with John from Vanguard"
+        assert "user_query" not in scenario
+        assert scenario["max_turns"] == 8
+        assert scenario["judge_criteria"] == ["Q must search contacts", "Q must confirm scheduled"]
+        assert scenario["tool_checkers"] == ["search_contacts"]
+        assert scenario["file_attachment"] == "documents/brief.pdf"
+        assert result.scenarios[0].is_unscripted is True
+        assert result.scenarios[0].max_turns == 8
+        assert result.scenarios[0].has_file_attachment is True

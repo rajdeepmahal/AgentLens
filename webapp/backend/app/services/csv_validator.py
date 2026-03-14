@@ -6,7 +6,8 @@ auto-generates full scenario objects with sensible defaults,
 and converts to YAML format for the test executor.
 
 Supports multiple judge-criteria columns (Judge-Criteria-1, Judge-Criteria-2, etc.)
-and an optional Expected-Tool column for tool checker assertions.
+and optional columns: Expected-Tool (tool checker assertions), FilePath (file attachments),
+Max-Turns (conversation turn limit), and Unscripted (UserSimulatorAgent-driven scenarios).
 """
 import csv
 import io
@@ -40,7 +41,7 @@ class CSVValidator:
     Generates full scenario dicts with defaults for all technical fields.
     """
 
-    OPTIONAL_COLUMNS = {"filepath", "expected-tool"}
+    OPTIONAL_COLUMNS = {"filepath", "expected-tool", "max-turns", "unscripted"}
     # Values in the FilePath column that mean "this scenario needs a file upload"
     _TRUTHY_VALUES = {"y", "yes", "true", "1"}
 
@@ -116,6 +117,8 @@ class CSVValidator:
         prompt_col = col_map["prompt"]
         filepath_col = col_map.get("filepath")
         expected_tool_col = col_map.get("expected-tool")
+        max_turns_col = col_map.get("max-turns")
+        unscripted_col = col_map.get("unscripted")
 
         # Parse rows
         rows = list(reader)
@@ -152,6 +155,27 @@ class CSVValidator:
                         t.strip() for t in raw_tools.split(",") if t.strip()
                     ]
 
+            # Parse max-turns column (default: 2)
+            max_turns = 2
+            if max_turns_col:
+                raw_turns = (row.get(max_turns_col) or "").strip()
+                if raw_turns:
+                    try:
+                        max_turns = int(raw_turns)
+                        if max_turns < 1:
+                            max_turns = 2
+                    except ValueError:
+                        warnings.append(ValidationWarning(
+                            scenario_index=index,
+                            message=f"Row {index + 1}: Invalid Max-Turns value '{raw_turns}', using default 2",
+                        ))
+
+            # Parse unscripted column (default: False)
+            is_unscripted = False
+            if unscripted_col:
+                raw_unscripted = (row.get(unscripted_col) or "").strip().lower()
+                is_unscripted = raw_unscripted in self._TRUTHY_VALUES
+
             if not prompt:
                 errors.append(ValidationError(
                     scenario_index=index,
@@ -168,16 +192,32 @@ class CSVValidator:
 
             testrail_id = _TESTRAIL_ID_START + index
 
-            scenario_dict = {
-                "testrail_id": testrail_id,
-                "name": prompt,
-                "description": prompt,
-                "markers": ["full"],
-                "user_query": prompt,
-                "tool_checkers": tool_checkers,
-                "judge_criteria": judge_criteria,
-                "max_turns": 2,
-            }
+            # For unscripted scenarios, the prompt becomes the description/user_goal
+            # and the UserSimulatorAgent drives the conversation autonomously.
+            # user_goal is passed as the system_prompt for the UserSimulatorAgent.
+            if is_unscripted:
+                scenario_dict = {
+                    "testrail_id": testrail_id,
+                    "name": prompt[:100],
+                    "description": prompt,
+                    "user_goal": prompt,
+                    "markers": ["full"],
+                    "unscripted": True,
+                    "tool_checkers": tool_checkers,
+                    "judge_criteria": judge_criteria,
+                    "max_turns": max_turns,
+                }
+            else:
+                scenario_dict = {
+                    "testrail_id": testrail_id,
+                    "name": prompt,
+                    "description": prompt,
+                    "markers": ["full"],
+                    "user_query": prompt,
+                    "tool_checkers": tool_checkers,
+                    "judge_criteria": judge_criteria,
+                    "max_turns": max_turns,
+                }
 
             if needs_file:
                 # Use the raw value if it looks like a path, otherwise use a
@@ -193,8 +233,8 @@ class CSVValidator:
                 name=prompt,
                 description=prompt[:200],
                 markers=["full"],
-                max_turns=2,
-                is_unscripted=False,
+                max_turns=max_turns,
+                is_unscripted=is_unscripted,
                 has_file_attachment=needs_file,
             ))
 

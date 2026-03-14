@@ -363,6 +363,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           judge_criteria: p.criteria.filter(cr => cr.trim().length > 0),
           ...(p.attachmentIds?.length ? { file_attachment_ids: p.attachmentIds } : p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
           ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
+          ...(p.maxTurns ? { max_turns: p.maxTurns } : {}),
+          ...(p.isUnscripted ? { is_unscripted: true } : {}),
         })),
         password: c.password,
         llm_api_key: c.llm_api_key,

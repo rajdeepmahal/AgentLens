@@ -244,6 +244,8 @@ export default function NewRun() {
           judge_criteria: p.criteria.filter(c => c.trim().length > 0),
           ...(p.attachmentIds?.length ? { file_attachment_ids: p.attachmentIds } : p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
           ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
+          ...(p.maxTurns ? { max_turns: p.maxTurns } : {}),
+          ...(p.isUnscripted ? { is_unscripted: true } : {}),
         })),
         password: config.password,
         llm_api_key: config.llm_api_key,

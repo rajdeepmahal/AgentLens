@@ -10,11 +10,14 @@ Covers:
 """
 import os
 import sys
+from pathlib import Path
 from unittest.mock import patch, AsyncMock
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+# Add project root so src.test_helpers can be imported by test_executor
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
 
 from app.core.state import (
     TestRun,
@@ -406,7 +409,7 @@ class TestInlineToScenarioDicts:
         assert d["testrail_id"] == INLINE_ID_BASE
         assert d["user_query"] == "What is Apple's stock price?"
         assert d["judge_criteria"] == ["Must include numeric value"]
-        assert d["is_unscripted"] is True
+        assert "unscripted" not in d  # scripted by default
         assert d["markers"] == ["inline"]
         assert d["tool_checkers"] == []
         assert d["max_turns"] == 2
@@ -579,3 +582,71 @@ class TestInlineToScenarioDicts:
         """Given the INLINE_ID_BASE constant, it should be 100_000_001 to avoid CSV ID collisions."""
         from app.api.runs import INLINE_ID_BASE
         assert INLINE_ID_BASE == 100_000_001
+
+    def test_unscripted_scenario_uses_user_goal_not_user_query(self):
+        """Given an unscripted inline scenario, when converted, then user_goal is set and user_query is absent."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="Schedule a meeting with John for next Tuesday at 2pm",
+                judge_criteria=["Must confirm meeting scheduled"],
+                is_unscripted=True,
+                max_turns=6,
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        d = result[0]
+        assert d["unscripted"] is True
+        assert d["user_goal"] == "Schedule a meeting with John for next Tuesday at 2pm"
+        assert "user_query" not in d
+        assert d["max_turns"] == 6
+
+    def test_scripted_scenario_uses_user_query_not_user_goal(self):
+        """Given a scripted inline scenario (default), when converted, then user_query is set and unscripted is absent."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is Apple's stock price?",
+                judge_criteria=["Must include numeric value"],
+            )
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        d = result[0]
+        assert d["user_query"] == "What is Apple's stock price?"
+        assert "unscripted" not in d
+        assert "user_goal" not in d
+
+    def test_mixed_scripted_and_unscripted(self):
+        """Given a mix of scripted and unscripted scenarios, each is converted correctly."""
+        from app.api.runs import _inline_to_scenario_dicts
+        from app.schemas.runs import InlineScenario
+
+        scenarios = [
+            InlineScenario(
+                prompt="What is 2+2?",
+                judge_criteria=["Must answer 4"],
+            ),
+            InlineScenario(
+                prompt="Schedule meeting with A. Gryglas",
+                judge_criteria=["Must confirm scheduled"],
+                is_unscripted=True,
+                max_turns=6,
+            ),
+        ]
+        result = _inline_to_scenario_dicts(scenarios)
+
+        # First: scripted
+        assert "user_query" in result[0]
+        assert "unscripted" not in result[0]
+
+        # Second: unscripted
+        assert "user_goal" in result[1]
+        assert result[1]["unscripted"] is True
+        assert "user_query" not in result[1]
+        assert result[1]["max_turns"] == 6

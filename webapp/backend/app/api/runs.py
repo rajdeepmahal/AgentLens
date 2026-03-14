@@ -144,7 +144,15 @@ INLINE_ID_BASE = 100_000_001
 
 
 def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
-    """Convert inline scenarios to the dict format expected by TestExecutor."""
+    """Convert inline scenarios to the dict format expected by TestExecutor.
+
+    For scripted scenarios (is_unscripted=False): includes ``user_query`` so the
+    scenario loader builds a single-turn script.
+
+    For unscripted scenarios (is_unscripted=True): includes ``user_goal`` instead
+    of ``user_query`` so the scenario loader returns an empty script and lets the
+    UserSimulatorAgent drive the multi-turn conversation autonomously.
+    """
     result = []
     for i, sc in enumerate(inline_scenarios):
         name = sc.name or (sc.prompt[:57] + "..." if len(sc.prompt) > 60 else sc.prompt)
@@ -153,20 +161,31 @@ def _inline_to_scenario_dicts(inline_scenarios: list) -> list:
         tool_checkers = []
         if sc.expected_tool and sc.expected_tool.strip():
             tool_checkers = [t.strip() for t in sc.expected_tool.split(",") if t.strip()]
-        result.append({
+
+        scenario_dict = {
             "testrail_id": INLINE_ID_BASE + i,
             "name": name,
             "description": sc.prompt,
             "markers": ["inline"],
             "max_turns": sc.max_turns or 2,
-            "is_unscripted": True,
-            "user_query": sc.prompt,
             "judge_criteria": criteria,
             "tool_checkers": tool_checkers,
             "_file_attachment_ids": _merge_attachment_ids(
                 sc.file_attachment_id, sc.file_attachment_ids,
             ),
-        })
+        }
+
+        if sc.is_unscripted:
+            # Unscripted: UserSimulatorAgent drives the conversation using the
+            # prompt as its goal/system_prompt.  No user_query so build_script()
+            # returns an empty script and the simulator handles everything.
+            scenario_dict["unscripted"] = True
+            scenario_dict["user_goal"] = sc.prompt
+        else:
+            # Scripted: single-turn — prompt is sent as the user message.
+            scenario_dict["user_query"] = sc.prompt
+
+        result.append(scenario_dict)
     return result
 
 

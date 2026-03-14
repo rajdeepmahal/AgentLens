@@ -69,6 +69,7 @@ class InlineScenario(BaseModel):
     expected_tool: Optional[str] = None
     name: Optional[str] = None
     max_turns: Optional[int] = 2
+    is_unscripted: bool = False
 
 
 class StartInlineRunRequest(RunConfigBase):

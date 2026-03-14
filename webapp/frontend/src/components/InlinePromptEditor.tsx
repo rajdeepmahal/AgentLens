@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale } from 'lucide-react';
+import PromptFileAttachment from './PromptFileAttachment';
 import type { InlinePromptData } from '../types';
 
 interface InlinePromptEditorProps {
@@ -86,6 +87,10 @@ export default function InlinePromptEditor({
 
   const updateExpectedTool = (text: string): void => {
     onChange(index, { ...prompt, expectedTool: text });
+  };
+
+  const updateAttachments = (ids: string[], names: string[]): void => {
+    onChange(index, { ...prompt, attachmentIds: ids, attachmentNames: names });
   };
 
   const updateCriterion = (criterionIndex: number, text: string): void => {
@@ -201,6 +206,14 @@ export default function InlinePromptEditor({
           aria-label={`Expected tool for prompt ${index + 1}`}
         />
       </div>
+
+      {/* File Attachment */}
+      <PromptFileAttachment
+        attachmentIds={prompt.attachmentIds}
+        attachmentNames={prompt.attachmentNames}
+        onChange={updateAttachments}
+        disabled={disabled}
+      />
 
       {/* Judge Criteria */}
       <div className="space-y-1.5">

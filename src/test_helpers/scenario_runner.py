@@ -10,6 +10,7 @@ import re
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
+import src.patches  # noqa: F401  — apply third-party patches before importing scenario
 import scenario
 
 from src.services.eds import EDSClient, EDSFileProcessor
@@ -381,12 +382,43 @@ async def run_scenario_test(
     result = None
     logged = False
     
-    # Use user_goal as system_prompt for the simulator agent if provided
-    # For unscripted simulations, the UserSimulatorAgent uses system_prompt to guide behavior
-    # For scripted simulations, UserSimulatorAgent will use the scenario description
+    # Build UserSimulatorAgent kwargs.
+    # For multi-turn/unscripted scenarios (where UserSimulatorAgent actually drives
+    # the conversation), we override the framework's default system prompt with a
+    # stronger one that prevents role confusion. The default prompt is too weak and
+    # causes LLMs (especially smaller models) to act as the agent instead of the user.
+    # For scripted scenarios, the UserSimulatorAgent is never called (the script
+    # hardcodes user messages), so we leave the default prompt untouched.
     user_simulator_kwargs = {}
-    if "user_goal" in scenario_def:
-        user_simulator_kwargs["system_prompt"] = scenario_def["user_goal"]
+    is_simulator_driven = (
+        "user_goal" in scenario_def
+        or scenario_def.get("unscripted", False)
+    )
+    if is_simulator_driven:
+        scenario_description = (
+            scenario_def.get("user_goal")
+            or scenario_def.get("description", "")
+        )
+        user_simulator_kwargs["system_prompt"] = f"""<role>
+You are role-playing as a HUMAN USER who is testing an AI assistant called QAgent.
+After role reversal, you generate messages as "assistant" — but you are the HUMAN USER, not the AI agent.
+The AI agent's messages appear as "user" role in your conversation (this is due to role reversal).
+</role>
+
+<scenario>
+{scenario_description}
+</scenario>
+
+<rules>
+- You are the HUMAN USER. You make requests, ask questions, and give instructions.
+- NEVER act as the AI agent. NEVER say things like "I found...", "Let me search...", "I'll help you...", "Here are the results...", or "Done. Meeting scheduled...".
+- NEVER present data, search results, or tool outputs. That is the agent's job, not yours.
+- NEVER offer to help or list your capabilities. You are the one ASKING for help.
+- When the agent uses tools or performs actions, wait for the agent to present the results to you. Then respond as a user would (e.g., "thanks", "ok use the first one", "what about X?").
+- Keep messages short, casual, and human-like. Few words, lowercase, no periods, like texting or talking to chatgpt.
+- Follow the scenario description to guide what you ask for, but express it naturally as a human would.
+- Send ONE message and STOP. Do not continue the conversation with yourself.
+</rules>"""
     
     # Build the golden judge system prompt with scenario context
     criteria_list = scenario_def["judge_criteria"]

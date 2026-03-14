@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import InlinePromptEditor from './InlinePromptEditor';
 import GroundTruthUpload, { GroundTruthConfig } from './GroundTruthUpload';
+import { attachmentsAPI } from '../api/client';
 import type { InlinePromptData } from '../types';
 
 const SESSION_KEY = 'qagent_inline_prompts';
@@ -44,7 +45,15 @@ export default function InlinePromptComposer({
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as InlinePromptData[];
-        if (Array.isArray(parsed) && parsed.some(p => p.prompt?.trim())) return parsed;
+        if (Array.isArray(parsed) && parsed.some(p => p.prompt?.trim())) {
+          // Preserve attachments — they persist in sessionStorage for the
+          // browser session lifetime, matching the backend upload lifecycle.
+          return parsed.map(p => ({
+            ...p,
+            attachmentIds: p.attachmentIds ?? [],
+            attachmentNames: p.attachmentNames ?? [],
+          }));
+        }
       } catch { /* start fresh */ }
     }
     return [createEmptyPrompt()];
@@ -83,7 +92,16 @@ export default function InlinePromptComposer({
   };
 
   const removePrompt = (index: number): void => {
-    setPrompts(prev => prev.filter((_, i) => i !== index));
+    setPrompts(prev => {
+      const removed = prev[index];
+      // Clean up uploaded attachments from server
+      if (removed?.attachmentIds?.length) {
+        for (const id of removed.attachmentIds) {
+          attachmentsAPI.delete(id).catch(() => {});
+        }
+      }
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   return (

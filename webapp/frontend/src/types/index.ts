@@ -218,6 +218,7 @@ export interface InlineScenarioRequest {
   expected_tool?: string;
   name?: string;
   max_turns?: number;
+  is_unscripted?: boolean;
 }
 
 export interface StartInlineRunRequest {
@@ -255,6 +256,8 @@ export interface InlinePromptData {
   attachmentName: string | null;
   attachmentIds: string[];
   attachmentNames: string[];
+  maxTurns?: number;
+  isUnscripted?: boolean;
 }
 
 // Chat Message Types (discriminated union)
