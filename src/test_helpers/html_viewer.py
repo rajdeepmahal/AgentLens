@@ -626,6 +626,23 @@ class HTMLViewer:
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
     <style>
+        /* F1 Font Declarations */
+        @font-face {{
+            font-family: 'Formula1 Display';
+            src: url('https://db.onlinewebfonts.com/t/7a45cffcf1eee0797d566deb425ebaa9.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }}
+        @font-face {{
+            font-family: 'Formula1 Display';
+            src: url('https://db.onlinewebfonts.com/t/06d0fb8eb5251a7dba7660fab5d2f0f9.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }}
+    </style>
+    <style>
         /* Material Design 3 CSS Variables */
         :root {{
             /* Primary colors */
@@ -678,15 +695,15 @@ class HTMLViewer:
             --md-sys-elevation-3: 0 4px 8px 3px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.3);
             
             /* Typography */
-            --md-sys-typescale-headline-large: 600 32px/40px 'Inter', sans-serif;
-            --md-sys-typescale-headline-medium: 600 28px/36px 'Inter', sans-serif;
-            --md-sys-typescale-title-large: 600 22px/28px 'Inter', sans-serif;
-            --md-sys-typescale-title-medium: 500 16px/24px 'Inter', sans-serif;
+            --md-sys-typescale-headline-large: 600 32px/40px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-headline-medium: 600 28px/36px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-title-large: 600 22px/28px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-title-medium: 500 16px/24px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-body-large: 400 17px/26px 'Inter', sans-serif;
             --md-sys-typescale-body-medium: 400 15px/22px 'Inter', sans-serif;
             --md-sys-typescale-body-small: 400 13px/18px 'Inter', sans-serif;
-            --md-sys-typescale-label-large: 500 15px/22px 'Inter', sans-serif;
-            --md-sys-typescale-label-medium: 500 13px/18px 'Inter', sans-serif;
+            --md-sys-typescale-label-large: 500 15px/22px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-label-medium: 500 13px/18px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-mono: 400 14px/20px 'JetBrains Mono', monospace;
             
             /* Shape */
@@ -765,8 +782,8 @@ class HTMLViewer:
         html.dark .claim-verdict.fail {{ background: #C62828; color: #FFCDD2; }}
 
         /* Status badges */
-        html.dark .status-badge.pass {{ background: linear-gradient(135deg, #1B5E20 0%, #2E7D34 100%); color: #C8E6C9; }}
-        html.dark .status-badge.fail {{ background: linear-gradient(135deg, #B71C1C 0%, #C62828 100%); color: #FFCDD2; }}
+        html.dark .status-badge.passed {{ background: linear-gradient(135deg, #1B5E20 0%, #2E7D34 100%); color: #C8E6C9; }}
+        html.dark .status-badge.failed {{ background: linear-gradient(135deg, #B71C1C 0%, #C62828 100%); color: #FFCDD2; }}
         html.dark .status-badge.needs-review {{ background: linear-gradient(135deg, #E65100 0%, #EF6C00 100%); color: #FFECB3; }}
 
         /* Tool badges */
@@ -1339,7 +1356,7 @@ class HTMLViewer:
         }}
 
         .env-item-value {{
-            font: var(--md-sys-typescale-body-medium);
+            font: var(--md-sys-typescale-label-large);
             color: var(--md-sys-color-on-surface);
             font-weight: 500;
         }}

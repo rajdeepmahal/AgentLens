@@ -109,7 +109,7 @@ export default function RunDetail() {
         <div className="w-16 h-16 bg-danger-100 dark:bg-danger-900 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <XCircle className="w-8 h-8 text-danger-500" />
         </div>
-        <h2 className="text-xl font-semibold text-surface-900 dark:text-surface-100 mb-2">Error Loading Run</h2>
+        <h2 className="font-f1 text-xl font-semibold text-surface-900 dark:text-surface-100 mb-2">Error Loading Run</h2>
         <p className="text-surface-500 dark:text-surface-400 mb-6">{error || 'Test run not found'}</p>
         <Link to="/" className="btn-primary">
           <ArrowLeft className="w-4 h-4" />
@@ -131,7 +131,7 @@ export default function RunDetail() {
             <ArrowLeft className="w-5 h-5 text-surface-500" />
           </Link>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">Test Run</h1>
+            <h1 className="font-f1-wide text-2xl font-bold text-surface-900 dark:text-surface-100">Test Run</h1>
             <div className="flex items-center gap-2 mt-1">
               <span className="badge badge-info">{run.environment.toUpperCase()}</span>
               <span className="text-surface-400">&middot;</span>
@@ -163,14 +163,14 @@ export default function RunDetail() {
         <div className="flex-1" />
         <button
           onClick={() => runsAPI.exportCsv(run.id)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
+          className="font-f1 inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
         >
           <FileSpreadsheet className="w-4 h-4" />
           Export CSV
         </button>
         <button
           onClick={() => runsAPI.exportHtml(run.id)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
+          className="font-f1 inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
         >
           <Download className="w-4 h-4" />
           Export HTML

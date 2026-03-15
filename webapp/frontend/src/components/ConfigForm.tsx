@@ -75,7 +75,7 @@ function SectionHeader({
       <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-indigo-500 dark:from-surface-600 dark:to-surface-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary-200/40 dark:shadow-none">
         <Icon className="w-3.5 h-3.5 text-white dark:text-surface-200" />
       </div>
-      <span className="text-sm font-semibold text-surface-800 dark:text-surface-200">{title}</span>
+      <span className="font-f1 text-sm font-semibold text-surface-800 dark:text-surface-200">{title}</span>
       {required && (
         <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950 px-1.5 py-0.5 rounded">
           Required
@@ -97,7 +97,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-sm font-medium text-surface-700 dark:text-surface-300">
+        <label className="font-f1 text-sm font-medium text-surface-700 dark:text-surface-300">
           {label}
           {required && <span className="text-red-500 ml-0.5">*</span>}
         </label>
@@ -639,7 +639,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                   : 'border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 hover:border-surface-300 dark:hover:border-surface-600'
               }`}
             >
-              <div className={`text-sm font-semibold mb-0.5 ${
+              <div className={`font-f1 text-sm font-semibold mb-0.5 ${
                 config.conversation_mode === 'isolated'
                   ? 'text-primary-700 dark:text-primary-300'
                   : 'text-surface-700 dark:text-surface-300'
@@ -659,7 +659,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                   : 'border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 hover:border-surface-300 dark:hover:border-surface-600'
               }`}
             >
-              <div className={`text-sm font-semibold mb-0.5 ${
+              <div className={`font-f1 text-sm font-semibold mb-0.5 ${
                 config.conversation_mode === 'shared'
                   ? 'text-primary-700 dark:text-primary-300'
                   : 'text-surface-700 dark:text-surface-300'

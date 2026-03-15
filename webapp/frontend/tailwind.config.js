@@ -85,7 +85,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Formula1 Display', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        f1: ['Formula1 Display', 'Inter', 'system-ui', 'sans-serif'],
+        'f1-wide': ['Formula1 Wide', 'Formula1 Display', 'Inter', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
       fontSize: {

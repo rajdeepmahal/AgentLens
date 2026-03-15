@@ -354,7 +354,7 @@ export default function NewRun() {
 
       {/* ── Top bar: title + actions ── */}
       <div className="flex items-center justify-between gap-2 xl:gap-4 flex-shrink-0">
-        <h1 className="text-xl font-bold bg-gradient-to-r from-primary-700 via-primary-600 to-indigo-600 bg-clip-text text-transparent">New Test Run</h1>
+        <h1 className="font-f1-wide text-xl font-bold bg-gradient-to-r from-primary-700 via-primary-600 to-indigo-600 bg-clip-text text-transparent">New Test Run</h1>
 
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Error pill */}
@@ -431,7 +431,7 @@ export default function NewRun() {
             <button
               onClick={() => handleModeSwitch('upload')}
               disabled={isRunActive}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+              className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
                 ${inputMode === 'upload'
                   ? 'border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50'
                   : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
@@ -443,7 +443,7 @@ export default function NewRun() {
             <button
               onClick={() => handleModeSwitch('inline')}
               disabled={isRunActive}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+              className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
                 ${inputMode === 'inline'
                   ? 'border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50'
                   : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
@@ -515,7 +515,7 @@ export default function NewRun() {
             ) : (
               <>
                 <Settings2 className="w-4 h-4 text-white/80" />
-                <p className="text-sm font-semibold text-white flex-1">Configuration</p>
+                <p className="font-f1 text-sm font-semibold text-white flex-1">Configuration</p>
                 <button
                   onClick={() => setConfigCollapsed(true)}
                   className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/15 transition-colors"
