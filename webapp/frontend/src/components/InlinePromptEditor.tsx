@@ -152,7 +152,7 @@ export default function InlinePromptEditor({
     <div className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-500 dark:text-surface-400 uppercase tracking-wide">
+        <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
           <MessageSquareText className="w-3 h-3" />
           Prompt
         </label>
@@ -187,7 +187,7 @@ export default function InlinePromptEditor({
 
       {/* Expected Tool (optional) */}
       <div className="space-y-1">
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
+        <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
           <Wrench className="w-3 h-3" />
           Expected Tool
           <span className="text-surface-400 dark:text-surface-500 font-normal normal-case">(optional)</span>
@@ -218,7 +218,7 @@ export default function InlinePromptEditor({
       {/* Judge Criteria */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
+          <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
             <Scale className="w-3 h-3" />
             Judge Criteria
           </label>

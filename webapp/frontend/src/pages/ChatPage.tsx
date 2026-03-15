@@ -79,7 +79,7 @@ export default function ChatPage(): JSX.Element {
             <div className="max-w-5xl mx-auto px-4 py-3 flex-1 min-h-0 flex flex-col w-full">
               {/* Inline toolbar */}
               <div className="flex items-center gap-2 mb-3">
-                <span className="font-f1 text-sm font-medium text-surface-700 dark:text-surface-200">Write Prompts</span>
+                <span className="font-f1-wide text-xs font-bold text-surface-800 dark:text-surface-100" style={{ transform: 'scaleY(1.2)', transformOrigin: 'center', display: 'inline-block' }}>Write Prompts</span>
                 <button
                   onClick={handleRunInline}
                   disabled={isRunActive || !inlineReady}

@@ -594,7 +594,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 onChange={() => updateConfig('q_agent_version', 'sidecar-v1-memory')}
                 className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
               />
-              <span className="text-sm text-surface-700 dark:text-surface-300">Sidecar V1 Memory</span>
+              <span className="font-f1 text-sm text-warning-700 dark:text-warning-500/80">Sidecar V1 Memory</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -604,7 +604,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
                 onChange={() => updateConfig('q_agent_version', 'sidecar-v1')}
                 className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
               />
-              <span className="text-sm text-surface-700 dark:text-surface-300">Sidecar V1</span>
+              <span className="font-f1 text-sm text-warning-700 dark:text-warning-500/80">Sidecar V1</span>
             </label>
           </div>
 
@@ -616,7 +616,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
               onChange={(e) => updateConfig('stream_enabled', e.target.checked)}
               className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
             />
-            <label htmlFor="stream_enabled" className="text-sm text-surface-700 dark:text-surface-300 cursor-pointer">
+            <label htmlFor="stream_enabled" className="font-f1 text-sm text-warning-700 dark:text-warning-500/80 cursor-pointer">
               Enable streaming responses
             </label>
           </div>
@@ -641,8 +641,8 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             >
               <div className={`font-f1 text-sm font-semibold mb-0.5 ${
                 config.conversation_mode === 'isolated'
-                  ? 'text-primary-700 dark:text-primary-300'
-                  : 'text-surface-700 dark:text-surface-300'
+                  ? 'text-warning-700 dark:text-warning-400'
+                  : 'text-warning-700/60 dark:text-warning-500/60'
               }`}>
                 Separate chats
               </div>
@@ -661,8 +661,8 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
             >
               <div className={`font-f1 text-sm font-semibold mb-0.5 ${
                 config.conversation_mode === 'shared'
-                  ? 'text-primary-700 dark:text-primary-300'
-                  : 'text-surface-700 dark:text-surface-300'
+                  ? 'text-warning-700 dark:text-warning-400'
+                  : 'text-warning-700/60 dark:text-warning-500/60'
               }`}>
                 Single chat session
               </div>

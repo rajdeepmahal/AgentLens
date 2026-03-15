@@ -173,7 +173,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
 
           {/* Tolerance */}
           <div className="flex items-center gap-3 px-1">
-            <label className="text-xs text-surface-500 dark:text-surface-400 flex-shrink-0">Tolerance:</label>
+            <label className="font-f1 text-xs text-warning-700 dark:text-warning-500/80 flex-shrink-0">Tolerance:</label>
             <input
               type="number"
               min={0}

@@ -366,7 +366,7 @@ export default function NewRun() {
           )}
 
           {/* Remember settings */}
-          <label className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-surface-500 hover:bg-white hover:border hover:border-surface-200 cursor-pointer select-none transition-all">
+          <label className="font-f1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-warning-700 dark:text-warning-500/80 hover:bg-white dark:hover:bg-surface-800 hover:border hover:border-surface-200 dark:hover:border-surface-600 cursor-pointer select-none transition-all">
             <input
               type="checkbox"
               checked={rememberSettings}
