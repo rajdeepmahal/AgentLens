@@ -1493,14 +1493,24 @@ class TestExecutor:
             logger.error(f"Failed to parse ground truth: {e}")
             return None, None
 
-        synonym_map = None
+        # Start with built-in financial synonyms (always available)
+        from app.core.financial_synonyms import build_synonym_map, merge_with_user_dictionary
+        synonym_map = build_synonym_map()
+
+        # Merge user-uploaded data dictionary on top (if provided)
         if data_dictionary_file_id:
             dd_file = await app_state.get_ground_truth(data_dictionary_file_id)
             if dd_file:
                 try:
-                    synonym_map = ground_truth_parser.parse_data_dictionary(
+                    user_map = ground_truth_parser.parse_data_dictionary(
                         dd_file.file_path, dd_file.filename
                     )
+                    if user_map:
+                        synonym_map = merge_with_user_dictionary(user_map)
+                        logger.info(
+                            f"Merged user dictionary ({len(user_map)} entries) "
+                            f"with built-in synonyms → {len(synonym_map)} total entries"
+                        )
                 except Exception as e:
                     logger.error(f"Failed to parse data dictionary: {e}")
 

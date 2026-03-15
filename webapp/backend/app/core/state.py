@@ -43,6 +43,14 @@ class GroundingClaimResult:
     delta_percent: Optional[float] = None    # For numeric: percentage difference
     match_method: Optional[str] = None       # How it was matched: exact, tolerance, semantic, llm
     verdict: str = "unmatched"               # pass, fail, unmatched
+    confidence: Optional[float] = None       # 0-1 confidence score
+    polarity: str = "positive"               # "positive" or "negative"
+    hedging: bool = False                    # whether claim uses approximate language
+    context_qualifier: Optional[str] = None  # "GAAP", "non-GAAP", "adjusted", etc.
+    source_offset: Optional[int] = None      # character offset in agent response
+    resolution_path: Optional[str] = None    # how the match was resolved
+    explanation: Optional[str] = None        # human-readable explanation
+    suggestions: Optional[List[str]] = None  # "did you mean X?" for unmatched
 
 
 @dataclass
@@ -54,6 +62,8 @@ class GroundingResult:
     passed_claims: int = 0
     failed_claims: int = 0
     unmatched_claims: int = 0
+    weighted_score: Optional[float] = None   # confidence-weighted score
+    dedup_count: int = 0                     # how many duplicates were removed
 
 
 @dataclass

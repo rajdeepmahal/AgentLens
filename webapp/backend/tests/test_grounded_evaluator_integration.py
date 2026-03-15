@@ -663,4 +663,4 @@ class TestGroundTruthParser:
         from app.services.ground_truth_parser import GroundTruthParser
         parser = GroundTruthParser()
         with pytest.raises(ValueError, match="Unsupported"):
-            parser.parse("/fake/path", "data.json")
+            parser.parse("/fake/path", "data.xyz")

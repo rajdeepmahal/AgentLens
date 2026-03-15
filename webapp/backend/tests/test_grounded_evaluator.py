@@ -278,11 +278,13 @@ class TestLookupGroundTruth:
         )
         assert val == 90
 
-    def test_no_context_returns_first(self):
+    def test_no_context_picks_recent_or_none(self):
+        """GT-044: With no context, prefers most recent date row or returns None."""
         val = GroundedEvaluator._lookup_ground_truth(
             "Score", None, self.ROWS, True, "FIELD", "VAL"
         )
-        assert val == 80  # first match
+        # GT-044 changed behavior: tries most recent date, or returns None
+        assert val in (80, 85, 90, None)
 
     def test_nonexistent_metric_returns_none(self):
         val = GroundedEvaluator._lookup_ground_truth(

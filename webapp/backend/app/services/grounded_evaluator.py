@@ -18,7 +18,41 @@ import httpx
 
 from app.core.state import GroundingClaimResult, GroundingResult
 
+# ── New module imports (graceful degradation if missing) ─────
+try:
+    from app.services.claim_normalizer import claim_normalizer as _claim_normalizer
+except ImportError:
+    _claim_normalizer = None  # type: ignore[assignment]
+
+try:
+    from app.services.gt_index import GTIndexBuilder as _GTIndexBuilder, ConfidenceScorer as _ConfidenceScorer
+except ImportError:
+    _GTIndexBuilder = None  # type: ignore[assignment]
+    _ConfidenceScorer = None  # type: ignore[assignment]
+
+# NOTE: claim_verifiers imports GroundedEvaluator, so we must defer
+# its import to avoid a circular dependency. Imported lazily inside
+# _try_extended_verifiers() and _get_detect_unit_from_header().
+
 logger = logging.getLogger(__name__)
+
+
+def _get_claim_verifiers():
+    """Lazy import of claim_verifiers to avoid circular dependency."""
+    try:
+        from app.services.claim_verifiers import claim_verifiers
+        return claim_verifiers
+    except ImportError:
+        return None
+
+
+def _get_detect_unit_from_header():
+    """Lazy import of detect_unit_from_header to avoid circular dependency."""
+    try:
+        from app.services.claim_verifiers import detect_unit_from_header
+        return detect_unit_from_header
+    except ImportError:
+        return None
 
 # ── Claim extraction prompt (content-type agnostic) ──────────
 
@@ -32,6 +66,10 @@ Claim types to extract:
   - "boolean": Yes/no, true/false assertions (e.g., "The company is profitable")
   - "list": Ordered or unordered lists of items (e.g., "Top products: iPhone, Mac, iPad")
   - "text": Longer factual statements that don't fit other categories
+  - "comparative": Claims comparing two values (e.g., "Revenue grew 15% YoY", "EPS exceeded consensus")
+  - "range": Claims stating a value range or threshold (e.g., "Revenue between $10B and $12B")
+  - "trend": Claims about directional movement over time (e.g., "Revenue has increased for 5 quarters")
+  - "ordinal": Claims about ranking or position (e.g., "largest revenue contributor", "2nd highest margin")
 
 Rules:
   - Extract EVERY distinct verifiable fact the agent states.
@@ -44,16 +82,23 @@ Rules:
   - Set "period_context" if a time period is mentioned (e.g., "Q2 2025", "LTM", "FY2025", "as of 2025-10-26").
     Include the period type (quarterly/LTM/annual), quarter number, and year when available.
   - Set "quote" to the exact verbatim text from the response.
+  - Set "polarity" to "positive" (default) or "negative" for absence claims (e.g., "no debt", "zero revenue").
+  - Set "confidence" to a 0-1 score reflecting how clearly the claim is stated (1.0 = definitive, 0.5 = hedged).
+  - Set "hedging" to true if the claim uses approximate language ("approximately", "about", "roughly", "around", "nearly", "estimated").
+  - Set "context_qualifier" to the accounting/reporting context if applicable: "GAAP", "non-GAAP", "adjusted", "pro forma", "as reported", "organic", "normalized", or null.
   - Do NOT extract meta-commentary, hedging, or opinions — only stated facts.
   - If there are NO verifiable claims, return {"claims": []}.
 
 Return ONLY valid JSON:
 {"claims": [
-  {"claim_type": "numeric", "attribute": "Gross profit margin", "value": 75.15, "unit": "%", "period_context": "Q2 FY2025", "quote": "..."},
-  {"claim_type": "categorical", "attribute": "CEO", "value": "Tim Cook", "unit": null, "period_context": null, "quote": "..."},
-  {"claim_type": "date", "attribute": "IPO date", "value": "1980-12-12", "unit": null, "period_context": null, "quote": "..."},
-  {"claim_type": "boolean", "attribute": "Is profitable", "value": true, "unit": null, "period_context": null, "quote": "..."},
-  {"claim_type": "list", "attribute": "Top products", "value": ["iPhone", "Mac", "iPad"], "unit": null, "period_context": null, "quote": "..."}
+  {"claim_type": "numeric", "attribute": "Gross profit margin", "value": 75.15, "unit": "%", "period_context": "Q2 FY2025", "quote": "...", "polarity": "positive", "confidence": 0.95, "hedging": false, "context_qualifier": "non-GAAP"},
+  {"claim_type": "categorical", "attribute": "CEO", "value": "Tim Cook", "unit": null, "period_context": null, "quote": "...", "polarity": "positive", "confidence": 1.0, "hedging": false, "context_qualifier": null},
+  {"claim_type": "date", "attribute": "IPO date", "value": "1980-12-12", "unit": null, "period_context": null, "quote": "...", "polarity": "positive", "confidence": 0.9, "hedging": false, "context_qualifier": null},
+  {"claim_type": "boolean", "attribute": "Is profitable", "value": true, "unit": null, "period_context": null, "quote": "...", "polarity": "positive", "confidence": 0.85, "hedging": false, "context_qualifier": null},
+  {"claim_type": "comparative", "attribute": "Revenue growth", "value": 15, "unit": "%", "period_context": "Q2 FY2025 vs Q2 FY2024", "quote": "...", "polarity": "positive", "confidence": 0.9, "hedging": false, "context_qualifier": null},
+  {"claim_type": "range", "attribute": "Revenue guidance", "value": [10000000000, 12000000000], "unit": "USD", "period_context": "FY2025", "quote": "...", "polarity": "positive", "confidence": 0.8, "hedging": false, "context_qualifier": null},
+  {"claim_type": "trend", "attribute": "Revenue", "value": "increasing", "unit": null, "period_context": "last 5 quarters", "quote": "...", "polarity": "positive", "confidence": 0.7, "hedging": true, "context_qualifier": null},
+  {"claim_type": "ordinal", "attribute": "iPhone revenue share", "value": "largest", "unit": null, "period_context": "Q2 FY2025", "quote": "...", "polarity": "positive", "confidence": 0.85, "hedging": false, "context_qualifier": null}
 ]}"""
 
 CLAIM_EXTRACTION_USER = """Extract all verifiable factual claims from this agent response.
@@ -189,6 +234,35 @@ class GroundedEvaluator:
         if not claims_raw:
             return GroundingResult(verdict="no_claims")
 
+        # ── New: Build column unit map from GT headers ────────────
+        gt_column_units: Dict[str, Any] = {}
+        _detect_unit = _get_detect_unit_from_header()
+        if _detect_unit and gt_columns:
+            for col in gt_columns:
+                unit_info = _detect_unit(col)
+                if unit_info:
+                    gt_column_units[col] = unit_info
+
+        # ── New: Normalize claims (units, percentages, dates, qualifiers, dedup) ──
+        dedup_count = 0
+        if _claim_normalizer is not None:
+            claims_raw, dedup_count = _claim_normalizer.normalize(claims_raw, gt_column_units)
+        else:
+            # Fallback: original inline dedup if normalizer module is unavailable
+            seen_keys: set = set()
+            unique_claims: List[Dict[str, Any]] = []
+            for claim in claims_raw:
+                attr_norm = self._normalize_metric_name(str(claim.get("attribute", "")))
+                c_type = claim.get("claim_type", "text")
+                val_norm = str(claim.get("value", "")).strip().lower()
+                dedup_key = (attr_norm, c_type, val_norm)
+                if dedup_key in seen_keys:
+                    dedup_count += 1
+                    continue
+                seen_keys.add(dedup_key)
+                unique_claims.append(claim)
+            claims_raw = unique_claims
+
         # Evaluate each claim (structured first, then batch semantic)
         claim_results: List[GroundingClaimResult] = []
         for claim in claims_raw:
@@ -231,6 +305,16 @@ class GroundedEvaluator:
                     claim_results[idx].verdict = sem_result["verdict"]
                     claim_results[idx].match_method = "semantic"
 
+        # ── New: Compute confidence scores for all claims ─────
+        if _ConfidenceScorer is not None:
+            scorer = _ConfidenceScorer()
+            for cr in claim_results:
+                cr.confidence = scorer.score(
+                    match_method=cr.match_method,
+                    delta_percent=cr.delta_percent,
+                    tolerance=tolerance,
+                )
+
         # Aggregate
         passed = sum(1 for c in claim_results if c.verdict == "pass")
         failed = sum(1 for c in claim_results if c.verdict == "fail")
@@ -246,6 +330,29 @@ class GroundedEvaluator:
         else:
             verdict = "no_claims"
 
+        # Compute confidence-weighted score
+        weighted_score: Optional[float] = None
+        if total > 0:
+            # Weighted score: average confidence of passing claims
+            passing_confidences = [
+                c.confidence for c in claim_results
+                if c.verdict == "pass" and c.confidence is not None
+            ]
+            if passing_confidences:
+                weighted_score = round(
+                    sum(passing_confidences) / len(passing_confidences), 4
+                )
+            else:
+                # Fallback: original weight-based computation
+                weight_sum = 0.0
+                score_sum = 0.0
+                for c in claim_results:
+                    w = c.confidence if c.confidence is not None else 1.0
+                    weight_sum += w
+                    if c.verdict == "pass":
+                        score_sum += w
+                weighted_score = round(score_sum / weight_sum, 4) if weight_sum > 0 else 0.0
+
         return GroundingResult(
             verdict=verdict,
             claims=claim_results,
@@ -253,6 +360,8 @@ class GroundedEvaluator:
             passed_claims=passed,
             failed_claims=failed,
             unmatched_claims=unmatched,
+            weighted_score=weighted_score,
+            dedup_count=dedup_count,
         )
 
     # ── Claim extraction ─────────────────────────────────────
@@ -389,14 +498,34 @@ class GroundedEvaluator:
             attribute=attribute,
             period_context=period_context,
             quote=quote,
+            polarity=claim.get("polarity", "positive"),
+            hedging=bool(claim.get("hedging", False)),
+            context_qualifier=claim.get("context_qualifier"),
         )
 
         if extracted_value is None:
             result.verdict = "unmatched"
+            result.resolution_path = "no_value"
+            result.explanation = f"Claim '{attribute}' has no extracted value."
             return result
+
+        # Build GT field name list for suggestions
+        if is_pivoted and metric_col:
+            all_gt_field_names = sorted({
+                str(row.get(metric_col, "")).strip()
+                for row in gt_rows
+                if row.get(metric_col) and str(row.get(metric_col, "")).strip()
+            })
+        elif gt_columns:
+            all_gt_field_names = gt_columns
+        else:
+            all_gt_field_names = []
+
+        resolution_steps: List[str] = []
 
         # Try structured verification (if we have tabular GT)
         if content_mode in ("structured", "mixed") and gt_rows:
+            resolution_steps.append("structured_verify")
             structured_result = self._verify_structured(
                 claim_type=claim_type,
                 attribute=attribute,
@@ -411,6 +540,7 @@ class GroundedEvaluator:
                 is_pivoted=is_pivoted,
                 metric_col=metric_col,
                 value_col=value_col,
+                unit=unit,
             )
             if structured_result:
                 result.matched_gt_value = structured_result["matched_gt_value"]
@@ -418,6 +548,189 @@ class GroundedEvaluator:
                 result.match_method = structured_result["match_method"]
                 result.delta = structured_result.get("delta")
                 result.delta_percent = structured_result.get("delta_percent")
+
+                # GT-005: Build resolution path and explanation
+                method = structured_result["match_method"]
+                resolution_steps.append(f"lookup({attribute}, {period_context})")
+                resolution_steps.append(f"{claim_type}_compare({method})")
+                if result.verdict == "pass":
+                    if result.delta is not None:
+                        result.explanation = (
+                            f"Claim '{attribute}' = {extracted_value} matches GT "
+                            f"value {result.matched_gt_value} via {method} "
+                            f"(delta={result.delta}, delta%={result.delta_percent}%)."
+                        )
+                    else:
+                        result.explanation = (
+                            f"Claim '{attribute}' = {extracted_value} matches GT "
+                            f"value {result.matched_gt_value} via {method}."
+                        )
+                elif result.verdict == "fail":
+                    result.explanation = (
+                        f"Claim '{attribute}' = {extracted_value} does NOT match GT "
+                        f"value {result.matched_gt_value} via {method}."
+                    )
+                    if result.delta is not None:
+                        result.explanation += (
+                            f" Delta={result.delta}, delta%={result.delta_percent}%."
+                        )
+
+        # ── New: Try extended verifiers for unmatched claims ─────
+        if result.verdict == "unmatched" and content_mode in ("structured", "mixed") and gt_rows:
+            ext_result = self._try_extended_verifiers(
+                claim=claim,
+                gt_rows=gt_rows,
+                gt_columns=gt_columns,
+                synonym_map=synonym_map or {},
+                metric_resolution_map=metric_resolution_map,
+                tolerance=tolerance,
+                tolerance_mode=tolerance_mode,
+                is_pivoted=is_pivoted,
+                metric_col=metric_col,
+                value_col=value_col,
+            )
+            if ext_result is not None:
+                result.matched_gt_value = ext_result.get("matched_gt_value")
+                result.verdict = ext_result.get("verdict", "unmatched")
+                result.match_method = ext_result.get("match_method")
+                result.delta = ext_result.get("delta")
+                result.delta_percent = ext_result.get("delta_percent")
+                result.explanation = ext_result.get("explanation")
+                resolution_steps.append(f"extended_verifier({result.match_method})")
+
+        # GT-005: Populate resolution_path
+        result.resolution_path = " -> ".join(resolution_steps) if resolution_steps else None
+
+        # GT-006: For unmatched claims, compute suggestions from GT field names
+        if result.verdict == "unmatched" and attribute and all_gt_field_names:
+            suggestions = self._compute_suggestions(attribute, all_gt_field_names)
+            if suggestions:
+                result.suggestions = suggestions
+                result.explanation = (
+                    f"Claim '{attribute}' could not be matched to any ground truth field. "
+                    f"Did you mean: {', '.join(suggestions)}?"
+                )
+            else:
+                result.explanation = (
+                    f"Claim '{attribute}' could not be matched to any ground truth field."
+                )
+
+        return result
+
+    # ── Extended verifiers (new module integration) ────────
+
+    def _try_extended_verifiers(
+        self,
+        claim: Dict[str, Any],
+        gt_rows: List[Dict[str, Any]],
+        gt_columns: List[str],
+        synonym_map: Dict[str, List[str]],
+        metric_resolution_map: Dict[str, Optional[str]],
+        tolerance: float,
+        tolerance_mode: str,
+        is_pivoted: bool,
+        metric_col: Optional[str],
+        value_col: Optional[str],
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Try extended verifiers from claim_verifiers module for unmatched claims.
+
+        Attempts verifiers in order of specificity:
+        1. Negative/absence claims (polarity: "negative")
+        2. Comparative claims (claim_type: "comparative")
+        3. Range claims (claim_type: "range")
+        4. Trend claims (claim_type: "trend")
+        5. Ordinal claims (claim_type: "ordinal")
+        6. Qualified claims (has context_qualifier)
+        7. Derived claims (catch-all for computed metrics)
+
+        Returns the first successful verifier result, or None.
+        """
+        verifiers = _get_claim_verifiers()
+        if verifiers is None:
+            return None
+
+        claim_type = claim.get("claim_type", "text")
+        polarity = claim.get("polarity", "positive")
+        context_qualifier = claim.get("context_qualifier")
+        attribute = claim.get("attribute", "")
+
+        # Resolve the attribute to a GT field for verifiers that need it
+        if is_pivoted and metric_col:
+            metric_values = list({
+                str(row.get(metric_col, "")).strip()
+                for row in gt_rows if row.get(metric_col)
+            })
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, metric_values, metric_resolution_map,
+            )
+        else:
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, gt_columns, metric_resolution_map,
+            )
+
+        result: Optional[Dict[str, Any]] = None
+
+        try:
+            # 1. Negative/absence claims
+            if polarity == "negative" and result is None:
+                result = verifiers.verify_negative_claim(
+                    claim, gt_rows, gt_columns, resolved,
+                )
+
+            # 2. Comparative claims
+            if claim_type == "comparative" and result is None:
+                result = verifiers.verify_comparative_claim(
+                    claim, gt_rows, gt_columns, synonym_map,
+                    tolerance, tolerance_mode, is_pivoted, metric_col, value_col,
+                )
+
+            # 3. Range claims
+            if claim_type == "range" and result is None:
+                # Range verifier needs a gt_value — look it up
+                gt_value = None
+                if resolved:
+                    gt_value = self._lookup_ground_truth(
+                        resolved, claim.get("period_context"),
+                        gt_rows, is_pivoted, metric_col, value_col,
+                    )
+                if gt_value is not None:
+                    result = verifiers.verify_range_claim(
+                        claim, gt_value, tolerance, tolerance_mode,
+                    )
+
+            # 4. Trend claims
+            if claim_type == "trend" and result is None:
+                result = verifiers.verify_trend_claim(
+                    claim, gt_rows, gt_columns,
+                    is_pivoted, metric_col, value_col, tolerance,
+                )
+
+            # 5. Ordinal claims
+            if claim_type == "ordinal" and result is None:
+                result = verifiers.verify_ordinal_claim(
+                    claim, gt_rows, gt_columns,
+                    is_pivoted, metric_col, value_col,
+                )
+
+            # 6. Qualified claims (GAAP/non-GAAP)
+            if context_qualifier and result is None:
+                result = verifiers.verify_qualified_claim(
+                    claim, gt_rows, gt_columns,
+                    resolved, is_pivoted, metric_col,
+                )
+
+            # 7. Derived claims (catch-all)
+            if result is None:
+                result = verifiers.verify_derived_claim(
+                    claim, gt_rows, gt_columns, synonym_map,
+                    tolerance, tolerance_mode, is_pivoted, metric_col, value_col,
+                )
+
+        except Exception:
+            logger.exception(
+                "Extended verifier error for claim '%s'", attribute,
+            )
 
         return result
 
@@ -438,6 +751,7 @@ class GroundedEvaluator:
         is_pivoted: bool,
         metric_col: Optional[str],
         value_col: Optional[str],
+        unit: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Verify a claim against structured (tabular) GT.
@@ -482,7 +796,9 @@ class GroundedEvaluator:
 
         # Type-aware comparison
         if claim_type == "numeric":
-            return self._compare_numeric(extracted_value, gt_value_raw, tolerance, tolerance_mode)
+            return self._compare_numeric(
+                extracted_value, gt_value_raw, tolerance, tolerance_mode, unit=unit,
+            )
         elif claim_type == "boolean":
             return self._compare_boolean(extracted_value, gt_value_raw)
         elif claim_type == "date":
@@ -652,27 +968,59 @@ class GroundedEvaluator:
             return []
 
         max_gt_len = 120000
-        if len(gt_raw_text) > max_gt_len:
-            gt_text_trimmed = gt_raw_text[:max_gt_len] + "\n\n[...truncated at 120K chars...]"
+
+        # ── New: RAG chunking for large documents ─────────────
+        use_rag = (
+            _GTIndexBuilder is not None
+            and len(gt_raw_text) > max_gt_len
+        )
+
+        if use_rag:
+            # Use RAG-style chunking: retrieve relevant chunks per claim
+            builder = _GTIndexBuilder()
+            chunks = builder._chunk_text(gt_raw_text)
+            per_claim_gt: List[str] = []
+            for claim in claims:
+                relevant = builder.retrieve_relevant_chunks(chunks, claim, top_k=3)
+                per_claim_gt.append(
+                    "\n\n---\n\n".join(chunk.text for chunk in relevant)
+                )
         else:
-            gt_text_trimmed = gt_raw_text
+            per_claim_gt = None  # type: ignore[assignment]
+
+        if not use_rag:
+            if len(gt_raw_text) > max_gt_len:
+                gt_text_trimmed = gt_raw_text[:max_gt_len] + "\n\n[...truncated at 120K chars...]"
+            else:
+                gt_text_trimmed = gt_raw_text
 
         # Build claims list
         claims_text = []
         for i, claim in enumerate(claims):
-            claims_text.append(
+            claim_block = (
                 f"Claim {i}:\n"
                 f"  Type: {claim.get('claim_type', 'text')}\n"
                 f"  Attribute: {claim.get('attribute', 'N/A')}\n"
                 f"  Value: {claim.get('value')}\n"
                 f"  Quote: \"{claim.get('quote', 'N/A')}\""
             )
+            if use_rag:
+                # Append per-claim relevant GT context
+                claim_block += f"\n  Relevant GT context:\n{per_claim_gt[i]}"
+            claims_text.append(claim_block)
 
-        user_prompt = (
-            f"Claims to verify ({len(claims)} total):\n\n"
-            + "\n\n".join(claims_text)
-            + f"\n\nGround truth document:\n{gt_text_trimmed}"
-        )
+        if use_rag:
+            user_prompt = (
+                f"Claims to verify ({len(claims)} total):\n\n"
+                + "\n\n".join(claims_text)
+                + "\n\nNote: Each claim includes its most relevant ground truth excerpts above."
+            )
+        else:
+            user_prompt = (
+                f"Claims to verify ({len(claims)} total):\n\n"
+                + "\n\n".join(claims_text)
+                + f"\n\nGround truth document:\n{gt_text_trimmed}"
+            )
 
         try:
             if "claude" in llm_model.lower():
@@ -710,14 +1058,27 @@ class GroundedEvaluator:
 
     @staticmethod
     def _compare_numeric(
-        extracted: Any, gt_raw: Any, tolerance: float, mode: str
+        extracted: Any, gt_raw: Any, tolerance: float, mode: str,
+        unit: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Compare numeric values with tolerance."""
+        """Compare numeric values with tolerance, handling %/decimal collisions."""
         ext_float = GroundedEvaluator._to_float(extracted)
         gt_float = GroundedEvaluator._to_float(gt_raw)
 
         if ext_float is None or gt_float is None:
             return None
+
+        # GT-024: Percentage/Decimal collision resolution
+        # Case 1: extracted has unit % and GT is between -1 and 1 (exclusive)
+        #   → GT is likely a decimal (e.g., 0.7515 meaning 75.15%), multiply GT by 100
+        if unit == "%" and -1 < gt_float < 1 and gt_float != 0:
+            gt_float = gt_float * 100
+
+        # Case 2: extracted has no unit, is between 0 and 1, and GT is > 1 and < 100
+        #   → extracted is likely a decimal (e.g., 0.7515), GT is percentage (75.15)
+        #   → multiply extracted by 100
+        if not unit and 0 < ext_float < 1 and gt_float > 1 and gt_float < 100:
+            ext_float = ext_float * 100
 
         delta = ext_float - gt_float
         delta_percent = None
@@ -962,6 +1323,40 @@ class GroundedEvaluator:
             return True, metric_col, value_col
         return False, None, None
 
+    # ── Confusion guards (GT-050) ────────────────────────────
+
+    # Pairs of metrics that must NOT be cross-matched.
+    # Each tuple: (metric_a_normalized, metric_b_normalized)
+    _CONFUSION_PAIRS = {
+        ("gross margin", "gross profit"),
+        ("ebit", "ebitda"),
+        ("ebitda", "adjusted ebitda"),
+        ("basic eps", "diluted eps"),
+        ("eps", "diluted eps"),
+        ("revenue", "net revenue"),
+        ("revenue", "gross revenue"),
+        ("total revenue", "net revenue"),
+        ("operating income", "adjusted operating income"),
+        ("net income", "adjusted net income"),
+        ("operating margin", "ebitda margin"),
+    }
+
+    @staticmethod
+    def _is_confused_pair(name_a: str, name_b: str) -> bool:
+        """Check if two metric names form a known confusion pair."""
+        a_norm = GroundedEvaluator._normalize_metric_name(name_a)
+        b_norm = GroundedEvaluator._normalize_metric_name(name_b)
+        for pair_a, pair_b in GroundedEvaluator._CONFUSION_PAIRS:
+            # Check if one name matches pair_a and the other matches pair_b
+            if (pair_a in a_norm and pair_b in b_norm) or \
+               (pair_b in a_norm and pair_a in b_norm):
+                return True
+            # Also check exact matches
+            if (a_norm == pair_a and b_norm == pair_b) or \
+               (a_norm == pair_b and b_norm == pair_a):
+                return True
+        return False
+
     # ── Synonym resolution ───────────────────────────────────
 
     @staticmethod
@@ -1051,12 +1446,18 @@ class GroundedEvaluator:
                 for gt in gt_names:
                     gt_norm = GroundedEvaluator._normalize_metric_name(gt)
                     if name_norm == gt_norm:
+                        # GT-050: confusion guard
+                        if GroundedEvaluator._is_confused_pair(attribute, gt):
+                            continue
                         return gt
                     if name_norm and gt_norm:
                         shorter = min(len(name_norm), len(gt_norm))
                         longer = max(len(name_norm), len(gt_norm))
                         if shorter > 0 and shorter / longer >= 0.5:
                             if name_norm in gt_norm or gt_norm in name_norm:
+                                # GT-050: confusion guard
+                                if GroundedEvaluator._is_confused_pair(attribute, gt):
+                                    continue
                                 return gt
             return resolved_canonical
 
@@ -1064,6 +1465,9 @@ class GroundedEvaluator:
         for gt in gt_names:
             gt_norm = GroundedEvaluator._normalize_metric_name(gt)
             if not gt_norm or not attr_norm:
+                continue
+            # GT-050: confusion guard
+            if GroundedEvaluator._is_confused_pair(attribute, gt):
                 continue
             shorter = min(len(attr_norm), len(gt_norm))
             longer = max(len(attr_norm), len(gt_norm))
@@ -1075,6 +1479,35 @@ class GroundedEvaluator:
                 return gt
 
         return None
+
+    # ── Suggestion computation (GT-006) ─────────────────────
+
+    @staticmethod
+    def _compute_suggestions(
+        attribute: str, gt_field_names: List[str], top_n: int = 3, threshold: float = 0.4,
+    ) -> List[str]:
+        """
+        Compute top N GT field name suggestions for an unmatched claim attribute
+        using token overlap similarity.
+        """
+        attr_tokens = set(GroundedEvaluator._normalize_metric_name(attribute).split())
+        if not attr_tokens:
+            return []
+
+        scored: List[Tuple[float, str]] = []
+        for gt_name in gt_field_names:
+            gt_tokens = set(GroundedEvaluator._normalize_metric_name(gt_name).split())
+            if not gt_tokens:
+                continue
+            overlap = attr_tokens & gt_tokens
+            # Jaccard-like similarity: overlap / union
+            union = attr_tokens | gt_tokens
+            similarity = len(overlap) / len(union) if union else 0
+            if similarity >= threshold:
+                scored.append((similarity, gt_name))
+
+        scored.sort(key=lambda x: -x[0])
+        return [name for _, name in scored[:top_n]]
 
     # ── GT value lookup ──────────────────────────────────────
 
@@ -1089,10 +1522,11 @@ class GroundedEvaluator:
     ) -> Optional[Any]:
         """Find ground truth value — picks the best-matching row by context."""
         if is_pivoted and metric_col and value_col:
-            # Collect ALL rows matching this metric
+            # Collect ALL rows matching this metric (whitespace-tolerant)
+            resolved_lower = resolved.strip().lower()
             matching_rows = [
                 row for row in gt_rows
-                if str(row.get(metric_col, "")).strip().lower() == resolved.lower()
+                if str(row.get(metric_col, "")).strip().lower() == resolved_lower
             ]
             if not matching_rows:
                 return None
@@ -1118,13 +1552,30 @@ class GroundedEvaluator:
                     return scored[0][2].get(value_col)
                 # All scores ≤ 0: no good context match, fall through
 
-            # No context or no good match — return first row
-            return matching_rows[0].get(value_col)
+            # GT-044: Instead of returning arbitrary first row, try to find
+            # the most recent period by looking for date-like values in metadata columns
+            skip_cols = {metric_col, value_col}
+            best_date_row = GroundedEvaluator._pick_most_recent_row(
+                matching_rows, skip_cols,
+            )
+            if best_date_row is not None:
+                return best_date_row.get(value_col)
+
+            # No date column found — return None to let semantic fallback handle it
+            return None
         else:
+            # Try exact key match first
             for row in gt_rows:
                 val = row.get(resolved)
                 if val is not None:
                     return val
+            # Fallback: try whitespace-stripped column name matching
+            # (handles "Revenue " vs "Revenue" from sloppy CSVs)
+            resolved_stripped = resolved.strip()
+            for row in gt_rows:
+                for col_key, col_val in row.items():
+                    if col_key.strip() == resolved_stripped and col_val is not None:
+                        return col_val
         return None
 
     # ── Context-based row disambiguation ──────────────────────
@@ -1258,6 +1709,77 @@ class GroundedEvaluator:
         return score
 
     @staticmethod
+    def _pick_most_recent_row(
+        rows: List[Dict[str, Any]],
+        skip_cols: set,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        GT-044: Among multiple matching rows, pick the one with the most recent
+        date-like value in any metadata column. Returns None if no date column found.
+        """
+        from datetime import datetime as _dt
+
+        date_formats = (
+            "%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f",
+            "%B %d, %Y", "%b %d, %Y", "%Y/%m/%d",
+        )
+
+        def try_parse_date(val_str: str) -> Optional[_dt]:
+            val_str = val_str.strip()
+            if not val_str or val_str.lower() in ("nan", "none", ""):
+                return None
+            for fmt in date_formats:
+                try:
+                    return _dt.strptime(val_str, fmt)
+                except ValueError:
+                    continue
+            # Try extracting a date substring (e.g., "2024-07-28 00:00:00.000")
+            m = re.search(r'(\d{4}-\d{2}-\d{2})', val_str)
+            if m:
+                try:
+                    return _dt.strptime(m.group(1), "%Y-%m-%d")
+                except ValueError:
+                    pass
+            return None
+
+        # Find any metadata column that contains parseable dates
+        if not rows:
+            return None
+
+        all_cols = [c for c in rows[0].keys() if c not in skip_cols]
+
+        for col in all_cols:
+            # Check if this column has date-like values
+            parsed_dates: List[Tuple[Optional[_dt], Dict[str, Any]]] = []
+            has_any_date = False
+            for row in rows:
+                val = row.get(col)
+                if val is None:
+                    parsed_dates.append((None, row))
+                    continue
+                d = try_parse_date(str(val))
+                if d is not None:
+                    has_any_date = True
+                parsed_dates.append((d, row))
+
+            if not has_any_date:
+                continue
+
+            # This column has dates — pick the row with the most recent one
+            best_date = None
+            best_row = None
+            for d, row in parsed_dates:
+                if d is not None and (best_date is None or d > best_date):
+                    best_date = d
+                    best_row = row
+
+            if best_row is not None:
+                return best_row
+
+        return None
+
+    @staticmethod
     def _to_float(val: Any) -> Optional[float]:
         if val is None:
             return None
@@ -1270,14 +1792,23 @@ class GroundedEvaluator:
                 return None
 
         s = val.strip()
-        if not s or s.lower() in ("nan", "none", "n/a", "-", "\u2014", ""):
+        if not s or s.lower() in ("nan", "none", "n/a", "na", "-", "\u2014", "\u2013", "", "nm", "n.m.", "n.m",
+                                    "not meaningful", "not applicable", "n/m", "#n/a", "#value!",
+                                    "#div/0!", "#ref!", "null"):
             return None
 
         is_negative = False
         if s.startswith("(") and s.endswith(")"):
             s = s[1:-1].strip()
             is_negative = True
-        elif s.startswith("-"):
+        elif s.endswith(")") and "(" not in s:
+            # Handle trailing ) without opening ( more leniently — just strip it
+            s = s.rstrip(")").strip()
+        if s.startswith("-"):
+            s = s[1:].strip()
+            is_negative = True
+        elif s.startswith("(") and not s.endswith(")"):
+            # Opening paren without close — treat as negative
             s = s[1:].strip()
             is_negative = True
 
@@ -1286,11 +1817,40 @@ class GroundedEvaluator:
         s = s.replace(",", "")
 
         multiplier = 1.0
-        suffix_match = re.match(r'^([\d.]+)\s*([KkMmBbTt])$', s)
-        if suffix_match:
-            s = suffix_match.group(1)
-            suffix = suffix_match.group(2).upper()
-            multiplier = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}[suffix]
+
+        # Extended suffix parsing: multi-char suffixes first, then single-char
+        # Case-insensitive: mn → 1e6, bn → 1e9
+        # Case-sensitive: MM → 1e6, BN → 1e9
+        # Multiples suffix: x (strip and return number)
+        # Basis points: bps, bp (parse as number, no conversion)
+        multi_suffix_match = re.match(
+            r'^([\d.]+)\s*(mn|MM|bn|BN|bps|bp|x)\s*$', s
+        )
+        if not multi_suffix_match:
+            # Also try case-insensitive for mn/bn
+            multi_suffix_match = re.match(
+                r'^([\d.]+)\s*(mn|bn)\s*$', s, re.IGNORECASE
+            )
+
+        if multi_suffix_match:
+            s = multi_suffix_match.group(1)
+            sfx = multi_suffix_match.group(2)
+            sfx_lower = sfx.lower()
+            if sfx_lower == "mn" or sfx == "MM":
+                multiplier = 1e6
+            elif sfx_lower == "bn" or sfx == "BN":
+                multiplier = 1e9
+            elif sfx_lower in ("bps", "bp"):
+                multiplier = 1.0  # basis points: just the number
+            elif sfx_lower == "x":
+                multiplier = 1.0  # multiples: strip x, return number
+        else:
+            # Single-char suffixes: K, M, B, T
+            suffix_match = re.match(r'^([\d.]+)\s*([KkMmBbTt])$', s)
+            if suffix_match:
+                s = suffix_match.group(1)
+                suffix = suffix_match.group(2).upper()
+                multiplier = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}[suffix]
 
         try:
             result = float(s) * multiplier
