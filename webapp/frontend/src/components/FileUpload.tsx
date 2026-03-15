@@ -385,7 +385,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
                   <thead className="bg-surface-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-4 py-2.5 w-8"></th>
-                      <th className="px-4 py-2.5 text-left font-semibold text-surface-500 text-xs uppercase tracking-wider">ID</th>
+                      <th className="px-4 py-2.5 text-left font-semibold text-surface-500 text-xs uppercase tracking-wider w-8">#</th>
                       <th className="px-4 py-2.5 text-left font-semibold text-surface-500 text-xs uppercase tracking-wider">Name</th>
                     </tr>
                   </thead>
@@ -409,7 +409,7 @@ export default function FileUpload({ onUploadSuccess, onSelectionChange, onClear
                             className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
                           />
                         </td>
-                        <td className="px-4 py-2.5 text-surface-400 text-xs">{scenario.testrail_id}</td>
+                        <td className="px-4 py-2.5 text-surface-400 text-xs">{validationResult.scenarios.indexOf(scenario) + 1}</td>
                         <td className="px-4 py-2.5 text-surface-900 font-medium">{scenario.name}</td>
                       </tr>
                     ))}

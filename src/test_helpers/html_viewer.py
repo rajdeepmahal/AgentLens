@@ -699,9 +699,9 @@ class HTMLViewer:
             --md-sys-typescale-headline-medium: 600 28px/36px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-title-large: 600 22px/28px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-title-medium: 500 16px/24px 'Formula1 Display', 'Inter', sans-serif;
-            --md-sys-typescale-body-large: 400 17px/26px 'Inter', sans-serif;
-            --md-sys-typescale-body-medium: 400 15px/22px 'Inter', sans-serif;
-            --md-sys-typescale-body-small: 400 13px/18px 'Inter', sans-serif;
+            --md-sys-typescale-body-large: 400 18px/28px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-body-medium: 400 16px/24px 'Formula1 Display', 'Inter', sans-serif;
+            --md-sys-typescale-body-small: 400 14px/20px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-label-large: 500 15px/22px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-label-medium: 500 13px/18px 'Formula1 Display', 'Inter', sans-serif;
             --md-sys-typescale-mono: 400 14px/20px 'JetBrains Mono', monospace;
@@ -1080,7 +1080,7 @@ class HTMLViewer:
             font-style: italic;
         }}
         .cell-grounding {{
-            min-width: 400px;
+            min-width: 550px;
         }}
 
         /* Grounding claims modal table */
@@ -1484,7 +1484,7 @@ class HTMLViewer:
         }}
 
         .results-table {{
-            min-width: 3200px;
+            min-width: 4600px;
             border-collapse: collapse;
             background: var(--md-sys-color-surface);
         }}
@@ -1565,8 +1565,8 @@ class HTMLViewer:
 
         /* E2E Latency Cell */
         .cell-latency {{
-            min-width: 80px;
-            max-width: 120px;
+            min-width: 100px;
+            max-width: 140px;
             text-align: center;
             vertical-align: middle;
         }}
@@ -1636,8 +1636,8 @@ class HTMLViewer:
 
         /* Cell Content */
         .cell-prompt {{
-            min-width: 350px;
-            max-width: 500px;
+            min-width: 420px;
+            max-width: 600px;
             word-wrap: break-word;
             overflow-wrap: break-word;
         }}
@@ -1679,8 +1679,8 @@ class HTMLViewer:
         }}
 
         .cell-response {{
-            min-width: 550px;
-            max-width: 800px;
+            min-width: 650px;
+            max-width: 950px;
             position: relative;
             word-wrap: break-word;
             overflow-wrap: break-word;
@@ -1812,8 +1812,8 @@ class HTMLViewer:
         }}
 
         .cell-tooling {{
-            min-width: 180px;
-            max-width: 300px;
+            min-width: 380px;
+            max-width: 500px;
             word-wrap: break-word;
             overflow-wrap: break-word;
         }}
@@ -1824,8 +1824,8 @@ class HTMLViewer:
         }}
 
         .cell-tool-errors {{
-            min-width: 180px;
-            max-width: 350px;
+            min-width: 280px;
+            max-width: 500px;
             word-wrap: break-word;
             overflow-wrap: break-word;
         }}
@@ -1860,8 +1860,8 @@ class HTMLViewer:
         }}
 
         .cell-reasoning {{
-            min-width: 500px;
-            max-width: 800px;
+            min-width: 700px;
+            max-width: 1100px;
             position: relative;
             word-wrap: break-word;
             overflow-wrap: break-word;
@@ -1905,9 +1905,10 @@ class HTMLViewer:
         .tool-chip {{
             display: inline-flex;
             align-items: center;
-            padding: 2px 8px;
+            padding: 2px 10px;
             border-radius: var(--md-sys-shape-corner-small);
             font: var(--md-sys-typescale-body-small);
+            white-space: nowrap;
         }}
 
         .tool-chip.success {{

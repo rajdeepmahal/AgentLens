@@ -222,7 +222,7 @@ function ScenariosBubble({
             <thead className="bg-surface-50 dark:bg-surface-800 sticky top-0 z-10">
               <tr>
                 <th className="px-3 py-2 w-10"></th>
-                <th className="px-3 py-2 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">ID</th>
+                <th className="px-3 py-2 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider w-8">#</th>
                 <th className="px-3 py-2 text-left font-semibold text-surface-500 dark:text-surface-400 text-xs uppercase tracking-wider">Name</th>
               </tr>
             </thead>
@@ -246,7 +246,7 @@ function ScenariosBubble({
                       className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
                     />
                   </td>
-                  <td className="px-3 py-2 text-surface-400 dark:text-surface-500 text-sm">{s.testrail_id}</td>
+                  <td className="px-3 py-2 text-surface-400 dark:text-surface-500 text-xs">{scenarios.indexOf(s) + 1}</td>
                   <td className="px-3 py-2 text-surface-900 dark:text-surface-100 font-medium text-sm">{s.name}</td>
                 </tr>
               ))}

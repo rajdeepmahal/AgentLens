@@ -240,7 +240,7 @@ class TestCSSLayout:
     def test_table_has_min_width(self, sample_html: str) -> None:
         """Table should have min-width to prevent cramped columns."""
         assert "min-width:" in sample_html
-        assert "3200px" in sample_html
+        assert "4600px" in sample_html
 
     def test_table_scroll_wrapper(self, sample_html: str) -> None:
         """Table should be wrapped in a scrollable container."""
