@@ -27,7 +27,10 @@ export default function Layout(): JSX.Element {
       {/* Top bar */}
       <header className="flex-shrink-0 h-12 flex items-center justify-between px-4 border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm z-30">
         {/* Logo + app name */}
-        <span className="font-f1-wide text-xl font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-tight">
+        <span
+          className="font-f1-wide text-xl font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-wider"
+          style={{ transform: 'scaleY(1.25)', transformOrigin: 'center' }}
+        >
           AgentLens
         </span>
 

@@ -97,7 +97,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="font-f1 text-sm font-medium text-surface-700 dark:text-surface-300">
+        <label className="font-f1 text-sm font-medium text-warning-700 dark:text-warning-500/80">
           {label}
           {required && <span className="text-red-500 ml-0.5">*</span>}
         </label>

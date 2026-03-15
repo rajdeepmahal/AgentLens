@@ -25,10 +25,15 @@ function WelcomeState() {
             className="relative w-56 h-56 animate-logo-entrance drop-shadow-[0_0_24px_rgba(139,92,246,0.5)]"
           />
         </div>
-        <h2 className="font-f1-wide text-4xl font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-tight animate-fade-in-up-delay-1">
+        <h2
+          className="font-f1-wide text-4xl font-extrabold bg-gradient-to-r from-violet-600 via-primary-400 to-indigo-600 bg-clip-text text-transparent tracking-wider animate-fade-in-up-delay-1"
+          style={{ transform: 'scaleY(1.25)', transformOrigin: 'center' }}
+        >
           AgentLens
         </h2>
-        <p className="mt-2 font-f1 text-sm text-surface-400 dark:text-surface-500 font-medium tracking-wide animate-fade-in-up-delay-2">
+        <p className="mt-3 font-f1 text-sm text-surface-400 dark:text-surface-500 font-medium tracking-widest animate-fade-in-up-delay-2"
+          style={{ transform: 'scaleY(1.15)', transformOrigin: 'center' }}
+        >
           Evaluation Framework
         </p>
       </div>
