@@ -405,10 +405,25 @@ class GroundTruthParser:
                 "rows": current_table_rows,
             })
 
-        # Build combined rows from all merged tables
+        # Filter out garbage tables: empty column names or all-empty data
+        valid_tables = []
+        for tbl in merged_tables:
+            headers = tbl["headers"]
+            # Skip tables where all column names are empty/whitespace
+            if all(not h.strip() for h in headers):
+                continue
+            # Skip tables where all rows are entirely empty
+            rows = tbl["rows"]
+            if rows and all(
+                all(not cell.strip() for cell in row) for row in rows
+            ):
+                continue
+            valid_tables.append(tbl)
+
+        # Build combined rows from valid merged tables
         all_rows: List[Dict[str, Any]] = []
         all_columns: List[str] = []
-        for tbl in merged_tables:
+        for tbl in valid_tables:
             headers = tbl["headers"]
             if not all_columns:
                 all_columns = headers
