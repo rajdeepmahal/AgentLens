@@ -43,7 +43,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   });
   const [toleranceValue, setToleranceValue] = useState(1);
   const [toleranceMode, setToleranceMode] = useState<'absolute' | 'percent'>('percent');
-  const [isUploadingDataset, setIsUploadingDataset] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDraggingDataset, setIsDraggingDataset] = useState(false);
 
@@ -97,24 +97,34 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     }
   }, [onGroundTruthChange]);
 
-  const handleDatasetUpload = async (file: File) => {
-    if (datasetFiles.length >= MAX_DATASET_FILES) {
+  const handleDatasetUpload = async (files: File[]) => {
+    const available = MAX_DATASET_FILES - datasetFiles.length;
+    if (available <= 0) {
       setError(`Maximum ${MAX_DATASET_FILES} dataset files allowed`);
       return;
     }
+    const batch = files.slice(0, available);
     setError(null);
-    setIsUploadingDataset(true);
-    try {
-      const result = await groundTruthAPI.uploadDataset(file);
-      setDatasetFiles(prev => {
-        const updated = [...prev, result];
-        emitChange(updated, toleranceValue, toleranceMode);
-        return updated;
-      });
-    } catch (err) {
-      setError(err instanceof APIError ? err.message : 'Failed to upload dataset');
-    } finally {
-      setIsUploadingDataset(false);
+    setUploadProgress({ completed: 0, total: batch.length });
+
+    const errors: string[] = [];
+    for (let i = 0; i < batch.length; i++) {
+      try {
+        const result = await groundTruthAPI.uploadDataset(batch[i]);
+        setDatasetFiles(prev => {
+          const updated = [...prev, result];
+          emitChange(updated, toleranceValue, toleranceMode);
+          return updated;
+        });
+      } catch (err) {
+        errors.push(err instanceof APIError ? err.message : `Failed to upload ${batch[i].name}`);
+      }
+      setUploadProgress({ completed: i + 1, total: batch.length });
+    }
+
+    setUploadProgress(null);
+    if (errors.length > 0) {
+      setError(errors.join('; '));
     }
   };
 
@@ -211,10 +221,10 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
               label={datasetFiles.length === 0 ? 'Ground Truth Dataset' : 'Add Another Document'}
               hint={atLimit ? 'Maximum files reached' : `CSV, XLSX, PDF, DOCX, or TXT (${datasetFiles.length}/${MAX_DATASET_FILES})`}
               accept={DATASET_EXTS}
-              isUploading={isUploadingDataset}
+              uploadProgress={uploadProgress}
               isDragging={isDraggingDataset}
               onDragStateChange={setIsDraggingDataset}
-              onFileSelect={handleDatasetUpload}
+              onFilesSelect={handleDatasetUpload}
               disabled={atLimit}
             />
           )}
@@ -260,43 +270,60 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
 /* ── Sub-components ──────────────────────────────────────── */
 
 function DropZone({
-  label, hint, accept, isUploading, isDragging, onDragStateChange, onFileSelect, disabled = false,
+  label, hint, accept, uploadProgress, isDragging, onDragStateChange, onFilesSelect, disabled = false,
 }: {
   label: string;
   hint: string;
   accept: string;
-  isUploading: boolean;
+  uploadProgress: { completed: number; total: number } | null;
   isDragging: boolean;
   onDragStateChange: (d: boolean) => void;
-  onFileSelect: (f: File) => void;
+  onFilesSelect: (files: File[]) => void;
   disabled?: boolean;
 }) {
   if (disabled) return null;
 
+  const isUploading = uploadProgress !== null;
+
   return (
     <div
-      onDragOver={(e) => { e.preventDefault(); onDragStateChange(true); }}
+      onDragOver={(e) => { e.preventDefault(); if (!isUploading) onDragStateChange(true); }}
       onDragLeave={(e) => { e.preventDefault(); onDragStateChange(false); }}
       onDrop={(e) => {
         e.preventDefault();
         onDragStateChange(false);
-        const files = e.dataTransfer.files;
-        for (let i = 0; i < files.length; i++) {
-          onFileSelect(files[i]);
-        }
+        if (isUploading) return;
+        const fileList = e.dataTransfer.files;
+        const files: File[] = [];
+        for (let i = 0; i < fileList.length; i++) files.push(fileList[i]);
+        if (files.length > 0) onFilesSelect(files);
       }}
       className={`
         relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
-        ${isDragging
-          ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80'
-          : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-950/30'
+        ${isUploading
+          ? 'border-primary-400 bg-primary-50/50 dark:bg-primary-950/50'
+          : isDragging
+            ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80'
+            : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-950/30'
         }
       `}
     >
       {isUploading ? (
-        <div className="flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
-          <span className="text-sm text-surface-500 dark:text-surface-400">Uploading...</span>
+        <div className="flex flex-col items-center gap-2">
+          <div className="flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+            <span className="text-sm text-surface-600 dark:text-surface-300 font-medium">
+              Uploading {uploadProgress.completed + (uploadProgress.completed < uploadProgress.total ? 1 : 0)} of {uploadProgress.total}...
+            </span>
+          </div>
+          {uploadProgress.total > 1 && (
+            <div className="w-full max-w-48 h-1.5 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary-500 rounded-full transition-all duration-300"
+                style={{ width: `${Math.round((uploadProgress.completed / uploadProgress.total) * 100)}%` }}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -308,11 +335,11 @@ function DropZone({
             accept={accept}
             multiple
             onChange={(e) => {
-              const files = e.target.files;
-              if (files) {
-                for (let i = 0; i < files.length; i++) {
-                  onFileSelect(files[i]);
-                }
+              const fileList = e.target.files;
+              if (fileList && fileList.length > 0) {
+                const files: File[] = [];
+                for (let i = 0; i < fileList.length; i++) files.push(fileList[i]);
+                onFilesSelect(files);
               }
               e.target.value = '';
             }}
