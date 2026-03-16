@@ -32,6 +32,6 @@ pytesseract>=0.3.10  # also requires system Tesseract: brew install tesseract (m
 Pillow>=10.0.0
 
 # Test framework (for scenario execution from webapp)
-langwatch-scenario==0.7.14  # 0.7.15 breaks result.messages (returns judge view instead of full conversation)
+langwatch-scenario==0.7.21
 pytest-asyncio>=0.21.0
 python-dotenv>=1.0.0
