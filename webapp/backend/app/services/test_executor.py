@@ -6,6 +6,7 @@ Handles the actual execution of scenario tests with progress reporting.
 import asyncio
 import logging
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -1335,12 +1336,28 @@ class TestExecutor:
         viewer = HTMLViewer.__new__(HTMLViewer)
         tooling_result = viewer._extract_tooling_result(log_record)
         if tooling_result["has_error"]:
-            result["status"] = "needs_review"
+            # Tool errors detected — but if the judge explicitly marked this
+            # as an OBJECTIVE failure, respect that verdict.
+            failure_type = result.get("failure_type", "unknown")
+            if failure_type != "objective":
+                # Also check reasoning text for FAILURE_TYPE marker
+                reasoning = log_record.get("reasoning", "") or ""
+                if re.search(r'FAILURE_TYPE\s*:\s*OBJECTIVE', reasoning, re.IGNORECASE):
+                    failure_type = "objective"
+            if failure_type == "objective":
+                result["status"] = "failed"
+            else:
+                result["status"] = "needs_review"
             return
 
         # For failures, reclassify subjective/unknown as needs_review
         if result["status"] == "failed":
             failure_type = result.get("failure_type", "unknown")
+            if failure_type != "objective":
+                # Also check reasoning text for FAILURE_TYPE marker
+                reasoning = log_record.get("reasoning", "") or ""
+                if re.search(r'FAILURE_TYPE\s*:\s*OBJECTIVE', reasoning, re.IGNORECASE):
+                    failure_type = "objective"
             if failure_type != "objective":
                 result["status"] = "needs_review"
 

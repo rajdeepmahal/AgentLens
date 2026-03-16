@@ -401,11 +401,17 @@ class HTMLViewer:
                     # Content is not JSON - check for error keywords
                     # Only flag if it's clearly an exception/error message, not just the word "error" in data
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
+                    if any(keyword in content_lower for keyword in [
+                        "exception:", "traceback", "error:", "failed to", "missing required",
+                        "execution failed", "gateway timeout",
+                        "502:", "503:", "504:",
+                        "502 bad gateway", "503 service unavailable", "504 gateway",
+                        "timed out", "request timeout", "connection timeout",
+                    ]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool execution error: {content[:500]}")
-        
+
         # Check full conversation for tool role messages with errors
         # Skip if already processed from tool_results to avoid duplicates
         for msg in full_conversation:
@@ -445,7 +451,13 @@ class HTMLViewer:
                 except (json.JSONDecodeError, TypeError):
                     # Check for actual error indicators (not just data containing "error")
                     content_lower = content.lower()
-                    if any(keyword in content_lower for keyword in ["exception:", "traceback", "error:", "failed to", "missing required"]):
+                    if any(keyword in content_lower for keyword in [
+                        "exception:", "traceback", "error:", "failed to", "missing required",
+                        "execution failed", "gateway timeout",
+                        "502:", "503:", "504:",
+                        "502 bad gateway", "503 service unavailable", "504 gateway",
+                        "timed out", "request timeout", "connection timeout",
+                    ]):
                         has_error = True
                         tools_with_errors.add(tool_name)
                         error_messages.append(f"Tool error: {content[:500]}")
@@ -514,16 +526,20 @@ class HTMLViewer:
             tooling_result["tools_with_errors"] = list(tooling_result.get("tools_with_errors", set()))
             
             # Determine final status based on tool errors and failure type
-            # Priority: Tool errors always trigger NEEDS REVIEW
             if tooling_result["has_error"]:
-                status = "NEEDS REVIEW"
-            elif status == "FAILED":
-                # Judge marked as failed - check if objective or subjective
+                # Tool errors detected — but if the judge explicitly marked this
+                # as an OBJECTIVE failure, respect that verdict instead of
+                # blanket-downgrading to NEEDS REVIEW.
                 failure_type = self._extract_failure_type(record)
                 if failure_type == "OBJECTIVE":
-                    status = "FAILED"  # Keep as FAILED for objective failures
+                    status = "FAILED"
                 else:
-                    # SUBJECTIVE or UNKNOWN -> NEEDS REVIEW
+                    status = "NEEDS REVIEW"
+            elif status == "FAILED":
+                failure_type = self._extract_failure_type(record)
+                if failure_type == "OBJECTIVE":
+                    status = "FAILED"
+                else:
                     status = "NEEDS REVIEW"
             
             # Store the full raw record for View Log (remove internal _line_number)
