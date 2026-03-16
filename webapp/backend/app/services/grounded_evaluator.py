@@ -989,18 +989,40 @@ class GroundedEvaluator:
 
         # Type-aware comparison
         if claim_type == "numeric":
-            return self._compare_numeric(
+            compare_result = self._compare_numeric(
                 extracted_value, gt_value_raw, tolerance, tolerance_mode, unit=unit,
             )
         elif claim_type == "boolean":
-            return self._compare_boolean(extracted_value, gt_value_raw)
+            compare_result = self._compare_boolean(extracted_value, gt_value_raw)
         elif claim_type == "date":
-            return self._compare_date(extracted_value, gt_value_raw)
+            compare_result = self._compare_date(extracted_value, gt_value_raw)
         elif claim_type == "list":
-            return self._compare_list(extracted_value, gt_value_raw)
+            compare_result = self._compare_list(extracted_value, gt_value_raw)
         else:
             # categorical, text — string comparison
-            return self._compare_string(extracted_value, gt_value_raw)
+            compare_result = self._compare_string(extracted_value, gt_value_raw)
+
+        # For multi-row GT: if comparison failed, the resolved column may have
+        # the right value in a different row. Fall back to value-first search
+        # which scans all rows.
+        if compare_result and compare_result.get("verdict") == "fail" and len(gt_rows) > 1:
+            vfs_result = GroundedEvaluator._value_first_search(
+                claim_type=claim_type,
+                attribute=attribute,
+                extracted_value=extracted_value,
+                period_context=period_context,
+                gt_rows=gt_rows,
+                gt_columns=gt_columns,
+                tolerance=tolerance,
+                tolerance_mode=tolerance_mode,
+                is_pivoted=is_pivoted,
+                metric_col=metric_col,
+                value_col=value_col,
+            )
+            if vfs_result and vfs_result.get("verdict") == "pass":
+                return vfs_result
+
+        return compare_result
 
     # ── Metadata claim verification (dates, periods, etc.) ──
 
