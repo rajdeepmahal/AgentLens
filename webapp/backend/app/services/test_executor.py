@@ -818,6 +818,10 @@ class TestExecutor:
                         shared_file_metadata = file_metadata
                         first_attachment_processed = True
 
+                # Track response count before this scenario so we can
+                # isolate the current turn's responses for grounding
+                prev_response_count = len(getattr(shared_agent, "raw_api_responses", []))
+
                 result = await self._run_scenario_with_agent(
                     scenario=scenario,
                     run_id=run_id,
@@ -827,6 +831,7 @@ class TestExecutor:
                 )
                 result["iteration"] = iteration
                 result["judge_criteria"] = scenario.get("judge_criteria", [])
+                result["_prev_response_count"] = prev_response_count
 
             except asyncio.CancelledError:
                 raise
@@ -856,7 +861,10 @@ class TestExecutor:
             # Grounding evaluation (same as isolated mode)
             if gt_data and llm_api_key:
                 try:
-                    agent_text = self._extract_agent_response_text(result.get("_log_record"))
+                    agent_text = self._extract_agent_response_text(
+                        result.get("_log_record"),
+                        prev_response_count=result.get("_prev_response_count", 0),
+                    )
                     if agent_text:
                         from app.services.grounded_evaluator import grounded_evaluator
                         grounding_result = await grounded_evaluator.evaluate(
@@ -1623,23 +1631,38 @@ class TestExecutor:
         return gt_data, synonym_map
 
     @staticmethod
-    def _extract_agent_response_text(log_record: Optional[Dict[str, Any]]) -> Optional[str]:
-        """Extract the agent's text response from a log record."""
+    def _extract_agent_response_text(
+        log_record: Optional[Dict[str, Any]],
+        prev_response_count: int = 0,
+    ) -> Optional[str]:
+        """Extract the agent's text response from a log record.
+
+        Args:
+            log_record: The scenario log record
+            prev_response_count: In shared mode, the number of responses from
+                previous scenarios. Only responses after this index are used,
+                so each scenario's grounding evaluation only sees its own turn.
+        """
         if not log_record:
             return None
 
         # Try assistant_responses first (list of strings)
         responses = log_record.get("assistant_responses", [])
         if responses:
-            return "\n".join(str(r) for r in responses if r)
+            # In shared mode, only use responses from the current turn
+            current_responses = responses[prev_response_count:] if prev_response_count > 0 else responses
+            if current_responses:
+                return "\n".join(str(r) for r in current_responses if r)
 
         # Try raw_qagent_response
         raw = log_record.get("raw_qagent_response")
         if raw:
             if isinstance(raw, list):
                 # Multi-turn: extract text from each response
+                # In shared mode, only use responses from the current turn
+                current_raw = raw[prev_response_count:] if prev_response_count > 0 else raw
                 texts = []
-                for resp in raw:
+                for resp in current_raw:
                     text = _extract_text_from_raw(resp)
                     if text:
                         texts.append(text)
@@ -1650,7 +1673,8 @@ class TestExecutor:
                 if text:
                     return text
 
-        # Fallback: full_conversation
+        # Fallback: full_conversation — use only the last assistant message
+        # to avoid shared mode leakage
         conversation = log_record.get("full_conversation", [])
         assistant_texts = []
         for msg in conversation:
@@ -1659,6 +1683,9 @@ class TestExecutor:
                 if isinstance(content, str):
                     assistant_texts.append(content)
         if assistant_texts:
+            if prev_response_count > 0:
+                # Shared mode: only use the last assistant response
+                return assistant_texts[-1]
             return "\n".join(assistant_texts)
 
         return None
