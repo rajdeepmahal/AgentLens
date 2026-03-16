@@ -11,8 +11,11 @@ import {
 import { groundTruthAPI, APIError } from '../api/client';
 import type { GroundTruthFile } from '../types';
 
+const MAX_DATASET_FILES = 10;
+
 export interface GroundTruthConfig {
-  datasetFileId: string | null;
+  datasetFileIds: string[];        // list of all uploaded file IDs
+  datasetFileId: string | null;    // backward compat: first item or null
   dictionaryFileId: string | null;
   toleranceValue: number;
   toleranceMode: 'absolute' | 'percent';
@@ -26,7 +29,7 @@ interface GroundTruthUploadProps {
 
 export default function GroundTruthUpload({ visible, defaultExpanded = false, onGroundTruthChange }: GroundTruthUploadProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [datasetFile, setDatasetFile] = useState<GroundTruthFile | null>(null);
+  const [datasetFiles, setDatasetFiles] = useState<GroundTruthFile[]>([]);
   const [dictionaryFile, setDictionaryFile] = useState<GroundTruthFile | null>(null);
   const [toleranceValue, setToleranceValue] = useState(1);
   const [toleranceMode, setToleranceMode] = useState<'absolute' | 'percent'>('percent');
@@ -37,14 +40,15 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const [isDraggingDict, setIsDraggingDict] = useState(false);
 
   const emitChange = useCallback((
-    dataset: GroundTruthFile | null,
+    datasets: GroundTruthFile[],
     dict: GroundTruthFile | null,
     tol: number,
     mode: 'absolute' | 'percent',
   ) => {
-    if (dataset) {
+    if (datasets.length > 0) {
       onGroundTruthChange({
-        datasetFileId: dataset.id,
+        datasetFileIds: datasets.map(f => f.id),
+        datasetFileId: datasets[0].id,
         dictionaryFileId: dict?.id ?? null,
         toleranceValue: tol,
         toleranceMode: mode,
@@ -55,12 +59,17 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   }, [onGroundTruthChange]);
 
   const handleDatasetUpload = async (file: File) => {
+    if (datasetFiles.length >= MAX_DATASET_FILES) {
+      setError(`Maximum ${MAX_DATASET_FILES} dataset files allowed`);
+      return;
+    }
     setError(null);
     setIsUploadingDataset(true);
     try {
       const result = await groundTruthAPI.uploadDataset(file);
-      setDatasetFile(result);
-      emitChange(result, dictionaryFile, toleranceValue, toleranceMode);
+      const updated = [...datasetFiles, result];
+      setDatasetFiles(updated);
+      emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
     } catch (err) {
       setError(err instanceof APIError ? err.message : 'Failed to upload dataset');
     } finally {
@@ -74,7 +83,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     try {
       const result = await groundTruthAPI.uploadDictionary(file);
       setDictionaryFile(result);
-      emitChange(datasetFile, result, toleranceValue, toleranceMode);
+      emitChange(datasetFiles, result, toleranceValue, toleranceMode);
     } catch (err) {
       setError(err instanceof APIError ? err.message : 'Failed to upload dictionary');
     } finally {
@@ -82,12 +91,19 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     }
   };
 
-  const clearDataset = async () => {
-    if (datasetFile) {
-      try { await groundTruthAPI.delete(datasetFile.id); } catch { /* ignore */ }
+  const removeDatasetFile = async (id: string) => {
+    try { await groundTruthAPI.delete(id); } catch { /* ignore */ }
+    const updated = datasetFiles.filter(f => f.id !== id);
+    setDatasetFiles(updated);
+    emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
+  };
+
+  const clearAllDatasets = async () => {
+    for (const f of datasetFiles) {
+      try { await groundTruthAPI.delete(f.id); } catch { /* ignore */ }
     }
-    setDatasetFile(null);
-    emitChange(null, dictionaryFile, toleranceValue, toleranceMode);
+    setDatasetFiles([]);
+    emitChange([], dictionaryFile, toleranceValue, toleranceMode);
   };
 
   const clearDictionary = async () => {
@@ -95,23 +111,31 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
       try { await groundTruthAPI.delete(dictionaryFile.id); } catch { /* ignore */ }
     }
     setDictionaryFile(null);
-    emitChange(datasetFile, null, toleranceValue, toleranceMode);
+    emitChange(datasetFiles, null, toleranceValue, toleranceMode);
   };
 
   const handleToleranceChange = (val: number) => {
     setToleranceValue(val);
-    emitChange(datasetFile, dictionaryFile, val, toleranceMode);
+    emitChange(datasetFiles, dictionaryFile, val, toleranceMode);
   };
 
   const handleModeChange = (mode: 'absolute' | 'percent') => {
     setToleranceMode(mode);
-    emitChange(datasetFile, dictionaryFile, toleranceValue, mode);
+    emitChange(datasetFiles, dictionaryFile, toleranceValue, mode);
   };
 
   if (!visible) return null;
 
   const DATASET_EXTS = '.csv,.xlsx,.pdf,.docx,.txt';
   const DICT_EXTS = '.csv,.xlsx';
+  const atLimit = datasetFiles.length >= MAX_DATASET_FILES;
+  const isSingleStructuredFile = datasetFiles.length === 1
+    && (datasetFiles[0].file_type === 'csv' || datasetFiles[0].file_type === 'xlsx');
+
+  // Build header label
+  const headerLabel = datasetFiles.length > 0
+    ? `Ground Truth: ${datasetFiles.length === 1 ? datasetFiles[0].filename : `${datasetFiles.length} documents`}`
+    : 'Factual Grounding — Add Ground Truth';
 
   return (
     <div className="animate-fade-in">
@@ -127,10 +151,12 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
         }
         <Ruler className="w-4 h-4 text-teal-600" />
         <span className="text-sm font-semibold text-teal-800 dark:text-teal-300">
-          {datasetFile ? `Ground Truth: ${datasetFile.filename}` : 'Factual Grounding — Add Ground Truth'}
+          {headerLabel}
         </span>
-        {datasetFile && (
-          <span className="ml-auto text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded-full font-medium">Active</span>
+        {datasetFiles.length > 0 && (
+          <span className="ml-auto text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded-full font-medium">
+            {datasetFiles.length === 1 ? 'Active' : `${datasetFiles.length} documents`}
+          </span>
         )}
       </button>
 
@@ -141,19 +167,46 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
             <p className="text-xs text-danger-600 dark:text-danger-400 bg-danger-50 dark:bg-danger-950 px-3 py-2 rounded-lg">{error}</p>
           )}
 
-          {/* Dataset upload */}
-          {!datasetFile ? (
+          {/* Uploaded dataset files list */}
+          {datasetFiles.length > 0 && (
+            <div className="space-y-1.5">
+              {datasetFiles.map(file => (
+                <DatasetFileCard
+                  key={file.id}
+                  file={file}
+                  onRemove={() => removeDatasetFile(file.id)}
+                  showPreview={isSingleStructuredFile}
+                />
+              ))}
+              {datasetFiles.length > 1 && (
+                <button
+                  onClick={clearAllDatasets}
+                  className="text-xs text-surface-500 dark:text-surface-400 hover:text-danger-500 dark:hover:text-danger-400 transition-colors"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Dataset upload drop zone — always visible until limit */}
+          {!atLimit && (
             <DropZone
-              label="Ground Truth Dataset"
-              hint="CSV, XLSX, PDF, DOCX, or TXT"
+              label={datasetFiles.length === 0 ? 'Ground Truth Dataset' : 'Add Another Document'}
+              hint={atLimit ? 'Maximum files reached' : `CSV, XLSX, PDF, DOCX, or TXT (${datasetFiles.length}/${MAX_DATASET_FILES})`}
               accept={DATASET_EXTS}
               isUploading={isUploadingDataset}
               isDragging={isDraggingDataset}
               onDragStateChange={setIsDraggingDataset}
               onFileSelect={handleDatasetUpload}
+              disabled={atLimit}
             />
-          ) : (
-            <FileCard file={datasetFile} onClear={clearDataset} showPreview />
+          )}
+
+          {atLimit && (
+            <p className="text-xs text-surface-400 dark:text-surface-500 text-center py-1">
+              Maximum {MAX_DATASET_FILES} files reached
+            </p>
           )}
 
           {/* Dictionary upload */}
@@ -168,7 +221,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
               onFileSelect={handleDictUpload}
             />
           ) : (
-            <FileCard file={dictionaryFile} onClear={clearDictionary} />
+            <DatasetFileCard file={dictionaryFile} onRemove={clearDictionary} />
           )}
 
           {/* Tolerance */}
@@ -206,7 +259,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
 /* ── Sub-components ──────────────────────────────────────── */
 
 function DropZone({
-  label, hint, accept, isUploading, isDragging, onDragStateChange, onFileSelect,
+  label, hint, accept, isUploading, isDragging, onDragStateChange, onFileSelect, disabled = false,
 }: {
   label: string;
   hint: string;
@@ -215,7 +268,10 @@ function DropZone({
   isDragging: boolean;
   onDragStateChange: (d: boolean) => void;
   onFileSelect: (f: File) => void;
+  disabled?: boolean;
 }) {
+  if (disabled) return null;
+
   return (
     <div
       onDragOver={(e) => { e.preventDefault(); onDragStateChange(true); }}
@@ -230,24 +286,27 @@ function DropZone({
         relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
         ${isDragging
           ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80'
-          : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30'
+          : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-950/30'
         }
       `}
     >
       {isUploading ? (
         <div className="flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
-          <span className="text-sm text-surface-500">Uploading...</span>
+          <span className="text-sm text-surface-500 dark:text-surface-400">Uploading...</span>
         </div>
       ) : (
         <>
-          <Upload className="w-5 h-5 mx-auto mb-1 text-surface-300" />
-          <p className="text-sm text-surface-600 font-medium">{label}</p>
-          <p className="text-xs text-surface-400">{hint}</p>
+          <Upload className="w-5 h-5 mx-auto mb-1 text-surface-300 dark:text-surface-600" />
+          <p className="text-sm text-surface-600 dark:text-surface-400 font-medium">{label}</p>
+          <p className="text-xs text-surface-400 dark:text-surface-500">{hint}</p>
           <input
             type="file"
             accept={accept}
-            onChange={(e) => e.target.files?.[0] && onFileSelect(e.target.files[0])}
+            onChange={(e) => {
+              if (e.target.files?.[0]) onFileSelect(e.target.files[0]);
+              e.target.value = '';
+            }}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
         </>
@@ -256,11 +315,11 @@ function DropZone({
   );
 }
 
-function FileCard({
-  file, onClear, showPreview = false,
+function DatasetFileCard({
+  file, onRemove, showPreview = false,
 }: {
   file: GroundTruthFile;
-  onClear: () => void;
+  onRemove: () => void;
   showPreview?: boolean;
 }) {
   const MAX_COLS = 6;
@@ -271,14 +330,14 @@ function FileCard({
     <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50">
       <div className="flex items-center justify-between px-3 py-2">
         <div className="flex items-center gap-2 min-w-0">
-          <FileCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <FileCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
           <span className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">{file.filename}</span>
           <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">
             {file.row_count} rows, {file.column_count} cols
           </span>
         </div>
-        <button onClick={onClear} className="p-1 hover:bg-surface-200 dark:hover:bg-surface-700 rounded transition-colors">
-          <X className="w-3.5 h-3.5 text-surface-500" />
+        <button onClick={onRemove} className="p-1 hover:bg-surface-200 dark:hover:bg-surface-700 rounded transition-colors">
+          <X className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
         </button>
       </div>
 
@@ -307,7 +366,7 @@ function FileCard({
                       {row[col] != null ? String(row[col]) : '—'}
                     </td>
                   ))}
-                  {hiddenCols > 0 && <td className="px-2 py-1.5 text-surface-300">...</td>}
+                  {hiddenCols > 0 && <td className="px-2 py-1.5 text-surface-300 dark:text-surface-600">...</td>}
                 </tr>
               ))}
             </tbody>

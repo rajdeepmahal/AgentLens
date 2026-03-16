@@ -66,6 +66,7 @@ class TestExecutor:
         password: str,
         llm_api_key: str,
         ground_truth_file_id: Optional[str] = None,
+        ground_truth_file_ids: Optional[List[str]] = None,
         data_dictionary_file_id: Optional[str] = None,
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
@@ -121,6 +122,7 @@ class TestExecutor:
                 password=password,
                 llm_api_key=llm_api_key,
                 ground_truth_file_id=ground_truth_file_id,
+                ground_truth_file_ids=ground_truth_file_ids,
                 data_dictionary_file_id=data_dictionary_file_id,
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
@@ -152,6 +154,7 @@ class TestExecutor:
         markers: Optional[List[str]] = None,
         scenario_ids: Optional[List[int]] = None,
         ground_truth_file_id: Optional[str] = None,
+        ground_truth_file_ids: Optional[List[str]] = None,
         data_dictionary_file_id: Optional[str] = None,
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
@@ -219,12 +222,13 @@ class TestExecutor:
                 password=password,
                 llm_api_key=llm_api_key,
                 ground_truth_file_id=ground_truth_file_id,
+                ground_truth_file_ids=ground_truth_file_ids,
                 data_dictionary_file_id=data_dictionary_file_id,
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 uploaded_attachment_paths=uploaded_attachment_paths,
             )
-            
+
         except asyncio.CancelledError:
             logger.info(f"Test run {run_id} was cancelled")
             await self._mark_run_cancelled(run_id)
@@ -249,6 +253,7 @@ class TestExecutor:
         password: str,
         llm_api_key: str,
         ground_truth_file_id: Optional[str] = None,
+        ground_truth_file_ids: Optional[List[str]] = None,
         data_dictionary_file_id: Optional[str] = None,
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
@@ -309,13 +314,18 @@ class TestExecutor:
         self._token_refresh_fn = self._make_token_refresh_fn(config, password)
 
         # Load ground truth data if provided
+        # Merge singular + plural file IDs into one list (backward compat)
+        merged_gt_ids: List[str] = list(ground_truth_file_ids or [])
+        if ground_truth_file_id and ground_truth_file_id not in merged_gt_ids:
+            merged_gt_ids.insert(0, ground_truth_file_id)
+
         gt_data = None
         synonym_map = None
-        if ground_truth_file_id:
-            gt_data, synonym_map = await self._load_ground_truth(
-                ground_truth_file_id, data_dictionary_file_id
+        if merged_gt_ids:
+            gt_data, synonym_map = await self._load_ground_truth_bundle(
+                merged_gt_ids, data_dictionary_file_id
             )
-            logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries)")
+            logger.info(f"Ground truth loaded: gt_data={'YES' if gt_data else 'NO'}, rows={len(gt_data.get('rows', [])) if gt_data else 0}, synonym_map={'YES' if synonym_map else 'NO'} ({len(synonym_map) if synonym_map else 0} entries), files={len(merged_gt_ids)}")
         else:
             logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
 
@@ -1473,25 +1483,96 @@ class TestExecutor:
         data_dictionary_file_id: Optional[str],
     ) -> tuple:
         """Load and parse ground truth data and optional synonym map."""
+        # Delegate to bundle loader with a single-element list
+        return await self._load_ground_truth_bundle(
+            [ground_truth_file_id], data_dictionary_file_id
+        )
+
+    async def _load_ground_truth_bundle(
+        self,
+        ground_truth_file_ids: List[str],
+        data_dictionary_file_id: Optional[str] = None,
+    ) -> tuple:
+        """Load, parse, and merge multiple ground truth files into a single bundle.
+
+        For each file ID:
+          - Fetch metadata from app_state
+          - Parse using ground_truth_parser
+          - Tag each row with ``_source_doc`` = filename
+
+        Merge strategy:
+          - Rows: concatenate all rows
+          - Columns: ordered union of all column sets
+          - Raw text: join with document separators
+          - Content mode: "mixed" if heterogeneous, else the unanimous mode
+
+        Returns:
+            (gt_data dict, synonym_map) — same shape as _load_ground_truth
+        """
         from app.core.state import app_state
         from app.services.ground_truth_parser import ground_truth_parser
 
-        gt_file = await app_state.get_ground_truth(ground_truth_file_id)
-        if not gt_file:
-            logger.warning(f"Ground truth file {ground_truth_file_id} not found")
+        all_rows: List[Dict[str, Any]] = []
+        seen_columns: List[str] = []
+        seen_columns_set: set = set()
+        raw_text_parts: List[str] = []
+        content_modes: set = set()
+
+        for file_id in ground_truth_file_ids:
+            gt_file = await app_state.get_ground_truth(file_id)
+            if not gt_file:
+                logger.warning(f"Ground truth file {file_id} not found")
+                continue
+
+            try:
+                result = ground_truth_parser.parse(gt_file.file_path, gt_file.filename)
+            except Exception as e:
+                logger.error(f"Failed to parse ground truth file {gt_file.filename}: {e}")
+                continue
+
+            filename = gt_file.filename
+
+            # Tag rows with source document
+            for row in (result.rows or []):
+                tagged_row = dict(row)
+                tagged_row["_source_doc"] = filename
+                all_rows.append(tagged_row)
+
+            # Ordered union of columns
+            for col in (result.columns or []):
+                if col not in seen_columns_set:
+                    seen_columns.append(col)
+                    seen_columns_set.add(col)
+
+            # Accumulate raw text with document separator
+            if result.raw_text:
+                raw_text_parts.append(
+                    f"\n\n---\n[Document: {filename}]\n\n{result.raw_text}"
+                )
+
+            if result.content_mode:
+                content_modes.add(result.content_mode)
+
+        if not all_rows and not raw_text_parts:
+            logger.warning("No ground truth data loaded from any file")
             return None, None
 
-        try:
-            result = ground_truth_parser.parse(gt_file.file_path, gt_file.filename)
-            gt_data = {
-                "rows": result.rows,
-                "columns": result.columns,
-                "raw_text": result.raw_text,
-                "content_mode": result.content_mode,
-            }
-        except Exception as e:
-            logger.error(f"Failed to parse ground truth: {e}")
-            return None, None
+        # Determine merged content mode
+        if len(content_modes) == 1:
+            merged_mode = content_modes.pop()
+        elif len(content_modes) > 1:
+            merged_mode = "mixed"
+        else:
+            merged_mode = "structured" if all_rows else "unstructured"
+
+        merged_raw_text = "".join(raw_text_parts).strip() if raw_text_parts else None
+
+        gt_data = {
+            "rows": all_rows,
+            "columns": seen_columns,
+            "raw_text": merged_raw_text,
+            "content_mode": merged_mode,
+        }
 
         # Start with built-in financial synonyms (always available)
         from app.core.financial_synonyms import build_synonym_map, merge_with_user_dictionary

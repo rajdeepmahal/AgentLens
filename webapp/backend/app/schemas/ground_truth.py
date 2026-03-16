@@ -17,6 +17,7 @@ class GroundTruthUploadResponse(BaseModel):
     columns: List[str]
     preview_rows: List[Dict[str, Any]]
     uploaded_at: str
+    content_mode: Optional[str] = None
 
 
 class GroundTruthFileListItem(BaseModel):
@@ -42,6 +43,7 @@ class GroundingClaimResponse(BaseModel):
     delta: Optional[float] = None
     delta_percent: Optional[float] = None
     match_method: Optional[str] = None
+    source_document: Optional[str] = None
     verdict: str  # pass, fail, unmatched
 
 

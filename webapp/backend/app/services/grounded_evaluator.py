@@ -193,6 +193,18 @@ class GroundedEvaluator:
 
         # Build GT context for the extraction prompt
         gt_context_parts = []
+
+        # Multi-doc provenance: list source document names
+        source_doc_names = sorted({
+            row.get("_source_doc", "")
+            for row in gt_rows
+            if row.get("_source_doc")
+        })
+        if source_doc_names:
+            gt_context_parts.append(
+                "Source documents: " + ", ".join(f'"{d}"' for d in source_doc_names)
+            )
+
         if gt_metric_names:
             sample = gt_metric_names[:30]
             gt_context_parts.append(
@@ -304,6 +316,9 @@ class GroundedEvaluator:
                     claim_results[idx].matched_gt_value = sem_result.get("matched_gt_value")
                     claim_results[idx].verdict = sem_result["verdict"]
                     claim_results[idx].match_method = "semantic"
+                    # Multi-doc provenance from semantic verification
+                    if sem_result.get("source_document"):
+                        claim_results[idx].source_document = sem_result["source_document"]
 
         # ── New: Compute confidence scores for all claims ─────
         if _ConfidenceScorer is not None:
@@ -549,6 +564,19 @@ class GroundedEvaluator:
                 result.delta = structured_result.get("delta")
                 result.delta_percent = structured_result.get("delta_percent")
 
+                # Multi-doc provenance: find _source_doc from matched GT row
+                result.source_document = self._find_source_doc(
+                    attribute=attribute,
+                    matched_value=structured_result["matched_gt_value"],
+                    gt_rows=gt_rows,
+                    gt_columns=gt_columns,
+                    synonym_map=synonym_map or {},
+                    metric_resolution_map=metric_resolution_map,
+                    is_pivoted=is_pivoted,
+                    metric_col=metric_col,
+                    value_col=value_col,
+                )
+
                 # GT-005: Build resolution path and explanation
                 method = structured_result["match_method"]
                 resolution_steps.append(f"lookup({attribute}, {period_context})")
@@ -733,6 +761,69 @@ class GroundedEvaluator:
             )
 
         return result
+
+    # ── Multi-doc source document lookup ────────────────────
+
+    def _find_source_doc(
+        self,
+        attribute: str,
+        matched_value: Any,
+        gt_rows: List[Dict[str, Any]],
+        gt_columns: List[str],
+        synonym_map: Dict[str, List[str]],
+        metric_resolution_map: Dict[str, Optional[str]],
+        is_pivoted: bool,
+        metric_col: Optional[str],
+        value_col: Optional[str],
+    ) -> Optional[str]:
+        """Find the _source_doc tag from the GT row that produced matched_value.
+
+        Returns the source document filename or None if not tagged (single-doc GT).
+        """
+        if not attribute:
+            return None
+
+        # Resolve attribute to GT column/metric
+        if is_pivoted and metric_col:
+            metric_values = list({
+                str(row.get(metric_col, "")).strip()
+                for row in gt_rows if row.get(metric_col)
+            })
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, metric_values, metric_resolution_map,
+            )
+        else:
+            resolved = self._resolve_synonym(
+                attribute, synonym_map, gt_columns, metric_resolution_map,
+            )
+
+        if not resolved:
+            return None
+
+        # Scan rows for the one that matches resolved attribute + matched value
+        if is_pivoted and metric_col and value_col:
+            resolved_lower = resolved.strip().lower()
+            for row in gt_rows:
+                if str(row.get(metric_col, "")).strip().lower() == resolved_lower:
+                    row_val = row.get(value_col)
+                    if row_val is not None and str(row_val) == str(matched_value):
+                        return row.get("_source_doc")
+            # Fallback: return first matching row's source
+            for row in gt_rows:
+                if str(row.get(metric_col, "")).strip().lower() == resolved_lower:
+                    return row.get("_source_doc")
+        else:
+            resolved_stripped = resolved.strip()
+            for row in gt_rows:
+                val = row.get(resolved) or row.get(resolved_stripped)
+                if val is not None and str(val) == str(matched_value):
+                    return row.get("_source_doc")
+            # Fallback
+            for row in gt_rows:
+                if row.get(resolved) is not None or row.get(resolved_stripped) is not None:
+                    return row.get("_source_doc")
+
+        return None
 
     # ── Structured verification ──────────────────────────────
 
@@ -980,13 +1071,21 @@ class GroundedEvaluator:
             builder = _GTIndexBuilder()
             chunks = builder._chunk_text(gt_raw_text)
             per_claim_gt: List[str] = []
+            per_claim_source_docs: List[Optional[str]] = []
             for claim in claims:
                 relevant = builder.retrieve_relevant_chunks(chunks, claim, top_k=3)
                 per_claim_gt.append(
                     "\n\n---\n\n".join(chunk.text for chunk in relevant)
                 )
+                # Extract source_document from the top relevant chunk
+                source_docs = [
+                    c.source_document for c in relevant
+                    if c.source_document
+                ]
+                per_claim_source_docs.append(source_docs[0] if source_docs else None)
         else:
             per_claim_gt = None  # type: ignore[assignment]
+            per_claim_source_docs = []  # type: ignore[assignment]
 
         if not use_rag:
             if len(gt_raw_text) > max_gt_len:
@@ -1042,10 +1141,14 @@ class GroundedEvaluator:
                 verdict = item.get("verdict", "unmatched")
                 if verdict not in ("pass", "fail", "unmatched"):
                     verdict = "unmatched"
-                indexed[idx] = {
+                result_entry: Dict[str, Any] = {
                     "verdict": verdict,
                     "matched_gt_value": item.get("matched_gt_value"),
                 }
+                # Multi-doc provenance: attach source_document from RAG chunks
+                if use_rag and per_claim_source_docs and 0 <= idx < len(per_claim_source_docs):
+                    result_entry["source_document"] = per_claim_source_docs[idx]
+                indexed[idx] = result_entry
 
             # Return in order, None for any missing
             return [indexed.get(i) for i in range(len(claims))]

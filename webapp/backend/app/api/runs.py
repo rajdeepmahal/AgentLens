@@ -93,6 +93,11 @@ async def start_test_run(
     env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
     config_data = _build_config_data(request, env_urls)
     
+    # Merge singular + plural ground truth file IDs
+    merged_gt_ids = _merge_gt_file_ids(
+        request.ground_truth_file_id, request.ground_truth_file_ids,
+    )
+
     # Create test run
     run_id = str(uuid.uuid4())
     test_run = TestRun(
@@ -105,14 +110,15 @@ async def start_test_run(
         status=RunStatus.PENDING,
         total_scenarios=scenario_file.scenario_count,
         ground_truth_file_id=request.ground_truth_file_id,
+        ground_truth_file_ids=merged_gt_ids or None,
         data_dictionary_file_id=request.data_dictionary_file_id,
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
-        has_grounding=bool(request.ground_truth_file_id),
+        has_grounding=bool(merged_gt_ids),
     )
-    
+
     await app_state.add_run(test_run)
-    
+
     # Start execution as an asyncio task (cancellable)
     task = asyncio.create_task(
         test_executor.execute_test_run(
@@ -124,6 +130,7 @@ async def start_test_run(
             markers=request.markers,
             scenario_ids=request.scenario_ids,
             ground_truth_file_id=request.ground_truth_file_id,
+            ground_truth_file_ids=merged_gt_ids or None,
             data_dictionary_file_id=request.data_dictionary_file_id,
             tolerance_value=request.tolerance_value or 1.0,
             tolerance_mode=request.tolerance_mode or "percent",
@@ -243,6 +250,17 @@ def _merge_attachment_ids(
     return ids
 
 
+def _merge_gt_file_ids(
+    singular: Optional[str],
+    plural: Optional[List[str]],
+) -> List[str]:
+    """Normalize ground_truth_file_id + ground_truth_file_ids into a single list."""
+    ids: List[str] = list(plural) if plural else []
+    if singular and singular not in ids:
+        ids.insert(0, singular)
+    return ids
+
+
 @router.post("/start-inline", response_model=TestRunResponse)
 async def start_inline_run(
     request: StartInlineRunRequest,
@@ -281,6 +299,11 @@ async def start_inline_run(
 
     total_scenarios = len(scenarios) * max(1, min(request.run_count or 1, 10))
 
+    # Merge singular + plural ground truth file IDs
+    merged_gt_ids = _merge_gt_file_ids(
+        request.ground_truth_file_id, request.ground_truth_file_ids,
+    )
+
     # Create test run
     run_id = str(uuid.uuid4())
     test_run = TestRun(
@@ -293,10 +316,11 @@ async def start_inline_run(
         status=RunStatus.PENDING,
         total_scenarios=total_scenarios,
         ground_truth_file_id=request.ground_truth_file_id,
+        ground_truth_file_ids=merged_gt_ids or None,
         data_dictionary_file_id=request.data_dictionary_file_id,
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
-        has_grounding=bool(request.ground_truth_file_id),
+        has_grounding=bool(merged_gt_ids),
     )
 
     await app_state.add_run(test_run)
@@ -310,6 +334,7 @@ async def start_inline_run(
             password=request.password,
             llm_api_key=request.llm_api_key,
             ground_truth_file_id=request.ground_truth_file_id,
+            ground_truth_file_ids=merged_gt_ids or None,
             data_dictionary_file_id=request.data_dictionary_file_id,
             tolerance_value=request.tolerance_value or 1.0,
             tolerance_mode=request.tolerance_mode or "percent",
@@ -546,6 +571,7 @@ def _result_to_response(result) -> ScenarioResultResponse:
                     delta=c.delta,
                     delta_percent=c.delta_percent,
                     match_method=c.match_method,
+                    source_document=c.source_document,
                     verdict=c.verdict,
                 )
                 for c in gr.claims

@@ -186,6 +186,7 @@ export default function NewRun() {
         scenario_ids: currentSelection,
         ...(groundTruthConfig?.datasetFileId ? {
           ground_truth_file_id: groundTruthConfig.datasetFileId,
+          ground_truth_file_ids: groundTruthConfig.datasetFileIds,
           data_dictionary_file_id: groundTruthConfig.dictionaryFileId,
           tolerance_value: groundTruthConfig.toleranceValue,
           tolerance_mode: groundTruthConfig.toleranceMode,
@@ -267,6 +268,7 @@ export default function NewRun() {
         run_count: config.run_count,
         ...(inlineGroundTruth?.datasetFileId ? {
           ground_truth_file_id: inlineGroundTruth.datasetFileId,
+          ground_truth_file_ids: inlineGroundTruth.datasetFileIds,
           data_dictionary_file_id: inlineGroundTruth.dictionaryFileId,
           tolerance_value: inlineGroundTruth.toleranceValue,
           tolerance_mode: inlineGroundTruth.toleranceMode,
@@ -398,7 +400,7 @@ export default function NewRun() {
                 <Play className="w-4 h-4 flex-shrink-0" />
                 {inputMode === 'upload'
                   ? (uploadedFile
-                      ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileId ? ' + Grounding' : ''}`
+                      ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileIds?.length ? ' + Grounding' : ''}`
                       : 'Run Tests')
                   : 'Run'
                 }

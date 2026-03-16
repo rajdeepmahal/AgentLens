@@ -31,6 +31,7 @@ class TextChunk:
     end_offset: int
     section: Optional[str] = None  # section heading if available
     keywords: List[str] = field(default_factory=list)  # top keywords for retrieval
+    source_document: Optional[str] = None  # originating document name (multi-doc GT)
 
 
 @dataclass
@@ -557,6 +558,7 @@ class GTIndexBuilder:
         chunk_size: int = 4000,
         overlap: int = 200,
         sections: Optional[List[str]] = None,
+        source_document: Optional[str] = None,
     ) -> List[TextChunk]:
         """
         Split text into overlapping chunks for retrieval.
@@ -587,6 +589,7 @@ class GTIndexBuilder:
                 end_offset=len(text),
                 section=None,
                 keywords=keywords,
+                source_document=source_document,
             )]
 
         # Split into paragraphs (double newline or single newline with blank line)
@@ -635,6 +638,7 @@ class GTIndexBuilder:
                     end_offset=end_offset,
                     section=current_section,
                     keywords=keywords,
+                    source_document=source_document,
                 ))
 
                 # Start new chunk with overlap
@@ -656,6 +660,7 @@ class GTIndexBuilder:
                 end_offset=len(text),
                 section=current_section,
                 keywords=keywords,
+                source_document=source_document,
             ))
 
         return chunks

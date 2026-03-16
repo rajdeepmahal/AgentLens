@@ -48,6 +48,7 @@ class GroundingClaimResult:
     hedging: bool = False                    # whether claim uses approximate language
     context_qualifier: Optional[str] = None  # "GAAP", "non-GAAP", "adjusted", etc.
     source_offset: Optional[int] = None      # character offset in agent response
+    source_document: Optional[str] = None    # originating document name (multi-doc GT)
     resolution_path: Optional[str] = None    # how the match was resolved
     explanation: Optional[str] = None        # human-readable explanation
     suggestions: Optional[List[str]] = None  # "did you mean X?" for unmatched
@@ -152,6 +153,7 @@ class TestRun:
     
     # Ground truth config
     ground_truth_file_id: Optional[str] = None
+    ground_truth_file_ids: Optional[List[str]] = None
     data_dictionary_file_id: Optional[str] = None
     tolerance_value: float = 1.0
     tolerance_mode: str = "percent"  # "percent" or "absolute"

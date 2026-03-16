@@ -19,7 +19,11 @@ from app.services.ground_truth_parser import ground_truth_parser
 
 router = APIRouter()
 
-ALLOWED_DATASET_EXTS = {".csv", ".xlsx", ".pdf", ".docx", ".txt"}
+ALLOWED_DATASET_EXTS = {
+    ".csv", ".xlsx", ".pdf", ".docx", ".txt",
+    ".json", ".jsonl", ".html", ".htm", ".md",
+    ".parquet", ".pptx", ".rtf", ".xml",
+}
 ALLOWED_DICTIONARY_EXTS = {".csv", ".xlsx"}
 
 
@@ -95,6 +99,7 @@ async def _upload_and_parse(
         columns=gt.columns,
         preview_rows=gt.preview_rows,
         uploaded_at=gt.uploaded_at.isoformat(),
+        content_mode=getattr(result, 'content_mode', None),
     )
 
 
@@ -143,6 +148,7 @@ async def get_file(file_id: str):
         columns=gt.columns,
         preview_rows=gt.preview_rows,
         uploaded_at=gt.uploaded_at.isoformat(),
+        content_mode=None,  # Not re-parsed; content_mode only available at upload time
     )
 
 

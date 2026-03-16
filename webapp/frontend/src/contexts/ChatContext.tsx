@@ -305,6 +305,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         scenario_ids: scenarioIds,
         ...(gt?.datasetFileId ? {
           ground_truth_file_id: gt.datasetFileId,
+          ground_truth_file_ids: gt.datasetFileIds,
           data_dictionary_file_id: gt.dictionaryFileId,
           tolerance_value: gt.toleranceValue,
           tolerance_mode: gt.toleranceMode,
@@ -386,6 +387,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         run_count: c.run_count,
         ...(groundTruth?.datasetFileId ? {
           ground_truth_file_id: groundTruth.datasetFileId,
+          ground_truth_file_ids: groundTruth.datasetFileIds,
           data_dictionary_file_id: groundTruth.dictionaryFileId,
           tolerance_value: groundTruth.toleranceValue,
           tolerance_mode: groundTruth.toleranceMode,

@@ -102,7 +102,7 @@ class TestUploadDataset:
 
             response = client.post(
                 "/api/ground-truth/upload/dataset",
-                files={"file": ("data.json", b"{}", "application/json")},
+                files={"file": ("data.mp4", b"\x00\x00", "video/mp4")},
             )
 
         assert response.status_code == 400
