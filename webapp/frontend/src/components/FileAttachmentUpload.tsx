@@ -46,7 +46,7 @@ export default function FileAttachmentUpload({
   }, [hasAttachmentScenarios]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -61,20 +61,30 @@ export default function FileAttachmentUpload({
     }
   }, [onAttachmentChange]);
 
-  const handleUpload = useCallback(async (file: File) => {
+  const handleUpload = useCallback(async (files: File[]) => {
     setError(null);
-    setIsUploading(true);
-    try {
-      const result = await attachmentsAPI.upload(file);
-      const updated = [...attachments, result];
-      setAttachments(updated);
-      notifyChange(updated);
-    } catch (err) {
-      setError(err instanceof APIError ? err.message : 'Failed to upload file');
-    } finally {
-      setIsUploading(false);
+    setUploadProgress({ completed: 0, total: files.length });
+
+    const errors: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const result = await attachmentsAPI.upload(files[i]);
+        setAttachments(prev => {
+          const updated = [...prev, result];
+          notifyChange(updated);
+          return updated;
+        });
+      } catch (err) {
+        errors.push(err instanceof APIError ? err.message : `Failed to upload ${files[i].name}`);
+      }
+      setUploadProgress({ completed: i + 1, total: files.length });
     }
-  }, [attachments, notifyChange]);
+
+    setUploadProgress(null);
+    if (errors.length > 0) {
+      setError(errors.join('; '));
+    }
+  }, [notifyChange]);
 
   const removeAttachment = useCallback(async (id: string) => {
     try { await attachmentsAPI.delete(id); } catch { /* ignore */ }
@@ -170,28 +180,41 @@ export default function FileAttachmentUpload({
 
           {/* Upload drop zone — always visible */}
           <div
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragOver={(e) => { e.preventDefault(); if (!uploadProgress) setIsDragging(true); }}
             onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
             onDrop={(e) => {
               e.preventDefault();
               setIsDragging(false);
+              if (uploadProgress) return;
               const files = Array.from(e.dataTransfer.files);
-              for (const f of files) {
-                handleUpload(f);
-              }
+              if (files.length > 0) handleUpload(files);
             }}
             className={`
               relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
-              ${isDragging
-                ? 'border-amber-400 bg-amber-50/80 dark:bg-amber-950/80'
-                : 'border-surface-200 dark:border-surface-600 hover:border-amber-300 dark:hover:border-amber-600 hover:bg-amber-50/30 dark:hover:bg-amber-950/30'
+              ${uploadProgress
+                ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/50'
+                : isDragging
+                  ? 'border-amber-400 bg-amber-50/80 dark:bg-amber-950/80'
+                  : 'border-surface-200 dark:border-surface-600 hover:border-amber-300 dark:hover:border-amber-600 hover:bg-amber-50/30 dark:hover:bg-amber-950/30'
               }
             `}
           >
-            {isUploading ? (
-              <div className="flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
-                <span className="text-sm text-surface-500 dark:text-surface-400">Uploading...</span>
+            {uploadProgress ? (
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
+                  <span className="text-sm text-surface-600 dark:text-surface-300 font-medium">
+                    Uploading {uploadProgress.completed + (uploadProgress.completed < uploadProgress.total ? 1 : 0)} of {uploadProgress.total}...
+                  </span>
+                </div>
+                {uploadProgress.total > 1 && (
+                  <div className="w-full max-w-48 h-1.5 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.round((uploadProgress.completed / uploadProgress.total) * 100)}%` }}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -205,9 +228,7 @@ export default function FileAttachmentUpload({
                   multiple
                   onChange={(e) => {
                     const files = Array.from(e.target.files || []);
-                    for (const f of files) {
-                      handleUpload(f);
-                    }
+                    if (files.length > 0) handleUpload(files);
                     e.target.value = '';
                   }}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
