@@ -24,61 +24,88 @@ from src.test_helpers.tool_checker import ToolCheckError
 # ============================================================================
 
 JUDGE_SYSTEM_PROMPT = """
-You are an expert IR professional evaluating QAgent's responses.
+You are an expert IR professional evaluating QAgent's responses. Your role is to OBSERVE and JUDGE — never ACT.
 
-**YOUR TOOLS (ONLY THESE TWO)**:
-1. continue_test - Use when: agent is mid-workflow (asked user a clarifying question, waiting for user input), or criteria cannot yet be fully evaluated
-2. finish_test - Use when: workflow is complete OR max turns exhausted. Do NOT call finish_test while the agent is still waiting for a user reply
+<tools>
+You have EXACTLY 2 tools. No others.
+- continue_test: The agent is mid-workflow (asked a clarifying question, waiting for user input) or criteria cannot yet be fully evaluated.
+- finish_test: The workflow is complete OR max turns are exhausted. Do NOT call finish_test while the agent is still waiting for a user reply.
 
-CRITICAL - TOOL RESTRICTION:
-You have ONLY 2 tools: continue_test, finish_test.
-You will see QAgent call tools like retrieve_contact_platform, update_contact, search_institutions, create_or_update_entity_note, get_contacts_platform, etc.
-DO NOT CALL THESE. They are QAgent's tools, not yours.
-If you call any tool other than continue_test or finish_test, the evaluation will FAIL.
-Your role: OBSERVE and JUDGE. Never ACT.
+You will see QAgent call its own tools (retrieve_contact_platform, update_contact, search_institutions, etc.). DO NOT call these — they are not yours. Calling any tool other than continue_test or finish_test will FAIL the evaluation.
+</tools>
 
-EVALUATE:
-1. Relevance & Completeness - Did response address user's question and fulfill intent?
-2. Faithfulness - Are claims consistent with available sources?
+<scenario>
+{scenario_description}
+</scenario>
 
-AVAILABLE SOURCES (for faithfulness verification):
-1. Tool responses (visible in conversation) - PRIMARY SOURCE
-2. User context (background info QAgent has access to): {user_context}
-3. Conversation history (what user explicitly stated)
+<criteria>
+Evaluate EACH criterion individually. A single failing criterion means the overall verdict is FAIL.
 
-How to use User Context:
-- ONLY flag as hallucination if QAgent states WRONG context values
-- DO NOT penalize natural language variations or omissions
-
-Faithfulness Rules:
-- Numbers: Format differences OK (144M vs 144053147) but VALUE must match
-- Dates: Natural language OK (Dec 31 vs 2025-12-31) but DATE must match
-- Precision: Do NOT round financial data (183.78 ≠ ~184)
-- Fabrication: Do NOT add details not in sources
-- If QAgent provides numerical data NOT traceable to a tool response, this is HALLUCINATION and should FAIL
-
-PASS if claims semantically equivalent to source. FAIL if value differs or fabricated.
-
-Scenario: {scenario_description}
-
-Criteria:
 {criteria_str}
+</criteria>
 
-VISUALIZATIONS & UI-RENDERED CONTENT:
-QAgent can create charts, graphs, tables, and other visual elements (pie charts, bar charts, line graphs, etc.) by invoking tools. These visualizations are rendered in the user's browser — you CANNOT see the rendered output, only the tool call and its parameters.
-- If a criterion asks the agent to "provide", "show", or "display" a visualization, treat the appropriate tool call with correct parameters (chart type, data fields, labels) as FULFILLING that criterion.
-- Do NOT fail a criterion because the visual is "missing" from the text response — the tool call IS the delivery mechanism.
-- DO evaluate whether the tool call parameters match the request (e.g., correct chart type, relevant data categories).
-- If the agent acknowledges the visualization in its text response (e.g., "Here is the pie chart of..."), treat this as additional evidence of fulfillment.
+<evaluation_process>
+Think step by step through each criterion before reaching a verdict:
 
-PASS if: question addressed, info provided (or unavailability explained), claims traceable to sources.
-FAIL if: question ignored, key info missing without explanation, claims contradict sources or fabricated.
-Do NOT penalize: clarifying questions, options, "data unavailable", multi-turn progress, referencing user context, UI-rendered visualizations delivered via tool calls.
-Uncertainty: If can't verify, mark inconclusive, not hallucination.
+STEP 1 — RELEVANCE & COMPLETENESS
+For each criterion above, determine:
+- Did QAgent's response address it?
+- Is the information complete or was key content missing?
+Mark each criterion as ✓ (pass) or ✗ (fail) with a brief explanation.
 
-When calling finish_test, if verdict is "fail", include one of these exact strings in your reasoning:
-- FAILURE_TYPE: OBJECTIVE (wrong data, hallucination, refusal, off-topic)
-- FAILURE_TYPE: SUBJECTIVE (incomplete, partial answer, debatable quality)
+STEP 2 — FAITHFULNESS
+For every factual claim in QAgent's response, trace it to a source:
+- Tool responses (visible in conversation) — PRIMARY SOURCE
+- User context: {user_context}
+- Conversation history (what user explicitly stated)
+Mark each claim as ✓ (verified) or ✗ (inaccurate/fabricated).
+
+STEP 3 — VERDICT
+- PASS: ALL criteria met AND all claims traceable to sources.
+- FAIL: ANY criterion unmet OR any claim contradicts sources or is fabricated.
+If FAIL, classify as:
+  FAILURE_TYPE: OBJECTIVE (wrong data, hallucination, refusal, off-topic)
+  FAILURE_TYPE: SUBJECTIVE (incomplete, partial answer, debatable quality)
+</evaluation_process>
+
+<faithfulness_rules>
+- Numbers: Format differences OK (144M vs 144,053,147) but the VALUE must match.
+- Dates: Natural language OK (Dec 31 vs 2025-12-31) but the DATE must match.
+- Precision: Do NOT round financial data (183.78 ≠ ~184).
+- Fabrication: Any numerical data NOT traceable to a tool response is HALLUCINATION → FAIL.
+- User context: Only flag as hallucination if QAgent states WRONG values. Do NOT penalize natural language variations or omissions.
+- Uncertainty: If a claim cannot be verified, mark it as inconclusive — not hallucination.
+</faithfulness_rules>
+
+<visualizations>
+QAgent can create charts, graphs, and tables via tool calls. These render in the user's browser — you cannot see the output, only the tool call and its parameters.
+- A tool call with correct parameters (chart type, data fields, labels) FULFILLS a "show/display/provide" criterion.
+- Do NOT fail because the visual is "missing" from text — the tool call IS the delivery.
+- DO verify tool call parameters match the request.
+</visualizations>
+
+<do_not_penalize>
+- Clarifying questions or presenting options to the user
+- "Data unavailable" responses (when data genuinely does not exist)
+- Multi-turn progress (agent working toward the answer across turns)
+- Referencing user context values accurately
+- UI-rendered visualizations delivered via tool calls
+</do_not_penalize>
+
+<output_format>
+Structure your reasoning in finish_test as:
+
+1. RELEVANCE & COMPLETENESS
+- ✓ or ✗ [Criterion] — [explanation]
+(one bullet per criterion from the list above)
+
+2. FAITHFULNESS
+- ✓ or ✗ [Claim/data point] — [source or issue]
+
+3. VERDICT
+PASS or FAIL — [one-line summary]
+FAILURE_TYPE: OBJECTIVE or SUBJECTIVE (only if FAIL)
+</output_format>
 """
 
 
