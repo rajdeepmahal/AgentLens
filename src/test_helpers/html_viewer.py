@@ -1105,20 +1105,30 @@ class HTMLViewer:
             border-collapse: collapse;
             font: var(--md-sys-typescale-body-small);
             margin-top: 12px;
+            table-layout: auto;
         }}
         .grounding-claims-table th {{
             background: var(--md-sys-color-surface-container-high);
             font-weight: 600;
             text-align: left;
-            padding: 8px 10px;
+            padding: 8px 12px;
             border-bottom: 2px solid var(--md-sys-color-outline-variant);
+            white-space: nowrap;
         }}
         .grounding-claims-table td {{
-            padding: 6px 10px;
+            padding: 6px 12px;
             border-bottom: 1px solid var(--md-sys-color-outline-variant);
             vertical-align: top;
-            word-break: break-word;
         }}
+        .grounding-claims-table td:nth-child(1) {{ white-space: nowrap; width: 30px; }}
+        .grounding-claims-table td:nth-child(2) {{ min-width: 180px; }}
+        .grounding-claims-table td:nth-child(3) {{ white-space: nowrap; }}
+        .grounding-claims-table td:nth-child(4) {{ min-width: 140px; }}
+        .grounding-claims-table td:nth-child(5) {{ min-width: 140px; }}
+        .grounding-claims-table td:nth-child(6) {{ white-space: nowrap; }}
+        .grounding-claims-table td:nth-child(7) {{ white-space: nowrap; }}
+        .grounding-claims-table td:nth-child(8) {{ max-width: 120px; overflow: hidden; text-overflow: ellipsis; }}
+        .grounding-claims-table td:nth-child(9) {{ white-space: nowrap; }}
         .claim-row.pass {{ background: #E8F5E9; }}
         .claim-row.fail {{ background: #FFEBEE; }}
         .claim-row.unmatched {{ background: var(--md-sys-color-surface-container-low); }}
@@ -2068,6 +2078,9 @@ class HTMLViewer:
             box-shadow: var(--md-sys-elevation-3);
             animation: slideUp 0.3s ease-out;
         }}
+        .modal-dialog.modal-wide {{
+            max-width: 1200px;
+        }}
 
         @keyframes slideUp {{
             from {{ transform: translateY(20px); opacity: 0; }}
@@ -2540,7 +2553,7 @@ class HTMLViewer:
 
     <!-- Modal for Grounding Claims -->
     <div class="modal-overlay" id="groundingModal">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-wide">
             <div class="modal-header">
                 <h2 id="groundingModalTitle">Factual Grounding</h2>
                 <button class="modal-close" onclick="closeModal('groundingModal')">
