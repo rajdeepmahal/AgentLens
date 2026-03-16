@@ -41,14 +41,11 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     } catch { /* ignore */ }
     return [];
   });
-  const [dictionaryFile, setDictionaryFile] = useState<GroundTruthFile | null>(null);
   const [toleranceValue, setToleranceValue] = useState(1);
   const [toleranceMode, setToleranceMode] = useState<'absolute' | 'percent'>('percent');
   const [isUploadingDataset, setIsUploadingDataset] = useState(false);
-  const [isUploadingDict, setIsUploadingDict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDraggingDataset, setIsDraggingDataset] = useState(false);
-  const [isDraggingDict, setIsDraggingDict] = useState(false);
 
   // M7: Debounced session persistence for GT file metadata
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,13 +75,12 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   useEffect(() => {
     if (!initialEmitDone.current && datasetFiles.length > 0) {
       initialEmitDone.current = true;
-      emitChange(datasetFiles, dictionaryFile, toleranceValue, toleranceMode);
+      emitChange(datasetFiles, toleranceValue, toleranceMode);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emitChange = useCallback((
     datasets: GroundTruthFile[],
-    dict: GroundTruthFile | null,
     tol: number,
     mode: 'absolute' | 'percent',
   ) => {
@@ -92,7 +88,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
       onGroundTruthChange({
         datasetFileIds: datasets.map(f => f.id),
         datasetFileId: datasets[0].id,
-        dictionaryFileId: dict?.id ?? null,
+        dictionaryFileId: null,
         toleranceValue: tol,
         toleranceMode: mode,
       });
@@ -112,7 +108,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
       const result = await groundTruthAPI.uploadDataset(file);
       setDatasetFiles(prev => {
         const updated = [...prev, result];
-        emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
+        emitChange(updated, toleranceValue, toleranceMode);
         return updated;
       });
     } catch (err) {
@@ -122,55 +118,32 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     }
   };
 
-  const handleDictUpload = async (file: File) => {
-    setError(null);
-    setIsUploadingDict(true);
-    try {
-      const result = await groundTruthAPI.uploadDictionary(file);
-      setDictionaryFile(result);
-      emitChange(datasetFiles, result, toleranceValue, toleranceMode);
-    } catch (err) {
-      setError(err instanceof APIError ? err.message : 'Failed to upload dictionary');
-    } finally {
-      setIsUploadingDict(false);
-    }
-  };
-
   const removeDatasetFile = async (id: string) => {
     try { await groundTruthAPI.delete(id); } catch { /* ignore */ }
     const updated = datasetFiles.filter(f => f.id !== id);
     setDatasetFiles(updated);
-    emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
+    emitChange(updated, toleranceValue, toleranceMode);
   };
 
   const clearAllDatasets = async () => {
     await Promise.allSettled(datasetFiles.map(f => groundTruthAPI.delete(f.id)));
     setDatasetFiles([]);
-    emitChange([], dictionaryFile, toleranceValue, toleranceMode);
-  };
-
-  const clearDictionary = async () => {
-    if (dictionaryFile) {
-      try { await groundTruthAPI.delete(dictionaryFile.id); } catch { /* ignore */ }
-    }
-    setDictionaryFile(null);
-    emitChange(datasetFiles, null, toleranceValue, toleranceMode);
+    emitChange([], toleranceValue, toleranceMode);
   };
 
   const handleToleranceChange = (val: number) => {
     setToleranceValue(val);
-    emitChange(datasetFiles, dictionaryFile, val, toleranceMode);
+    emitChange(datasetFiles, val, toleranceMode);
   };
 
   const handleModeChange = (mode: 'absolute' | 'percent') => {
     setToleranceMode(mode);
-    emitChange(datasetFiles, dictionaryFile, toleranceValue, mode);
+    emitChange(datasetFiles, toleranceValue, mode);
   };
 
   if (!visible) return null;
 
   const DATASET_EXTS = '.csv,.xlsx,.pdf,.docx,.txt';
-  const DICT_EXTS = '.csv,.xlsx';
   const atLimit = datasetFiles.length >= MAX_DATASET_FILES;
   const isSingleStructuredFile = datasetFiles.length === 1
     && (datasetFiles[0].file_type === 'csv' || datasetFiles[0].file_type === 'xlsx');
@@ -250,21 +223,6 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
             <p className="text-xs text-surface-400 dark:text-surface-500 text-center py-1">
               Maximum {MAX_DATASET_FILES} files reached
             </p>
-          )}
-
-          {/* Dictionary upload */}
-          {!dictionaryFile ? (
-            <DropZone
-              label="Data Dictionary (optional)"
-              hint="CSV or XLSX — synonym mapping"
-              accept={DICT_EXTS}
-              isUploading={isUploadingDict}
-              isDragging={isDraggingDict}
-              onDragStateChange={setIsDraggingDict}
-              onFileSelect={handleDictUpload}
-            />
-          ) : (
-            <DatasetFileCard file={dictionaryFile} onRemove={clearDictionary} />
           )}
 
           {/* Tolerance */}
