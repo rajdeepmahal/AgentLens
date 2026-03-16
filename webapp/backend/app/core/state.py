@@ -49,6 +49,8 @@ class GroundingClaimResult:
     context_qualifier: Optional[str] = None  # "GAAP", "non-GAAP", "adjusted", etc.
     source_offset: Optional[int] = None      # character offset in agent response
     source_document: Optional[str] = None    # originating document name (multi-doc GT)
+    matched_row_index: Optional[int] = None  # GT row index where value was found
+    matched_column: Optional[str] = None     # GT column name where value was found
     resolution_path: Optional[str] = None    # how the match was resolved
     explanation: Optional[str] = None        # human-readable explanation
     suggestions: Optional[List[str]] = None  # "did you mean X?" for unmatched

@@ -258,9 +258,24 @@ class GroundedEvaluator:
             gt_context_parts.append(
                 f"Ground truth document preview: \"{preview}{'...' if len(gt_raw_text) > 2000 else ''}\""
             )
+        # Add sample values from GT for better claim alignment
+        if gt_rows and gt_columns:
+            sample_lines = []
+            for col in gt_columns[:10]:
+                if col.startswith("_"):
+                    continue
+                vals = [str(row.get(col, "")).strip() for row in gt_rows[:3] if row.get(col) and str(row.get(col, "")).strip()]
+                if vals:
+                    sample_lines.append(f"  {col}: {', '.join(vals[:3])}")
+            if sample_lines:
+                gt_context_parts.append(
+                    "Sample ground truth values:\n" + "\n".join(sample_lines)
+                )
+
         if gt_context_parts:
             gt_context_parts.append(
-                "When possible, use attribute names that align with the ground truth."
+                "IMPORTANT: Use the ground truth field names as attribute names in your claims. "
+                "For multi-row data, use the column name as the attribute (e.g., 'Title' not 'Activity 1 Title')."
             )
 
         # Build LLM-powered metric resolution map (one call, covers all metrics)
@@ -604,6 +619,8 @@ class GroundedEvaluator:
                 result.match_method = structured_result["match_method"]
                 result.delta = structured_result.get("delta")
                 result.delta_percent = structured_result.get("delta_percent")
+                result.matched_row_index = structured_result.get("matched_row_index")
+                result.matched_column = structured_result.get("matched_column")
 
                 # Multi-doc provenance: find _source_doc from matched GT row
                 result.source_document = self._find_source_doc(
@@ -617,6 +634,16 @@ class GroundedEvaluator:
                     metric_col=metric_col,
                     value_col=value_col,
                 )
+
+                # Fallback: if _find_source_doc couldn't resolve (e.g., value-first match
+                # where attribute name doesn't resolve), use the matched row directly
+                if result.source_document is None and result.matched_row_index is not None:
+                    try:
+                        source_doc = gt_rows[result.matched_row_index].get("_source_doc")
+                        if source_doc:
+                            result.source_document = source_doc
+                    except (IndexError, TypeError):
+                        pass
 
                 # GT-005: Build resolution path and explanation
                 method = structured_result["match_method"]
@@ -915,16 +942,29 @@ class GroundedEvaluator:
             )
 
         if not resolved:
-            # Fallback: for pivoted data, check if the claim matches a metadata
-            # column value (e.g., dates, period types, fiscal quarters).
-            # The agent may claim "fiscal quarter ending 2024-07-28" which is
-            # PERIOD_END_DATE, not a metric name.
+            # Fallback 1: metadata column check (existing, for pivoted data)
             if is_pivoted and gt_rows:
-                return self._verify_metadata_claim(
+                meta_result = self._verify_metadata_claim(
                     attribute, extracted_value, claim_type, gt_rows,
                     metric_col, value_col,
                 )
-            return None
+                if meta_result is not None:
+                    return meta_result
+
+            # Fallback 2: value-first search (search GT cells for the claim's value)
+            return GroundedEvaluator._value_first_search(
+                claim_type=claim_type,
+                attribute=attribute,
+                extracted_value=extracted_value,
+                period_context=period_context,
+                gt_rows=gt_rows,
+                gt_columns=gt_columns,
+                tolerance=tolerance,
+                tolerance_mode=tolerance_mode,
+                is_pivoted=is_pivoted,
+                metric_col=metric_col,
+                value_col=value_col,
+            )
 
         # Lookup the GT value
         gt_value_raw = self._lookup_ground_truth(
@@ -932,7 +972,20 @@ class GroundedEvaluator:
         )
 
         if gt_value_raw is None:
-            return None
+            # Attribute resolved but value not in expected location — try value-first
+            return GroundedEvaluator._value_first_search(
+                claim_type=claim_type,
+                attribute=attribute,
+                extracted_value=extracted_value,
+                period_context=period_context,
+                gt_rows=gt_rows,
+                gt_columns=gt_columns,
+                tolerance=tolerance,
+                tolerance_mode=tolerance_mode,
+                is_pivoted=is_pivoted,
+                metric_col=metric_col,
+                value_col=value_col,
+            )
 
         # Type-aware comparison
         if claim_type == "numeric":
@@ -1090,6 +1143,238 @@ class GroundedEvaluator:
             }
 
         return None
+
+    # ── Value-first search (fallback: scan all GT cells) ─────
+
+    @staticmethod
+    def _value_first_search(
+        claim_type: str,
+        attribute: str,
+        extracted_value: Any,
+        period_context: Optional[str],
+        gt_rows: List[Dict[str, Any]],
+        gt_columns: List[str],
+        tolerance: float,
+        tolerance_mode: str,
+        is_pivoted: bool,
+        metric_col: Optional[str],
+        value_col: Optional[str],
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Fallback search: scan every cell in the GT for the claim's value.
+
+        Used when attribute-based resolution fails. Finds cells matching the
+        extracted value, then disambiguates using column-name affinity and
+        period context scoring.
+
+        Returns a result dict with verdict/matched_gt_value/match_method or None.
+        """
+        from datetime import datetime as _dt
+
+        if extracted_value is None or not gt_rows:
+            return None
+
+        extracted_str = str(extracted_value).strip()
+        if not extracted_str:
+            return None
+
+        # Guard: for very short strings or common numerics, require column affinity
+        is_short_or_common = False
+        if len(extracted_str) <= 2:
+            is_short_or_common = True
+        else:
+            try:
+                fval = float(extracted_str)
+                if fval in (0, 1, -1, 0.0, 1.0, -1.0):
+                    is_short_or_common = True
+            except (ValueError, TypeError):
+                pass
+
+        # Boolean claims are inherently common (True/False appear in many columns)
+        # — require column affinity to avoid false positives
+        if claim_type == "boolean":
+            is_short_or_common = True
+
+        attr_norm = GroundedEvaluator._normalize_metric_name(attribute) if attribute else ""
+        attr_tokens = set(attr_norm.split()) - {
+            "the", "a", "an", "of", "to", "and", "for", "in", "on", "is",
+        }
+
+        # Precompute extracted value in different forms
+        ext_float = GroundedEvaluator._to_float(extracted_value)
+        ext_str_lower = extracted_str.lower()
+        ext_bool: Optional[bool] = None
+        truthy = {"true", "yes", "1", "y"}
+        falsy = {"false", "no", "0", "n"}
+        if ext_str_lower in truthy:
+            ext_bool = True
+        elif ext_str_lower in falsy:
+            ext_bool = False
+
+        # Scan all cells
+        hits: List[Tuple[int, str, Any, str]] = []  # (row_idx, col_name, cell_value, match_quality)
+
+        for row_idx, row in enumerate(gt_rows):
+            for col in gt_columns:
+                # Skip internal columns
+                if col.startswith("_"):
+                    continue
+                # For pivoted GT, don't match against the metric name column
+                if is_pivoted and metric_col and col == metric_col:
+                    continue
+
+                cell_val = row.get(col)
+                if cell_val is None:
+                    continue
+
+                cell_str = str(cell_val).strip()
+                if not cell_str or cell_str.lower() in ("nan", "none", ""):
+                    continue
+
+                match_quality: Optional[str] = None
+
+                # Try numeric match
+                if ext_float is not None and claim_type in ("numeric", "text", "categorical"):
+                    cell_float = GroundedEvaluator._to_float(cell_val)
+                    if cell_float is not None:
+                        if cell_float == 0 and ext_float == 0:
+                            match_quality = "numeric_exact"
+                        elif cell_float != 0:
+                            delta = ext_float - cell_float
+                            if tolerance_mode == "percent":
+                                delta_pct = abs(delta / abs(cell_float)) * 100
+                                if delta_pct <= tolerance:
+                                    match_quality = "numeric_exact" if delta == 0 else "numeric_tolerance"
+                            else:
+                                if abs(delta) <= tolerance:
+                                    match_quality = "numeric_exact" if delta == 0 else "numeric_tolerance"
+
+                # Try boolean match
+                if match_quality is None and ext_bool is not None and claim_type in ("boolean", "text"):
+                    cell_lower = cell_str.lower()
+                    cell_bool: Optional[bool] = None
+                    if cell_lower in truthy:
+                        cell_bool = True
+                    elif cell_lower in falsy:
+                        cell_bool = False
+                    if cell_bool is not None and cell_bool == ext_bool:
+                        match_quality = "boolean"
+
+                # Try string match
+                if match_quality is None:
+                    cell_lower = cell_str.lower()
+                    if ext_str_lower == cell_lower:
+                        match_quality = "string_exact"
+                    else:
+                        # Normalized match
+                        ext_norm = re.sub(r'[^a-z0-9\s]', '', ext_str_lower).strip()
+                        cell_norm = re.sub(r'[^a-z0-9\s]', '', cell_lower).strip()
+                        if ext_norm and cell_norm and ext_norm == cell_norm:
+                            match_quality = "string_normalized"
+
+                # Try date match
+                if match_quality is None and claim_type == "date":
+                    date_fmts = (
+                        "%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%B %d, %Y",
+                        "%b %d, %Y", "%Y", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S",
+                    )
+
+                    def _try_parse(v: str) -> Optional[Any]:
+                        v = v.strip()
+                        for fmt in date_fmts:
+                            try:
+                                return _dt.strptime(v, fmt)
+                            except ValueError:
+                                continue
+                        return None
+
+                    ext_date = _try_parse(extracted_str)
+                    cell_date = _try_parse(cell_str)
+                    if ext_date is not None and cell_date is not None:
+                        if ext_date.date() == cell_date.date():
+                            match_quality = "date_exact"
+
+                if match_quality is not None:
+                    hits.append((row_idx, col, cell_val, match_quality))
+
+        if not hits:
+            return None
+
+        # Guard: for short/common values, require column affinity
+        if is_short_or_common and attr_tokens:
+            filtered_hits = []
+            for row_idx, col_name, cell_val, mq in hits:
+                col_norm = GroundedEvaluator._normalize_metric_name(col_name)
+                col_tokens = set(col_norm.split()) - {
+                    "the", "a", "an", "of", "to", "and", "for", "in", "on", "is",
+                }
+                if attr_tokens & col_tokens:
+                    filtered_hits.append((row_idx, col_name, cell_val, mq))
+            if not filtered_hits:
+                return None
+            hits = filtered_hits
+        elif is_short_or_common and not attr_tokens:
+            return None
+
+        # Disambiguation: score each hit
+        def _score_hit(hit: Tuple[int, str, Any, str]) -> float:
+            row_idx, col_name, cell_val, mq = hit
+            score = 0.0
+
+            # Column-name affinity: token overlap with attribute
+            if attr_tokens:
+                col_norm = GroundedEvaluator._normalize_metric_name(col_name)
+                col_tokens = set(col_norm.split()) - {
+                    "the", "a", "an", "of", "to", "and", "for", "in", "on", "is",
+                }
+                if col_tokens:
+                    overlap = len(attr_tokens & col_tokens)
+                    score += overlap * 10
+
+            # Match quality bonus
+            quality_scores = {
+                "numeric_exact": 5, "string_exact": 5, "date_exact": 5,
+                "boolean": 4, "numeric_tolerance": 3, "string_normalized": 3,
+            }
+            score += quality_scores.get(mq, 0)
+
+            # Context scoring for row
+            if period_context and gt_rows:
+                skip_cols: set = set()
+                if metric_col:
+                    skip_cols.add(metric_col)
+                if value_col:
+                    skip_cols.add(value_col)
+                ctx_score = GroundedEvaluator._context_score(
+                    gt_rows[row_idx], period_context, skip_cols,
+                )
+                score += ctx_score
+
+            return score
+
+        scored_hits = [(h, _score_hit(h)) for h in hits]
+        scored_hits.sort(key=lambda x: -x[1])
+        best_hit = scored_hits[0][0]
+        row_idx, col_name, cell_val, mq = best_hit
+
+        # Build result
+        result: Dict[str, Any] = {
+            "verdict": "pass",
+            "matched_gt_value": cell_val,
+            "match_method": "value_first_search",
+            "matched_row_index": row_idx,
+            "matched_column": col_name,
+        }
+
+        # Add delta info for numeric matches
+        if ext_float is not None and mq in ("numeric_exact", "numeric_tolerance"):
+            cell_float = GroundedEvaluator._to_float(cell_val)
+            if cell_float is not None:
+                delta = ext_float - cell_float
+                result["delta"] = round(delta, 6)
+                result["delta_percent"] = round(abs(delta / cell_float) * 100, 4) if cell_float != 0 else None
+
+        return result
 
     # ── Semantic verification (unstructured GT) ──────────────
 

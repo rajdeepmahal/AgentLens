@@ -27,6 +27,8 @@ export interface GroundingClaimResult {
   delta_percent: number | null;
   match_method: string | null;
   source_document: string | null;
+  matched_row_index?: number | null;
+  matched_column?: string | null;
   verdict: 'pass' | 'fail' | 'unmatched';
 }
 
