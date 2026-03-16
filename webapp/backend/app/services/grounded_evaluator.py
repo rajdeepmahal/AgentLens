@@ -1002,6 +1002,31 @@ class GroundedEvaluator:
             # categorical, text — string comparison
             compare_result = self._compare_string(extracted_value, gt_value_raw)
 
+        # For multi-row GT with list claims: if the LLM extracted a list of values
+        # (e.g., Title = ['Q1 Earnings Call', 'Investor Meeting', 'Annual Conference']),
+        # verify each item exists in the resolved column across all GT rows.
+        if (
+            compare_result
+            and compare_result.get("verdict") == "fail"
+            and claim_type == "list"
+            and resolved
+            and len(gt_rows) > 1
+            and isinstance(extracted_value, list)
+        ):
+            all_gt_vals = set()
+            for row in gt_rows:
+                val = row.get(resolved)
+                if val is not None:
+                    all_gt_vals.add(str(val).strip().lower())
+            ext_items = [str(v).strip().lower() for v in extracted_value]
+            if ext_items and all(item in all_gt_vals for item in ext_items):
+                all_gt_display = [str(row.get(resolved, "")) for row in gt_rows if row.get(resolved)]
+                compare_result = {
+                    "verdict": "pass",
+                    "matched_gt_value": "; ".join(all_gt_display),
+                    "match_method": "list_multi_row",
+                }
+
         # For multi-row GT: if comparison failed, the resolved column may have
         # the right value in a different row. Fall back to value-first search
         # which scans all rows.
@@ -1595,6 +1620,16 @@ class GroundedEvaluator:
         gt_norm = re.sub(r'[^a-z0-9\s]', '', gt_str).strip()
         if ext_norm == gt_norm:
             return {"verdict": "pass", "matched_gt_value": gt_raw, "match_method": "normalized"}
+
+        # Token overlap: if most meaningful words match, it's the same fact
+        # (handles "discussing Q1 results" vs "Discussed Q1 results")
+        ext_tokens = set(ext_norm.split()) - {"the", "a", "an", "of", "to", "and", "for", "in", "on", "is", "it", "was", "were", "are", "be"}
+        gt_tokens = set(gt_norm.split()) - {"the", "a", "an", "of", "to", "and", "for", "in", "on", "is", "it", "was", "were", "are", "be"}
+        if ext_tokens and gt_tokens:
+            overlap = ext_tokens & gt_tokens
+            union = ext_tokens | gt_tokens
+            if len(overlap) / len(union) >= 0.6:
+                return {"verdict": "pass", "matched_gt_value": gt_raw, "match_method": "token_overlap"}
 
         return {"verdict": "fail", "matched_gt_value": gt_raw, "match_method": "exact"}
 
