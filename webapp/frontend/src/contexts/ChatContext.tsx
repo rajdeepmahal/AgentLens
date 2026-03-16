@@ -6,6 +6,7 @@ import type {
   SystemScenariosMessage,
   RunCompletedEvent,
   InlinePromptData,
+  EvaluationMode,
 } from '../types';
 import type { ConfigFormData } from '../components/ConfigForm';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
@@ -34,6 +35,9 @@ interface ChatState {
   handleRerun: (completedMessageId: string) => void;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
+  evaluationMode: EvaluationMode;
+  setEvaluationMode: (mode: EvaluationMode) => void;
+  hasGroundTruth: boolean;
 }
 
 const ChatContext = createContext<ChatState | null>(null);
@@ -44,7 +48,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<ConfigFormData | null>(null);
   const [groundTruthConfig, setGroundTruthConfig] = useState<GroundTruthConfig | null>(null);
   const [attachmentConfig, setAttachmentConfig] = useState<AttachmentConfig | null>(null);
+  const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>('judge');
+  const [hasGroundTruth, setHasGroundTruth] = useState(false);
   const groundTruthRef = useRef<GroundTruthConfig | null>(null);
+  const evaluationModeRef = useRef<EvaluationMode>(evaluationMode);
   const attachmentRef = useRef<AttachmentConfig | null>(null);
   const configRef = useRef<ConfigFormData | null>(null);
   // Store last inline run params so rerun can replay them
@@ -61,6 +68,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     attachmentRef.current = attachmentConfig;
   }, [attachmentConfig]);
+  useEffect(() => {
+    evaluationModeRef.current = evaluationMode;
+  }, [evaluationMode]);
 
   // On mount, check for restored active run
   useEffect(() => {
@@ -97,6 +107,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const handleGroundTruthChange = useCallback((gtConfig: GroundTruthConfig | null) => {
     setGroundTruthConfig(gtConfig);
+    setHasGroundTruth(!!(gtConfig?.datasetFileIds?.length));
   }, []);
 
   const handleAttachmentChange = useCallback((attConfig: AttachmentConfig | null) => {
@@ -303,6 +314,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         parallel_workers: c.parallel_workers,
         run_count: c.run_count,
         scenario_ids: scenarioIds,
+        evaluation_mode: evaluationModeRef.current,
         ...(gt?.datasetFileId ? {
           ground_truth_file_id: gt.datasetFileId,
           ground_truth_file_ids: gt.datasetFileIds,
@@ -385,6 +397,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         stream_enabled: c.stream_enabled,
         parallel_workers: c.parallel_workers,
         run_count: c.run_count,
+        evaluation_mode: evaluationModeRef.current,
         ...(groundTruth?.datasetFileId ? {
           ground_truth_file_id: groundTruth.datasetFileId,
           ground_truth_file_ids: groundTruth.datasetFileIds,
@@ -498,6 +511,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handleRerun,
       clearMessages,
       removeMessage,
+      evaluationMode,
+      setEvaluationMode,
+      hasGroundTruth,
     }}>
       {children}
     </ChatContext.Provider>

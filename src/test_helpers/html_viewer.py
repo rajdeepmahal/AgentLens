@@ -552,6 +552,9 @@ class HTMLViewer:
             # Extract grounding result if present
             grounding = record.get("grounding_result")
 
+            # Extract evaluation mode
+            evaluation_mode = record.get("evaluation_mode", "judge")
+
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
@@ -571,6 +574,7 @@ class HTMLViewer:
                 "e2e_latencies_ms": e2e_latencies,
                 "e2e_latency_total_ms": e2e_latency_total,
                 "grounding": grounding,
+                "evaluation_mode": evaluation_mode,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -594,6 +598,10 @@ class HTMLViewer:
 
         rows_json = json.dumps(rows_data, ensure_ascii=False)
 
+        # Determine run-level evaluation mode
+        eval_modes = set(r.get("evaluation_mode", "judge") for r in rows_data)
+        run_evaluation_mode = eval_modes.pop() if len(eval_modes) == 1 else "judge"
+
         # Extract run environment metadata from first record (consistent across all records)
         first = records[0] if records else {}
         run_env = first.get("run_env", "unknown")
@@ -602,6 +610,7 @@ class HTMLViewer:
 
         # Pre-compute conditional HTML blocks outside the main f-string
         # so that nested f-strings are not required (Python 3.11 compat).
+        show_grounding_stats = has_grounding and run_evaluation_mode == "ground_truth"
         grounding_stats_html = (
             f'<div class="stat-card grounding-pass">'
             f'<div class="stat-label">GT Verified</div>'
@@ -611,7 +620,7 @@ class HTMLViewer:
             f'<div class="stat-label">GT Failed</div>'
             f'<div class="stat-value">{gt_failed}</div>'
             f'</div>'
-        ) if has_grounding else ""
+        ) if show_grounding_stats else ""
 
         agent_version_html = (
             f'<div class="env-item">'
@@ -2582,6 +2591,7 @@ class HTMLViewer:
     <script>
         // Scenario data
         const scenarioData = {rows_json};
+        const evaluationMode = "{run_evaluation_mode}";
 
         // Escape HTML for safe rendering
         function escapeHtml(text) {{
@@ -2882,13 +2892,19 @@ class HTMLViewer:
                         ${{toolErrorsHtml}}
                     </td>
                     <td class="cell-reasoning copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="reasoning">
-                        <div class="reasoning-text">${{formatReasoning(row.reasoning || 'No reasoning provided')}}</div>
-                        <div class="copy-icon" title="Copy to clipboard">
-                            <span class="material-icons">content_copy</span>
-                        </div>
+                        ${{evaluationMode === 'ground_truth'
+                            ? '<div class="reasoning-text" style="color:var(--md-sys-color-on-surface-variant);font-style:italic;">Ground Truth mode</div>'
+                            : `<div class="reasoning-text">${{formatReasoning(row.reasoning || 'No reasoning provided')}}</div>
+                               <div class="copy-icon" title="Copy to clipboard">
+                                   <span class="material-icons">content_copy</span>
+                               </div>`
+                        }}
                     </td>
                     <td class="cell-grounding">
-                        ${{groundingHtml}}
+                        ${{evaluationMode === 'judge'
+                            ? '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic; display: block; text-align: center;">&mdash;</span>'
+                            : groundingHtml
+                        }}
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">

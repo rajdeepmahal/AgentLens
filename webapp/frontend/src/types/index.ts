@@ -1,5 +1,7 @@
 // API Types
 
+export type EvaluationMode = 'judge' | 'ground_truth';
+
 // ── Ground Truth Types ──────────────────────────────────────
 
 export interface GroundTruthFile {
@@ -250,6 +252,7 @@ export interface StartInlineRunRequest {
   data_dictionary_file_id?: string | null;
   tolerance_value?: number;
   tolerance_mode?: string;
+  evaluation_mode?: EvaluationMode;
 }
 
 export interface StartTestRunRequest {
@@ -277,6 +280,7 @@ export interface StartTestRunRequest {
   data_dictionary_file_id?: string | null;
   tolerance_value?: number;
   tolerance_mode?: string;
+  evaluation_mode?: EvaluationMode;
   scenario_ids?: number[] | null;
   markers?: string[];
   file_attachment_id?: string;

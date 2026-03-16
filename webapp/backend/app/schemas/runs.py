@@ -43,6 +43,7 @@ class RunConfigBase(BaseModel):
     data_dictionary_file_id: Optional[str] = None
     tolerance_value: Optional[float] = 1.0
     tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
+    evaluation_mode: Optional[str] = "judge"  # "judge" or "ground_truth"
 
 
 class StartTestRunRequest(RunConfigBase):

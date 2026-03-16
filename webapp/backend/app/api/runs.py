@@ -138,6 +138,7 @@ async def start_test_run(
             file_attachment_ids=_merge_attachment_ids(
                 request.file_attachment_id, request.file_attachment_ids,
             ),
+            evaluation_mode=request.evaluation_mode or "judge",
         )
     )
     test_executor.register_task(run_id, task)
@@ -339,6 +340,7 @@ async def start_inline_run(
             tolerance_value=request.tolerance_value or 1.0,
             tolerance_mode=request.tolerance_mode or "percent",
             run_count=request.run_count or 1,
+            evaluation_mode=request.evaluation_mode or "judge",
         )
     )
     test_executor.register_task(run_id, task)

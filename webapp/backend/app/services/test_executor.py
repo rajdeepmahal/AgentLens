@@ -72,6 +72,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         run_count: int = 1,
+        evaluation_mode: str = "judge",
     ):
         """
         Execute a test run from inline-authored scenarios.
@@ -128,6 +129,7 @@ class TestExecutor:
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 uploaded_attachment_paths=None,
+                evaluation_mode=evaluation_mode,
             )
 
         except asyncio.CancelledError:
@@ -161,6 +163,7 @@ class TestExecutor:
         tolerance_mode: str = "percent",
         run_count: int = 1,
         file_attachment_ids: Optional[List[str]] = None,
+        evaluation_mode: str = "judge",
     ):
         """
         Execute a test run with all scenarios.
@@ -228,6 +231,7 @@ class TestExecutor:
                 tolerance_value=tolerance_value,
                 tolerance_mode=tolerance_mode,
                 uploaded_attachment_paths=uploaded_attachment_paths,
+                evaluation_mode=evaluation_mode,
             )
 
         except asyncio.CancelledError:
@@ -259,6 +263,7 @@ class TestExecutor:
         tolerance_value: float = 1.0,
         tolerance_mode: str = "percent",
         uploaded_attachment_paths: Optional[List[str]] = None,
+        evaluation_mode: str = "judge",
     ):
         """
         Shared execution pipeline used by both file-based and inline runs.
@@ -348,6 +353,7 @@ class TestExecutor:
                 uploaded_attachment_paths=uploaded_attachment_paths,
                 token=token,
                 password=password,
+                evaluation_mode=evaluation_mode,
             )
         else:
             results = await self._execute_scenarios(
@@ -363,6 +369,7 @@ class TestExecutor:
                 uploaded_attachment_paths=uploaded_attachment_paths,
                 token=token,
                 password=password,
+                evaluation_mode=evaluation_mode,
             )
 
         # If cancelled, skip all post-processing (summary, HTML export, broadcast).
@@ -530,6 +537,7 @@ class TestExecutor:
         uploaded_attachment_paths: Optional[List[str]] = None,
         token: str = "",
         password: str = "",
+        evaluation_mode: str = "judge",
     ) -> List[Dict[str, Any]]:
         """
         Execute scenarios with parallel support.
@@ -568,6 +576,12 @@ class TestExecutor:
                 
                 start_time = datetime.utcnow()
                 
+                # In ground_truth mode, use trivial judge criteria to save LLM cost
+                original_criteria = None
+                if evaluation_mode == "ground_truth":
+                    original_criteria = scenario.get("judge_criteria")
+                    scenario["judge_criteria"] = ["Q must provide a response to the user's query"]
+
                 try:
                     # Execute the scenario using the existing framework
                     result = await self._run_scenario(
@@ -602,12 +616,16 @@ class TestExecutor:
                     result["error_message"] = "Run was cancelled"
                     return result
 
+                # Restore original criteria after scenario execution
+                if original_criteria is not None:
+                    scenario["judge_criteria"] = original_criteria
+
                 end_time = datetime.utcnow()
                 duration_ms = int((end_time - start_time).total_seconds() * 1000)
                 result["duration_ms"] = duration_ms
 
-                # Run grounded evaluation if GT data is available
-                if gt_data and llm_api_key:
+                # Run grounded evaluation if GT data is available and mode requires it
+                if gt_data and llm_api_key and evaluation_mode == "ground_truth":
                     try:
                         agent_text = self._extract_agent_response_text(result.get("_log_record"))
                         logger.info(f"Grounding check: gt_data keys={list(gt_data.keys())}, agent_text={'YES' if agent_text else 'NO'} (len={len(agent_text) if agent_text else 0})")
@@ -633,6 +651,19 @@ class TestExecutor:
 
                 # Reclassify status before storing/broadcasting
                 self._reclassify_result(result)
+
+                # Mode-based status override
+                if evaluation_mode == "ground_truth" and result.get("grounding_result"):
+                    gr = result["grounding_result"]
+                    if hasattr(gr, 'verdict'):
+                        if gr.verdict == "pass":
+                            result["status"] = "passed"
+                        elif gr.verdict in ("fail", "partial"):
+                            result["status"] = "failed"
+                        # no_claims: keep judge status as fallback
+
+                # Store evaluation_mode on results
+                result["evaluation_mode"] = evaluation_mode
 
                 completed_count += 1
 
@@ -736,6 +767,7 @@ class TestExecutor:
         uploaded_attachment_paths: Optional[List[str]] = None,
         token: str = "",
         password: str = "",
+        evaluation_mode: str = "judge",
     ) -> List[Dict[str, Any]]:
         """
         Execute scenarios sequentially in a single shared chat session.
@@ -800,6 +832,12 @@ class TestExecutor:
 
             start_time = datetime.utcnow()
 
+            # In ground_truth mode, use trivial judge criteria to save LLM cost
+            original_criteria = None
+            if evaluation_mode == "ground_truth":
+                original_criteria = scenario.get("judge_criteria")
+                scenario["judge_criteria"] = ["Q must provide a response to the user's query"]
+
             try:
                 # Override file_attachment with uploaded paths for every scenario.
                 # EDS processing only happens on the first scenario — in shared mode
@@ -846,6 +884,10 @@ class TestExecutor:
                     "error_type": "infrastructure",
                 }
 
+            # Restore original criteria after scenario execution
+            if original_criteria is not None:
+                scenario["judge_criteria"] = original_criteria
+
             # Skip post-processing if cancelled mid-flight
             if self.is_cancelled(run_id):
                 logger.info(f"Skipping post-processing for '{scenario.get('name')}' — run was cancelled")
@@ -859,7 +901,7 @@ class TestExecutor:
             result["duration_ms"] = duration_ms
 
             # Grounding evaluation (same as isolated mode)
-            if gt_data and llm_api_key:
+            if gt_data and llm_api_key and evaluation_mode == "ground_truth":
                 try:
                     agent_text = self._extract_agent_response_text(
                         result.get("_log_record"),
@@ -886,6 +928,19 @@ class TestExecutor:
 
             # Reclassify status
             self._reclassify_result(result)
+
+            # Mode-based status override
+            if evaluation_mode == "ground_truth" and result.get("grounding_result"):
+                gr = result["grounding_result"]
+                if hasattr(gr, 'verdict'):
+                    if gr.verdict == "pass":
+                        result["status"] = "passed"
+                    elif gr.verdict in ("fail", "partial"):
+                        result["status"] = "failed"
+                    # no_claims: keep judge status as fallback
+
+            # Store evaluation_mode on results
+            result["evaluation_mode"] = evaluation_mode
 
             completed_count += 1
 
@@ -1758,6 +1813,7 @@ class TestExecutor:
                             "failure_type": result.get("failure_type", ""),
                             "error_message": result.get("error_message", ""),
                         }
+                    jsonl_record["evaluation_mode"] = result.get("evaluation_mode", "judge")
                     # Serialize grounding_result dataclass if present
                     grounding = result.get("grounding_result")
                     logger.info(f"HTML export: scenario={result.get('scenario_name', result.get('testrail_id', '?'))}, grounding={'present' if grounding else 'MISSING'}")

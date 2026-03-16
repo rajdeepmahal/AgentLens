@@ -16,9 +16,10 @@ import ConfigForm, { ConfigFormData } from '../components/ConfigForm';
 import { GroundTruthConfig } from '../components/GroundTruthUpload';
 import GroundTruthUpload from '../components/GroundTruthUpload';
 import FileAttachmentUpload, { AttachmentConfig } from '../components/FileAttachmentUpload';
+import Tooltip from '../components/Tooltip';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
-import type { ScenarioSummary, RunCompletedEvent, InlinePromptData } from '../types';
+import type { EvaluationMode, ScenarioSummary, RunCompletedEvent, InlinePromptData } from '../types';
 
 type InputMode = 'upload' | 'inline';
 
@@ -57,6 +58,19 @@ export default function NewRun() {
   });
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
+  const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>('judge');
+
+  // Derived: whether any ground truth files are uploaded (either mode)
+  const hasGroundTruth = !!(groundTruthConfig?.datasetFileIds?.length || inlineGroundTruth?.datasetFileIds?.length);
+
+  // Auto-switch evaluation mode when GT files are added/removed
+  useEffect(() => {
+    if (hasGroundTruth && evaluationMode === 'judge') {
+      setEvaluationMode('ground_truth');
+    } else if (!hasGroundTruth && evaluationMode === 'ground_truth') {
+      setEvaluationMode('judge');
+    }
+  }, [hasGroundTruth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On mount, verify any stored runId is still alive on the backend.
   // If the run finished or the backend was restarted, clear it so we don't
@@ -190,6 +204,7 @@ export default function NewRun() {
           data_dictionary_file_id: groundTruthConfig.dictionaryFileId,
           tolerance_value: groundTruthConfig.toleranceValue,
           tolerance_mode: groundTruthConfig.toleranceMode,
+          evaluation_mode: evaluationMode,
         } : {}),
         ...(attachmentConfig?.fileIds?.length ? {
           file_attachment_ids: attachmentConfig.fileIds,
@@ -272,6 +287,7 @@ export default function NewRun() {
           data_dictionary_file_id: inlineGroundTruth.dictionaryFileId,
           tolerance_value: inlineGroundTruth.toleranceValue,
           tolerance_mode: inlineGroundTruth.toleranceMode,
+          evaluation_mode: evaluationMode,
         } : {}),
       });
 
@@ -454,6 +470,42 @@ export default function NewRun() {
               <PenLine className="w-3.5 h-3.5" />
               Write Prompts
             </button>
+
+            {/* Spacer */}
+            <div className="flex-1" />
+
+            {/* Evaluation mode toggle */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-medium text-surface-400 dark:text-surface-500">Evaluate:</span>
+              <Tooltip text="AI reviews the agent's response against your judge criteria for relevance, completeness, and faithfulness">
+                <button
+                  onClick={() => setEvaluationMode('judge')}
+                  disabled={isRunActive}
+                  className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+                    ${evaluationMode === 'judge'
+                      ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  &#9878;&#65039; Judge
+                </button>
+              </Tooltip>
+              <Tooltip text={!hasGroundTruth
+                ? 'Upload ground truth files to enable. Verifies agent claims against your uploaded data files.'
+                : 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'}>
+                <button
+                  onClick={() => setEvaluationMode('ground_truth')}
+                  disabled={isRunActive || !hasGroundTruth}
+                  className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+                    ${evaluationMode === 'ground_truth'
+                      ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  &#128202; Ground Truth
+                </button>
+              </Tooltip>
+            </div>
           </div>
 
           {/* Content area */}

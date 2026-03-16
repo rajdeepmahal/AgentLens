@@ -10,6 +10,7 @@ import {
   ArrowRight,
   RotateCcw,
   X,
+  Paperclip,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
@@ -247,22 +248,49 @@ function ScenariosBubble({
                     />
                   </td>
                   <td className="px-3 py-2 text-surface-400 dark:text-surface-500 text-xs">{scenarios.indexOf(s) + 1}</td>
-                  <td className="px-3 py-2 text-surface-900 dark:text-surface-100 font-medium text-sm">{s.name}</td>
+                  <td className="px-3 py-2 text-surface-900 dark:text-surface-100 font-medium text-sm">
+                    {s.name}
+                    {s.has_file_attachment && (
+                      <span className="ml-1.5 inline-flex items-center text-amber-500 dark:text-amber-400" title="Requires file attachment">
+                        <Paperclip className="w-3 h-3" />
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* Attachment required banner — draws attention when scenarios need a file */}
-        {hasAttachmentScenarios && !attachmentConfig && (
-          <div className="mx-4 mt-3 mb-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 animate-fade-in">
-            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 animate-pulse" />
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-              Some selected scenarios require a file attachment. Upload one below to enable the Run button.
-            </p>
-          </div>
-        )}
+        {/* Attachment required banner — lists which scenarios need a file */}
+        {hasAttachmentScenarios && !attachmentConfig && (() => {
+          const needsFile = selectedScenarios.filter(s => s.has_file_attachment);
+          return (
+            <div className="mx-4 mt-3 mb-1 px-3 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 animate-fade-in">
+              <div className="flex items-center gap-2 mb-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {needsFile.length} scenario{needsFile.length !== 1 ? 's' : ''} require{needsFile.length === 1 ? 's' : ''} a file attachment:
+                </p>
+              </div>
+              <div className="ml-6 space-y-0.5">
+                {needsFile.slice(0, 5).map((s) => (
+                  <p key={s.testrail_id} className="text-xs text-amber-600 dark:text-amber-400 truncate">
+                    #{scenarios.indexOf(s) + 1} {s.name}
+                  </p>
+                ))}
+                {needsFile.length > 5 && (
+                  <p className="text-xs text-amber-500 dark:text-amber-500">
+                    +{needsFile.length - 5} more
+                  </p>
+                )}
+              </div>
+              <p className="ml-6 mt-1.5 text-xs text-amber-500 dark:text-amber-500">
+                Upload a file below or uncheck these scenarios to continue.
+              </p>
+            </div>
+          );
+        })()}
 
         {/* Ground Truth Upload — between table and Run button */}
         <GroundTruthUpload
