@@ -309,7 +309,8 @@ class GroundTruthParser:
         """
         PDF: extract tables (structured) AND body text (unstructured).
         Auto-detect which mode dominates.
-        Multi-page table merge (GT-018) and TOC extraction (GT-023).
+        Multi-page table merge (GT-018), TOC extraction (GT-023),
+        and OCR fallback for image-heavy/vector-graphic PDFs.
         """
         import pdfplumber
 
@@ -319,8 +320,10 @@ class GroundTruthParser:
         current_table_rows: List[List[str]] = []
         all_text_parts: List[str] = []
         sections: List[str] = []
+        page_count = 0
 
         with pdfplumber.open(file_path) as pdf:
+            page_count = len(pdf.pages)
             for page in pdf.pages:
                 # Extract tables
                 tables = page.extract_tables()
@@ -414,9 +417,70 @@ class GroundTruthParser:
 
         raw_text = "\n\n".join(all_text_parts) if all_text_parts else None
 
+        # OCR fallback: if text extraction yielded very little content
+        # relative to page count, the PDF likely has image/vector content.
+        # Render pages to images and run OCR to recover the text.
+        text_len = len(raw_text) if raw_text else 0
+        min_expected_chars = page_count * 500  # expect at least ~500 chars/page
+        if text_len < min_expected_chars:
+            ocr_text = self._ocr_pdf_pages(file_path)
+            if ocr_text and len(ocr_text) > text_len:
+                logger.info(
+                    "PDF OCR fallback recovered %d chars (text extraction had %d)",
+                    len(ocr_text), text_len,
+                )
+                # Merge: use OCR text, but keep any tables already extracted
+                raw_text = ocr_text
+
+                # Re-extract sections from OCR text
+                for line in ocr_text.split("\n"):
+                    line_stripped = line.strip()
+                    if not line_stripped:
+                        continue
+                    if (
+                        (line_stripped.isupper() and 3 < len(line_stripped) < 100)
+                        or re.match(r"^\d+(\.\d+)*\s+\S", line_stripped)
+                        or re.match(r"^(Chapter|Section|Part)\s+", line_stripped, re.IGNORECASE)
+                    ):
+                        if line_stripped not in sections:
+                            sections.append(line_stripped)
+
         result = self._build_auto_result(all_rows, all_columns, raw_text)
         result.sections = sections
         return result
+
+    @staticmethod
+    def _ocr_pdf_pages(file_path: str) -> Optional[str]:
+        """
+        Render PDF pages to images and run OCR via pytesseract.
+        Returns concatenated OCR text, or None if OCR is unavailable.
+        """
+        try:
+            import fitz  # pymupdf
+            from PIL import Image
+            import pytesseract
+        except ImportError as e:
+            logger.info("OCR dependencies not available (%s), skipping OCR fallback", e)
+            return None
+
+        try:
+            doc = fitz.open(file_path)
+            ocr_parts: List[str] = []
+
+            for page in doc:
+                # Render at 3x zoom for better OCR accuracy
+                mat = fitz.Matrix(3, 3)
+                pix = page.get_pixmap(matrix=mat)
+                img = Image.open(__import__("io").BytesIO(pix.tobytes("png")))
+                page_text = pytesseract.image_to_string(img)
+                if page_text and page_text.strip():
+                    ocr_parts.append(page_text.strip())
+
+            doc.close()
+            return "\n\n".join(ocr_parts) if ocr_parts else None
+        except Exception as exc:
+            logger.warning("PDF OCR fallback failed: %s", exc)
+            return None
 
     def _parse_docx(self, file_path: str) -> ParseResult:
         """
