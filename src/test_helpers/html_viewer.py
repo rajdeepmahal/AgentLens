@@ -3111,6 +3111,7 @@ class HTMLViewer:
                     <th>Ground Truth</th>
                     <th>Delta</th>
                     <th>Method</th>
+                    <th>Source</th>
                     <th>Verdict</th>
                 </tr></thead><tbody>`;
 
@@ -3119,6 +3120,7 @@ class HTMLViewer:
                     const deltaStr = claim.delta != null
                         ? (claim.delta_percent != null ? `${{claim.delta}} (${{claim.delta_percent}}%)` : String(claim.delta))
                         : '—';
+                    const sourceDoc = claim.source_document ? escapeHtml(claim.source_document) : '—';
                     html += `<tr class="claim-row ${{cv}}">
                         <td>${{i + 1}}</td>
                         <td title="${{escapeHtml(claim.claim_text)}}">${{escapeHtml(claim.claim_text)}}</td>
@@ -3127,6 +3129,7 @@ class HTMLViewer:
                         <td>${{escapeHtml(String(claim.matched_gt_value ?? '—'))}}</td>
                         <td>${{deltaStr}}</td>
                         <td>${{escapeHtml(claim.match_method || '—')}}</td>
+                        <td style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant);">${{sourceDoc}}</td>
                         <td><span class="claim-verdict ${{cv}}">${{cv.toUpperCase()}}</span></td>
                     </tr>`;
                 }});

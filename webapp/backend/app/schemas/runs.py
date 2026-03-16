@@ -39,7 +39,7 @@ class RunConfigBase(BaseModel):
 
     # Ground truth (optional)
     ground_truth_file_id: Optional[str] = None
-    ground_truth_file_ids: Optional[List[str]] = Field(None, description="Multiple ground truth file IDs for multi-document evaluation")
+    ground_truth_file_ids: Optional[List[str]] = Field(None, max_length=10, description="Multiple ground truth file IDs for multi-document evaluation")
     data_dictionary_file_id: Optional[str] = None
     tolerance_value: Optional[float] = 1.0
     tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"

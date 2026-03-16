@@ -709,3 +709,268 @@ class TestGroundTruthBundleAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["has_grounding"] is False
+
+
+# ═══════════════════════════════════════════════════════════════
+# 7. ADDITIONAL COVERAGE (L10)
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestLoadGroundTruthBundleEdgeCases:
+    """Additional tests for _load_ground_truth_bundle edge cases."""
+
+    @pytest.fixture
+    def executor(self):
+        from app.services.test_executor import test_executor
+        return test_executor
+
+    @pytest.fixture(autouse=True)
+    def reset_state(self):
+        app_state._ground_truth.clear()
+        yield
+        app_state._ground_truth.clear()
+
+    def _make_gt_file(
+        self, file_id: str, filename: str, file_path: str, columns: list
+    ) -> UploadedGroundTruth:
+        return UploadedGroundTruth(
+            id=file_id,
+            filename=filename,
+            file_path=file_path,
+            file_size=100,
+            row_count=0,
+            column_count=len(columns),
+            columns=columns,
+            preview_rows=[],
+            file_type=filename.rsplit(".", 1)[-1],
+        )
+
+    @pytest.mark.asyncio
+    async def test_duplicate_ids_are_deduplicated(self, executor, tmp_path):
+        """Given duplicate IDs in the list,
+        When bundle is loaded,
+        Then duplicates are removed and file is loaded only once."""
+        f = tmp_path / "data.csv"
+        f.write_text("metric,value\nRevenue,100\n")
+        gt = self._make_gt_file("gt-1", "data.csv", str(f), ["metric", "value"])
+        app_state._ground_truth["gt-1"] = gt
+
+        gt_data, _ = await executor._load_ground_truth_bundle(
+            ["gt-1", "gt-1", "gt-1"], None
+        )
+
+        assert gt_data is not None
+        # Should only have 1 row (not 3)
+        assert len(gt_data["rows"]) == 1
+
+    @pytest.mark.asyncio
+    async def test_boundary_ten_files(self, executor, tmp_path):
+        """Given exactly 10 files (the maximum),
+        When bundle is loaded,
+        Then all 10 files are processed."""
+        for i in range(10):
+            f = tmp_path / f"file{i}.csv"
+            f.write_text(f"metric,value\nMetric{i},{i}\n")
+            gt = self._make_gt_file(f"gt-{i}", f"file{i}.csv", str(f), ["metric", "value"])
+            app_state._ground_truth[f"gt-{i}"] = gt
+
+        file_ids = [f"gt-{i}" for i in range(10)]
+        gt_data, _ = await executor._load_ground_truth_bundle(file_ids, None)
+
+        assert gt_data is not None
+        assert len(gt_data["rows"]) == 10
+
+    @pytest.mark.asyncio
+    async def test_corrupt_file_skipped_gracefully(self, executor, tmp_path):
+        """Given a bundle with a corrupt/unparseable file,
+        When bundle is loaded,
+        Then the corrupt file is skipped and valid files still load."""
+        # Good file
+        f1 = tmp_path / "good.csv"
+        f1.write_text("metric,value\nRevenue,100\n")
+        gt1 = self._make_gt_file("gt-1", "good.csv", str(f1), ["metric", "value"])
+        app_state._ground_truth["gt-1"] = gt1
+
+        # Corrupt file (binary garbage)
+        f2 = tmp_path / "corrupt.csv"
+        f2.write_bytes(b"\x00\x01\x02\x03\x04\x05")
+        gt2 = self._make_gt_file("gt-2", "corrupt.csv", str(f2), [])
+        app_state._ground_truth["gt-2"] = gt2
+
+        gt_data, _ = await executor._load_ground_truth_bundle(
+            ["gt-1", "gt-2"], None
+        )
+
+        # Should still load the good file
+        assert gt_data is not None
+        assert len(gt_data["rows"]) >= 1
+        assert gt_data["rows"][0]["_source_doc"] == "good.csv"
+
+    @pytest.mark.asyncio
+    async def test_empty_file_ids_returns_none(self, executor):
+        """Given empty ground_truth_file_ids=[],
+        When bundle is loaded,
+        Then returns (None, None)."""
+        gt_data, synonym_map = await executor._load_ground_truth_bundle([], None)
+
+        assert gt_data is None
+        assert synonym_map is None
+
+
+class TestFindSourceDocTypeMismatch:
+    """Tests for _find_source_doc with float/int type mismatches."""
+
+    def test_find_source_doc_float_int_mismatch(self):
+        """Given GT row with int value 100 and matched_value as float 100.0,
+        When _find_source_doc is called,
+        Then correct source document is returned (normalized comparison)."""
+        from app.services.grounded_evaluator import GroundedEvaluator
+
+        evaluator = GroundedEvaluator()
+        rows = [
+            {"metric": "Revenue", "value": 100, "_source_doc": "earnings.csv"},
+            {"metric": "Profit", "value": 20, "_source_doc": "financials.csv"},
+        ]
+
+        result = evaluator._find_source_doc(
+            attribute="Revenue",
+            matched_value=100.0,  # float vs int in row
+            gt_rows=rows,
+            gt_columns=["metric", "value"],
+            synonym_map={},
+            metric_resolution_map={},
+            is_pivoted=True,
+            metric_col="metric",
+            value_col="value",
+        )
+        assert result == "earnings.csv"
+
+    def test_find_source_doc_string_number_mismatch(self):
+        """Given GT row with string '100' and matched_value as int 100,
+        When _find_source_doc is called,
+        Then correct source document is returned (normalized comparison)."""
+        from app.services.grounded_evaluator import GroundedEvaluator
+
+        evaluator = GroundedEvaluator()
+        rows = [
+            {"metric": "Revenue", "value": "100", "_source_doc": "earnings.csv"},
+        ]
+
+        result = evaluator._find_source_doc(
+            attribute="Revenue",
+            matched_value=100,
+            gt_rows=rows,
+            gt_columns=["metric", "value"],
+            synonym_map={},
+            metric_resolution_map={},
+            is_pivoted=True,
+            metric_col="metric",
+            value_col="value",
+        )
+        assert result == "earnings.csv"
+
+
+class TestInferSourceFromText:
+    """Tests for the _infer_source_from_text helper."""
+
+    def test_infer_from_multi_doc_text(self):
+        """Given merged text with document markers,
+        When matched_value exists in second document,
+        Then returns second document's filename."""
+        from app.services.grounded_evaluator import _infer_source_from_text
+
+        gt_text = (
+            "\n\n---\n[Document: earnings.pdf]\n\n"
+            "Revenue was $100M in Q1 2024.\n"
+            "\n\n---\n[Document: growth.txt]\n\n"
+            "YoY growth was 15% driven by new markets."
+        )
+
+        result = _infer_source_from_text("15%", gt_text)
+        assert result == "growth.txt"
+
+    def test_infer_from_first_doc(self):
+        """Given matched_value in first document,
+        When inferred,
+        Then returns first document's filename."""
+        from app.services.grounded_evaluator import _infer_source_from_text
+
+        gt_text = (
+            "\n\n---\n[Document: q1_report.pdf]\n\n"
+            "Revenue reached $500M.\n"
+            "\n\n---\n[Document: q2_report.pdf]\n\n"
+            "Revenue reached $600M."
+        )
+
+        result = _infer_source_from_text("$500M", gt_text)
+        assert result == "q1_report.pdf"
+
+    def test_infer_no_markers_returns_none(self):
+        """Given text without document markers,
+        When inferred,
+        Then returns None."""
+        from app.services.grounded_evaluator import _infer_source_from_text
+
+        result = _infer_source_from_text("some value", "Just plain text content.")
+        assert result is None
+
+    def test_infer_value_not_found_returns_none(self):
+        """Given matched_value not present in any segment,
+        When inferred,
+        Then returns None."""
+        from app.services.grounded_evaluator import _infer_source_from_text
+
+        gt_text = (
+            "\n\n---\n[Document: doc1.txt]\n\nSome content.\n"
+            "\n\n---\n[Document: doc2.txt]\n\nOther content."
+        )
+
+        result = _infer_source_from_text("nonexistent value", gt_text)
+        assert result is None
+
+
+class TestSplitByDocumentMarkers:
+    """Tests for the _split_by_document_markers helper."""
+
+    def test_multiple_documents(self):
+        """Given text with multiple document markers,
+        When split,
+        Then returns correct (filename, text) pairs."""
+        from app.services.grounded_evaluator import _split_by_document_markers
+
+        gt_text = (
+            "\n\n---\n[Document: doc1.txt]\n\n"
+            "Content of doc1.\n"
+            "\n\n---\n[Document: doc2.pdf]\n\n"
+            "Content of doc2."
+        )
+
+        result = _split_by_document_markers(gt_text)
+        assert len(result) == 2
+        assert result[0][0] == "doc1.txt"
+        assert "Content of doc1" in result[0][1]
+        assert result[1][0] == "doc2.pdf"
+        assert "Content of doc2" in result[1][1]
+
+    def test_no_markers(self):
+        """Given plain text without markers,
+        When split,
+        Then returns [(None, text)]."""
+        from app.services.grounded_evaluator import _split_by_document_markers
+
+        result = _split_by_document_markers("Just plain text.")
+        assert len(result) == 1
+        assert result[0][0] is None
+        assert result[0][1] == "Just plain text."
+
+    def test_single_document(self):
+        """Given text with a single document marker,
+        When split,
+        Then returns one (filename, text) pair."""
+        from app.services.grounded_evaluator import _split_by_document_markers
+
+        gt_text = "\n\n---\n[Document: only.pdf]\n\nThe only content."
+        result = _split_by_document_markers(gt_text)
+        assert len(result) == 1
+        assert result[0][0] == "only.pdf"
+        assert "The only content" in result[0][1]

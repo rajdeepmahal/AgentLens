@@ -1512,13 +1512,21 @@ class TestExecutor:
         from app.core.state import app_state
         from app.services.ground_truth_parser import ground_truth_parser
 
+        # Deduplicate IDs while preserving order
+        file_ids = list(dict.fromkeys(ground_truth_file_ids))
+
+        # Cap at 10 files
+        if len(file_ids) > 10:
+            logger.warning(f"Ground truth file IDs capped at 10 (received {len(file_ids)})")
+            file_ids = file_ids[:10]
+
         all_rows: List[Dict[str, Any]] = []
         seen_columns: List[str] = []
         seen_columns_set: set = set()
         raw_text_parts: List[str] = []
         content_modes: set = set()
 
-        for file_id in ground_truth_file_ids:
+        for file_id in file_ids:
             gt_file = await app_state.get_ground_truth(file_id)
             if not gt_file:
                 logger.warning(f"Ground truth file {file_id} not found")

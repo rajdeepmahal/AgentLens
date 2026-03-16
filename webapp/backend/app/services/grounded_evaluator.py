@@ -54,6 +54,47 @@ def _get_detect_unit_from_header():
     except ImportError:
         return None
 
+def _split_by_document_markers(text: str) -> List[Tuple[Optional[str], str]]:
+    """Split merged GT raw text by document separator markers.
+
+    The merged text contains markers like ``\\n\\n---\\n[Document: filename]\\n\\n``.
+    Returns a list of (source_document, segment_text) tuples.
+    If no markers are found, returns [(None, text)].
+    """
+    marker_pattern = re.compile(r'\n*---\n\[Document:\s*(.+?)\]\n\n?')
+    parts = marker_pattern.split(text)
+
+    if len(parts) <= 1:
+        # No markers found
+        return [(None, text)]
+
+    results: List[Tuple[Optional[str], str]] = []
+    # parts[0] is text before the first marker (may be empty)
+    if parts[0].strip():
+        results.append((None, parts[0].strip()))
+    # After the first marker, pairs of (filename, text)
+    for i in range(1, len(parts), 2):
+        filename = parts[i].strip()
+        segment = parts[i + 1].strip() if i + 1 < len(parts) else ""
+        if segment:
+            results.append((filename, segment))
+
+    return results if results else [(None, text)]
+
+
+def _infer_source_from_text(matched_value: str, gt_raw_text: str) -> Optional[str]:
+    """Infer the source document for a matched value by searching document sections.
+
+    Scans each ``[Document: filename]`` section for the matched_value string.
+    Returns the filename of the first section containing the value, or None.
+    """
+    segments = _split_by_document_markers(gt_raw_text)
+    for source_doc, segment_text in segments:
+        if source_doc and matched_value in segment_text:
+            return source_doc
+    return None
+
+
 # ── Claim extraction prompt (content-type agnostic) ──────────
 
 CLAIM_EXTRACTION_SYSTEM = """You are a precise fact-extraction assistant.
@@ -800,13 +841,20 @@ class GroundedEvaluator:
         if not resolved:
             return None
 
+        def _normalize_for_compare(val: Any) -> Any:
+            try:
+                return float(val)
+            except (ValueError, TypeError):
+                return str(val).strip().lower()
+
         # Scan rows for the one that matches resolved attribute + matched value
         if is_pivoted and metric_col and value_col:
             resolved_lower = resolved.strip().lower()
+            normalized_matched = _normalize_for_compare(matched_value)
             for row in gt_rows:
                 if str(row.get(metric_col, "")).strip().lower() == resolved_lower:
                     row_val = row.get(value_col)
-                    if row_val is not None and str(row_val) == str(matched_value):
+                    if row_val is not None and _normalize_for_compare(row_val) == normalized_matched:
                         return row.get("_source_doc")
             # Fallback: return first matching row's source
             for row in gt_rows:
@@ -814,9 +862,10 @@ class GroundedEvaluator:
                     return row.get("_source_doc")
         else:
             resolved_stripped = resolved.strip()
+            normalized_matched = _normalize_for_compare(matched_value)
             for row in gt_rows:
                 val = row.get(resolved) or row.get(resolved_stripped)
-                if val is not None and str(val) == str(matched_value):
+                if val is not None and _normalize_for_compare(val) == normalized_matched:
                     return row.get("_source_doc")
             # Fallback
             for row in gt_rows:
@@ -1067,13 +1116,22 @@ class GroundedEvaluator:
         )
 
         if use_rag:
-            # Use RAG-style chunking: retrieve relevant chunks per claim
+            # Use RAG-style chunking: split by document markers, chunk each
+            # segment with its source_document, then combine for retrieval
             builder = _GTIndexBuilder()
-            chunks = builder._chunk_text(gt_raw_text)
+            doc_segments = _split_by_document_markers(gt_raw_text)
+            all_chunks: list = []
+            for seg_doc, seg_text in doc_segments:
+                seg_chunks = builder._chunk_text(seg_text, source_document=seg_doc)
+                all_chunks.extend(seg_chunks)
+            # Fallback: if no markers found, chunk without source tagging
+            if not all_chunks:
+                all_chunks = builder._chunk_text(gt_raw_text)
+
             per_claim_gt: List[str] = []
             per_claim_source_docs: List[Optional[str]] = []
             for claim in claims:
-                relevant = builder.retrieve_relevant_chunks(chunks, claim, top_k=3)
+                relevant = builder.retrieve_relevant_chunks(all_chunks, claim, top_k=3)
                 per_claim_gt.append(
                     "\n\n---\n\n".join(chunk.text for chunk in relevant)
                 )
@@ -1145,9 +1203,16 @@ class GroundedEvaluator:
                     "verdict": verdict,
                     "matched_gt_value": item.get("matched_gt_value"),
                 }
-                # Multi-doc provenance: attach source_document from RAG chunks
+                # Multi-doc provenance: attach source_document
                 if use_rag and per_claim_source_docs and 0 <= idx < len(per_claim_source_docs):
                     result_entry["source_document"] = per_claim_source_docs[idx]
+                elif not use_rag:
+                    # Non-RAG path: infer source from matched_gt_value
+                    matched_val = item.get("matched_gt_value")
+                    if matched_val is not None:
+                        inferred = _infer_source_from_text(str(matched_val), gt_raw_text)
+                        if inferred:
+                            result_entry["source_document"] = inferred
                 indexed[idx] = result_entry
 
             # Return in order, None for any missing

@@ -361,7 +361,7 @@ export default function NewRun() {
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Error pill */}
           {error && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-danger-50 border border-danger-200 rounded-lg text-xs text-danger-600">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-danger-50 dark:bg-danger-950 border border-danger-200 dark:border-danger-800 rounded-lg text-xs text-danger-600 dark:text-danger-400">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{error}</span>
             </div>
@@ -402,7 +402,7 @@ export default function NewRun() {
                   ? (uploadedFile
                       ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileIds?.length ? ' + Grounding' : ''}`
                       : 'Run Tests')
-                  : 'Run'
+                  : `Run${inlineGroundTruth?.datasetFileIds?.length ? ' + Grounding' : ''}`
                 }
               </>
             )}

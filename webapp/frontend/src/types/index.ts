@@ -6,6 +6,7 @@ export interface GroundTruthFile {
   id: string;
   filename: string;
   file_type: string;
+  content_mode?: string;
   row_count: number;
   column_count: number;
   columns: string[];
@@ -25,6 +26,7 @@ export interface GroundingClaimResult {
   delta: number | null;
   delta_percent: number | null;
   match_method: string | null;
+  source_document: string | null;
   verdict: 'pass' | 'fail' | 'unmatched';
 }
 
@@ -241,10 +243,42 @@ export interface StartInlineRunRequest {
   stream_enabled?: boolean;
   parallel_workers?: number;
   run_count?: number;
-  ground_truth_file_id?: string;
-  data_dictionary_file_id?: string;
+  ground_truth_file_id?: string | null;
+  ground_truth_file_ids?: string[];
+  data_dictionary_file_id?: string | null;
   tolerance_value?: number;
   tolerance_mode?: string;
+}
+
+export interface StartTestRunRequest {
+  scenario_file_id: string;
+  password: string;
+  llm_api_key: string;
+  environment?: string;
+  base_url?: string;
+  api_url?: string;
+  user_email?: string;
+  organization_id?: string;
+  user_id_q4?: string;
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+  q4_security_id?: string;
+  llm_model?: string;
+  q_agent_version?: string;
+  conversation_mode?: 'isolated' | 'shared';
+  stream_enabled?: boolean;
+  parallel_workers?: number;
+  run_count?: number;
+  ground_truth_file_id?: string | null;
+  ground_truth_file_ids?: string[];
+  data_dictionary_file_id?: string | null;
+  tolerance_value?: number;
+  tolerance_mode?: string;
+  scenario_ids?: number[] | null;
+  markers?: string[];
+  file_attachment_id?: string;
+  file_attachment_ids?: string[];
 }
 
 export interface InlinePromptData {

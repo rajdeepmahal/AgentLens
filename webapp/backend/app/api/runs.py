@@ -458,6 +458,13 @@ async def export_test_run_csv(run_id: str):
         grounding_status = ""
         if gr:
             grounding_status = f"{gr.verdict} ({gr.passed_claims}/{gr.total_claims})"
+            # Append source documents if available
+            source_docs = list({
+                c.source_document for c in gr.claims
+                if c.source_document
+            })
+            if source_docs:
+                grounding_status += f" [sources: {', '.join(source_docs)}]"
         writer.writerow([
             result.testrail_id,
             result.iteration,

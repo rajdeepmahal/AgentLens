@@ -1,8 +1,9 @@
 /**
  * API Client
- * 
+ *
  * Centralized API client for communicating with the backend.
  */
+import type { StartTestRunRequest, StartInlineRunRequest, TestRun, TestRunDetail } from '../types';
 
 // Use relative paths so Vite dev proxy handles routing to the backend.
 // This avoids CORS issues and works with any host/port configuration.
@@ -106,21 +107,21 @@ export const configAPI = {
 
 // Runs API
 export const runsAPI = {
-  start: (data: any) => request<any>('/runs/start', {
+  start: (data: StartTestRunRequest) => request<TestRun>('/runs/start', {
     method: 'POST',
     body: JSON.stringify(data),
   }),
 
-  startInline: (data: any) => request<any>('/runs/start-inline', {
+  startInline: (data: StartInlineRunRequest) => request<TestRun>('/runs/start-inline', {
     method: 'POST',
     body: JSON.stringify(data),
   }),
-  
-  list: (limit = 20, offset = 0) => request<any[]>(`/runs/?limit=${limit}&offset=${offset}`),
-  
-  get: (id: string) => request<any>(`/runs/${id}`),
-  
-  getStatus: (id: string) => request<any>(`/runs/${id}/status`),
+
+  list: (limit = 20, offset = 0) => request<TestRun[]>(`/runs/?limit=${limit}&offset=${offset}`),
+
+  get: (id: string) => request<TestRunDetail>(`/runs/${id}`),
+
+  getStatus: (id: string) => request<TestRun>(`/runs/${id}/status`),
   
   exportHtml: (id: string) => {
     window.open(`${API_BASE}/runs/${id}/export`, '_blank');

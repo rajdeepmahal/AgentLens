@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -27,9 +27,20 @@ interface GroundTruthUploadProps {
   onGroundTruthChange: (config: GroundTruthConfig | null) => void;
 }
 
+const GT_SESSION_KEY = 'qagent_gt_files';
+
 export default function GroundTruthUpload({ visible, defaultExpanded = false, onGroundTruthChange }: GroundTruthUploadProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [datasetFiles, setDatasetFiles] = useState<GroundTruthFile[]>([]);
+  const [datasetFiles, setDatasetFiles] = useState<GroundTruthFile[]>(() => {
+    try {
+      const stored = sessionStorage.getItem(GT_SESSION_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as GroundTruthFile[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch { /* ignore */ }
+    return [];
+  });
   const [dictionaryFile, setDictionaryFile] = useState<GroundTruthFile | null>(null);
   const [toleranceValue, setToleranceValue] = useState(1);
   const [toleranceMode, setToleranceMode] = useState<'absolute' | 'percent'>('percent');
@@ -38,6 +49,38 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const [error, setError] = useState<string | null>(null);
   const [isDraggingDataset, setIsDraggingDataset] = useState(false);
   const [isDraggingDict, setIsDraggingDict] = useState(false);
+
+  // M7: Debounced session persistence for GT file metadata
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      if (datasetFiles.length > 0) {
+        const metadata = datasetFiles.map(f => ({
+          id: f.id,
+          filename: f.filename,
+          file_type: f.file_type,
+          row_count: f.row_count,
+          column_count: f.column_count,
+          columns: f.columns,
+          preview_rows: [],
+        }));
+        sessionStorage.setItem(GT_SESSION_KEY, JSON.stringify(metadata));
+      } else {
+        sessionStorage.removeItem(GT_SESSION_KEY);
+      }
+    }, 500);
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
+  }, [datasetFiles]);
+
+  // On mount, emit change for restored session data
+  const initialEmitDone = useRef(false);
+  useEffect(() => {
+    if (!initialEmitDone.current && datasetFiles.length > 0) {
+      initialEmitDone.current = true;
+      emitChange(datasetFiles, dictionaryFile, toleranceValue, toleranceMode);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emitChange = useCallback((
     datasets: GroundTruthFile[],
@@ -67,9 +110,11 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
     setIsUploadingDataset(true);
     try {
       const result = await groundTruthAPI.uploadDataset(file);
-      const updated = [...datasetFiles, result];
-      setDatasetFiles(updated);
-      emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
+      setDatasetFiles(prev => {
+        const updated = [...prev, result];
+        emitChange(updated, dictionaryFile, toleranceValue, toleranceMode);
+        return updated;
+      });
     } catch (err) {
       setError(err instanceof APIError ? err.message : 'Failed to upload dataset');
     } finally {
@@ -99,9 +144,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   };
 
   const clearAllDatasets = async () => {
-    for (const f of datasetFiles) {
-      try { await groundTruthAPI.delete(f.id); } catch { /* ignore */ }
-    }
+    await Promise.allSettled(datasetFiles.map(f => groundTruthAPI.delete(f.id)));
     setDatasetFiles([]);
     emitChange([], dictionaryFile, toleranceValue, toleranceMode);
   };
@@ -243,7 +286,7 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
               <option value="percent">%</option>
               <option value="absolute">Absolute</option>
             </select>
-            <span className="text-xs text-surface-400">
+            <span className="text-xs text-surface-400 dark:text-surface-500">
               {toleranceMode === 'percent'
                 ? `Values within ${toleranceValue}% of ground truth pass`
                 : `Values within ${toleranceValue} of ground truth pass`
@@ -279,8 +322,10 @@ function DropZone({
       onDrop={(e) => {
         e.preventDefault();
         onDragStateChange(false);
-        const f = e.dataTransfer.files[0];
-        if (f) onFileSelect(f);
+        const files = e.dataTransfer.files;
+        for (let i = 0; i < files.length; i++) {
+          onFileSelect(files[i]);
+        }
       }}
       className={`
         relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
@@ -303,8 +348,14 @@ function DropZone({
           <input
             type="file"
             accept={accept}
+            multiple
             onChange={(e) => {
-              if (e.target.files?.[0]) onFileSelect(e.target.files[0]);
+              const files = e.target.files;
+              if (files) {
+                for (let i = 0; i < files.length; i++) {
+                  onFileSelect(files[i]);
+                }
+              }
               e.target.value = '';
             }}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
@@ -333,7 +384,10 @@ function DatasetFileCard({
           <FileCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
           <span className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">{file.filename}</span>
           <span className="text-xs text-surface-400 dark:text-surface-500 flex-shrink-0">
-            {file.row_count} rows, {file.column_count} cols
+            {file.row_count === 0 && file.file_type !== 'csv' && file.file_type !== 'xlsx'
+              ? 'Text document'
+              : `${file.row_count} rows, ${file.column_count} cols`
+            }
           </span>
         </div>
         <button onClick={onRemove} className="p-1 hover:bg-surface-200 dark:hover:bg-surface-700 rounded transition-colors">
@@ -352,7 +406,7 @@ function DatasetFileCard({
                   </th>
                 ))}
                 {hiddenCols > 0 && (
-                  <th className="px-2 py-1.5 text-left font-semibold text-surface-400">
+                  <th className="px-2 py-1.5 text-left font-semibold text-surface-400 dark:text-surface-500">
                     +{hiddenCols} more
                   </th>
                 )}
