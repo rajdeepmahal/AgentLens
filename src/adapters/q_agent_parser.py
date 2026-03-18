@@ -290,7 +290,9 @@ class QAgentResponseParser:
                 parts.append("\n".join(lines) if lines else (title or name))
 
             elif name in _CHART_TOOLS:
-                # Render chart as a markdown table using xAxis categories + series data
+                # Render chart as a markdown table.
+                # Two formats: (1) categorical charts with xAxis.categories + numeric series data,
+                # (2) pie/donut charts with no categories and series data as {name, y} objects.
                 title = args.get("title", "")
                 series = args.get("series", [])
                 categories = args.get("xAxis", {}).get("categories", [])
@@ -300,33 +302,68 @@ class QAgentResponseParser:
                     lines.append(f"**{title}**")
 
                 if series and categories:
+                    # Categorical chart (line, bar, column, dual-axis)
                     series_names = [s.get("name", f"Series {i+1}") for i, s in enumerate(series)]
-                    # Header
-                    lines.append("| Date | " + " | ".join(series_names) + " |")
+                    lines.append("| Category | " + " | ".join(series_names) + " |")
                     lines.append("| --- | " + " | ".join(["---"] * len(series_names)) + " |")
-                    # Data rows — zip categories with each series' data list
                     for row_idx, category in enumerate(categories):
                         cells = []
                         for s in series:
                             data = s.get("data", [])
                             cells.append(str(data[row_idx]) if row_idx < len(data) else "")
                         lines.append("| " + category + " | " + " | ".join(cells) + " |")
-                elif title:
-                    pass  # title already added above
+                elif series:
+                    # Pie/donut chart or chart without categories — series data as {name, y} objects
+                    for s in series:
+                        s_name = s.get("name", "")
+                        data = s.get("data", [])
+                        if not data:
+                            continue
+                        # Check if data items are objects ({name, y}) or plain values
+                        if isinstance(data[0], dict):
+                            if s_name:
+                                lines.append(f"*{s_name}*")
+                            lines.append("| Name | Value |")
+                            lines.append("| --- | --- |")
+                            for item in data:
+                                item_name = str(item.get("name", ""))
+                                item_val = item.get("y", item.get("value", ""))
+                                lines.append(f"| {item_name} | {item_val} |")
+                        else:
+                            # Plain numeric list without categories — render as numbered rows
+                            if s_name:
+                                lines.append(f"*{s_name}*")
+                            lines.append("| # | Value |")
+                            lines.append("| --- | --- |")
+                            for idx, val in enumerate(data):
+                                lines.append(f"| {idx + 1} | {val} |")
 
                 parts.append("\n".join(lines) if lines else (title or name))
 
             elif name in _KPI_TOOLS:
                 title = args.get("title", "")
-                kpis = args.get("kpis", [])
+                # KPIs can be in "kpis", "tiles", or as a top-level list
+                kpis = args.get("kpis") or args.get("tiles") or args.get("items") or []
+                # If args itself is a list (top-level array), use it directly
+                if isinstance(args, list):
+                    kpis = args
+                # Single KPI object at top level (has label/value but no kpis key)
+                elif not kpis and ("label" in args or "name" in args):
+                    kpis = [args]
                 lines = []
                 if title:
                     lines.append(f"**{title}**")
                 for kpi in kpis:
-                    label = kpi.get("label", kpi.get("title", ""))
+                    if not isinstance(kpi, dict):
+                        continue
+                    label = kpi.get("label", kpi.get("name", kpi.get("title", "")))
                     value = kpi.get("value", "")
+                    change = kpi.get("change", kpi.get("delta", ""))
+                    entry = f"- **{label}**: {value}"
+                    if change:
+                        entry += f" ({change})"
                     if label:
-                        lines.append(f"- **{label}**: {value}")
+                        lines.append(entry)
                 parts.append("\n".join(lines) if lines else (title or name))
 
             elif name in _COMMENTARY_TOOLS:
