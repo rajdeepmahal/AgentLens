@@ -5,7 +5,7 @@ Encapsulates QAgent adapter configuration to eliminate the
 14-parameter constructor anti-pattern in QAgentAdapter.
 """
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Any, Optional
+from typing import Callable, Dict, Any, List, Optional
 import uuid
 from config.settings import settings
 
@@ -55,6 +55,10 @@ class QAgentConfig:
     # Metadata
     organization_metadata: Dict[str, Any] = field(default_factory=dict)
     user_metadata: Dict[str, Any] = field(default_factory=lambda: {"timezone": "America/Winnipeg"})
+
+    # Agent Builder: conversation endpoint support
+    endpoint_mode: str = "chats"  # "chats" (default) or "conversation"
+    tool_groups: Optional[List[str]] = None  # Tool groups for conversation endpoint
 
     # Optional token refresh callback. Signature: () -> str (returns new token).
     # When None, the adapter skips 401 token refresh retry.
@@ -137,6 +141,14 @@ class QAgentConfig:
                 f"Invalid version '{self.version}'. "
                 f"Valid values: {', '.join(str(v) for v in valid_versions)}"
             )
+
+        # Validate endpoint_mode
+        valid_endpoint_modes = ["chats", "conversation"]
+        if self.endpoint_mode not in valid_endpoint_modes:
+            raise ValueError(
+                f"Invalid endpoint_mode '{self.endpoint_mode}'. "
+                f"Valid values: {', '.join(valid_endpoint_modes)}"
+            )
     
     def with_overrides(self, **overrides) -> "QAgentConfig":
         """
@@ -171,6 +183,8 @@ class QAgentConfig:
             "stream": self.stream,
             "organization_metadata": self.organization_metadata.copy(),
             "user_metadata": self.user_metadata.copy(),
+            "endpoint_mode": self.endpoint_mode,
+            "tool_groups": list(self.tool_groups) if self.tool_groups else None,
             "token_refresh_fn": self.token_refresh_fn,
         }
         

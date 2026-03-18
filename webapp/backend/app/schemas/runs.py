@@ -3,7 +3,7 @@ Test Run Schemas
 
 Pydantic models for test execution and results.
 """
-from typing import Optional, List, Any, Literal
+from typing import Optional, List, Any, Literal, Union
 from pydantic import BaseModel, Field
 
 from app.schemas.ground_truth import GroundingResultResponse
@@ -44,6 +44,10 @@ class RunConfigBase(BaseModel):
     tolerance_value: Optional[float] = 1.0
     tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
     evaluation_mode: Optional[str] = "judge"  # "judge" or "ground_truth"
+
+    # Agent Builder: conversation endpoint support
+    endpoint_mode: Optional[str] = Field(None, description="chats or conversation")
+    tool_groups: Optional[List[str]] = Field(None, description="Tool groups for conversation endpoint")
 
 
 class StartTestRunRequest(RunConfigBase):

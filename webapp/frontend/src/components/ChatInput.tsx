@@ -1,13 +1,14 @@
 import { useState, useCallback, useRef } from 'react';
-import { Send, X, FileText, Upload, PenLine } from 'lucide-react';
+import { Send, X, FileText, Upload, PenLine, Blocks } from 'lucide-react';
 
 interface ChatInputProps {
   onSendFile: (file: File) => void;
   onSwitchToInline: () => void;
+  onSwitchToAgentBuilder: () => void;
   disabled?: boolean;
 }
 
-export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: ChatInputProps): JSX.Element {
+export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgentBuilder, disabled }: ChatInputProps): JSX.Element {
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +60,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
       onDrop={handleDrop}
       className="py-3"
     >
-      <div className="max-w-5xl mx-auto px-4 flex items-stretch gap-2">
+      <div className="max-w-7xl mx-auto px-4 flex items-stretch gap-2">
         {/* Drop zone — drag-only */}
         <div
           onKeyDown={handleKeyDown}
@@ -127,7 +128,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
             disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Upload className="w-4 h-4" />
-          Upload File
+          Upload Prompts
         </button>
 
         {/* Write Prompts button */}
@@ -141,6 +142,19 @@ export default function ChatInput({ onSendFile, onSwitchToInline, disabled }: Ch
         >
           <PenLine className="w-4 h-4" />
           Write Prompts
+        </button>
+
+        {/* Build Agents button */}
+        <button
+          onClick={onSwitchToAgentBuilder}
+          disabled={disabled}
+          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
+            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
+            hover:bg-success-100 dark:hover:bg-success-900/50
+            disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Blocks className="w-4 h-4" />
+          Test Agents
         </button>
 
         {/* Send button */}

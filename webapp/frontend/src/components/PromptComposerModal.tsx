@@ -1,0 +1,160 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Play } from 'lucide-react';
+import InlinePromptComposer from './InlinePromptComposer';
+import Tooltip from './Tooltip';
+import type { InlinePromptData, EvaluationMode } from '../types';
+import type { GroundTruthConfig } from './GroundTruthUpload';
+
+interface PromptComposerModalProps {
+  mode: 'inline' | 'build_agents';
+  onPromptsChange: (prompts: InlinePromptData[]) => void;
+  onGroundTruthChange: (config: GroundTruthConfig | null) => void;
+  onRun: () => void;
+  onClose: () => void;
+  runReady: boolean;
+  isRunActive: boolean;
+  llmModel?: string;
+  llmApiKey?: string;
+  evaluationMode: EvaluationMode;
+  setEvaluationMode: (mode: EvaluationMode) => void;
+  gtAvailable: boolean;
+  onGtClick: () => void;
+  gtHint: boolean;
+}
+
+export default function PromptComposerModal({
+  mode,
+  onPromptsChange,
+  onGroundTruthChange,
+  onRun,
+  onClose,
+  runReady,
+  isRunActive,
+  llmModel,
+  llmApiKey,
+  evaluationMode,
+  setEvaluationMode,
+  gtAvailable,
+  onGtClick,
+  gtHint,
+}: PromptComposerModalProps): JSX.Element {
+  const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
+
+  // Close on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Modal panel */}
+      <div className="relative z-10 w-full max-w-6xl max-h-[85vh] flex flex-col rounded-2xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-surface-200 dark:border-surface-700 flex-shrink-0 rounded-t-2xl">
+          <span
+            className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100"
+            style={{ transform: 'scaleY(1.15)', transformOrigin: 'center', display: 'inline-block' }}
+          >
+            {title}
+          </span>
+          <div className="flex items-center gap-2">
+            {/* Evaluation mode toggle */}
+            <div className="flex items-center gap-2 mr-3">
+              <span className="text-xs font-medium text-surface-400 dark:text-surface-500">Verify with:</span>
+              <Tooltip text="AI reviews the agent's response against your judge criteria for relevance, completeness, and faithfulness">
+                <button
+                  onClick={() => setEvaluationMode('judge')}
+                  disabled={isRunActive}
+                  className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
+                    ${evaluationMode === 'judge'
+                      ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  &#9878;&#65039; Judge
+                </button>
+              </Tooltip>
+              <Tooltip text={gtAvailable
+                ? 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'
+                : 'Upload ground truth files in the Factual Grounding section above to enable this mode.'}>
+                <button
+                  onClick={onGtClick}
+                  disabled={isRunActive}
+                  className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
+                    ${evaluationMode === 'ground_truth'
+                      ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                      : gtAvailable
+                        ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                        : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-pointer'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  &#128202; Ground Truth
+                </button>
+              </Tooltip>
+              {gtHint && (
+                <span className="text-xs text-amber-600 dark:text-amber-400 animate-fade-in">
+                  Add ground truth files first
+                </span>
+              )}
+            </div>
+
+            {/* Run button */}
+            <button
+              onClick={onRun}
+              disabled={isRunActive || !runReady}
+              title={mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
+              className="p-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Play className="w-5 h-5" />
+            </button>
+
+            {/* Close button */}
+            <button
+              onClick={onClose}
+              disabled={isRunActive}
+              title="Close"
+              className="p-2 rounded-lg transition-all
+                text-surface-400 dark:text-surface-500
+                hover:text-surface-700 dark:hover:text-surface-200
+                hover:bg-surface-100 dark:hover:bg-surface-800
+                disabled:opacity-50"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body — prompt composer */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 rounded-b-2xl">
+          <InlinePromptComposer
+            onPromptsChange={onPromptsChange}
+            onGroundTruthChange={onGroundTruthChange}
+            disabled={isRunActive}
+            llmModel={llmModel}
+            llmApiKey={llmApiKey}
+            endpointMode={mode === 'build_agents' ? 'conversation' : undefined}
+            storageKey={mode === 'build_agents' ? 'qagent_agent_prompts' : undefined}
+            showAgentTemplate={mode === 'build_agents'}
+          />
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

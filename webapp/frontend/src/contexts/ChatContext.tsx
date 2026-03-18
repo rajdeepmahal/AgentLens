@@ -31,7 +31,7 @@ interface ChatState {
   handleConfigChange: (config: ConfigFormData) => void;
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
-  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null) => void;
+  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => void;
   handleRerun: (completedMessageId: string) => void;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
@@ -55,7 +55,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const attachmentRef = useRef<AttachmentConfig | null>(null);
   const configRef = useRef<ConfigFormData | null>(null);
   // Store last inline run params so rerun can replay them
-  const lastInlineRunRef = useRef<{ prompts: InlinePromptData[]; groundTruth: GroundTruthConfig | null } | null>(null);
+  const lastInlineRunRef = useRef<{ prompts: InlinePromptData[]; groundTruth: GroundTruthConfig | null; endpointMode?: 'chats' | 'conversation'; toolGroups?: string[] } | null>(null);
   const { open: openConfig } = useConfigPanel();
 
   // Keep refs in sync
@@ -355,7 +355,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [openConfig, addMessage, updateScenariosMessage]);
 
-  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null) => {
+  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => {
     if (isRunActive || prompts.length === 0) return;
 
     const emptyFieldId = findFirstEmptyField();
@@ -367,7 +367,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const c = configRef.current!;
     setIsRunActive(true);
     // Save params so rerun can replay this inline run
-    lastInlineRunRef.current = { prompts, groundTruth };
+    lastInlineRunRef.current = { prompts, groundTruth, endpointMode, toolGroups };
 
     try {
       const result = await runsAPI.startInline({
@@ -398,6 +398,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         parallel_workers: c.parallel_workers,
         run_count: c.run_count,
         evaluation_mode: evaluationModeRef.current,
+        ...(endpointMode ? { endpoint_mode: endpointMode } : {}),
+        ...(toolGroups?.length ? { tool_groups: toolGroups } : {}),
         ...(groundTruth?.datasetFileId ? {
           ground_truth_file_id: groundTruth.datasetFileId,
           ground_truth_file_ids: groundTruth.datasetFileIds,
@@ -480,15 +482,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    // Remove the old completed message before starting a new run
+    messagesRef.current = next;
+    setMessages(next);
+
     if (scenariosMessageId) {
       // File-based run: unfreeze scenarios and trigger handleRun
-      messagesRef.current = next;
-      setMessages(next);
       handleRun(scenariosMessageId);
     } else if (lastInlineRunRef.current) {
       // Inline run: replay with saved prompts and ground truth
-      const { prompts, groundTruth } = lastInlineRunRef.current;
-      handleInlineRun(prompts, groundTruth);
+      const { prompts, groundTruth, endpointMode, toolGroups } = lastInlineRunRef.current;
+      handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
     }
   }, [isRunActive, handleRun, handleInlineRun]);
 

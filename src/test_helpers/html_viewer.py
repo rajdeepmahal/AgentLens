@@ -251,15 +251,28 @@ class HTMLViewer:
 
     def _build_conversation_data(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
         """
-        Build the user-agent conversation (user and assistant turns only).
+        Build the user-agent conversation including tool call entries.
 
         For scripted scenarios the full_conversation contains the judge's messages
         where the entire Q-Agent interaction is wrapped inside a <transcript> block
         in a single user message.  We parse that block so the Conversation dialog
         shows the actual back-and-forth between user and Q-Agent.
+
+        Presentation tool calls (present_data_table, PresentChart, PresentKPIs)
+        are included as ``type: "tool_call"`` entries with ``tool_name`` and
+        ``arguments`` so the viewer can render inline widgets.
         """
+        from src.test_helpers.widget_renderer import detect_widget_tool
+
         conversation = []
         full_conversation = record.get("full_conversation", [])
+
+        # Build a list of tool calls from the record for injection after
+        # the last assistant message (tool calls are made by the assistant).
+        tool_calls = record.get("tool_calls", [])
+
+        # Track which tool calls have been injected
+        tool_calls_injected = False
 
         for msg in full_conversation:
             role = msg.get("role", "unknown")
@@ -279,6 +292,23 @@ class HTMLViewer:
 
             elif role == "assistant" and content:
                 conversation.append({"type": "assistant", "content": content})
+
+        # Append tool call entries for presentation tools so the conversation
+        # viewer can render them as inline widgets.
+        if not tool_calls_injected and tool_calls:
+            for tc in tool_calls:
+                if not isinstance(tc, dict):
+                    continue
+                func = tc.get("function", {})
+                tool_name = func.get("name", "")
+                arguments = func.get("arguments", "{}")
+                if detect_widget_tool(tool_name):
+                    conversation.append({
+                        "type": "tool_call",
+                        "tool_name": tool_name,
+                        "arguments": arguments,
+                        "content": f"[Tool Call] {tool_name}",
+                    })
 
         return conversation
 
@@ -3049,6 +3079,106 @@ class HTMLViewer:
             }});
         }}
 
+        // Render a presentation-tool widget from its JSON arguments
+        function renderWidgetHtml(toolName, argsJson) {{
+            try {{
+                const data = typeof argsJson === 'string' ? JSON.parse(argsJson) : argsJson;
+                const wrapStyle = 'margin:8px 0;border-radius:12px;overflow:hidden;'
+                    + 'border:1px solid var(--md-sys-color-outline-variant, #CAC4D0);'
+                    + 'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;'
+                    + 'background:var(--md-sys-color-surface, #FFFBFE);'
+                    + 'color:var(--md-sys-color-on-surface, #1C1B1F);';
+                const titleStyle = 'margin:0;padding:12px 16px;font-size:0.95rem;font-weight:600;'
+                    + 'background:var(--md-sys-color-primary, #6750A4);color:#fff;';
+
+                // Data table
+                if (toolName === 'present_data_table' || toolName === 'PresentDataTable') {{
+                    const title = escapeHtml(data.title || 'Data Table');
+                    const cols = data.columns || [];
+                    const rows = data.rows || [];
+                    let t = '<div style="' + wrapStyle + '">';
+                    t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
+                    if (cols.length === 0) {{
+                        t += '<p style="padding:16px;margin:0;opacity:0.7;">No columns defined.</p>';
+                    }} else {{
+                        t += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.85rem;">';
+                        t += '<thead><tr>';
+                        cols.forEach(c => {{
+                            const align = c.align || 'left';
+                            t += '<th style="text-align:' + align + ';padding:10px 14px;font-weight:600;border-bottom:2px solid var(--md-sys-color-outline-variant,#CAC4D0);white-space:nowrap;">' + escapeHtml(c.label || c.id || '') + '</th>';
+                        }});
+                        t += '</tr></thead><tbody>';
+                        rows.forEach(r => {{
+                            t += '<tr>';
+                            cols.forEach(c => {{
+                                const align = c.align || 'left';
+                                t += '<td style="text-align:' + align + ';padding:8px 14px;border-bottom:1px solid var(--md-sys-color-outline-variant,#CAC4D0);">' + escapeHtml(String(r[c.id] || '')) + '</td>';
+                            }});
+                            t += '</tr>';
+                        }});
+                        t += '</tbody></table></div>';
+                    }}
+                    t += '</div>';
+                    return t;
+                }}
+
+                // KPIs
+                if (toolName === 'PresentKPIs' || toolName === 'present_kpis' || toolName === 'PresentKPI' || toolName === 'present_kpi') {{
+                    const kpis = Array.isArray(data) ? data : (data.kpis || data.metrics || data.items || []);
+                    const title = escapeHtml(data.title || 'KPIs');
+                    let t = '<div style="' + wrapStyle + '">';
+                    t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
+                    t += '<div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px;">';
+                    kpis.forEach(k => {{
+                        const label = escapeHtml(k.label || k.name || k.metric || '—');
+                        const value = escapeHtml(String(k.value || '—'));
+                        const change = k.change || k.delta || '';
+                        let changeColor = 'inherit';
+                        if (String(change).startsWith('+') || String(change).startsWith('▲')) changeColor = '#386A20';
+                        if (String(change).startsWith('-') || String(change).startsWith('▼')) changeColor = '#B3261E';
+                        t += '<div style="flex:1;min-width:140px;max-width:240px;padding:14px 16px;border-radius:12px;border:1px solid var(--md-sys-color-outline-variant,#CAC4D0);background:var(--md-sys-color-surface-variant,#E7E0EC);">';
+                        t += '<div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;opacity:0.7;margin-bottom:6px;">' + label + '</div>';
+                        t += '<div style="font-size:1.5rem;font-weight:700;line-height:1.2;">' + value + '</div>';
+                        if (change) t += '<div style="font-size:0.8rem;margin-top:4px;color:' + changeColor + ';font-weight:500;">' + escapeHtml(String(change)) + '</div>';
+                        t += '</div>';
+                    }});
+                    t += '</div></div>';
+                    return t;
+                }}
+
+                // Chart
+                if (toolName === 'PresentChart' || toolName === 'present_chart') {{
+                    const title = escapeHtml(data.title || 'Chart');
+                    const canvasId = 'chart_' + Math.random().toString(36).substr(2, 10);
+                    let chartConfig = data;
+                    if (data.config) chartConfig = data.config;
+                    else if (data.chartConfig) chartConfig = data.chartConfig;
+                    let t = '<div style="' + wrapStyle + '">';
+                    t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
+                    t += '<div style="padding:16px;"><canvas id="' + canvasId + '" style="max-height:400px;width:100%;"></canvas></div></div>';
+                    // Defer chart init
+                    setTimeout(() => {{
+                        function initChart() {{
+                            if (typeof Chart === 'undefined') {{ setTimeout(initChart, 200); return; }}
+                            const ctx = document.getElementById(canvasId);
+                            if (!ctx) return;
+                            new Chart(ctx, chartConfig);
+                        }}
+                        if (!document.querySelector('script[src*="chart.js"]')) {{
+                            const s = document.createElement('script');
+                            s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+                            s.onload = initChart;
+                            document.head.appendChild(s);
+                        }} else {{ initChart(); }}
+                    }}, 100);
+                    return t;
+                }}
+            }} catch(e) {{
+                return '<div style="padding:8px;color:#B3261E;font-size:0.85rem;">[Widget render error: ' + escapeHtml(e.message) + ']</div>';
+            }}
+            return null;
+        }}
+
         // Show conversation modal
         function showConversation(idx) {{
             const row = scenarioData[idx];
@@ -3059,7 +3189,7 @@ class HTMLViewer:
             title.textContent = `Conversation - ${{row.testrail_id}}`;
 
             let html = '<div class="message-list">';
-            
+
             if (row.conversation.length === 0) {{
                 html += `
                     <div class="empty-state">
@@ -3068,7 +3198,26 @@ class HTMLViewer:
                     </div>
                 `;
             }} else {{
-                row.conversation.forEach(item => {{
+                row.conversation.forEach((item, itemIdx) => {{
+                    // Handle presentation tool call widgets
+                    if (item.type === 'tool_call' && item.tool_name) {{
+                        const widgetHtml = renderWidgetHtml(item.tool_name, item.arguments || '{{}}');
+                        if (widgetHtml) {{
+                            const rawId = `raw_json_${{idx}}_${{itemIdx}}`;
+                            html += `
+                                <div class="message-item tool_call">
+                                    <div class="message-label">
+                                        <span class="material-icons">widgets</span>
+                                        Widget: ${{escapeHtml(item.tool_name)}}
+                                        <button onclick="document.getElementById('${{rawId}}').style.display = document.getElementById('${{rawId}}').style.display === 'none' ? 'block' : 'none'" style="margin-left:8px;padding:2px 8px;font-size:0.7rem;border:1px solid var(--md-sys-color-outline-variant,#CAC4D0);border-radius:6px;background:transparent;color:var(--md-sys-color-on-surface-variant,#49454F);cursor:pointer;">Toggle Raw JSON</button>
+                                    </div>
+                                    <div class="message-content">${{widgetHtml}}<pre id="${{rawId}}" style="display:none;margin-top:8px;padding:12px;border-radius:8px;background:var(--md-sys-color-surface-variant,#E7E0EC);font-size:0.8rem;overflow-x:auto;white-space:pre-wrap;">${{escapeHtml(typeof item.arguments === 'string' ? item.arguments : JSON.stringify(item.arguments, null, 2))}}</pre></div>
+                                </div>
+                            `;
+                            return;
+                        }}
+                    }}
+
                     const icon = item.type === 'user' ? 'person' : 'smart_toy';
                     const label = item.type === 'user' ? 'User' : 'Assistant';
 

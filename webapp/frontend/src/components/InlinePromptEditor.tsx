@@ -1,6 +1,8 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale } from 'lucide-react';
+import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate } from 'lucide-react';
 import PromptFileAttachment from './PromptFileAttachment';
+import AgentTemplateModal from './AgentTemplateModal';
+import type { AgentTemplate } from '../data/agentTemplates';
 import type { InlinePromptData } from '../types';
 
 interface InlinePromptEditorProps {
@@ -12,6 +14,7 @@ interface InlinePromptEditorProps {
   disabled?: boolean;
   llmModel?: string;
   llmApiKey?: string;
+  showAgentTemplate?: boolean;
 }
 
 async function fetchSuggestions(prompt: string, model: string, apiKey: string, existingCriteria: string[]): Promise<string[]> {
@@ -34,12 +37,23 @@ export default function InlinePromptEditor({
   disabled = false,
   llmModel,
   llmApiKey,
+  showAgentTemplate = false,
 }: InlinePromptEditorProps): JSX.Element {
   const newCriterionRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+
+  // Auto-resize textarea whenever prompt text changes
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [prompt.prompt]);
 
   const canSuggest = !!(llmModel && llmApiKey && prompt.prompt.trim().length >= 10);
 
@@ -83,6 +97,11 @@ export default function InlinePromptEditor({
 
   const updatePrompt = (text: string): void => {
     onChange(index, { ...prompt, prompt: text });
+  };
+
+  const handleTemplateSelect = (template: AgentTemplate): void => {
+    updatePrompt(template.prompt);
+    setTemplateModalOpen(false);
   };
 
   const updateExpectedTool = (text: string): void => {
@@ -156,28 +175,54 @@ export default function InlinePromptEditor({
           <MessageSquareText className="w-3 h-3" />
           Prompt
         </label>
-        {showRemove && onRemove && (
-          <button
-            onClick={() => onRemove(index)}
-            disabled={disabled}
-            className="p-1 rounded text-surface-400 dark:text-surface-500 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-colors"
-            aria-label={`Remove prompt ${index + 1}`}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {showAgentTemplate && (
+            <button
+              onClick={() => setTemplateModalOpen(true)}
+              disabled={disabled}
+              className="flex items-center gap-1 text-xs font-medium text-primary-600 dark:text-primary-400
+                hover:text-primary-700 dark:hover:text-primary-300
+                hover:bg-primary-50 dark:hover:bg-primary-950
+                px-2 py-1 rounded transition-colors
+                disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Open agent template picker"
+            >
+              <LayoutTemplate className="w-3 h-3" />
+              Agent Template
+            </button>
+          )}
+          {showRemove && onRemove && (
+            <button
+              onClick={() => onRemove(index)}
+              disabled={disabled}
+              className="p-1 rounded text-surface-400 dark:text-surface-500 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-colors"
+              aria-label={`Remove prompt ${index + 1}`}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Agent Template Modal */}
+      {templateModalOpen && (
+        <AgentTemplateModal
+          onSelect={handleTemplateSelect}
+          onClose={() => setTemplateModalOpen(false)}
+        />
+      )}
 
       {/* Prompt text area */}
       <textarea
+        ref={textareaRef}
         value={prompt.prompt}
         onChange={(e) => updatePrompt(e.target.value)}
         disabled={disabled}
         placeholder="Type your prompt here..."
         rows={3}
-        className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 resize-y
+        className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 resize-none overflow-hidden
           focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400 transition-colors
-          ${promptError ? 'border-danger-300' : 'border-surface-200 dark:border-surface-600'}
+          ${promptError ? 'border-danger-300 dark:border-danger-500' : 'border-surface-200 dark:border-surface-600'}
           disabled:opacity-50 disabled:cursor-not-allowed`}
         aria-label={`Prompt ${index + 1} text`}
       />

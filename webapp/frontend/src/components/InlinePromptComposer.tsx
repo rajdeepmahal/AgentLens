@@ -31,6 +31,9 @@ interface InlinePromptComposerProps {
   disabled?: boolean;
   llmModel?: string;
   llmApiKey?: string;
+  endpointMode?: 'chats' | 'conversation';
+  storageKey?: string;
+  showAgentTemplate?: boolean;
 }
 
 export default function InlinePromptComposer({
@@ -39,9 +42,16 @@ export default function InlinePromptComposer({
   disabled = false,
   llmModel,
   llmApiKey,
+  endpointMode,
+  storageKey,
+  showAgentTemplate = false,
 }: InlinePromptComposerProps): JSX.Element {
+  // endpointMode is passed through to the parent via callbacks for MVP;
+  // no internal behavior change needed.
+  void endpointMode;
+  const activeKey = storageKey ?? SESSION_KEY;
   const [prompts, setPrompts] = useState<InlinePromptData[]>(() => {
-    const saved = sessionStorage.getItem(SESSION_KEY);
+    const saved = sessionStorage.getItem(activeKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as InlinePromptData[];
@@ -65,7 +75,7 @@ export default function InlinePromptComposer({
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       try {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(prompts));
+        sessionStorage.setItem(activeKey, JSON.stringify(prompts));
       } catch {
         // Quota exceeded — silently ignore, prompts live in React state
       }
@@ -126,7 +136,7 @@ export default function InlinePromptComposer({
 
       {/* Scrollable prompt cards + Ground Truth */}
       {prompts.length > 0 && (
-        <div className="overflow-y-auto overflow-x-hidden space-y-3 scrollbar-thin max-h-[320px]">
+        <div className="overflow-y-auto overflow-x-hidden space-y-3 scrollbar-thin">
           {prompts.map((prompt, i) => (
             <InlinePromptEditor
               key={prompt.id}
@@ -138,6 +148,7 @@ export default function InlinePromptComposer({
               disabled={disabled}
               llmModel={llmModel}
               llmApiKey={llmApiKey}
+              showAgentTemplate={showAgentTemplate}
             />
           ))}
 

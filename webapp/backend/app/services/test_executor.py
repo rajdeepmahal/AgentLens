@@ -1018,6 +1018,8 @@ class TestExecutor:
                     "symbol": config.get("symbol", ""),
                     "exchange": config.get("exchange", ""),
                 },
+                endpoint_mode=config.get("endpoint_mode", "chats"),
+                tool_groups=config.get("tool_groups"),
                 token_refresh_fn=self._token_refresh_fn,
             )
             return QAgent(q_agent_config)
@@ -1266,6 +1268,8 @@ class TestExecutor:
                     "symbol": config.get("symbol", ""),
                     "exchange": config.get("exchange", ""),
                 },
+                endpoint_mode=config.get("endpoint_mode", "chats"),
+                tool_groups=config.get("tool_groups"),
                 token_refresh_fn=self._token_refresh_fn,
             )
             agent = QAgent(q_agent_config)
@@ -1511,6 +1515,9 @@ class TestExecutor:
             all_assistant_responses: list[str] = []
             all_conversation: list[dict] = []
 
+            # Determine if this agent used the /conversation endpoint
+            is_conversation = getattr(agent, "endpoint_mode", "chats") == "conversation"
+
             for raw in all_responses:
                 messages = QAgentResponseParser._extract_messages_from_response(raw)
 
@@ -1518,18 +1525,47 @@ class TestExecutor:
                 for msg in messages:
                     role = msg.get("role", "")
                     content = msg.get("content", "")
-                    if role == "human":
+                    if role in ("human", "user"):
                         all_user_prompts.append(content)
                         all_conversation.append({"role": "user", "content": content})
                     elif role == "ai":
                         all_assistant_responses.append(content)
                         all_conversation.append({"role": "assistant", "content": content})
 
-                ai_message = QAgentResponseParser._find_last_ai_message(messages)
-                if ai_message:
-                    tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
-                    all_tool_calls.extend(tool_calls)
-                    all_tool_results.extend(tool_responses)
+                if is_conversation:
+                    # /conversation endpoint: tool calls are inline in messages
+                    # (not in metadata.toolCallHistory). Use the conversation
+                    # parser which walks all messages for toolCalls/tool roles.
+                    parsed = QAgentResponseParser.extract_conversation_response(raw)
+                    if isinstance(parsed, list):
+                        for item in parsed:
+                            if item.get("role") == "assistant" and item.get("tool_calls"):
+                                all_tool_calls.extend(item["tool_calls"])
+                            elif item.get("role") == "tool":
+                                all_tool_results.append(item)
+                        # The last AI message in /conversation has empty raw content
+                        # (the agent only called a presentation tool). Use the
+                        # synthesized content from extract_conversation_response
+                        # so the HTML viewer shows something meaningful.
+                        synthesized = next(
+                            (item.get("content", "") for item in reversed(parsed) if item.get("role") == "assistant"),
+                            ""
+                        )
+                        if synthesized and all_assistant_responses and not all_assistant_responses[-1]:
+                            all_assistant_responses[-1] = synthesized
+                    elif isinstance(parsed, dict):
+                        if parsed.get("tool_calls"):
+                            all_tool_calls.extend(parsed["tool_calls"])
+                        synthesized = parsed.get("content", "")
+                        if synthesized and all_assistant_responses and not all_assistant_responses[-1]:
+                            all_assistant_responses[-1] = synthesized
+                else:
+                    # /chats endpoint: tool calls in metadata.toolCallHistory
+                    ai_message = QAgentResponseParser._find_last_ai_message(messages)
+                    if ai_message:
+                        tool_calls, tool_responses = QAgentResponseParser._extract_tool_data(ai_message)
+                        all_tool_calls.extend(tool_calls)
+                        all_tool_results.extend(tool_responses)
 
             if all_tool_calls and not log_record.get("tool_calls"):
                 log_record["tool_calls"] = all_tool_calls
@@ -1552,7 +1588,9 @@ class TestExecutor:
                 log_record["message_count"] = len(all_conversation)
             if all_user_prompts and not log_record.get("user_prompts"):
                 log_record["user_prompts"] = all_user_prompts
-            if all_assistant_responses and not log_record.get("assistant_responses"):
+            existing_responses = log_record.get("assistant_responses", [])
+            has_real_content = any(r for r in existing_responses if r)
+            if all_assistant_responses and not has_real_content:
                 log_record["assistant_responses"] = all_assistant_responses
         except Exception as exc:
             logger.warning(f"Could not extract data from agent: {exc}")

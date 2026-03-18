@@ -9,6 +9,7 @@ import {
   Settings2,
   Upload,
   PenLine,
+  Blocks,
 } from 'lucide-react';
 import FileUpload from '../components/FileUpload';
 import InlinePromptComposer from '../components/InlinePromptComposer';
@@ -21,7 +22,7 @@ import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
 import type { EvaluationMode, ScenarioSummary, RunCompletedEvent, InlinePromptData } from '../types';
 
-type InputMode = 'upload' | 'inline';
+type InputMode = 'upload' | 'inline' | 'build_agents';
 
 interface UploadedFile {
   id: string;
@@ -88,7 +89,7 @@ export default function NewRun() {
         // 404 or network error — run is gone
         clearRunSession();
       });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Auto-expand config panel after file upload if required fields are missing
   useEffect(() => {
@@ -307,6 +308,88 @@ export default function NewRun() {
     }
   };
 
+  const handleStartAgentRun = async () => {
+    if (!config || inlinePrompts.length === 0) return;
+
+    const err = validateConfig();
+    if (err) {
+      setError(err);
+      setConfigCollapsed(false);
+      focusFirstEmptyField();
+      return;
+    }
+
+    // Validate all prompts have text and at least one criterion
+    for (let i = 0; i < inlinePrompts.length; i++) {
+      if (!inlinePrompts[i].prompt.trim()) {
+        setError(`Prompt ${i + 1} is empty`);
+        return;
+      }
+      if (!inlinePrompts[i].criteria.some(c => c.trim().length > 0)) {
+        setError(`Prompt ${i + 1} needs at least one judge criterion`);
+        return;
+      }
+    }
+
+    setIsStarting(true);
+    setError(null);
+
+    try {
+      const result = await runsAPI.startInline({
+        inline_scenarios: inlinePrompts.map(p => ({
+          prompt: p.prompt,
+          judge_criteria: p.criteria.filter(c => c.trim().length > 0),
+          ...(p.attachmentIds?.length ? { file_attachment_ids: p.attachmentIds } : p.attachmentId ? { file_attachment_id: p.attachmentId } : {}),
+          ...(p.expectedTool?.trim() ? { expected_tool: p.expectedTool.trim() } : {}),
+          ...(p.maxTurns ? { max_turns: p.maxTurns } : {}),
+          ...(p.isUnscripted ? { is_unscripted: true } : {}),
+        })),
+        password: config.password,
+        llm_api_key: config.llm_api_key,
+        environment: config.environment,
+        base_url: config.base_url,
+        api_url: config.api_url,
+        user_email: config.user_email,
+        organization_id: config.organization_id,
+        user_id_q4: config.user_id_q4,
+        organization_name: config.organization_name,
+        symbol: config.symbol,
+        exchange: config.exchange,
+        q4_security_id: config.q4_security_id,
+        llm_model: config.llm_model,
+        q_agent_version: config.q_agent_version,
+        conversation_mode: config.conversation_mode,
+        stream_enabled: config.stream_enabled,
+        parallel_workers: config.parallel_workers,
+        run_count: config.run_count,
+        endpoint_mode: 'conversation',
+        tool_groups: ['standard', 'dashboardPresentation'],
+        ...(inlineGroundTruth?.datasetFileId ? {
+          ground_truth_file_id: inlineGroundTruth.datasetFileId,
+          ground_truth_file_ids: inlineGroundTruth.datasetFileIds,
+          data_dictionary_file_id: inlineGroundTruth.dictionaryFileId,
+          tolerance_value: inlineGroundTruth.toleranceValue,
+          tolerance_mode: inlineGroundTruth.toleranceMode,
+          evaluation_mode: evaluationMode,
+        } : {}),
+      });
+
+      const totalWithRunCount = inlinePrompts.length * (config.run_count || 1);
+      setRunId(result.id);
+      setIsRunActive(true);
+      sessionStorage.setItem('qagent_active_run', result.id);
+      sessionStorage.setItem('qagent_active_run_total', String(totalWithRunCount));
+    } catch (err) {
+      if (err instanceof APIError) {
+        setError(err.message);
+      } else {
+        setError('Failed to start agent run');
+      }
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
   const handleModeSwitch = (mode: InputMode) => {
     setInputMode(mode);
     sessionStorage.setItem('qagent_input_mode', mode);
@@ -329,6 +412,7 @@ export default function NewRun() {
     setInlinePrompts([]);
     setInlineGroundTruth(null);
     sessionStorage.removeItem('qagent_inline_prompts');
+    sessionStorage.removeItem('qagent_agent_prompts');
     clearRunSession();
     setError(null);
     setIsStarting(false);
@@ -348,7 +432,7 @@ export default function NewRun() {
   const validInlineCount = inlinePrompts.filter(
     p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
   ).length;
-  const scenarioCount = inputMode === 'upload' ? uploadScenarioCount : validInlineCount;
+  const scenarioCount = inputMode === 'upload' ? uploadScenarioCount : validInlineCount; // build_agents uses same count as inline
   const validationError = validateConfig();
 
   // Check if any selected scenarios require a file attachment (upload mode only)
@@ -362,7 +446,7 @@ export default function NewRun() {
 
   const canRun = inputMode === 'upload'
     ? (!!uploadedFile && uploadScenarioCount > 0 && validationError === null && !attachmentMissing)
-    : (inlineReady && validationError === null);
+    : (inlineReady && validationError === null); // build_agents follows same logic as inline
 
   // Total page height = 100vh minus top bar (3rem = 48px)
   const PAGE_HEIGHT = 'calc(100vh - 3rem)';
@@ -402,7 +486,7 @@ export default function NewRun() {
 
           {/* Run */}
           <button
-            onClick={inputMode === 'upload' ? handleStartRun : handleStartInlineRun}
+            onClick={inputMode === 'upload' ? handleStartRun : inputMode === 'build_agents' ? handleStartAgentRun : handleStartInlineRun}
             disabled={isStarting || isRunActive || !canRun}
             className="btn-primary text-sm"
           >
@@ -418,7 +502,9 @@ export default function NewRun() {
                   ? (uploadedFile
                       ? `Run ${scenarioCount} Scenario${scenarioCount !== 1 ? 's' : ''}${config && config.run_count > 1 ? ` x ${config.run_count}` : ''}${groundTruthConfig?.datasetFileIds?.length ? ' + Grounding' : ''}`
                       : 'Run Tests')
-                  : `Run${inlineGroundTruth?.datasetFileIds?.length ? ' + Grounding' : ''}`
+                  : inputMode === 'build_agents'
+                    ? `Build & Test ${validInlineCount} Agent${validInlineCount !== 1 ? 's' : ''}${inlineGroundTruth?.datasetFileIds?.length ? ' + Grounding' : ''}`
+                    : `Run${inlineGroundTruth?.datasetFileIds?.length ? ' + Grounding' : ''}`
                 }
               </>
             )}
@@ -469,6 +555,18 @@ export default function NewRun() {
             >
               <PenLine className="w-3.5 h-3.5" />
               Write Prompts
+            </button>
+            <button
+              onClick={() => handleModeSwitch('build_agents')}
+              disabled={isRunActive}
+              className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+                ${inputMode === 'build_agents'
+                  ? 'border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50'
+                  : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              <Blocks className="w-3.5 h-3.5" />
+              Build Agents
             </button>
 
             {/* Spacer */}
@@ -542,6 +640,8 @@ export default function NewRun() {
                 disabled={isRunActive}
                 llmModel={config?.llm_model}
                 llmApiKey={config?.llm_api_key}
+                showAgentTemplate={inputMode === 'build_agents'}
+                {...(inputMode === 'build_agents' ? { endpointMode: 'conversation' as const, storageKey: 'qagent_agent_prompts' } : {})}
               />
             )}
           </div>

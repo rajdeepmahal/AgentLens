@@ -63,10 +63,27 @@ async def get_config_options():
         "sidecar-v1-memory",
     ]
     
+    # Endpoint modes
+    endpoint_modes = [
+        {"id": "chats", "name": "Chats (default)", "description": "Standard /chats endpoint with chat session management"},
+        {"id": "conversation", "name": "Conversation", "description": "Stateless /conversation endpoint for Agent Builder"},
+    ]
+
+    # Available tool groups for conversation endpoint
+    tool_groups = [
+        "financial_data",
+        "document_search",
+        "web_search",
+        "data_analysis",
+        "presentation",
+    ]
+
     return {
         "environments": environments,
         "llm_models": llm_models,
         "q_agent_versions": q_agent_versions,
+        "endpoint_modes": endpoint_modes,
+        "tool_groups": tool_groups,
     }
 
 
@@ -218,6 +235,8 @@ def _build_config_data(request, env_urls: dict) -> dict:
         "max_retries": request.max_retries or 0,
         "timeout_seconds": request.timeout_seconds or 300,
         "conversation_mode": request.conversation_mode or "isolated",
+        "endpoint_mode": request.endpoint_mode or "chats",
+        "tool_groups": request.tool_groups,
     }
 
 

@@ -53,6 +53,8 @@ class QAgent(scenario.AgentAdapter):
         self.stream = config.stream
         self.organization_metadata = config.organization_metadata
         self.user_metadata = config.user_metadata
+        self.endpoint_mode = config.endpoint_mode
+        self.tool_groups = config.tool_groups
 
         # Validate version if provided
         if self.version and self.version not in ["sidecar-v1", "sidecar-v1-memory", "sidecar-v2"]:
@@ -242,33 +244,38 @@ class QAgent(scenario.AgentAdapter):
             if files:
                 logger.info(f"📎 Attaching {len(files)} file(s) to QAgent request")
             logger.info(f"Sending message to QAgent: {last_user_message[:100]}...")
-            
-            # Determine if this is a new chat or continuation
-            is_new_chat = len(self.message_history) == 0
 
-            logger.info(
-                f"[SharedSession] is_new_chat={is_new_chat}, "
-                f"message_history_len={len(self.message_history)}, "
-                f"chat_id={self.chat_id}, adapter_id={id(self)}"
-            )
-
-            if is_new_chat:
-                response, e2e_latency_ms, auth_retry_occurred = await self._create_chat(last_user_message, files=files)
-                # Update chat_id from the API response in case the server
-                # assigned a different ID than the one we sent.
-                response_chat_id = response.get("id") or response.get("chatId") or response.get("chat_id")
-                if response_chat_id and response_chat_id != self.chat_id:
-                    logger.info(
-                        f"[SharedSession] Server returned different chat_id: "
-                        f"sent={self.chat_id}, received={response_chat_id}. Updating."
-                    )
-                    self.chat_id = response_chat_id
-                elif response_chat_id:
-                    logger.info(f"[SharedSession] Chat created with id={response_chat_id}")
-                else:
-                    logger.warning(f"[SharedSession] No chat_id found in create response keys: {list(response.keys())}")
+            # Branch on endpoint_mode: "conversation" uses the /conversation endpoint,
+            # "chats" (default) uses the existing /chats create/add flow.
+            if self.endpoint_mode == "conversation":
+                response, e2e_latency_ms, auth_retry_occurred = await self._send_conversation(last_user_message, files=files)
             else:
-                response, e2e_latency_ms, auth_retry_occurred = await self._add_message(last_user_message, files=files)
+                # Determine if this is a new chat or continuation
+                is_new_chat = len(self.message_history) == 0
+
+                logger.info(
+                    f"[SharedSession] is_new_chat={is_new_chat}, "
+                    f"message_history_len={len(self.message_history)}, "
+                    f"chat_id={self.chat_id}, adapter_id={id(self)}"
+                )
+
+                if is_new_chat:
+                    response, e2e_latency_ms, auth_retry_occurred = await self._create_chat(last_user_message, files=files)
+                    # Update chat_id from the API response in case the server
+                    # assigned a different ID than the one we sent.
+                    response_chat_id = response.get("id") or response.get("chatId") or response.get("chat_id")
+                    if response_chat_id and response_chat_id != self.chat_id:
+                        logger.info(
+                            f"[SharedSession] Server returned different chat_id: "
+                            f"sent={self.chat_id}, received={response_chat_id}. Updating."
+                        )
+                        self.chat_id = response_chat_id
+                    elif response_chat_id:
+                        logger.info(f"[SharedSession] Chat created with id={response_chat_id}")
+                    else:
+                        logger.warning(f"[SharedSession] No chat_id found in create response keys: {list(response.keys())}")
+                else:
+                    response, e2e_latency_ms, auth_retry_occurred = await self._add_message(last_user_message, files=files)
 
             # Store raw response for debugging/analysis
             self.raw_api_responses.append(response)
@@ -282,7 +289,11 @@ class QAgent(scenario.AgentAdapter):
                 self.auth_retry_count += 1
 
             # Extract AI response using centralized parser
-            ai_response = QAgentResponseParser.extract_ai_response(response)
+            # Use conversation parser for /conversation endpoint responses
+            if self.endpoint_mode == "conversation":
+                ai_response = QAgentResponseParser.extract_conversation_response(response)
+            else:
+                ai_response = QAgentResponseParser.extract_ai_response(response)
 
             # Extract content for logging (handle both dict and list returns)
             if isinstance(ai_response, list):
@@ -373,6 +384,41 @@ class QAgent(scenario.AgentAdapter):
         payload = self._build_base_payload(message, include_chat_id=False, files=files)
 
         logger.debug(f"Adding message to chat {self.chat_id}")
+        response, e2e_latency_ms, auth_retry_occurred = await self._post(url, json=payload)
+        response.raise_for_status()
+        return response.json(), e2e_latency_ms, auth_retry_occurred
+
+    async def _send_conversation(self, message: str, files: Optional[List[Dict[str, Any]]] = None) -> tuple[Dict[str, Any], float, bool]:
+        """
+        Send a message via the /conversation endpoint (Agent Builder mode).
+
+        Unlike /chats, the /conversation endpoint:
+        - Does NOT use chat_id, thinkingSteps, stream, or userMetadata
+        - Supports toolGroups for specifying which tool groups the agent can use
+        - Returns messages inline (role: "ai" with toolCalls, role: "tool" with toolCallId)
+
+        Returns:
+            Tuple of (response_json, e2e_latency_ms, auth_retry_occurred)
+        """
+        url = f"{self.base_url}/conversation"
+        payload = {
+            "messages": [{"role": "user", "content": message}],
+            "organizationMetadata": self.organization_metadata,
+        }
+
+        # Add version if specified
+        if self.version:
+            payload["version"] = self.version
+
+        # Add tool groups if specified
+        if self.tool_groups:
+            payload["toolGroups"] = self.tool_groups
+
+        # Add files if present
+        if files:
+            payload["messages"][0]["files"] = files
+
+        logger.debug(f"Sending conversation request with payload: {payload}")
         response, e2e_latency_ms, auth_retry_occurred = await self._post(url, json=payload)
         response.raise_for_status()
         return response.json(), e2e_latency_ms, auth_retry_occurred

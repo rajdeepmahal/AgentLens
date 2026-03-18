@@ -102,6 +102,8 @@ export interface AvailableOptions {
   environments: EnvironmentInfo[];
   llm_models: LLMModelInfo[];
   q_agent_versions: string[];
+  endpoint_modes?: string[];
+  tool_groups?: string[];
 }
 
 export interface TestConfig {
@@ -225,6 +227,8 @@ export interface InlineScenarioRequest {
   name?: string;
   max_turns?: number;
   is_unscripted?: boolean;
+  endpoint_mode?: 'chats' | 'conversation';
+  tool_groups?: string[];
 }
 
 export interface StartInlineRunRequest {
@@ -253,6 +257,8 @@ export interface StartInlineRunRequest {
   tolerance_value?: number;
   tolerance_mode?: string;
   evaluation_mode?: EvaluationMode;
+  endpoint_mode?: 'chats' | 'conversation';
+  tool_groups?: string[];
 }
 
 export interface StartTestRunRequest {
@@ -285,6 +291,8 @@ export interface StartTestRunRequest {
   markers?: string[];
   file_attachment_id?: string;
   file_attachment_ids?: string[];
+  endpoint_mode?: 'chats' | 'conversation';
+  tool_groups?: string[];
 }
 
 export interface InlinePromptData {
