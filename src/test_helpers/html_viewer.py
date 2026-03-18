@@ -588,8 +588,10 @@ class HTMLViewer:
             # Extract evaluation mode
             evaluation_mode = record.get("evaluation_mode", "judge")
 
-            # Extract presentation tool calls for rendering widgets in Q-Agent Output
-            presentation_tool_calls = []
+            # Extract presentation tool calls for rendering widgets in Q-Agent Output.
+            # Deduplicate by title — QAgent sometimes retries/refines a presentation
+            # call, so keep only the LAST call per title (the final version).
+            presentation_tool_calls_raw = []
             for tc in record.get("tool_calls", []):
                 if isinstance(tc, dict):
                     func = tc.get("function", {})
@@ -599,10 +601,21 @@ class HTMLViewer:
                         "present_chart", "PresentChart",
                         "present_kpis", "PresentKPIs", "present_kpi", "PresentKPI",
                     ):
-                        presentation_tool_calls.append({
+                        presentation_tool_calls_raw.append({
                             "tool_name": tool_name,
                             "arguments": func.get("arguments", "{}"),
                         })
+            # Deduplicate: keep last occurrence per (tool_name, title) pair
+            seen = {}
+            for ptc in presentation_tool_calls_raw:
+                try:
+                    args = __import__("json").loads(ptc["arguments"])
+                    title = args.get("title", "")
+                except Exception:
+                    title = ""
+                key = (ptc["tool_name"], title)
+                seen[key] = ptc  # last one wins
+            presentation_tool_calls = list(seen.values())
 
             rows_data.append({
                 "idx": idx,
@@ -904,9 +917,7 @@ class HTMLViewer:
         html.dark .legend-tag.error {{ background: #B71C1C33; color: #EF9A9A; }}
         html.dark .legend-tag.warning {{ background: #E6510033; color: #FFCC80; }}
 
-        /* Failed row hover */
-        html.dark .results-table tbody tr.failed {{ background: var(--md-sys-color-error-container); }}
-        html.dark .results-table tbody tr.failed:hover {{ background: #3D1C1C; }}
+        /* Failed rows — no background tint in dark mode either */
 
         /* Latency display */
         html.dark .latency-good,
@@ -1609,13 +1620,7 @@ class HTMLViewer:
             background: var(--md-sys-color-surface-container-low);
         }}
 
-        .results-table tbody tr.failed {{
-            background: var(--md-sys-color-error-container);
-        }}
-
-        .results-table tbody tr.failed:hover {{
-            background: #F5D5D3;
-        }}
+        /* Failed rows — no background tint, just the status badge indicates failure */
 
         /* Status Badge */
         .status-badge {{
