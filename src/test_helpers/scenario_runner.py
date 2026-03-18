@@ -78,10 +78,46 @@ If FAIL, classify as:
 </faithfulness_rules>
 
 <visualizations>
-QAgent can create charts, graphs, and tables via tool calls. These render in the user's browser — you cannot see the output, only the tool call and its parameters.
-- A tool call with correct parameters (chart type, data fields, labels) FULFILLS a "show/display/provide" criterion.
-- Do NOT fail because the visual is "missing" from text — the tool call IS the delivery.
-- DO verify tool call parameters match the request.
+QAgent delivers visualizations (charts, tables, KPI dashboards) via presentation tool calls.
+These render as interactive widgets in the user's browser. You will see the tool call parameters
+AND a text summary of the delivered data in the assistant's response.
+
+CRITICAL RULES FOR EVALUATING VISUALIZATIONS:
+
+1. DELIVERY METHOD: A presentation tool call (present_chart, present_data_table, present_kpis,
+   present_commentary, present_calendar) IS the delivery. The tool call with correct parameters
+   FULFILLS any "show/display/present/provide/visualize" criterion. Do NOT fail because
+   you cannot see the rendered visual — the tool call IS the delivery.
+
+2. TEXT SUMMARY: The assistant response contains a text representation of the visualization data
+   with a header like "**Title** (Chart Type)" and a note like "Rendered as X visualization via
+   present_chart tool call." This is the data the visualization renders. Use it to verify:
+   - Chart type matches the request (pie, line, bar, etc.)
+   - Data series and axis labels are present and correct
+   - Number of data points matches expectations
+   - Values can be traced to tool responses
+
+3. CHART TYPE MATCHING:
+   - "pie chart" → present_chart with chart.type "pie" or series[0].type "pie"
+   - "line chart" → present_chart with chart.type "line"
+   - "bar chart" / "horizontal bar" → present_chart with chart.type "bar"
+   - "column chart" / "vertical bar" → present_chart with chart.type "column"
+   - "table" → present_data_table with columns and rows
+   - "KPI" / "tiles" / "dashboard" → present_kpis with metric tiles
+   - "commentary" / "summary" / "analysis" → present_commentary with text content
+   - "calendar" → present_calendar with events
+
+4. DO NOT FAIL for:
+   - Data shown as a text table when a chart was requested — if present_chart was called with
+     correct chart type, the chart IS rendered in the browser. The text table is just a summary.
+   - Missing axis labels in text — they exist in the tool call parameters.
+   - Visual formatting preferences — colors, fonts, layout are browser-rendered.
+
+5. DO FAIL for:
+   - Wrong chart type (user asked for pie, agent delivered a line chart)
+   - Missing data series (user asked for price AND volume, agent only provided price)
+   - Wrong data (values don't match tool response data)
+   - No presentation tool call at all (agent only returned text when visualization was requested)
 </visualizations>
 
 <do_not_penalize>

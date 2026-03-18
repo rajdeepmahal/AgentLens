@@ -506,7 +506,10 @@ class HTMLViewer:
             judge_keywords = [
                 'criterion', 'criteria', 'qagent', 'judge', 'evaluation',
                 'satisfying criterion', 'failed to provide', 'the agent',
-                'while the agent', 'but the query returned'
+                'while the agent', 'but the query returned',
+                'relevance', 'completeness', 'faithfulness', 'verdict',
+                'objective failure', 'subjective failure', 'failure_type',
+                'pass or fail', 'pass —', 'fail —',
             ]
             is_judge_reasoning = any(keyword in error_str for keyword in judge_keywords)
             
@@ -585,6 +588,22 @@ class HTMLViewer:
             # Extract evaluation mode
             evaluation_mode = record.get("evaluation_mode", "judge")
 
+            # Extract presentation tool calls for rendering widgets in Q-Agent Output
+            presentation_tool_calls = []
+            for tc in record.get("tool_calls", []):
+                if isinstance(tc, dict):
+                    func = tc.get("function", {})
+                    tool_name = func.get("name", "")
+                    if tool_name in (
+                        "present_data_table", "PresentDataTable",
+                        "present_chart", "PresentChart",
+                        "present_kpis", "PresentKPIs", "present_kpi", "PresentKPI",
+                    ):
+                        presentation_tool_calls.append({
+                            "tool_name": tool_name,
+                            "arguments": func.get("arguments", "{}"),
+                        })
+
             rows_data.append({
                 "idx": idx,
                 "testrail_id": testrail_id,
@@ -605,6 +624,7 @@ class HTMLViewer:
                 "e2e_latency_total_ms": e2e_latency_total,
                 "grounding": grounding,
                 "evaluation_mode": evaluation_mode,
+                "presentation_tool_calls": presentation_tool_calls,
             })
 
         # Calculate stats based on final status (after tooling review override)
@@ -680,6 +700,7 @@ class HTMLViewer:
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
     <style>
         /* F1 Font Declarations */
         @font-face {{
@@ -2910,7 +2931,7 @@ class HTMLViewer:
                         <div class="prompt-text">${{escapeHtml(row.prompt_text || row.description || row.name)}}</div>
                     </td>
                     <td class="cell-response copyable-cell" data-copy-idx="${{row.idx}}" data-copy-field="response">
-                        <div class="response-text">${{renderMarkdown(row.final_response)}}</div>
+                        <div class="response-text" id="response_cell_${{row.idx}}">${{renderMarkdown(row.final_response)}}</div>
                         <div class="copy-icon" title="Copy to clipboard">
                             <span class="material-icons">content_copy</span>
                         </div>
@@ -2972,6 +2993,23 @@ class HTMLViewer:
 
             // Setup copy handlers after rendering
             setupCopyHandlers();
+
+            // Render presentation widgets (charts, tables, KPIs) in Q-Agent Output cells
+            // This runs AFTER rows are in the DOM so Highcharts can find container elements
+            data.forEach(row => {{
+                const widgets = row.presentation_tool_calls || [];
+                if (widgets.length === 0) return;
+                const cell = document.getElementById('response_cell_' + row.idx);
+                if (!cell) return;
+                let widgetHtml = '';
+                for (const w of widgets) {{
+                    const rendered = renderWidgetHtml(w.tool_name, w.arguments || '{{}}');
+                    if (rendered) widgetHtml += rendered;
+                }}
+                if (widgetHtml) {{
+                    cell.innerHTML = widgetHtml;
+                }}
+            }});
         }}
 
         // Show log modal with raw QAgent API response(s)
@@ -3079,6 +3117,73 @@ class HTMLViewer:
             }});
         }}
 
+        // Convert Highcharts-format config (QAgent output) to Chart.js format
+        function convertHighchartsToChartJS(hcConfig) {{
+            const hcType = hcConfig.chart?.type || 'line';
+            const series = hcConfig.series || [];
+            const categories = hcConfig.xAxis?.categories || [];
+            const yAxes = Array.isArray(hcConfig.yAxis) ? hcConfig.yAxis : hcConfig.yAxis ? [hcConfig.yAxis] : [];
+            const colors = [
+                'rgba(99,102,241,0.8)','rgba(234,88,12,0.8)','rgba(16,185,129,0.8)',
+                'rgba(239,68,68,0.8)','rgba(168,85,247,0.8)','rgba(14,165,233,0.8)',
+                'rgba(245,158,11,0.8)','rgba(20,184,166,0.8)'
+            ];
+            const borderColors = colors.map(c => c.replace('0.8)','1)'));
+
+            // Pie chart
+            if (hcType === 'pie') {{
+                const s = series[0] || {{ data: [] }};
+                const labels = s.data.map(d => d.name);
+                const values = s.data.map(d => d.y);
+                return {{
+                    type: 'pie',
+                    data: {{ labels, datasets: [{{ label: s.name || '', data: values, backgroundColor: labels.map((_,i) => colors[i % colors.length]), borderColor: labels.map((_,i) => borderColors[i % borderColors.length]), borderWidth: 1 }}] }},
+                    options: {{ responsive: true, plugins: {{ title: {{ display: !!hcConfig.title, text: typeof hcConfig.title === 'string' ? hcConfig.title : hcConfig.title?.text || '' }}, legend: {{ position: 'bottom' }} }} }}
+                }};
+            }}
+
+            const isHorizontal = hcType === 'bar';
+            const isDualAxis = yAxes.length > 1;
+            const seriesTypes = series.map(s => {{ const t = s.type || hcType; return (t === 'column' || t === 'bar') ? 'bar' : t; }});
+            const uniqueTypes = [...new Set(seriesTypes)];
+            let baseType = uniqueTypes.length === 1 ? uniqueTypes[0] : (uniqueTypes.includes('bar') ? 'bar' : uniqueTypes[0]);
+            if (hcType === 'column') baseType = 'bar';
+
+            const datasets = series.map((s, i) => {{
+                let dsType = s.type || hcType;
+                if (dsType === 'column') dsType = 'bar';
+                if (isHorizontal) dsType = 'bar';
+                const ds = {{
+                    label: s.name || ('Series ' + (i+1)),
+                    data: (s.data || []).map(d => typeof d === 'object' && d !== null ? (d.y ?? d.value ?? d) : d),
+                    backgroundColor: colors[i % colors.length],
+                    borderColor: borderColors[i % borderColors.length],
+                    borderWidth: dsType === 'line' ? 2 : 1,
+                }};
+                if (uniqueTypes.length > 1) ds.type = dsType;
+                if (dsType === 'line') {{ ds.fill = false; ds.tension = 0.3; ds.pointRadius = 3; }}
+                if (isDualAxis && s.yAxis !== undefined) ds.yAxisID = s.yAxis === 0 ? 'y' : 'y1';
+                return ds;
+            }});
+
+            const scales = {{}};
+            if (isDualAxis) {{
+                scales.y = {{ type: 'linear', position: 'left', title: {{ display: !!yAxes[0]?.title?.text, text: yAxes[0]?.title?.text || '' }}, grid: {{ drawOnChartArea: true }} }};
+                scales.y1 = {{ type: 'linear', position: 'right', title: {{ display: !!yAxes[1]?.title?.text, text: yAxes[1]?.title?.text || '' }}, grid: {{ drawOnChartArea: false }} }};
+            }} else if (yAxes.length === 1 && yAxes[0]?.title?.text) {{
+                scales.y = {{ title: {{ display: true, text: yAxes[0].title.text }} }};
+            }}
+
+            const options = {{
+                responsive: true,
+                plugins: {{ title: {{ display: !!hcConfig.title, text: typeof hcConfig.title === 'string' ? hcConfig.title : hcConfig.title?.text || '' }}, legend: {{ position: 'bottom' }} }}
+            }};
+            if (isHorizontal) options.indexAxis = 'y';
+            if (Object.keys(scales).length > 0) options.scales = scales;
+
+            return {{ type: baseType, data: {{ labels: categories, datasets }}, options }};
+        }}
+
         // Render a presentation-tool widget from its JSON arguments
         function renderWidgetHtml(toolName, argsJson) {{
             try {{
@@ -3124,7 +3229,7 @@ class HTMLViewer:
 
                 // KPIs
                 if (toolName === 'PresentKPIs' || toolName === 'present_kpis' || toolName === 'PresentKPI' || toolName === 'present_kpi') {{
-                    const kpis = Array.isArray(data) ? data : (data.kpis || data.metrics || data.items || []);
+                    const kpis = Array.isArray(data) ? data : (data.kpis || data.tiles || data.metrics || data.items || []);
                     const title = escapeHtml(data.title || 'KPIs');
                     let t = '<div style="' + wrapStyle + '">';
                     t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
@@ -3146,31 +3251,22 @@ class HTMLViewer:
                     return t;
                 }}
 
-                // Chart
+                // Chart — converts Highcharts-format QAgent config to Chart.js format
                 if (toolName === 'PresentChart' || toolName === 'present_chart') {{
                     const title = escapeHtml(data.title || 'Chart');
-                    const canvasId = 'chart_' + Math.random().toString(36).substr(2, 10);
-                    let chartConfig = data;
-                    if (data.config) chartConfig = data.config;
-                    else if (data.chartConfig) chartConfig = data.chartConfig;
+                    const canvasId = 'cjs_' + Math.random().toString(36).substr(2, 10);
                     let t = '<div style="' + wrapStyle + '">';
                     t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
                     t += '<div style="padding:16px;"><canvas id="' + canvasId + '" style="max-height:400px;width:100%;"></canvas></div></div>';
-                    // Defer chart init
+                    // Defer chart init until canvas is in the DOM
                     setTimeout(() => {{
-                        function initChart() {{
-                            if (typeof Chart === 'undefined') {{ setTimeout(initChart, 200); return; }}
-                            const ctx = document.getElementById(canvasId);
-                            if (!ctx) return;
-                            new Chart(ctx, chartConfig);
-                        }}
-                        if (!document.querySelector('script[src*="chart.js"]')) {{
-                            const s = document.createElement('script');
-                            s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
-                            s.onload = initChart;
-                            document.head.appendChild(s);
-                        }} else {{ initChart(); }}
-                    }}, 100);
+                        const ctx = document.getElementById(canvasId);
+                        if (!ctx || typeof Chart === 'undefined') return;
+                        try {{
+                            const cjsConfig = convertHighchartsToChartJS(data);
+                            new Chart(ctx, cjsConfig);
+                        }} catch(e) {{ console.error('Chart render error:', e); }}
+                    }}, 150);
                     return t;
                 }}
             }} catch(e) {{

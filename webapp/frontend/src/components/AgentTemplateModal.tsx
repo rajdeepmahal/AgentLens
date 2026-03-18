@@ -98,10 +98,10 @@ export default function AgentTemplateModal({ onSelect, onClose }: AgentTemplateM
                   transition-colors group"
               >
                 <div className="flex items-start justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-semibold text-surface-900 dark:text-surface-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 leading-snug">
+                  <span className="text-sm font-semibold text-surface-900 dark:text-surface-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 leading-normal">
                     {template.title}
                   </span>
-                  <span className="flex-shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-500 dark:text-surface-400">
+                  <span className="flex-shrink-0 mt-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-500 dark:text-surface-400">
                     {template.category}
                   </span>
                 </div>

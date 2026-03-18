@@ -290,16 +290,54 @@ class QAgentResponseParser:
                 parts.append("\n".join(lines) if lines else (title or name))
 
             elif name in _CHART_TOOLS:
-                # Render chart as a markdown table.
-                # Two formats: (1) categorical charts with xAxis.categories + numeric series data,
+                # Render chart as a markdown table with chart type annotation.
+                # The annotation is critical — without it, the judge sees a table
+                # and fails criteria that request a specific chart type (pie, bar, etc.).
+                # Two data formats: (1) categorical charts with xAxis.categories + numeric series data,
                 # (2) pie/donut charts with no categories and series data as {name, y} objects.
                 title = args.get("title", "")
                 series = args.get("series", [])
                 categories = args.get("xAxis", {}).get("categories", [])
 
+                # Detect chart type for annotation
+                chart_type = args.get("chart", {}).get("type", "")
+                if not chart_type and series:
+                    # Some configs put type on the first series
+                    chart_type = series[0].get("type", "")
+                chart_label = chart_type.replace("_", " ").title() if chart_type else "Chart"
+
+                # Build structural proof for the judge
+                yaxis = args.get("yAxis", {})
+                yaxis_list = yaxis if isinstance(yaxis, list) else ([yaxis] if yaxis else [])
+                series_summary = []
+                for s in series:
+                    s_type = s.get("type", chart_type or "default")
+                    s_name = s.get("name", "unnamed")
+                    s_count = len(s.get("data", []))
+                    series_summary.append(f'"{s_name}" ({s_type}, {s_count} data points)')
+                axis_info = []
+                if categories:
+                    axis_info.append(f"X-axis: {len(categories)} categories ({categories[0]}...{categories[-1]})")
+                for i, ya in enumerate(yaxis_list):
+                    ya_title = ya.get("title", {}).get("text", "")
+                    pos = "right" if ya.get("opposite") else "left"
+                    if ya_title:
+                        axis_info.append(f"Y-axis ({pos}): {ya_title}")
+
                 lines = []
                 if title:
-                    lines.append(f"**{title}**")
+                    lines.append(f"**{title}** ({chart_label})")
+                else:
+                    lines.append(f"**{chart_label}**")
+
+                # Structured proof so judge can verify chart config matches the request
+                lines.append(f"Visualization delivered via present_chart tool call:")
+                lines.append(f"- Chart type: {chart_label}")
+                if series_summary:
+                    lines.append(f"- Series: {', '.join(series_summary)}")
+                for info in axis_info:
+                    lines.append(f"- {info}")
+                lines.append("")
 
                 if series and categories:
                     # Categorical chart (line, bar, column, dual-axis)
@@ -319,7 +357,6 @@ class QAgentResponseParser:
                         data = s.get("data", [])
                         if not data:
                             continue
-                        # Check if data items are objects ({name, y}) or plain values
                         if isinstance(data[0], dict):
                             if s_name:
                                 lines.append(f"*{s_name}*")
@@ -330,7 +367,6 @@ class QAgentResponseParser:
                                 item_val = item.get("y", item.get("value", ""))
                                 lines.append(f"| {item_name} | {item_val} |")
                         else:
-                            # Plain numeric list without categories — render as numbered rows
                             if s_name:
                                 lines.append(f"*{s_name}*")
                             lines.append("| # | Value |")
@@ -338,7 +374,7 @@ class QAgentResponseParser:
                             for idx, val in enumerate(data):
                                 lines.append(f"| {idx + 1} | {val} |")
 
-                parts.append("\n".join(lines) if lines else (title or name))
+                parts.append("\n".join(lines))
 
             elif name in _KPI_TOOLS:
                 title = args.get("title", "")
@@ -352,7 +388,15 @@ class QAgentResponseParser:
                     kpis = [args]
                 lines = []
                 if title:
-                    lines.append(f"**{title}**")
+                    lines.append(f"**{title}** (KPI Dashboard)")
+                else:
+                    lines.append("**KPI Dashboard**")
+                kpi_labels = [k.get("label", k.get("name", "")) for k in kpis if isinstance(k, dict) and k.get("label", k.get("name"))]
+                lines.append(f"Visualization delivered via present_kpis tool call:")
+                lines.append(f"- Type: KPI tile dashboard ({len(kpis)} metrics)")
+                if kpi_labels:
+                    lines.append(f"- Metrics: {', '.join(kpi_labels)}")
+                lines.append("")
                 for kpi in kpis:
                     if not isinstance(kpi, dict):
                         continue
@@ -371,7 +415,9 @@ class QAgentResponseParser:
                 commentary = args.get("commentary", "") or args.get("content", "")
                 lines = []
                 if title:
-                    lines.append(f"**{title}**")
+                    lines.append(f"**{title}** (Commentary)")
+                lines.append("Visualization delivered via present_commentary tool call:")
+                lines.append("")
                 if commentary:
                     lines.append(str(commentary))
                 parts.append("\n".join(lines) if lines else (title or name))
