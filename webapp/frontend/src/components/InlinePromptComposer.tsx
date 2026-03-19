@@ -97,7 +97,7 @@ export default function InlinePromptComposer({
   }, []);
 
   const addPrompt = (): void => {
-    if (prompts.length >= 50) return;
+    if (prompts.length >= 100) return;
     setPrompts(prev => [...prev, createEmptyPrompt()]);
   };
 
@@ -120,7 +120,7 @@ export default function InlinePromptComposer({
       <div className="flex-shrink-0 flex items-center gap-2 py-2">
         <button
           onClick={addPrompt}
-          disabled={disabled || prompts.length >= 50}
+          disabled={disabled || prompts.length >= 100}
           className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
             disabled:opacity-40 disabled:cursor-not-allowed
             text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
@@ -130,7 +130,7 @@ export default function InlinePromptComposer({
         </button>
 
         <span className="ml-auto text-xs font-medium text-amber-600 dark:text-amber-400 pr-2">
-          {prompts.length}/50 prompts
+          {prompts.length}/100 prompts
         </span>
       </div>
 

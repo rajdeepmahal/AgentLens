@@ -26,7 +26,7 @@ export default function Tooltip({ text, children, position = 'top', delay = 200 
       {visible && (
         <div
           className={`
-            absolute z-50 px-3 py-2 min-w-[250px] max-w-sm w-max
+            absolute z-50 px-2.5 py-1.5 max-w-sm w-max
             text-xs leading-relaxed font-medium
             text-surface-100 dark:text-surface-200
             bg-surface-800 dark:bg-surface-700

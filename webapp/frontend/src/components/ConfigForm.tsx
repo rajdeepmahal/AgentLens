@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Eye,
   EyeOff,
@@ -6,7 +6,6 @@ import {
   User,
   Building2,
   Brain,
-  Cog,
   Lock,
   MessageSquare,
 } from 'lucide-react';
@@ -56,8 +55,8 @@ const defaultConfig: ConfigFormData = {
   llm_api_key: '',
   q_agent_version: 'sidecar-v1-memory',
   conversation_mode: 'isolated',
-  stream_enabled: false,
-  parallel_workers: 2,
+  stream_enabled: true,
+  parallel_workers: 3,
   run_count: 1,
 };
 
@@ -147,10 +146,10 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         const envProfile = profiles[base.environment];
         if (envProfile) {
           base = { ...base, ...envProfile };
-          // Migrate removed q_agent_version values to default
-          if (base.q_agent_version === 'legacy') {
-            base.q_agent_version = defaultConfig.q_agent_version;
-          }
+          // Enforce hardcoded values — saved profiles cannot override these
+          base.q_agent_version = 'sidecar-v1-memory';
+          base.stream_enabled = true;
+          base.parallel_workers = base.conversation_mode === 'shared' ? 1 : 3;
         }
       } catch (e) {
         console.error('Failed to parse saved config profiles:', e);
@@ -172,9 +171,6 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   const [options, setOptions] = useState<AvailableOptions | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
-  // Stash the user's parallel_workers value so we can restore it when switching
-  // back from shared → isolated conversation mode.
-  const savedWorkersRef = useRef<number>(config.parallel_workers);
 
   useEffect(() => {
     loadOptions();
@@ -306,20 +302,14 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   const updateConfig = (field: keyof ConfigFormData, value: string | number | boolean) => {
     setConfig(prev => {
       const next = { ...prev, [field]: value };
-      if (field === 'conversation_mode') {
-        if (value === 'shared') {
-          // Save current values before overwriting
-          savedWorkersRef.current = prev.parallel_workers;
-          next.parallel_workers = 1;
-          next.run_count = 1;
-        } else if (value === 'isolated') {
-          // Restore the saved value
-          next.parallel_workers = savedWorkersRef.current;
-        }
-      } else if (next.conversation_mode === 'shared') {
-        // Keep workers and run_count at 1 regardless of other field changes
+      // Enforce hardcoded values — not user-configurable
+      next.q_agent_version = 'sidecar-v1-memory';
+      next.stream_enabled = true;
+      if (next.conversation_mode === 'shared') {
         next.parallel_workers = 1;
         next.run_count = 1;
+      } else {
+        next.parallel_workers = 3;
       }
       return next;
     });
@@ -551,79 +541,6 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Execution Settings */}
-      <div>
-        <SectionHeader icon={Cog} title="Execution Settings" />
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <InputField
-              label="Parallel Runs"
-              hint={config.conversation_mode === 'shared' ? 'Only 1 run allowed in single chat mode' : 'Number of concurrent scenario runs'}
-            >
-              <input
-                type="number"
-                value={config.conversation_mode === 'shared' ? 1 : config.parallel_workers}
-                onChange={(e) => updateConfig('parallel_workers', parseInt(e.target.value) || 1)}
-                min={1}
-                max={10}
-                className="input"
-                disabled={config.conversation_mode === 'shared'}
-              />
-            </InputField>
-            <InputField
-              label="Run Count"
-              hint={config.conversation_mode === 'shared' ? 'Only 1 run in single chat mode' : 'Repeat each scenario 1–10 times'}
-            >
-              <input
-                type="number"
-                value={config.conversation_mode === 'shared' ? 1 : config.run_count}
-                onChange={(e) => updateConfig('run_count', parseInt(e.target.value) || 1)}
-                min={1}
-                max={10}
-                className="input"
-                disabled={config.conversation_mode === 'shared'}
-              />
-            </InputField>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="q_agent_version"
-                checked={config.q_agent_version === 'sidecar-v1-memory'}
-                onChange={() => updateConfig('q_agent_version', 'sidecar-v1-memory')}
-                className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
-              />
-              <span className="font-f1 text-sm text-warning-700 dark:text-warning-500/80">Sidecar V1 Memory</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="q_agent_version"
-                checked={config.q_agent_version === 'sidecar-v1'}
-                onChange={() => updateConfig('q_agent_version', 'sidecar-v1')}
-                className="w-4 h-4 text-primary-600 border-surface-300 focus:ring-primary-500 transition-colors"
-              />
-              <span className="font-f1 text-sm text-warning-700 dark:text-warning-500/80">Sidecar V1</span>
-            </label>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <input
-              type="checkbox"
-              id="stream_enabled"
-              checked={config.stream_enabled}
-              onChange={(e) => updateConfig('stream_enabled', e.target.checked)}
-              className="w-4 h-4 text-primary-600 border-surface-300 rounded focus:ring-primary-500 transition-colors"
-            />
-            <label htmlFor="stream_enabled" className="font-f1 text-sm text-warning-700 dark:text-warning-500/80 cursor-pointer">
-              Enable streaming responses
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div className="h-px bg-gradient-to-r from-transparent via-primary-200/40 to-transparent dark:bg-surface-700 dark:bg-none" />
 
       {/* Conversation Mode */}
       <div>

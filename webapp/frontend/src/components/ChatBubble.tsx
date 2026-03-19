@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   FileText,
   Loader2,
@@ -11,7 +12,11 @@ import {
   RotateCcw,
   X,
   Paperclip,
+  Repeat,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
+import Tooltip from './Tooltip';
 import { useNavigate } from 'react-router-dom';
 import ProgressTracker from './ProgressTracker';
 import GroundTruthUpload from './GroundTruthUpload';
@@ -149,7 +154,9 @@ function ScenariosBubble({
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
-  const { handleGroundTruthChange, attachmentConfig, handleAttachmentChange } = useChat();
+  const { handleGroundTruthChange, attachmentConfig, handleAttachmentChange, config, handleConfigChange } = useChat();
+  const isIsolated = config?.conversation_mode !== 'shared';
+  const [runCount, setRunCount] = useState(1);
 
   const selectedScenarios = scenarios.filter(s => selectedIds.has(s.testrail_id));
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
@@ -177,21 +184,55 @@ function ScenariosBubble({
 
   return (
     <SystemWrapper>
-      <div className="overflow-hidden">
+      <div>
         {/* Header */}
-        <div className="px-4 py-2.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-surface-800 dark:to-surface-800 border-b border-primary-100/50 dark:border-surface-700 flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-gradient-to-r from-primary-50 to-indigo-50 dark:from-surface-800 dark:to-surface-800 border-b border-primary-100/50 dark:border-surface-700 rounded-t-xl flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-primary-500 dark:text-surface-400" />
             <span className="font-semibold text-surface-800 dark:text-surface-200 text-sm">Scenarios</span>
             <span className="badge badge-info">
-              {selectedIds.size} / {scenarios.length}
+              {selectedIds.size} / {scenarios.length}{isIsolated && runCount > 1 ? ` × ${runCount}` : ''}
             </span>
           </div>
           <div className="flex items-center gap-3">
+            {/* Run count — only in isolated mode */}
+            {isIsolated && (
+              <Tooltip text="Number of times to run each scenario">
+                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-success-300 dark:border-success-700 bg-success-50 dark:bg-success-950/50">
+                  <Repeat className="w-3 h-3 text-success-600 dark:text-success-400" />
+                  <span className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">
+                    {runCount}
+                  </span>
+                  <div className="flex flex-col">
+                    <button
+                      onClick={() => setRunCount(prev => Math.min(10, prev + 1))}
+                      disabled={isRunActive || runCount >= 10}
+                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Increase run count"
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => setRunCount(prev => Math.max(1, prev - 1))}
+                      disabled={isRunActive || runCount <= 1}
+                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Decrease run count"
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </Tooltip>
+            )}
             <button
-              onClick={() => onRun?.(id)}
+              onClick={() => {
+                if (config && handleConfigChange) {
+                  handleConfigChange({ ...config, run_count: isIsolated ? runCount : 1 });
+                }
+                onRun?.(id);
+              }}
               disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
-              title={`Run ${selectedIds.size} scenario${selectedIds.size !== 1 ? 's' : ''}`}
+              title={`Run ${selectedIds.size} scenario${selectedIds.size !== 1 ? 's' : ''}${runCount > 1 ? ` x ${runCount}` : ''}`}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Play className="w-3.5 h-3.5" />

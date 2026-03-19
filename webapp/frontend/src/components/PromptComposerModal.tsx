@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Play } from 'lucide-react';
+import { X, Play, Repeat, ChevronUp, ChevronDown } from 'lucide-react';
 import InlinePromptComposer from './InlinePromptComposer';
 import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
@@ -8,9 +8,10 @@ import type { GroundTruthConfig } from './GroundTruthUpload';
 
 interface PromptComposerModalProps {
   mode: 'inline' | 'build_agents';
+  conversationMode: 'isolated' | 'shared';
   onPromptsChange: (prompts: InlinePromptData[]) => void;
   onGroundTruthChange: (config: GroundTruthConfig | null) => void;
-  onRun: () => void;
+  onRun: (runCount: number) => void;
   onClose: () => void;
   runReady: boolean;
   isRunActive: boolean;
@@ -25,6 +26,7 @@ interface PromptComposerModalProps {
 
 export default function PromptComposerModal({
   mode,
+  conversationMode,
   onPromptsChange,
   onGroundTruthChange,
   onRun,
@@ -40,6 +42,8 @@ export default function PromptComposerModal({
   gtHint,
 }: PromptComposerModalProps): JSX.Element {
   const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
+  const isIsolated = conversationMode === 'isolated';
+  const [runCount, setRunCount] = useState(1);
 
   // Close on Escape key
   useEffect(() => {
@@ -114,9 +118,39 @@ export default function PromptComposerModal({
               )}
             </div>
 
+            {/* Run count — only in isolated mode */}
+            {isIsolated && (
+              <Tooltip text="Number of times to run each scenario">
+                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-success-300 dark:border-success-700 bg-success-50 dark:bg-success-950/50">
+                  <Repeat className="w-3 h-3 text-success-600 dark:text-success-400" />
+                  <span className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">
+                    {runCount}
+                  </span>
+                  <div className="flex flex-col">
+                    <button
+                      onClick={() => setRunCount(prev => Math.min(10, prev + 1))}
+                      disabled={isRunActive || runCount >= 10}
+                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Increase run count"
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => setRunCount(prev => Math.max(1, prev - 1))}
+                      disabled={isRunActive || runCount <= 1}
+                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Decrease run count"
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </Tooltip>
+            )}
+
             {/* Run button */}
             <button
-              onClick={onRun}
+              onClick={() => onRun(isIsolated ? runCount : 1)}
               disabled={isRunActive || !runReady}
               title={mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
               className="p-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"

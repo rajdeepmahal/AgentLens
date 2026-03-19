@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import ChatFeed from '../components/ChatFeed';
 import ChatInput from '../components/ChatInput';
 import PromptComposerModal from '../components/PromptComposerModal';
+import TestPlansModal from '../components/TestPlansModal';
 import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
 import type { InlinePromptData } from '../types';
@@ -28,6 +29,7 @@ export default function ChatPage(): JSX.Element {
   } = useChat();
 
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
+  const [testPlansOpen, setTestPlansOpen] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
 
@@ -58,11 +60,15 @@ export default function ChatPage(): JSX.Element {
     setInlinePrompts(prompts);
   }, []);
 
-  const handleRunFromModal = (): void => {
+  const handleRunFromModal = (runCount: number): void => {
     const validPrompts = inlinePrompts.filter(
       p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
     );
     if (validPrompts.length === 0) return;
+    // Update config run_count before triggering the run
+    if (config) {
+      handleConfigChange({ ...config, run_count: runCount });
+    }
     const endpointMode = composerMode === 'build_agents' ? 'conversation' : undefined;
     const toolGroups = composerMode === 'build_agents' ? ['standard', 'dashboardPresentation'] : undefined;
     handleInlineRun(validPrompts, inlineGroundTruth, endpointMode, toolGroups);
@@ -125,6 +131,7 @@ export default function ChatPage(): JSX.Element {
             onSendFile={handleSendFile}
             onSwitchToInline={() => setComposerMode('inline')}
             onSwitchToAgentBuilder={() => setComposerMode('build_agents')}
+            onOpenTestPlans={() => setTestPlansOpen(true)}
             disabled={isRunActive}
           />
         </div>
@@ -134,6 +141,7 @@ export default function ChatPage(): JSX.Element {
       {composerMode && (
         <PromptComposerModal
           mode={composerMode}
+          conversationMode={config?.conversation_mode ?? 'isolated'}
           onPromptsChange={handleInlinePromptsChange}
           onGroundTruthChange={setInlineGroundTruth}
           onRun={handleRunFromModal}
@@ -147,6 +155,21 @@ export default function ChatPage(): JSX.Element {
           gtAvailable={gtAvailable}
           onGtClick={handleGtClick}
           gtHint={gtHint}
+        />
+      )}
+
+      {/* Test Plans modal */}
+      {testPlansOpen && (
+        <TestPlansModal
+          onSelect={(prompts) => {
+            // Write prompts to sessionStorage so InlinePromptComposer
+            // picks them up when it mounts (it initializes from storage)
+            sessionStorage.setItem('qagent_inline_prompts', JSON.stringify(prompts));
+            setInlinePrompts(prompts);
+            setTestPlansOpen(false);
+            setComposerMode('inline');
+          }}
+          onClose={() => setTestPlansOpen(false)}
         />
       )}
 

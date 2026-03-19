@@ -1,14 +1,16 @@
 import { useState, useCallback, useRef } from 'react';
-import { Send, X, FileText, Upload, PenLine, Blocks } from 'lucide-react';
+import { Send, X, FileText, Upload, PenLine, Blocks, ClipboardList } from 'lucide-react';
+import Tooltip from './Tooltip';
 
 interface ChatInputProps {
   onSendFile: (file: File) => void;
   onSwitchToInline: () => void;
   onSwitchToAgentBuilder: () => void;
+  onOpenTestPlans: () => void;
   disabled?: boolean;
 }
 
-export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgentBuilder, disabled }: ChatInputProps): JSX.Element {
+export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgentBuilder, onOpenTestPlans, disabled }: ChatInputProps): JSX.Element {
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +55,14 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
     }
   };
 
+  const iconBtnBase = 'p-2.5 rounded-xl transition-colors flex-shrink-0 border disabled:opacity-50 disabled:cursor-not-allowed';
+  const iconStyles = {
+    upload: `${iconBtnBase} border-success-200 dark:border-success-800 text-success-600 dark:text-success-400 bg-success-50/80 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50 hover:border-success-400 dark:hover:border-success-600`,
+    write: `${iconBtnBase} border-warning-200 dark:border-warning-800 text-warning-600 dark:text-warning-400 bg-warning-50/80 dark:bg-warning-950/50 hover:bg-warning-100 dark:hover:bg-warning-900/50 hover:border-warning-400 dark:hover:border-warning-600`,
+    agents: `${iconBtnBase} border-primary-200 dark:border-primary-800 text-primary-600 dark:text-primary-400 bg-primary-50/80 dark:bg-primary-950/50 hover:bg-primary-100 dark:hover:bg-primary-900/50 hover:border-primary-400 dark:hover:border-primary-600`,
+    plans: `${iconBtnBase} border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 bg-teal-50/80 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/50 hover:border-teal-400 dark:hover:border-teal-600`,
+  };
+
   return (
     <div
       onDragOver={handleDragOver}
@@ -60,13 +70,13 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
       onDrop={handleDrop}
       className="py-3"
     >
-      <div className="max-w-7xl mx-auto px-4 flex items-stretch gap-2">
+      <div className="max-w-7xl mx-auto px-4 flex items-stretch justify-center gap-2">
         {/* Drop zone — drag-only */}
         <div
           onKeyDown={handleKeyDown}
           tabIndex={0}
           className={`
-            flex-1 min-w-0 flex items-center gap-3 px-5 py-3
+            flex-1 min-w-0 max-w-xl flex items-center gap-3 px-5 py-3
             border rounded-2xl transition-all duration-200
             ${isDragging
               ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80 shadow-md shadow-primary-200/30 dark:shadow-primary-900/30'
@@ -79,7 +89,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
         >
           {stagedFile ? (
             <>
-              <FileText className="w-4.5 h-4.5 text-primary-500 flex-shrink-0" />
+              <FileText className="w-4 h-4 text-primary-500 flex-shrink-0" />
               <div className="flex-1 min-w-0 flex items-center gap-2">
                 <span className="text-base font-medium text-surface-800 dark:text-surface-100 truncate">{stagedFile.name}</span>
                 <span className="text-sm text-surface-400 dark:text-surface-500 flex-shrink-0">
@@ -118,44 +128,50 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
           }}
         />
 
-        {/* Upload File button */}
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          disabled={disabled}
-          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
-            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
-            hover:bg-success-100 dark:hover:bg-success-900/50
-            disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Upload className="w-4 h-4" />
-          Upload Prompts
-        </button>
+        {/* Icon action buttons */}
+        <Tooltip text="Upload Prompts" position="top">
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={disabled}
+            className={iconStyles.upload}
+            aria-label="Upload Prompts"
+          >
+            <Upload className="w-5 h-5" />
+          </button>
+        </Tooltip>
 
-        {/* Write Prompts button */}
-        <button
-          onClick={onSwitchToInline}
-          disabled={disabled}
-          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
-            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
-            hover:bg-success-100 dark:hover:bg-success-900/50
-            disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <PenLine className="w-4 h-4" />
-          Write Prompts
-        </button>
+        <Tooltip text="Write Prompts" position="top">
+          <button
+            onClick={onSwitchToInline}
+            disabled={disabled}
+            className={iconStyles.write}
+            aria-label="Write Prompts"
+          >
+            <PenLine className="w-5 h-5" />
+          </button>
+        </Tooltip>
 
-        {/* Build Agents button */}
-        <button
-          onClick={onSwitchToAgentBuilder}
-          disabled={disabled}
-          className="flex items-center gap-1.5 px-3 text-sm font-semibold rounded-xl transition-colors flex-shrink-0
-            border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50
-            hover:bg-success-100 dark:hover:bg-success-900/50
-            disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Blocks className="w-4 h-4" />
-          Test Agents
-        </button>
+        <Tooltip text="Test Agents" position="top">
+          <button
+            onClick={onSwitchToAgentBuilder}
+            disabled={disabled}
+            className={iconStyles.agents}
+            aria-label="Test Agents"
+          >
+            <Blocks className="w-5 h-5" />
+          </button>
+        </Tooltip>
+
+        <Tooltip text="Test Plans" position="top">
+          <button
+            onClick={onOpenTestPlans}
+            disabled={disabled}
+            className={iconStyles.plans}
+            aria-label="Test Plans"
+          >
+            <ClipboardList className="w-5 h-5" />
+          </button>
+        </Tooltip>
 
         {/* Send button */}
         <button
@@ -168,7 +184,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
               : 'bg-surface-100 dark:bg-surface-700 text-surface-300 dark:text-surface-500 cursor-not-allowed'
             }
           `}
-          title="Send"
+          aria-label="Send"
         >
           <Send className="w-6 h-6" />
         </button>

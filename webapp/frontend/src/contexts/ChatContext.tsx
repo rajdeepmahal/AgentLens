@@ -103,6 +103,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const handleConfigChange = useCallback((newConfig: ConfigFormData) => {
     setConfig(newConfig);
+    // Sync ref immediately so handleRun/handleInlineRun reads the latest
+    // values in the same event loop (useEffect sync runs after re-render)
+    configRef.current = newConfig;
   }, []);
 
   const handleGroundTruthChange = useCallback((gtConfig: GroundTruthConfig | null) => {

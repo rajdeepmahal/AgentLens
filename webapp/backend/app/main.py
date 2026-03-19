@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria
+from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans
 from app.core.config import settings
 from app.core.state import app_state
 
@@ -89,6 +89,7 @@ app.include_router(websocket.router, prefix="/ws", tags=["WebSocket"])
 app.include_router(ground_truth.router, prefix="/api/ground-truth", tags=["Ground Truth"])
 app.include_router(attachments.router, prefix="/api/attachments", tags=["Attachments"])
 app.include_router(suggest_criteria.router, prefix="/api/suggest-criteria", tags=["Suggest Criteria"])
+app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plans"])
 
 
 @app.get("/api/health")
