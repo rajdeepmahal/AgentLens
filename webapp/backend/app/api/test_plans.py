@@ -113,7 +113,7 @@ async def list_test_plans():
 async def get_test_plan(filename: str):
     """Load a test plan CSV and return its prompts with criteria.
 
-    Supports both flat filenames and subdirectory paths (e.g., "Fundamentals/golden.csv").
+    Supports both flat filenames and subdirectory paths (e.g., "fundamentals/golden-prompts.csv").
     """
     # Sanitize to prevent path traversal (including symlink attacks)
     safe_path = Path(filename)
