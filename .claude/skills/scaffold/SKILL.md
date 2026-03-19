@@ -38,7 +38,7 @@ Types:
 
 Examples:
 ```bash
-/scaffold component FilterPanel - Sidebar filter for run results
+/scaffold component RunComparisonView - Compare two test runs side by side
 /scaffold page ComparisonPage - Compare two runs side by side
 /scaffold route export - API endpoints for exporting run data
 /scaffold service report_generator - Generate PDF reports from run results
@@ -315,8 +315,8 @@ After generating:
 ## Scaffolded: <type> <name>
 
 ### Files Created:
-- `webapp/frontend/src/components/FilterPanel.tsx` — Component with dark mode, design system
-- `webapp/backend/tests/test_filter.py` — Test skeleton with BDD structure
+- `webapp/frontend/src/components/RunComparisonView.tsx` — Component with dark mode, design system
+- `webapp/backend/tests/test_run_comparison.py` — Test skeleton with BDD structure
 
 ### Files Updated:
 - `webapp/frontend/src/App.tsx` — Added route for /filter

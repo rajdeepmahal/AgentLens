@@ -21,6 +21,7 @@ graph TB
             GTAPI["/api/ground-truth"]
             AttAPI["/api/attachments"]
             SugAPI["/api/suggest-criteria"]
+            TPAPI["/api/test-plans"]
             WS["WebSocket /ws/runs/{id}"]
         end
 
@@ -61,6 +62,7 @@ graph TB
             TC[Tool Checker]
             LOG[Scenario Logger<br/>JSONL]
             HV[HTML Viewer<br/>Report Generator]
+            WR[Widget Renderer<br/>Chart/Table/KPI HTML]
         end
     end
 
@@ -160,7 +162,8 @@ AgentLens/
 │       ├── scenario_logger.py     # JSONL logging
 │       ├── reasoning_normalizer.py# LLM-powered reasoning formatter
 │       ├── tool_checker.py        # Tool call verification
-│       └── html_viewer.py         # HTML report generator (MD3)
+│       ├── html_viewer.py         # HTML report generator (MD3)
+│       └── widget_renderer.py     # Renders charts, tables, KPIs as HTML widgets
 │
 ├── webapp/
 │   ├── backend/                    # FastAPI backend
@@ -171,28 +174,43 @@ AgentLens/
 │   │   │   │   ├── ground_truth.py# Ground truth datasets
 │   │   │   │   ├── attachments.py# File attachment uploads
 │   │   │   │   ├── suggest_criteria.py # AI criteria generation
+│   │   │   │   ├── test_plans.py # Test plans list and load endpoints
 │   │   │   │   └── websocket.py  # Real-time progress
 │   │   │   ├── core/              # App configuration and state
+│   │   │   │   ├── config.py            # LLM model config, app settings
+│   │   │   │   ├── state.py             # In-memory application state
+│   │   │   │   └── financial_synonyms.py # Financial term synonym mappings
 │   │   │   └── services/         # Business logic
 │   │   │       ├── test_executor.py      # Orchestrates scenario runs
 │   │   │       ├── csv_validator.py      # CSV file validation
 │   │   │       ├── yaml_validator.py     # YAML file validation
 │   │   │       ├── ground_truth_parser.py# Ground truth dataset parsing
 │   │   │       ├── grounded_evaluator.py # LLM-based factual grounding
+│   │   │       ├── claim_normalizer.py   # Normalizes extracted claims for comparison
+│   │   │       ├── claim_verifiers.py    # Claim verification strategies
+│   │   │       ├── gt_index.py           # Ground truth indexing for fast lookup
 │   │   │       ├── progress_manager.py   # WebSocket progress broadcasting
 │   │   │       └── token_manager.py      # Q4 Platform auth token management
-│   │   └── tests/                 # Backend test suite
+│   │   ├── tests/                 # Backend test suite
+│   │   └── test_plans/            # Pre-built test plan CSVs
+│   │       ├── fundamentals/     # 9 fundamental test plan CSVs
+│   │       └── master-prompts/   # 1 master prompts CSV
 │   │
 │   └── frontend/                   # React + Vite + Tailwind
 │       └── src/
 │           ├── api/               # API client (REST + WebSocket)
 │           ├── components/        # UI components
+│           │   ├── AgentTemplateModal.tsx  # Agent template picker modal (23 templates, 4 categories)
 │           │   ├── ChatBubble.tsx          # Scenario table, selection, frozen summary
 │           │   ├── ChatFeed.tsx            # Message list with auto-scroll
 │           │   ├── ChatInput.tsx           # YAML/CSV file upload with drag-and-drop
 │           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria + AI suggest
 │           │   ├── InlinePromptComposer.tsx# Multi-prompt container (up to 50)
 │           │   ├── ProgressTracker.tsx     # Real-time run progress with WebSocket
+│           │   ├── PromptComposerModal.tsx # Modal overlay for Write Prompts and Test Agents
+│           │   ├── PromptFileAttachment.tsx# Per-prompt file attachment
+│           │   ├── TestPlansModal.tsx      # Test plans picker modal (API-driven)
+│           │   ├── Tooltip.tsx            # Hover tooltip component
 │           │   ├── ConfigForm.tsx          # Settings form fields
 │           │   ├── ConfigSlideOver.tsx     # Slide-over panel for settings
 │           │   ├── GroundTruthUpload.tsx   # Ground truth dataset upload
@@ -200,6 +218,8 @@ AgentLens/
 │           │   ├── FileUpload.tsx          # Generic file upload component
 │           │   ├── JudgeReasoning.tsx      # Formatted judge verdict display
 │           │   └── Layout.tsx             # Top bar with branding + dark mode toggle
+│           ├── data/              # Static data definitions
+│           │   └── agentTemplates.ts    # 23 agent template definitions (4 categories)
 │           ├── contexts/          # React context providers
 │           │   ├── ChatContext.tsx        # Chat state, run orchestration, inline run support
 │           │   └── ConfigPanelContext.tsx # Settings panel open/close state
@@ -258,6 +278,7 @@ The scenario execution engine:
 | `reasoning_normalizer.py` | LLM-powered formatter for judge reasoning output |
 | `tool_checker.py` | Verifies expected tool calls were made |
 | `html_viewer.py` | Generates standalone Material Design 3 HTML dashboard |
+| `widget_renderer.py` | Renders charts, tables, and KPIs as standalone HTML widgets using Chart.js |
 
 ### webapp/backend/
 
@@ -270,6 +291,10 @@ FastAPI application that orchestrates everything:
 | `yaml_validator.py` | YAML file validation and parsing |
 | `ground_truth_parser.py` | Ground truth dataset parsing (CSV, XLSX, PDF, DOCX, TXT) |
 | `grounded_evaluator.py` | LLM-based factual grounding — claim extraction and semantic matching |
+| `claim_normalizer.py` | Normalizes extracted claims for consistent comparison |
+| `claim_verifiers.py` | Pluggable claim verification strategies (numeric, string, semantic) |
+| `gt_index.py` | Ground truth indexing for fast claim lookup across multi-row datasets |
+| `financial_synonyms.py` | Financial term synonym mappings for fuzzy metric matching |
 | `progress_manager.py` | WebSocket progress broadcasting for real-time updates |
 | `token_manager.py` | Q4 Platform auth token management via Playwright browser login |
 | `api/runs.py` | REST endpoints for test run CRUD (file-based via `start`, inline via `start-inline`) |
@@ -277,6 +302,7 @@ FastAPI application that orchestrates everything:
 | `api/ground_truth.py` | Ground truth dataset upload and parsing |
 | `api/attachments.py` | File attachment upload for document scenarios |
 | `api/suggest_criteria.py` | AI-powered judge criteria generation for inline prompts |
+| `api/test_plans.py` | List and load pre-built test plan CSVs from the test_plans directory |
 | `api/websocket.py` | WebSocket endpoint for real-time progress |
 
 ### webapp/frontend/
@@ -285,6 +311,12 @@ React SPA with chat-style interface:
 
 | Component | Purpose |
 |-----------|---------|
+| `AgentTemplateModal.tsx` | Agent template picker modal — 23 templates across 4 categories |
+| `PromptComposerModal.tsx` | Modal overlay for Write Prompts and Test Agents flows |
+| `PromptFileAttachment.tsx` | Per-prompt file attachment component |
+| `TestPlansModal.tsx` | Test plans picker modal — loads plans from API dynamically |
+| `Tooltip.tsx` | Generic hover tooltip component |
+| `agentTemplates.ts` | 23 agent template definitions grouped into 4 categories |
 | `ChatPage.tsx` | Home page with mode toggle (Upload File / Write Prompts) |
 | `NewRun.tsx` | New run setup — file upload, inline prompts, config, and execution |
 | `RunDetail.tsx` | Results viewer with summary stats and export (HTML, CSV, PDF) |
@@ -317,6 +349,10 @@ React SPA with chat-style interface:
 | **Inline prompts converge at executor** | Inline and file-based flows share `_run_scenarios_pipeline()` — all downstream features (parallel execution, WebSocket, grounding, export) work identically |
 | **Frozen scenario collapse** | When a run starts, the scenario table collapses to a compact one-liner to save screen space while keeping context visible |
 | **AI criteria suggestion** | The `/api/suggest-criteria` endpoint uses the configured LLM to auto-generate judge criteria from prompt text, reducing manual effort in inline mode |
+| **Modal-based prompt composition** | Replaced inline page sections with modal overlays (`PromptComposerModal`) for a cleaner layout and focused editing experience |
+| **Agent templates** | 23 pre-built templates from the Q4 widget library, organized into 4 categories, accelerate test creation for common agent workflows |
+| **Test plans (drop-a-CSV)** | Pre-built CSV test plans served via `/api/test-plans` with dynamic directory scanning — add a CSV to the directory and it appears in the picker |
+| **Chart.js for HTML viewer** | Widget renderer uses Chart.js instead of Highcharts CDN, which was blocked by corporate firewalls in standalone HTML reports |
 
 ## Data Flow
 

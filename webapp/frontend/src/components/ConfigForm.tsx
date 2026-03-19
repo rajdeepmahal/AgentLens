@@ -227,7 +227,8 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         llm_api_key: '',
       };
       const profilesRaw = localStorage.getItem('qagent_config_profiles');
-      const profiles: Record<string, Partial<ConfigFormData>> = profilesRaw ? JSON.parse(profilesRaw) : {};
+      let profiles: Record<string, Partial<ConfigFormData>> = {};
+      try { if (profilesRaw) profiles = JSON.parse(profilesRaw); } catch { /* corrupted storage */ }
       profiles[config.environment] = configToSave;
       localStorage.setItem('qagent_config_profiles', JSON.stringify(profiles));
       localStorage.setItem('qagent_last_environment', config.environment);
@@ -261,7 +262,8 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
 
       // 2. Try to load the saved profile for the NEW environment
       const profilesRaw = localStorage.getItem('qagent_config_profiles');
-      const profiles: Record<string, Partial<ConfigFormData>> = profilesRaw ? JSON.parse(profilesRaw) : {};
+      let profiles: Record<string, Partial<ConfigFormData>> = {};
+      try { if (profilesRaw) profiles = JSON.parse(profilesRaw); } catch { /* corrupted storage */ }
       const savedProfile = profiles[envId];
 
       let next: ConfigFormData;

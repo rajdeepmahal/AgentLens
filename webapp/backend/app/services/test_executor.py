@@ -141,6 +141,7 @@ class TestExecutor:
             await self._mark_run_failed(run_id, str(e))
 
         finally:
+            self._clear_sensitive_env_vars()
             self._cancelled_runs.discard(run_id)
             self._active_tasks.pop(run_id, None)
             if self._token_refresh_pool:
@@ -243,6 +244,7 @@ class TestExecutor:
             await self._mark_run_failed(run_id, str(e))
 
         finally:
+            self._clear_sensitive_env_vars()
             self._cancelled_runs.discard(run_id)
             self._active_tasks.pop(run_id, None)
             if self._token_refresh_pool:
@@ -307,7 +309,7 @@ class TestExecutor:
         if not token:
             raise Exception("Failed to fetch authentication token")
 
-        logger.info(f"Token fetched, length={len(token)}, starts_with={token[:20]}...")
+        logger.info(f"Token fetched, length={len(token)}")
 
         # Notify frontend that authentication is done so it can
         # transition from "Authentication in progress" to the next step.
@@ -458,6 +460,12 @@ class TestExecutor:
             os.environ["NORMALIZER_MODEL"] = "claude-haiku-4-5-20251001"
         else:
             os.environ["OPENAI_API_KEY"] = llm_api_key
+
+    @staticmethod
+    def _clear_sensitive_env_vars() -> None:
+        """Remove API keys from env vars after a run completes to prevent leakage."""
+        for key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+            os.environ.pop(key, None)
     
     async def _fetch_token(
         self,

@@ -37,6 +37,11 @@ export default function ChatPage(): JSX.Element {
   const [gtHint, setGtHint] = useState(false);
   const gtHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Cleanup hint timer on unmount
+  useEffect(() => {
+    return () => { if (gtHintTimer.current) clearTimeout(gtHintTimer.current); };
+  }, []);
+
   const handleGtClick = (): void => {
     if (gtAvailable) {
       setEvaluationMode('ground_truth');

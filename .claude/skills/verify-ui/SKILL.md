@@ -42,12 +42,16 @@ Map changed files to pages/components:
 - `NewRun.tsx` → New run page (`/`) — primary UI for creating and running tests
 - `ChatPage.tsx`, `ChatInput.tsx`, `ChatBubble.tsx`, `ChatFeed.tsx` → Main chat page (`/`)
 - `InlinePromptComposer.tsx`, `InlinePromptEditor.tsx` → Write Prompts mode
+- `PromptComposerModal.tsx` → Write Prompts / Test Agents modal overlay (portal-based, wide layout with eval toggle + run count)
+- `AgentTemplateModal.tsx` → Agent Template picker modal (portal-based, category tabs, template cards)
+- `TestPlansModal.tsx` → Test Plans picker modal (portal-based, API-driven plan list from /api/test-plans)
 - `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel
 - `ProgressTracker.tsx` → Run progress view
 - `RunDetail.tsx` → Results page (`/runs/:id`)
 - `JudgeReasoning.tsx` → Judge reasoning display (within run detail)
 - `Layout.tsx` → Header/navigation (all pages)
 - `GroundTruthUpload.tsx`, `FileAttachmentUpload.tsx`, `FileUpload.tsx` → Upload sections
+- `Tooltip.tsx` → Hover tooltips (used by icon buttons and modal headers)
 
 ### Step 2: Navigate and Verify
 

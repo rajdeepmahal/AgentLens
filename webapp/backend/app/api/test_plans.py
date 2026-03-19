@@ -115,11 +115,13 @@ async def get_test_plan(filename: str):
 
     Supports both flat filenames and subdirectory paths (e.g., "Fundamentals/golden.csv").
     """
-    # Sanitize to prevent path traversal
+    # Sanitize to prevent path traversal (including symlink attacks)
     safe_path = Path(filename)
     if ".." in safe_path.parts:
         raise HTTPException(status_code=400, detail="Invalid filename")
-    filepath = TEST_PLANS_DIR / safe_path
+    filepath = (TEST_PLANS_DIR / safe_path).resolve()
+    if not filepath.is_relative_to(TEST_PLANS_DIR.resolve()):
+        raise HTTPException(status_code=400, detail="Invalid filename")
     if not filepath.exists() or not filepath.suffix == ".csv":
         raise HTTPException(status_code=404, detail=f"Test plan not found: {filename}")
 

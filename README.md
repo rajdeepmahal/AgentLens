@@ -37,15 +37,17 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 ## Features
 
 ### Input Modes
-- **Scenario Upload** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
-- **Inline Prompt Authoring** — Write prompts and judge criteria directly in the UI without a scenario file; add up to 50 prompts with optional expected tool fields
-- **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM (inline mode)
+- **Upload File** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
+- **Write Prompts** — Write prompts and judge criteria in a modal overlay; add up to 50 prompts with optional expected tool fields
+- **Test Agents** — Run prompts against the `/conversation` endpoint (same as production AI Partner) with access to agent templates
+- **Test Plans** — Load pre-built CSV test plans from the server; plans are organized by category and load into the Write Prompts modal with editable criteria
+- **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM
+- **Agent Templates** — 23 pre-built templates across 4 categories (IR Research, Relationship Management, Earnings, CRM) sourced from the Q4 widget library
 
 ### Test Execution
 - **Scenario Selection** — Select or deselect individual scenarios before running
 - **Environment Selection** — Switch between Feature, Dev, Stage, and Prod environments
 - **Run Multiplication** — Repeat each scenario N times in a single run for consistency testing
-- **Parallel Execution** — Run up to 10 scenarios concurrently
 - **Real-time Progress** — WebSocket-based live updates with animated progress bar, duration tracking, status messages, and automatic reconnection
 - **Session Resume** — Refresh the page mid-run without losing progress
 
@@ -56,10 +58,19 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
 - **Tool Verification** — Validate that the agent calls expected tools during execution
 
+### Visualization
+- **Chart.js Rendering** — HTML viewer renders actual charts (pie, line, bar, dual-axis) in Q-Agent output by converting Highcharts-format configs to Chart.js; also renders KPI tiles and styled data tables
+- **Judge Visualization Rules** — Judge prompt includes 5 explicit rules for evaluating visual deliveries; `[TOOL EXECUTED]` annotations in synthesized text prove tool execution
+
 ### Results & Configuration
 - **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
 - **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
 - **Dark Mode** — Full dark mode support with top bar toggle; auto-detects OS preference on first visit
+
+### Security
+- **API Key Cleanup** — API keys are cleared from environment variables after each run
+- **Token Logging** — Token prefixes are no longer logged
+- **Path Traversal Hardening** — File path validation uses `resolve()` + `is_relative_to()` checks
 
 ## Quick Start
 
@@ -132,18 +143,23 @@ Running `./start.sh` generates a sample CSV file at `sample/sample-prompts.csv`.
 | `Judge-Criteria` | Yes | Pass/fail criteria the LLM judge evaluates against |
 | `FilePath` | No | Set to `Y` if the prompt requires a file attachment |
 
-### Two Ways to Create Tests
+### Four Ways to Create Tests
 
-AgentLens offers two input modes, toggled at the bottom of the home page:
+The landing page shows four icon buttons. Upload File opens inline; the other three open as modal overlays (`PromptComposerModal`).
 
 **Upload File** — Best for repeatable test suites. Drag-and-drop a YAML or CSV file. The app validates it and shows a table preview. Select which scenarios to include, then click the play button to start.
 
-**Write Prompts** — Best for quick ad-hoc testing. Click **Add Prompt** to create prompts directly in the UI. Each prompt card has:
+**Write Prompts** — Best for quick ad-hoc testing. Opens a modal where you click **Add Prompt** to create prompts. Each prompt card has:
 - A text area for the prompt
 - An optional **Expected Tool** field
 - **Judge Criteria** inputs (press Enter to add more)
-- **AI Suggest** button — generates criteria from your prompt using the configured LLM (appears when prompt is 10+ characters and LLM is configured)
+- **AI Suggest** button — generates criteria from your prompt using the configured LLM
+- **Agent Template** button — pick from 23 pre-built templates across 4 categories (IR Research, Relationship Management, Earnings, CRM)
 - Dismiss (X) buttons on each AI suggestion chip
+
+**Test Agents** — Runs prompts against the `/conversation` endpoint (same as production AI Partner). Same modal UI as Write Prompts with access to agent templates. Use this to test the agent exactly as end users experience it.
+
+**Test Plans** — Click the Test Plans icon to browse pre-loaded CSV test plans organized in subdirectories (`fundamentals/`, `master-prompts/`). Select a plan and its prompts load into the Write Prompts modal with editable criteria. API-driven: `GET /api/test-plans` lists available plans, `GET /api/test-plans/{filename}` loads prompts. To add a new plan, drop a CSV file in the `test_plans/` directory.
 
 ### Workflow
 
@@ -157,16 +173,20 @@ Click the **Settings** gear icon in the top bar to configure:
 | **Q4 Credentials** | Organization ID, User ID, Email, Password |
 | **Organization Metadata** | Organization name, Symbol, Exchange, Q4 Security ID |
 | **LLM Judge** | Model selection, API key |
-| **Execution** | Q-Agent version, parallel workers (1-10), retries (0-5), timeout, run count (1-10), streaming |
+| **Execution** | Retries (0-5), timeout |
+
+Run count (1-10) is controlled via a stepper in the modal header (visible in isolated/separate-chats mode only). Parallel workers (3 for isolated, 1 for shared), streaming (always on), and Q-Agent version (`sidecar-v1-memory`) are hardcoded and no longer user-configurable.
 
 Settings persist in localStorage between sessions. Passwords and API keys are stored in sessionStorage (cleared when the tab closes).
 
 #### 2. Create Test Scenarios
 
-Choose **Upload File** or **Write Prompts** mode:
+Choose one of the four input modes from the landing page icon buttons:
 
 - **Upload File**: Drag-and-drop your `.yaml` or `.csv` file. Select scenarios from the table preview.
-- **Write Prompts**: Click **Add Prompt** to author prompts and criteria inline. Use **AI Suggest** for criteria recommendations.
+- **Write Prompts**: Opens a modal — click **Add Prompt** to author prompts and criteria. Use **AI Suggest** or **Agent Template** for quick setup.
+- **Test Agents**: Opens a modal — same as Write Prompts but runs against the production `/conversation` endpoint.
+- **Test Plans**: Browse pre-loaded CSV plans, select one, and its prompts load into the modal for editing.
 
 #### 3. (Optional) Add Ground Truth
 
@@ -293,7 +313,7 @@ AgentLens/
 ├── src/                     # Core evaluation engine
 │   ├── adapters/           # QAgent API adapter + response parser
 │   ├── services/eds/       # Edge Data Service client (file uploads)
-│   └── test_helpers/       # Scenario runner, logger, HTML viewer, normalizer
+│   └── test_helpers/       # Scenario runner, logger, HTML viewer, widget renderer, normalizer
 ├── webapp/
 │   ├── backend/
 │   │   ├── app/
@@ -302,7 +322,8 @@ AgentLens/
 │   │   │   │   ├── scenarios.py        # Scenario file upload + validation
 │   │   │   │   ├── ground_truth.py     # Ground truth dataset upload
 │   │   │   │   ├── attachments.py      # File attachment upload
-│   │   │   │   ├── suggest_criteria.py # AI criteria generation (inline mode)
+│   │   │   │   ├── suggest_criteria.py # AI criteria generation
+│   │   │   │   ├── test_plans.py      # Test plan listing and loading
 │   │   │   │   └── websocket.py        # Real-time progress streaming
 │   │   │   ├── core/       # App state, models
 │   │   │   ├── schemas/    # Pydantic request/response models
@@ -310,9 +331,10 @@ AgentLens/
 │   │   └── tests/          # Backend test suite
 │   └── frontend/
 │       └── src/
-│           ├── components/  # ChatBubble, ProgressTracker, InlinePromptEditor, etc.
+│           ├── components/  # ChatBubble, ProgressTracker, PromptComposerModal, etc.
 │           ├── contexts/    # ChatContext (state management), ConfigPanelContext (settings panel)
 │           └── pages/       # ChatPage (home), NewRun (run setup), RunDetail (results)
+├── test_plans/              # Pre-loaded CSV test plans (subdirs: fundamentals/, master-prompts/)
 ├── pyproject.toml           # Core Python dependencies
 └── uv.lock                  # Locked dependency versions
 ```

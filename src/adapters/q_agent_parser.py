@@ -379,15 +379,17 @@ class QAgentResponseParser:
                 parts.append("\n".join(lines))
 
             elif name in _KPI_TOOLS:
-                title = args.get("title", "")
-                # KPIs can be in "kpis", "tiles", or as a top-level list
-                kpis = args.get("kpis") or args.get("tiles") or args.get("items") or []
                 # If args itself is a list (top-level array), use it directly
                 if isinstance(args, list):
+                    title = ""
                     kpis = args
-                # Single KPI object at top level (has label/value but no kpis key)
-                elif not kpis and ("label" in args or "name" in args):
-                    kpis = [args]
+                else:
+                    title = args.get("title", "")
+                    # KPIs can be in "kpis", "tiles", or as a top-level list
+                    kpis = args.get("kpis") or args.get("tiles") or args.get("items") or []
+                    # Single KPI object at top level (has label/value but no kpis key)
+                    if not kpis and ("label" in args or "name" in args):
+                        kpis = [args]
                 lines = []
                 if title:
                     lines.append(f"**{title}** (KPI Dashboard)")

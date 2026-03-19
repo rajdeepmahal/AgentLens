@@ -81,7 +81,7 @@ export default function InlinePromptComposer({
       }
     }, 500);
     return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
-  }, [prompts]);
+  }, [prompts, activeKey]);
 
   // Notify parent on change
   useEffect(() => {
