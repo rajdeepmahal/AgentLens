@@ -25,15 +25,25 @@ import {
   BarChart3,
 } from 'lucide-react';
 import PipelineNode from '../components/flow/PipelineNode';
+import AnimatedEdge from '../components/flow/AnimatedEdge';
+import HeadlineNode from '../components/flow/HeadlineNode';
+import UserNode from '../components/flow/UserNode';
+import PlatformNode from '../components/flow/PlatformNode';
 
 /* ── Node detail content (shown when a node is focused) ────────── */
 
 const q4LogoSrc = new URL('../assets/q4-logo.png', import.meta.url).href;
 const agentLensLogoSrc = new URL('../assets/detective.apng', import.meta.url).href;
 
+const anthropicLogoSrc = new URL('../assets/anthropic-logo.png', import.meta.url).href;
+const openaiLogoSrc = new URL('../assets/openai-logo.png', import.meta.url).href;
+
 interface ModelBadge {
   provider: string;
   models: string[];
+  logoSrc?: string;
+  /** 'dark' = logo is dark colored (needs invert in dark mode), 'light' = logo is light colored (needs invert in light mode) */
+  logoVariant?: 'dark' | 'light';
 }
 
 const NODE_DETAILS: Record<string, {
@@ -133,69 +143,90 @@ const NODE_DETAILS: Record<string, {
     ],
   },
   judge: {
-    label: 'Judge LLM',
+    label: 'Judge',
     icon: Scale,
     color: 'teal',
     tagline: 'A separate AI that evaluates the relevance, completeness, and faithfulness of QAgent\'s answers.',
     bullets: [
       'Reviews the full picture — the response, tool calls, and your criteria',
       'Every criterion is checked individually — did the agent meet it or not?',
-      'Three possible outcomes: Pass, Fail, or Needs Review — with a clear explanation for each',
+      'Three possible outcomes: Pass, Fail, or Needs Review — with a clear explanation',
       'Pick your judge model from leading AI providers',
     ],
     modelBadges: [
-      { provider: 'Anthropic', models: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku'] },
-      { provider: 'OpenAI', models: ['GPT-4o Mini'] },
+      { provider: 'Anthropic', models: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku'], logoSrc: anthropicLogoSrc },
+      { provider: 'OpenAI', models: ['GPT-4o Mini'], logoSrc: openaiLogoSrc, logoVariant: 'light' },
     ],
   },
   results: {
-    label: 'Results Dashboard',
+    label: 'Results',
     icon: BarChart3,
     color: 'green',
-    tagline: 'See exactly how well the agent performed — at a glance or in detail.',
+    tagline: 'See how the agent performed — at a glance or in detail.',
     bullets: [
-      'Clear Pass or Fail result for every prompt and criterion',
-      'Expand any result to read the full agent response',
-      'Compare different evaluation runs side-by-side',
-      'Track whether the agent is getting better or worse over time',
+      'Clear Pass, Fail, or Needs Review for every prompt and criterion',
+      'Expand any result to read the full agent response and tool calls',
+      'See the judge\'s reasoning behind each verdict',
+      'Export and share results with your team',
     ],
   },
 };
 
 /* ── Node positions ────────────────────────────────────────────── */
 
+const ENGINE_Y = 180;
+const RIGHT_Y = ENGINE_Y + 20; // same center line as engine for straight arrows
+
 const initialNodes: Node[] = [
-  { id: 'upload-csv', type: 'pipeline', position: { x: 0, y: 0 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts and criteria from a CSV file', color: 'amber', small: true } },
-  { id: 'test-plans', type: 'pipeline', position: { x: 0, y: 120 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Standardized test suites — Ownership, Fundamentals, etc.', color: 'amber', small: true } },
-  { id: 'agent-templates', type: 'pipeline', position: { x: 0, y: 240 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured QAgent workflow templates', color: 'amber', small: true } },
-  { id: 'custom-prompts', type: 'pipeline', position: { x: 0, y: 360 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Write your own prompts with custom judge criteria', color: 'amber', small: true } },
-  { id: 'files', type: 'pipeline', position: { x: 0, y: 480 }, data: { label: 'Document Upload', icon: 'paperclip', description: 'Upload one document and evaluate all your prompts against it', color: 'slate', small: true } },
-  { id: 'engine', type: 'pipeline', position: { x: 400, y: 180 }, data: { label: 'AgentLens Engine', icon: 'cpu', description: 'Setup, orchestration, and live progress — all in one place', color: 'purple', highlight: true, imageSrc: agentLensLogoSrc } },
-  { id: 'qagent', type: 'pipeline', position: { x: 750, y: 110 }, data: { label: 'QAgent', icon: 'bot', description: 'The AI agent being tested', color: 'blue', imageSrc: q4LogoSrc } },
-  { id: 'judge', type: 'pipeline', position: { x: 750, y: 350 }, data: { label: 'Judge LLM', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
-  { id: 'results', type: 'pipeline', position: { x: 1100, y: 220 }, data: { label: 'Results Dashboard', icon: 'chart', description: 'See Pass/Fail results and compare runs', color: 'green' } },
+  // Headline
+  { id: 'headline', type: 'headline', position: { x: 350, y: -70 }, data: { title: 'Evaluate your AI agent\'s answers', subtitle: 'From prompts to verdicts in minutes' }, draggable: false, selectable: false },
+
+  // User
+  { id: 'user', type: 'user', position: { x: -140, y: 200 }, data: { label: 'User' } },
+
+  // 5 input nodes on the left
+  { id: 'upload-csv', type: 'pipeline', position: { x: 50, y: 0 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts and criteria from a CSV file', color: 'amber', small: true } },
+  { id: 'test-plans', type: 'pipeline', position: { x: 50, y: 120 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Standardized evaluation suites', color: 'amber', small: true } },
+  { id: 'agent-templates', type: 'pipeline', position: { x: 50, y: 240 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured QAgent workflow templates', color: 'amber', small: true } },
+  { id: 'custom-prompts', type: 'pipeline', position: { x: 50, y: 360 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Write your own prompts with custom judge criteria', color: 'amber', small: true } },
+  { id: 'files', type: 'pipeline', position: { x: 50, y: 480 }, data: { label: 'Document Upload', icon: 'paperclip', description: 'Upload one document and evaluate all your prompts against it', color: 'slate', small: true } },
+
+  // Engine in the center
+  { id: 'engine', type: 'pipeline', position: { x: 400, y: ENGINE_Y }, data: { label: 'AgentLens Engine', icon: 'cpu', description: 'Setup, orchestration, and live progress — all in one place', color: 'purple', highlight: true, imageSrc: agentLensLogoSrc } },
+
+  // QAgent, Judge, Results — all on SAME horizontal line, flowing right
+  { id: 'qagent', type: 'pipeline', position: { x: 730, y: RIGHT_Y }, data: { label: 'QAgent', icon: 'bot', description: 'The AI agent being evaluated', color: 'blue', imageSrc: q4LogoSrc } },
+  { id: 'judge', type: 'pipeline', position: { x: 1030, y: RIGHT_Y }, data: { label: 'Judge', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
+  { id: 'results', type: 'pipeline', position: { x: 1340, y: RIGHT_Y }, data: { label: 'Results', icon: 'chart', description: 'View Pass, Fail, or Needs Review at a glance', color: 'green' } },
 ];
 
 /* ── Edge definitions ──────────────────────────────────────────── */
 
-const baseEdgeStyle = { strokeWidth: 2, stroke: '#8b5cf6' };
-const inputEdgeStyle = { ...baseEdgeStyle, stroke: '#f59e0b' };
-const inputMarker = { type: MarkerType.ArrowClosed as const, color: '#f59e0b', width: 14, height: 14 };
-
 const initialEdges: Edge[] = [
-  { id: 'csv-engine', source: 'upload-csv', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
-  { id: 'plans-engine', source: 'test-plans', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
-  { id: 'templates-engine', source: 'agent-templates', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
-  { id: 'custom-engine', source: 'custom-prompts', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
-  { id: 'files-engine', source: 'files', target: 'engine', sourceHandle: 'right', targetHandle: 'bottom', animated: true, style: { ...baseEdgeStyle, stroke: '#64748b' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 } },
-  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', animated: true, style: { ...baseEdgeStyle, stroke: '#8b5cf6' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
-  { id: 'qagent-judge', source: 'qagent', target: 'judge', sourceHandle: 'bottom', targetHandle: 'top', animated: true, style: { ...baseEdgeStyle, stroke: '#3b82f6' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
-  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'right', targetHandle: 'left', animated: true, style: { ...baseEdgeStyle, stroke: '#22c55e' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
+  // User → Inputs
+  { id: 'user-csv', source: 'user', target: 'upload-csv', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+  { id: 'user-plans', source: 'user', target: 'test-plans', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+  { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+  { id: 'user-custom', source: 'user', target: 'custom-prompts', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.2 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+  { id: 'user-files', source: 'user', target: 'files', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.8 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+
+  // Inputs → Engine (all converge)
+  { id: 'csv-engine', source: 'upload-csv', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', color: '#f59e0b', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+  { id: 'plans-engine', source: 'test-plans', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📝', color: '#f59e0b', duration: 3.5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+  { id: 'templates-engine', source: 'agent-templates', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '🧩', color: '#f59e0b', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+  { id: 'custom-engine', source: 'custom-prompts', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '✏️', color: '#f59e0b', duration: 3.2 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+  { id: 'files-engine', source: 'files', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📄', color: '#f59e0b', duration: 3.8 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+
+  // Engine → QAgent → Judge → Results (straight horizontal, all same Y)
+  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', color: '#8b5cf6', duration: 2.5, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
+  { id: 'qagent-judge', source: 'qagent', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '🤖', color: '#3b82f6', duration: 2.8, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
+  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '✅', color: '#22c55e', duration: 2.5, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
 
-const nodeTypes: NodeTypes = { pipeline: PipelineNode };
+const nodeTypes: NodeTypes = { pipeline: PipelineNode, headline: HeadlineNode, user: UserNode, platform: PlatformNode };
+const edgeTypes = { animated: AnimatedEdge };
 
 /* ── Step order for header pills ───────────────────────────────── */
 
@@ -341,6 +372,7 @@ export default function HowItWorksPage(): JSX.Element {
             onEdgesChange={onEdgesChange}
             onNodeClick={handleNodeClick}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             fitViewOptions={{ padding: 0.06 }}
             nodesDraggable={false}
@@ -425,9 +457,21 @@ export default function HowItWorksPage(): JSX.Element {
                         const isAnthropic = badge.provider === 'Anthropic';
                         return (
                           <div key={badge.provider} className="flex items-start gap-2.5">
-                            <span className="text-xs font-bold text-surface-700 dark:text-surface-300 w-20 flex-shrink-0 pt-0.5">
-                              {badge.provider}
-                            </span>
+                            <div className="flex items-center gap-1.5 w-24 flex-shrink-0 pt-0.5">
+                              {badge.logoSrc && (
+                                <img
+                                  src={badge.logoSrc}
+                                  alt={badge.provider}
+                                  className={`w-6 h-6 object-contain rounded ${
+                                    badge.logoVariant === 'dark' ? 'dark:invert' :
+                                    badge.logoVariant === 'light' ? 'invert dark:invert-0' : ''
+                                  }`}
+                                />
+                              )}
+                              <span className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                                {badge.provider}
+                              </span>
+                            </div>
                             <div className="flex flex-wrap gap-1.5">
                               {badge.models.map((model) => (
                                 <span
