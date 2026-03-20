@@ -87,16 +87,19 @@ interface PipelineNodeData {
   small?: boolean;
   highlight?: boolean;
   active?: boolean;
+  imageSrc?: string;
+  wide?: boolean;
   [key: string]: unknown;
 }
 
 function PipelineNode({ data }: NodeProps): JSX.Element {
-  const { label, icon, description, color, small, highlight, active } = data as PipelineNodeData;
+  const { label, icon, description, color, small, highlight, active, imageSrc } = data as PipelineNodeData;
   const colors = COLOR_MAP[color] ?? COLOR_MAP.slate;
   const Icon = ICON_MAP[icon] ?? Cpu;
 
   const isActive = active;
-  const width = small ? 'w-52' : highlight ? 'w-64' : 'w-56';
+  const wide = (data as PipelineNodeData).wide;
+  const width = small ? 'w-52' : (highlight || wide) ? 'w-64' : 'w-56';
 
   return (
     <>
@@ -111,8 +114,8 @@ function PipelineNode({ data }: NodeProps): JSX.Element {
       {/* Node card */}
       <div
         className={`${width} rounded-xl border-2 ${isActive ? colors.activeBorder : colors.border} ${colors.bg}
-          backdrop-blur-sm transition-all duration-500 ease-out
-          ${isActive ? `shadow-lg ${colors.glow} scale-105` : 'shadow-sm scale-100'}
+          backdrop-blur-sm transition-all duration-300 ease-out cursor-pointer
+          ${isActive ? `shadow-lg ${colors.glow} scale-105` : 'shadow-sm scale-100 hover:shadow-md hover:scale-[1.03] hover:border-primary-400 dark:hover:border-primary-500'}
           ${highlight ? 'ring-1 ring-primary-200/50 dark:ring-primary-800/50' : ''}
         `}
       >
@@ -120,8 +123,13 @@ function PipelineNode({ data }: NodeProps): JSX.Element {
           {/* Icon + Title */}
           <div className="flex items-center gap-2.5">
             <div className={`${small ? 'p-1.5' : 'p-2'} rounded-lg ${colors.bg} border ${colors.border}
-              transition-all duration-500 ${isActive ? 'scale-110' : ''}`}>
-              <Icon className={`${small ? 'w-3.5 h-3.5' : 'w-4.5 h-4.5'} ${colors.icon} transition-colors`} />
+              transition-all duration-500 ${isActive ? 'scale-110' : ''} animate-float`}
+              style={{ animationDelay: `${(label.charCodeAt(0) % 5) * 0.4}s` }}>
+              {imageSrc ? (
+                <img src={imageSrc} alt={label} className={`${small ? 'w-3.5 h-3.5' : 'w-5 h-5'} object-contain`} />
+              ) : (
+                <Icon className={`${small ? 'w-3.5 h-3.5' : 'w-4.5 h-4.5'} ${colors.icon} transition-colors`} />
+              )}
             </div>
             <div className="min-w-0">
               <h3 className={`${small ? 'text-xs' : 'text-sm'} font-bold text-surface-800 dark:text-surface-100 leading-tight`}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   ReactFlow,
   Background,
@@ -11,323 +11,292 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import {
+  ArrowLeft,
+  X,
+  Upload,
+  ClipboardList,
+  LayoutTemplate,
+  PenLine,
+  Paperclip,
+  Cpu,
+  Bot,
+  Scale,
+  BarChart3,
+} from 'lucide-react';
 import PipelineNode from '../components/flow/PipelineNode';
 
-/* ── Node positions (left → right, top → bottom) ──────────────── */
+/* ── Node detail content (shown when a node is focused) ────────── */
+
+const q4LogoSrc = new URL('../assets/q4-logo.png', import.meta.url).href;
+const agentLensLogoSrc = new URL('../assets/detective.apng', import.meta.url).href;
+
+interface ModelBadge {
+  provider: string;
+  models: string[];
+}
+
+const NODE_DETAILS: Record<string, {
+  label: string;
+  icon: React.ElementType;
+  color: string;
+  tagline: string;
+  bullets: string[];
+  imageSrc?: string;
+  modelBadges?: ModelBadge[];
+}> = {
+  'upload-csv': {
+    label: 'Upload Scenarios',
+    icon: Upload,
+    color: 'amber',
+    tagline: 'Bulk-load evaluation scenarios from a CSV file and run them all at once.',
+    bullets: [
+      'Upload a CSV with prompts, judge criteria, and expected tools',
+      'Supports dozens of scenarios in a single file',
+      'Scenarios appear as selectable cards — pick which ones to run',
+      'Attach files to individual scenarios for context-aware evaluation',
+    ],
+  },
+  'test-plans': {
+    label: 'Pre-Built Test Plans',
+    icon: ClipboardList,
+    color: 'amber',
+    tagline: 'Ready-to-run, standardized evaluation suites designed for consistent quality tracking.',
+    bullets: [
+      'Choose from plans like Ownership, Fundamentals, Financial Metrics',
+      'Each plan contains curated prompts with pre-defined judge criteria',
+      'Prompts are locked to ensure repeatable, comparable results across runs',
+      'Judge criteria remain editable — tune how strictly you evaluate',
+    ],
+  },
+  'agent-templates': {
+    label: 'Agent Templates',
+    icon: LayoutTemplate,
+    color: 'amber',
+    tagline: 'Pre-configured QAgent workflow templates for common evaluation patterns.',
+    bullets: [
+      'Select from templates covering standard agent capabilities',
+      'Each template provides a pre-written prompt for a specific workflow',
+      'Prompt is locked after selection — ensures consistent evaluation',
+      'Add your own judge criteria to evaluate the agent\'s performance',
+    ],
+  },
+  'custom-prompts': {
+    label: 'Custom Prompts',
+    icon: PenLine,
+    color: 'amber',
+    tagline: 'Full control — write your own prompts with custom judge criteria.',
+    bullets: [
+      'Write any prompt to evaluate specific agent capabilities',
+      'Define custom judge criteria (e.g., "Q must include a numeric value")',
+      'AI-powered suggestions help generate criteria automatically',
+      'Add up to 100 prompts per run with individual file attachments',
+    ],
+  },
+  files: {
+    label: 'Document Upload',
+    icon: Paperclip,
+    color: 'slate',
+    tagline: 'Upload a single document and evaluate all your prompts against it.',
+    bullets: [
+      'Upload one PDF, CSV, or text file per evaluation run',
+      'All prompts in the run use that same document as context',
+      'Evaluate whether the agent accurately extracts and answers from your file',
+      'Ideal for validating financial reports, data tables, and company filings',
+    ],
+  },
+  engine: {
+    label: 'AgentLens Engine',
+    icon: Cpu,
+    color: 'purple',
+    imageSrc: agentLensLogoSrc,
+    tagline: 'Configure once, evaluate at scale — the engine handles the rest.',
+    bullets: [
+      'Choose your Q4 environment, organization, and judge model',
+      'Run multiple evaluations in parallel for faster results',
+      'Track live progress as each evaluation completes',
+      'Automatically manages authentication and session handling',
+      'Settings are saved so you only configure once',
+    ],
+  },
+  qagent: {
+    label: 'QAgent',
+    icon: Bot,
+    color: 'blue',
+    imageSrc: q4LogoSrc,
+    tagline: 'The AI agent you\'re evaluating — Q4\'s intelligent assistant.',
+    bullets: [
+      'Evaluate it across Dev, Stage, or Production environments',
+      'Each prompt is sent as a real conversation with the agent',
+      'Run each prompt in its own session or as a multi-turn conversation',
+      'The agent responds with answers, data, charts, and tool actions',
+    ],
+  },
+  judge: {
+    label: 'Judge LLM',
+    icon: Scale,
+    color: 'teal',
+    tagline: 'A separate AI that evaluates the relevance, completeness, and faithfulness of QAgent\'s answers.',
+    bullets: [
+      'Reviews the full picture — the response, tool calls, and your criteria',
+      'Every criterion is checked individually — did the agent meet it or not?',
+      'Three possible outcomes: Pass, Fail, or Needs Review — with a clear explanation for each',
+      'Pick your judge model from leading AI providers',
+    ],
+    modelBadges: [
+      { provider: 'Anthropic', models: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku'] },
+      { provider: 'OpenAI', models: ['GPT-4o Mini'] },
+    ],
+  },
+  results: {
+    label: 'Results Dashboard',
+    icon: BarChart3,
+    color: 'green',
+    tagline: 'See exactly how well the agent performed — at a glance or in detail.',
+    bullets: [
+      'Clear Pass or Fail result for every prompt and criterion',
+      'Expand any result to read the full agent response',
+      'Compare different evaluation runs side-by-side',
+      'Track whether the agent is getting better or worse over time',
+    ],
+  },
+};
+
+/* ── Node positions ────────────────────────────────────────────── */
 
 const initialNodes: Node[] = [
-  // ── Layer 1: User Input Methods ──
-  {
-    id: 'upload-csv',
-    type: 'pipeline',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Upload Scenarios',
-      icon: 'upload',
-      description: 'Bulk-load prompts and criteria from a CSV file',
-      color: 'amber',
-      small: true,
-    },
-  },
-  {
-    id: 'test-plans',
-    type: 'pipeline',
-    position: { x: 0, y: 120 },
-    data: {
-      label: 'Pre-Built Test Plans',
-      icon: 'clipboard',
-      description: 'Standardized test suites — Ownership, Fundamentals, etc.',
-      color: 'amber',
-      small: true,
-    },
-  },
-  {
-    id: 'agent-templates',
-    type: 'pipeline',
-    position: { x: 0, y: 240 },
-    data: {
-      label: 'Agent Templates',
-      icon: 'template',
-      description: 'Pre-configured QAgent workflow templates',
-      color: 'amber',
-      small: true,
-    },
-  },
-  {
-    id: 'custom-prompts',
-    type: 'pipeline',
-    position: { x: 0, y: 360 },
-    data: {
-      label: 'Custom Prompts',
-      icon: 'pen',
-      description: 'Write your own prompts with custom judge criteria',
-      color: 'amber',
-      small: true,
-    },
-  },
-  {
-    id: 'files',
-    type: 'pipeline',
-    position: { x: 0, y: 480 },
-    data: {
-      label: 'File Attachments',
-      icon: 'paperclip',
-      description: 'EDS Upload — PDF, CSV, text for context-aware testing',
-      color: 'slate',
-      small: true,
-    },
-  },
-
-  // ── Layer 2: AgentLens Engine ──
-  {
-    id: 'config',
-    type: 'pipeline',
-    position: { x: 400, y: 0 },
-    data: {
-      label: 'Configuration',
-      icon: 'settings',
-      description: 'Environment, Credentials, Org Metadata, LLM Judge Model',
-      color: 'slate',
-      small: true,
-    },
-  },
-  {
-    id: 'engine',
-    type: 'pipeline',
-    position: { x: 400, y: 220 },
-    data: {
-      label: 'AgentLens Engine',
-      icon: 'cpu',
-      description: 'Parallel Workers, Test Orchestration, Real-Time WebSocket Updates',
-      color: 'purple',
-      highlight: true,
-    },
-  },
-
-  // ── Layer 3: External Services ──
-  {
-    id: 'qagent',
-    type: 'pipeline',
-    position: { x: 750, y: 110 },
-    data: {
-      label: 'QAgent API',
-      icon: 'bot',
-      description: 'Dev / Stage / Prod — AI Partner API',
-      color: 'blue',
-    },
-  },
-  {
-    id: 'judge',
-    type: 'pipeline',
-    position: { x: 750, y: 350 },
-    data: {
-      label: 'Judge LLM',
-      icon: 'scale',
-      description: 'GPT-4o Mini, Claude Haiku, Claude Sonnet, Claude Opus',
-      color: 'teal',
-    },
-  },
-
-  // ── Layer 4: Output ──
-  {
-    id: 'results',
-    type: 'pipeline',
-    position: { x: 1100, y: 220 },
-    data: {
-      label: 'Results Dashboard',
-      icon: 'chart',
-      description: 'Pass/Fail Scores, Criteria Breakdown, Run Comparison',
-      color: 'green',
-    },
-  },
+  { id: 'upload-csv', type: 'pipeline', position: { x: 0, y: 0 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts and criteria from a CSV file', color: 'amber', small: true } },
+  { id: 'test-plans', type: 'pipeline', position: { x: 0, y: 120 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Standardized test suites — Ownership, Fundamentals, etc.', color: 'amber', small: true } },
+  { id: 'agent-templates', type: 'pipeline', position: { x: 0, y: 240 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured QAgent workflow templates', color: 'amber', small: true } },
+  { id: 'custom-prompts', type: 'pipeline', position: { x: 0, y: 360 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Write your own prompts with custom judge criteria', color: 'amber', small: true } },
+  { id: 'files', type: 'pipeline', position: { x: 0, y: 480 }, data: { label: 'Document Upload', icon: 'paperclip', description: 'Upload one document and evaluate all your prompts against it', color: 'slate', small: true } },
+  { id: 'engine', type: 'pipeline', position: { x: 400, y: 180 }, data: { label: 'AgentLens Engine', icon: 'cpu', description: 'Setup, orchestration, and live progress — all in one place', color: 'purple', highlight: true, imageSrc: agentLensLogoSrc } },
+  { id: 'qagent', type: 'pipeline', position: { x: 750, y: 110 }, data: { label: 'QAgent', icon: 'bot', description: 'The AI agent being tested', color: 'blue', imageSrc: q4LogoSrc } },
+  { id: 'judge', type: 'pipeline', position: { x: 750, y: 350 }, data: { label: 'Judge LLM', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
+  { id: 'results', type: 'pipeline', position: { x: 1100, y: 220 }, data: { label: 'Results Dashboard', icon: 'chart', description: 'See Pass/Fail results and compare runs', color: 'green' } },
 ];
 
 /* ── Edge definitions ──────────────────────────────────────────── */
 
-const baseEdgeStyle = {
-  strokeWidth: 2,
-  stroke: '#8b5cf6',
-};
-
+const baseEdgeStyle = { strokeWidth: 2, stroke: '#8b5cf6' };
 const inputEdgeStyle = { ...baseEdgeStyle, stroke: '#f59e0b' };
 const inputMarker = { type: MarkerType.ArrowClosed as const, color: '#f59e0b', width: 14, height: 14 };
 
 const initialEdges: Edge[] = [
-  {
-    id: 'csv-engine',
-    source: 'upload-csv',
-    target: 'engine',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: inputEdgeStyle,
-    markerEnd: inputMarker,
-  },
-  {
-    id: 'plans-engine',
-    source: 'test-plans',
-    target: 'engine',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: inputEdgeStyle,
-    label: 'Prompts & Criteria',
-    labelStyle: { fill: '#9ca3af', fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: inputMarker,
-  },
-  {
-    id: 'templates-engine',
-    source: 'agent-templates',
-    target: 'engine',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: inputEdgeStyle,
-    markerEnd: inputMarker,
-  },
-  {
-    id: 'custom-engine',
-    source: 'custom-prompts',
-    target: 'engine',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: inputEdgeStyle,
-    markerEnd: inputMarker,
-  },
-  {
-    id: 'files-engine',
-    source: 'files',
-    target: 'engine',
-    sourceHandle: 'right',
-    targetHandle: 'bottom',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#64748b' },
-    label: 'Documents',
-    labelStyle: { fill: '#9ca3af', fontSize: 9, fontWeight: 500 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 },
-  },
-  {
-    id: 'config-engine',
-    source: 'config',
-    target: 'engine',
-    sourceHandle: 'bottom',
-    targetHandle: 'top',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#64748b' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 },
-  },
-  {
-    id: 'engine-qagent',
-    source: 'engine',
-    target: 'qagent',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#8b5cf6' },
-    label: 'Test Execution',
-    labelStyle: { fill: '#9ca3af', fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 },
-  },
-  {
-    id: 'qagent-judge',
-    source: 'qagent',
-    target: 'judge',
-    sourceHandle: 'bottom',
-    targetHandle: 'top',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#3b82f6' },
-    label: 'Agent Response',
-    labelStyle: { fill: '#9ca3af', fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 },
-  },
-  {
-    id: 'engine-judge',
-    source: 'engine',
-    target: 'judge',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#14b8a6' },
-    label: 'Criteria + Response',
-    labelStyle: { fill: '#9ca3af', fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 },
-  },
-  {
-    id: 'judge-results',
-    source: 'judge',
-    target: 'results',
-    sourceHandle: 'right',
-    targetHandle: 'left',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#22c55e' },
-    label: 'Scored Evaluation',
-    labelStyle: { fill: '#9ca3af', fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 },
-  },
-  {
-    id: 'qagent-results',
-    source: 'qagent',
-    target: 'results',
-    sourceHandle: 'right',
-    targetHandle: 'top',
-    animated: true,
-    style: { ...baseEdgeStyle, stroke: '#3b82f6', strokeDasharray: '6 3' },
-    label: 'Raw Response',
-    labelStyle: { fill: '#6b7280', fontSize: 9, fontWeight: 500 },
-    labelBgStyle: { fill: 'transparent' },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 14, height: 14 },
-  },
+  { id: 'csv-engine', source: 'upload-csv', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
+  { id: 'plans-engine', source: 'test-plans', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
+  { id: 'templates-engine', source: 'agent-templates', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
+  { id: 'custom-engine', source: 'custom-prompts', target: 'engine', sourceHandle: 'right', targetHandle: 'left', animated: true, style: inputEdgeStyle, markerEnd: inputMarker },
+  { id: 'files-engine', source: 'files', target: 'engine', sourceHandle: 'right', targetHandle: 'bottom', animated: true, style: { ...baseEdgeStyle, stroke: '#64748b' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 } },
+  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', animated: true, style: { ...baseEdgeStyle, stroke: '#8b5cf6' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
+  { id: 'qagent-judge', source: 'qagent', target: 'judge', sourceHandle: 'bottom', targetHandle: 'top', animated: true, style: { ...baseEdgeStyle, stroke: '#3b82f6' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
+  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'right', targetHandle: 'left', animated: true, style: { ...baseEdgeStyle, stroke: '#22c55e' }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
 
-const nodeTypes: NodeTypes = {
-  pipeline: PipelineNode,
+const nodeTypes: NodeTypes = { pipeline: PipelineNode };
+
+/* ── Step order for header pills ───────────────────────────────── */
+
+const STEP_ORDER = ['upload-csv', 'test-plans', 'agent-templates', 'custom-prompts', 'files', 'engine', 'qagent', 'judge', 'results'];
+
+const STEP_LABELS: Record<string, string> = {
+  'upload-csv': 'Upload',
+  'test-plans': 'Plans',
+  'agent-templates': 'Templates',
+  'custom-prompts': 'Custom',
+  files: 'Files',
+  engine: 'Engine',
+  qagent: 'QAgent',
+  judge: 'Judge',
+  results: 'Results',
 };
 
-/* ── Step-by-step highlight animation ──────────────────────────── */
+/* ── Color mapping for detail card accent ──────────────────────── */
 
-const STEP_ORDER = ['upload-csv', 'test-plans', 'agent-templates', 'custom-prompts', 'files', 'config', 'engine', 'qagent', 'judge', 'results'];
-const STEP_INTERVAL = 2000;
+const ACCENT_COLORS: Record<string, { border: string; iconBg: string; iconText: string; bullet: string }> = {
+  amber:  { border: 'border-amber-300 dark:border-amber-700', iconBg: 'bg-amber-100 dark:bg-amber-900/50', iconText: 'text-amber-600 dark:text-amber-400', bullet: 'bg-amber-400' },
+  purple: { border: 'border-primary-300 dark:border-primary-700', iconBg: 'bg-primary-100 dark:bg-primary-900/50', iconText: 'text-primary-600 dark:text-primary-400', bullet: 'bg-primary-400' },
+  blue:   { border: 'border-blue-300 dark:border-blue-700', iconBg: 'bg-blue-100 dark:bg-blue-900/50', iconText: 'text-blue-600 dark:text-blue-400', bullet: 'bg-blue-400' },
+  teal:   { border: 'border-teal-300 dark:border-teal-700', iconBg: 'bg-teal-100 dark:bg-teal-900/50', iconText: 'text-teal-600 dark:text-teal-400', bullet: 'bg-teal-400' },
+  green:  { border: 'border-success-300 dark:border-success-700', iconBg: 'bg-success-100 dark:bg-success-900/50', iconText: 'text-success-600 dark:text-success-400', bullet: 'bg-success-400' },
+  slate:  { border: 'border-surface-300 dark:border-surface-600', iconBg: 'bg-surface-100 dark:bg-surface-800', iconText: 'text-surface-600 dark:text-surface-400', bullet: 'bg-surface-400' },
+};
 
 /* ── Page Component ────────────────────────────────────────────── */
 
 export default function HowItWorksPage(): JSX.Element {
   const navigate = useNavigate();
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [nodes, , onNodesChange] = useNodesState(initialNodes);
   const [edges, , onEdgesChange] = useEdgesState(initialEdges);
-  const [activeStep, setActiveStep] = useState(0);
+  const [focusedNode, setFocusedNode] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const originRef = useRef<{ x: string; y: string }>({ x: '50%', y: '50%' });
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Cycle through steps
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveStep(prev => (prev + 1) % STEP_ORDER.length);
-    }, STEP_INTERVAL);
-    return () => clearInterval(interval);
+  // Find the node's screen position relative to the flow container
+  const captureNodeOrigin = useCallback((nodeId: string) => {
+    const el = document.querySelector(`[data-id="${nodeId}"]`);
+    const container = containerRef.current;
+    if (el && container) {
+      const nodeRect = el.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const x = nodeRect.left + nodeRect.width / 2 - containerRect.left;
+      const y = nodeRect.top + nodeRect.height / 2 - containerRect.top;
+      originRef.current = { x: `${x}px`, y: `${y}px` };
+    } else {
+      originRef.current = { x: '50%', y: '50%' };
+    }
   }, []);
 
-  // Update node active state
-  useEffect(() => {
-    setNodes(nds =>
-      nds.map(n => ({
-        ...n,
-        data: { ...n.data, active: n.id === STEP_ORDER[activeStep] },
-      }))
-    );
-  }, [activeStep, setNodes]);
+  const openFocus = useCallback((nodeId: string) => {
+    if (closingTimer.current) clearTimeout(closingTimer.current);
+    captureNodeOrigin(nodeId);
+    setClosing(false);
+    setFocusedNode(nodeId);
+  }, [captureNodeOrigin]);
+
+  const handleNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
+    if (closing) return;
+    openFocus(node.id);
+  }, [closing, openFocus]);
+
+  const handlePillClick = useCallback((nodeId: string) => {
+    if (closing) return;
+    if (focusedNode === nodeId) {
+      closeFocus();
+    } else if (focusedNode) {
+      // Switch: pop-out current, then pop-in new
+      setClosing(true);
+      closingTimer.current = setTimeout(() => {
+        captureNodeOrigin(nodeId);
+        setClosing(false);
+        setFocusedNode(nodeId);
+      }, 280);
+    } else {
+      openFocus(nodeId);
+    }
+  }, [focusedNode, closing, openFocus, captureNodeOrigin]);
+
+  const closeFocus = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    closingTimer.current = setTimeout(() => {
+      setFocusedNode(null);
+      setClosing(false);
+    }, 280);
+  }, [closing]);
+
+  const isOverlayVisible = !!(focusedNode);
+  const detail = focusedNode ? NODE_DETAILS[focusedNode] : null;
+  const accent = detail ? ACCENT_COLORS[detail.color] ?? ACCENT_COLORS.slate : null;
 
   return (
     <div className="flex flex-col h-[calc(100vh-3rem)] animate-fade-in">
       {/* Compact header */}
-      <div className="flex-shrink-0 h-10 px-4 flex items-center justify-between border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm">
+      <div className="flex-shrink-0 h-10 px-4 flex items-center justify-between border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/')}
@@ -339,64 +308,151 @@ export default function HowItWorksPage(): JSX.Element {
             How It Works
           </h1>
           <span className="text-[10px] text-surface-400 dark:text-surface-500 hidden sm:inline">
-            AgentLens AI Agent Testing Pipeline
+            Click any step to learn more
           </span>
         </div>
 
         {/* Step pills */}
         <div className="hidden md:flex items-center gap-1">
-          {STEP_ORDER.map((step, i) => (
+          {STEP_ORDER.map((step) => (
             <button
               key={step}
-              onClick={() => setActiveStep(i)}
+              onClick={() => handlePillClick(step)}
               className={`px-2 py-0.5 text-[10px] font-semibold rounded-full transition-all duration-300
-                ${activeStep === i
+                ${focusedNode === step
                   ? 'bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300'
-                  : 'text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                  : 'text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'
                 }`}
             >
-              {
-                step === 'upload-csv' ? 'Upload' :
-                step === 'test-plans' ? 'Plans' :
-                step === 'agent-templates' ? 'Templates' :
-                step === 'custom-prompts' ? 'Custom' :
-                step === 'qagent' ? 'QAgent' :
-                step === 'judge' ? 'Judge' :
-                step
-              }
+              {STEP_LABELS[step] ?? step}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Flow diagram — takes all remaining space */}
-      <div className="flex-1 min-h-0">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.06 }}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          panOnDrag
-          zoomOnScroll
-          minZoom={0.3}
-          maxZoom={1.5}
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background
-            color="currentColor"
-            className="text-surface-200/50 dark:text-surface-700/30"
-            gap={24}
-            size={1}
-          />
-        </ReactFlow>
+      {/* Flow diagram + focus overlay */}
+      <div className="flex-1 min-h-0 relative" ref={containerRef}>
+        {/* Diagram */}
+        <div className={`w-full h-full transition-all duration-300 ${isOverlayVisible ? 'blur-sm opacity-40 pointer-events-none' : ''}`}>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodeClick={handleNodeClick}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={{ padding: 0.06 }}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            panOnDrag={!isOverlayVisible}
+            zoomOnScroll={!isOverlayVisible}
+            minZoom={0.3}
+            maxZoom={1.5}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background
+              color="currentColor"
+              className="text-surface-200/50 dark:text-surface-700/30"
+              gap={24}
+              size={1}
+            />
+          </ReactFlow>
+        </div>
+
+        {/* Focus overlay — detail card */}
+        {isOverlayVisible && detail && accent && (
+          <div
+            className="absolute inset-0 z-20 flex items-center justify-center"
+            onClick={closeFocus}
+          >
+            <div
+              className={`relative max-w-md w-full mx-4 rounded-2xl border-2 ${accent.border}
+                bg-white/95 dark:bg-surface-900/95 backdrop-blur-md shadow-2xl
+                ${closing ? 'animate-pop-out' : 'animate-pop-in'}`}
+              style={{ transformOrigin: `${originRef.current.x} ${originRef.current.y}` }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Close button */}
+              <button
+                onClick={closeFocus}
+                className="absolute top-3 right-3 p-1.5 rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="p-6">
+                {/* Icon + Title */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className={`p-3 rounded-xl ${accent.iconBg}`}>
+                    {detail.imageSrc ? (
+                      <img src={detail.imageSrc} alt={detail.label} className="w-7 h-7 object-contain" />
+                    ) : (
+                      <detail.icon className={`w-6 h-6 ${accent.iconText}`} />
+                    )}
+                  </div>
+                  <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">
+                    {detail.label}
+                  </h2>
+                </div>
+
+                {/* Tagline */}
+                <p className="text-sm text-surface-600 dark:text-surface-400 mb-5 leading-relaxed">
+                  {detail.tagline}
+                </p>
+
+                {/* Bullet points */}
+                <ul className="space-y-2.5">
+                  {detail.bullets.map((bullet, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <span className={`w-1.5 h-1.5 rounded-full ${accent.bullet} mt-1.5 flex-shrink-0`} />
+                      <span className="text-sm text-surface-700 dark:text-surface-300 leading-relaxed">
+                        {bullet}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Model badges */}
+                {detail.modelBadges && (
+                  <div className="mt-5 space-y-3">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-surface-400 dark:text-surface-500">
+                      Available Models
+                    </span>
+                    <div className="space-y-2.5">
+                      {detail.modelBadges.map((badge) => {
+                        const isAnthropic = badge.provider === 'Anthropic';
+                        return (
+                          <div key={badge.provider} className="flex items-start gap-2.5">
+                            <span className="text-xs font-bold text-surface-700 dark:text-surface-300 w-20 flex-shrink-0 pt-0.5">
+                              {badge.provider}
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {badge.models.map((model) => (
+                                <span
+                                  key={model}
+                                  className={`px-2 py-0.5 text-[11px] font-medium rounded-md border ${
+                                    isAnthropic
+                                      ? 'bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
+                                      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  }`}
+                                >
+                                  {model}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-
