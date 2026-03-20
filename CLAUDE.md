@@ -15,6 +15,34 @@ Do NOT commit if any step fails. Fix first, re-verify, then commit.
 
 ---
 
+## Feature Flags
+
+Major new features MUST be built behind a feature flag in `webapp/frontend/src/featureFlags.ts`. This applies to **big, multi-session features** (new evaluation modes, authentication, database-backed pages) — NOT bug fixes, styling tweaks, or small enhancements.
+
+### Rules
+
+- **Add a flag** for significant new features (e.g., `GROUND_TRUTH_ENABLED`, `GOOGLE_AUTH_ENABLED`, `VERSION_BADGE_ENABLED`)
+- **Default to `false`** during development — features ship hidden
+- **Gate all user-visible UI** (buttons, sections, pages, toggle controls) behind the flag
+- **Non-UI code** (types, API clients, state management, backend endpoints) does NOT need gating
+- **"Coming Soon" pattern**: When a flag is off, render a muted placeholder with a "Coming Soon" badge instead of hiding the section entirely — this lets users know the feature exists without being able to use it
+- **Flip to `true`** only when the feature is complete and tested
+
+### Example
+
+```tsx
+import { FEATURE_FLAGS } from '../featureFlags';
+
+// In component render:
+{FEATURE_FLAGS.MY_FEATURE_ENABLED ? (
+  <FullFeatureUI />
+) : (
+  <ComingSoonPlaceholder label="My Feature" />
+)}
+```
+
+---
+
 ## Testing Requirements
 
 ### Backend Tests

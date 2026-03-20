@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Play, Repeat, ChevronUp, ChevronDown } from 'lucide-react';
+import { X, Play, Repeat, ChevronUp, ChevronDown, Cpu } from 'lucide-react';
 import InlinePromptComposer from './InlinePromptComposer';
 import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
 import type { GroundTruthConfig } from './GroundTruthUpload';
+import { FEATURE_FLAGS } from '../featureFlags';
 
 interface PromptComposerModalProps {
   mode: 'inline' | 'build_agents';
@@ -22,6 +23,8 @@ interface PromptComposerModalProps {
   gtAvailable: boolean;
   onGtClick: () => void;
   gtHint: boolean;
+  parallelWorkers: number;
+  onParallelWorkersChange: (value: number) => void;
 }
 
 export default function PromptComposerModal({
@@ -40,6 +43,8 @@ export default function PromptComposerModal({
   gtAvailable,
   onGtClick,
   gtHint,
+  parallelWorkers,
+  onParallelWorkersChange,
 }: PromptComposerModalProps): JSX.Element {
   const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
   const isIsolated = conversationMode === 'isolated';
@@ -94,33 +99,67 @@ export default function PromptComposerModal({
                   &#9878;&#65039; Judge
                 </button>
               </Tooltip>
-              <Tooltip text={gtAvailable
-                ? 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'
-                : 'Upload ground truth files in the Factual Grounding section above to enable this mode.'}>
-                <button
-                  onClick={onGtClick}
-                  disabled={isRunActive}
-                  className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
-                    ${evaluationMode === 'ground_truth'
-                      ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
-                      : gtAvailable
-                        ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
-                        : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-pointer'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                >
-                  &#128202; Ground Truth
-                </button>
-              </Tooltip>
-              {gtHint && (
-                <span className="text-xs text-amber-600 dark:text-amber-400 animate-fade-in">
-                  Add ground truth files first
-                </span>
+              {FEATURE_FLAGS.GROUND_TRUTH_ENABLED && (
+                <>
+                  <Tooltip text={gtAvailable
+                    ? 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'
+                    : 'Upload ground truth files in the Factual Grounding section above to enable this mode.'}>
+                    <button
+                      onClick={onGtClick}
+                      disabled={isRunActive}
+                      className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
+                        ${evaluationMode === 'ground_truth'
+                          ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                          : gtAvailable
+                            ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                            : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-pointer'
+                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      &#128202; Ground Truth
+                    </button>
+                  </Tooltip>
+                  {gtHint && (
+                    <span className="text-xs text-amber-600 dark:text-amber-400 animate-fade-in">
+                      Add ground truth files first
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
+            {/* Parallel workers — only in isolated mode */}
+            {isIsolated && (
+              <Tooltip text="Parallel workers: 1–4 concurrent requests">
+                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
+                  <Cpu className="w-3 h-3 text-primary-600 dark:text-primary-400" />
+                  <span className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+                    {parallelWorkers}
+                  </span>
+                  <div className="flex flex-col">
+                    <button
+                      onClick={() => onParallelWorkersChange(Math.min(4, parallelWorkers + 1))}
+                      disabled={isRunActive || parallelWorkers >= 4}
+                      className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Increase parallel workers"
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => onParallelWorkersChange(Math.max(1, parallelWorkers - 1))}
+                      disabled={isRunActive || parallelWorkers <= 1}
+                      className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Decrease parallel workers"
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </Tooltip>
+            )}
+
             {/* Run count — only in isolated mode */}
             {isIsolated && (
-              <Tooltip text="Number of times to run each scenario">
+              <Tooltip text="Run count: 1–10 times per scenario">
                 <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-success-300 dark:border-success-700 bg-success-50 dark:bg-success-950/50">
                   <Repeat className="w-3 h-3 text-success-600 dark:text-success-400" />
                   <span className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">

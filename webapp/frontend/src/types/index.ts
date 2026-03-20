@@ -306,6 +306,8 @@ export interface InlinePromptData {
   attachmentNames: string[];
   maxTurns?: number;
   isUnscripted?: boolean;
+  /** When true, prompt text is read-only (loaded from a test plan or agent template) */
+  promptLocked?: boolean;
 }
 
 // Chat Message Types (discriminated union)

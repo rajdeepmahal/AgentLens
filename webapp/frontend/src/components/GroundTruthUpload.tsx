@@ -7,9 +7,11 @@ import {
   FileCheck,
   Loader2,
   Ruler,
+  Lock,
 } from 'lucide-react';
 import { groundTruthAPI, APIError } from '../api/client';
 import type { GroundTruthFile } from '../types';
+import { FEATURE_FLAGS } from '../featureFlags';
 
 const MAX_DATASET_FILES = 10;
 
@@ -162,6 +164,23 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const headerLabel = datasetFiles.length > 0
     ? `Ground Truth: ${datasetFiles.length === 1 ? datasetFiles[0].filename : `${datasetFiles.length} documents`}`
     : 'Factual Grounding — Add Ground Truth';
+
+  if (!FEATURE_FLAGS.GROUND_TRUTH_ENABLED) {
+    return (
+      <div className="animate-fade-in">
+        <div className="flex items-center gap-2 px-5 py-3 w-full bg-gradient-to-r from-teal-50/60 to-emerald-50/60 dark:from-teal-950/40 dark:to-emerald-950/40 opacity-60">
+          <Lock className="w-4 h-4 text-teal-600/60 dark:text-teal-400/60" />
+          <Ruler className="w-4 h-4 text-teal-600/60 dark:text-teal-400/60" />
+          <span className="text-sm font-semibold text-teal-800/60 dark:text-teal-300/60">
+            Factual Grounding
+          </span>
+          <span className="ml-auto text-xs text-surface-500 dark:text-surface-400 bg-surface-100 dark:bg-surface-800 px-2 py-0.5 rounded-full font-medium">
+            Coming Soon
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade-in">

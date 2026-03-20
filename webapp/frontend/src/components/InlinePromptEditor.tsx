@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate } from 'lucide-react';
+import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate, Lock } from 'lucide-react';
 import PromptFileAttachment from './PromptFileAttachment';
 import AgentTemplateModal from './AgentTemplateModal';
 import type { AgentTemplate } from '../data/agentTemplates';
@@ -100,7 +100,7 @@ export default function InlinePromptEditor({
   };
 
   const handleTemplateSelect = (template: AgentTemplate): void => {
-    updatePrompt(template.prompt);
+    onChange(index, { ...prompt, prompt: template.prompt, promptLocked: true });
     setTemplateModalOpen(false);
   };
 
@@ -174,9 +174,10 @@ export default function InlinePromptEditor({
         <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
           <MessageSquareText className="w-3 h-3" />
           Prompt
+          {prompt.promptLocked && <Lock className="w-2.5 h-2.5 text-danger-500 dark:text-danger-400" />}
         </label>
         <div className="flex items-center gap-1">
-          {showAgentTemplate && (
+          {showAgentTemplate && !prompt.promptLocked && (
             <button
               onClick={() => setTemplateModalOpen(true)}
               disabled={disabled}
@@ -216,12 +217,13 @@ export default function InlinePromptEditor({
       <textarea
         ref={textareaRef}
         value={prompt.prompt}
-        onChange={(e) => updatePrompt(e.target.value)}
+        onChange={(e) => !prompt.promptLocked && updatePrompt(e.target.value)}
+        readOnly={prompt.promptLocked}
         disabled={disabled}
         placeholder="Type your prompt here..."
         rows={3}
         className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 resize-none overflow-hidden
-          focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400 transition-colors
+          ${prompt.promptLocked ? 'cursor-default opacity-75' : 'focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400'} transition-colors
           ${promptError ? 'border-danger-300 dark:border-danger-500' : 'border-surface-200 dark:border-surface-600'}
           disabled:opacity-50 disabled:cursor-not-allowed`}
         aria-label={`Prompt ${index + 1} text`}

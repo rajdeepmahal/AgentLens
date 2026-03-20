@@ -310,7 +310,8 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       if (next.conversation_mode === 'shared') {
         next.parallel_workers = 1;
         next.run_count = 1;
-      } else {
+      } else if (prev.conversation_mode === 'shared') {
+        // Switching back to isolated — restore default
         next.parallel_workers = 3;
       }
       return next;

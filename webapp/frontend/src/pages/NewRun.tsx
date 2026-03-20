@@ -18,6 +18,7 @@ import { GroundTruthConfig } from '../components/GroundTruthUpload';
 import GroundTruthUpload from '../components/GroundTruthUpload';
 import FileAttachmentUpload, { AttachmentConfig } from '../components/FileAttachmentUpload';
 import Tooltip from '../components/Tooltip';
+import { FEATURE_FLAGS } from '../featureFlags';
 import ProgressTracker from '../components/ProgressTracker';
 import { runsAPI, APIError } from '../api/client';
 import type { EvaluationMode, ScenarioSummary, RunCompletedEvent, InlinePromptData } from '../types';
@@ -588,21 +589,23 @@ export default function NewRun() {
                   &#9878;&#65039; Judge
                 </button>
               </Tooltip>
-              <Tooltip text={!hasGroundTruth
-                ? 'Upload ground truth files to enable. Verifies agent claims against your uploaded data files.'
-                : 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'}>
-                <button
-                  onClick={() => setEvaluationMode('ground_truth')}
-                  disabled={isRunActive || !hasGroundTruth}
-                  className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
-                    ${evaluationMode === 'ground_truth'
-                      ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
-                      : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                >
-                  &#128202; Ground Truth
-                </button>
-              </Tooltip>
+              {FEATURE_FLAGS.GROUND_TRUTH_ENABLED && (
+                <Tooltip text={!hasGroundTruth
+                  ? 'Upload ground truth files to enable. Verifies agent claims against your uploaded data files.'
+                  : 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'}>
+                  <button
+                    onClick={() => setEvaluationMode('ground_truth')}
+                    disabled={isRunActive || !hasGroundTruth}
+                    className={`font-f1 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border
+                      ${evaluationMode === 'ground_truth'
+                        ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                        : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300 dark:hover:border-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  >
+                    &#128202; Ground Truth
+                  </button>
+                </Tooltip>
+              )}
             </div>
           </div>
 

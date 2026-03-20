@@ -7,6 +7,7 @@ import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
 import type { InlinePromptData } from '../types';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
+import { FEATURE_FLAGS } from '../featureFlags';
 
 type ComposerMode = 'inline' | 'build_agents' | null;
 
@@ -30,6 +31,8 @@ export default function ChatPage(): JSX.Element {
 
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
   const [testPlansOpen, setTestPlansOpen] = useState(false);
+  const [composerKey, setComposerKey] = useState(0);
+  const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
 
@@ -112,19 +115,21 @@ export default function ChatPage(): JSX.Element {
             >
               &#9878;&#65039; Judge
             </button>
-            <button
-              onClick={handleGtClick}
-              disabled={isRunActive}
-              className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
-                ${evaluationMode === 'ground_truth'
-                  ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
-                  : gtAvailable
-                    ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
-                    : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-pointer'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
-            >
-              &#128202; Ground Truth
-            </button>
+            {FEATURE_FLAGS.GROUND_TRUTH_ENABLED && (
+              <button
+                onClick={handleGtClick}
+                disabled={isRunActive}
+                className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
+                  ${evaluationMode === 'ground_truth'
+                    ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                    : gtAvailable
+                      ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                      : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-pointer'
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                &#128202; Ground Truth
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -145,12 +150,19 @@ export default function ChatPage(): JSX.Element {
       {/* Prompt composer modal */}
       {composerMode && (
         <PromptComposerModal
+          key={composerKey}
           mode={composerMode}
           conversationMode={config?.conversation_mode ?? 'isolated'}
           onPromptsChange={handleInlinePromptsChange}
           onGroundTruthChange={setInlineGroundTruth}
           onRun={handleRunFromModal}
-          onClose={() => setComposerMode(null)}
+          onClose={() => {
+            setComposerMode(null);
+            if (openedFromTestPlans) {
+              setOpenedFromTestPlans(false);
+              setTestPlansOpen(true);
+            }
+          }}
           runReady={inlineReady}
           isRunActive={isRunActive}
           llmModel={config?.llm_model}
@@ -160,6 +172,8 @@ export default function ChatPage(): JSX.Element {
           gtAvailable={gtAvailable}
           onGtClick={handleGtClick}
           gtHint={gtHint}
+          parallelWorkers={config?.parallel_workers ?? 3}
+          onParallelWorkersChange={(value) => config && handleConfigChange({ ...config, parallel_workers: value })}
         />
       )}
 
@@ -168,11 +182,18 @@ export default function ChatPage(): JSX.Element {
         <TestPlansModal
           onSelect={(prompts) => {
             // Write prompts to sessionStorage so InlinePromptComposer
-            // picks them up when it mounts (it initializes from storage)
+            // picks them up when it mounts (or re-reads on key change)
             sessionStorage.setItem('qagent_inline_prompts', JSON.stringify(prompts));
             setInlinePrompts(prompts);
             setTestPlansOpen(false);
-            setComposerMode('inline');
+            setOpenedFromTestPlans(true);
+            if (composerMode) {
+              // Composer already open — bump key to force remount so it
+              // re-reads the new prompts from sessionStorage
+              setComposerKey(k => k + 1);
+            } else {
+              setComposerMode('inline');
+            }
           }}
           onClose={() => setTestPlansOpen(false)}
         />

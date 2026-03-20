@@ -47,13 +47,18 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
     return () => { cancelled = true; };
   }, []);
 
-  // Close on Escape key
+  // Close on Escape key — use capture phase + stopImmediatePropagation so that
+  // when this modal is stacked on top of another (e.g. PromptComposerModal),
+  // only this one closes and the underlying modal's listener never fires.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        onClose();
+      }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose]);
 
   const filtered =
@@ -79,6 +84,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
         attachmentName: null,
         attachmentIds: [],
         attachmentNames: [],
+        promptLocked: true,
       }));
       onSelect(prompts);
     } catch (err) {
@@ -90,7 +96,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Test Plans picker"

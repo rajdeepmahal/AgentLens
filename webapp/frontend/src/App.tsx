@@ -4,6 +4,8 @@ import { ChatProvider } from './contexts/ChatContext'
 import Layout from './components/Layout'
 import ChatPage from './pages/ChatPage'
 import RunDetail from './pages/RunDetail'
+import HowItWorksPage from './pages/HowItWorksPage'
+import { FEATURE_FLAGS } from './featureFlags'
 
 function App() {
   return (
@@ -16,6 +18,9 @@ function App() {
               <Route path="chat" element={<Navigate to="/" replace />} />
               <Route path="new-run" element={<Navigate to="/" replace />} />
               <Route path="runs/:runId" element={<RunDetail />} />
+              {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
+                <Route path="how-it-works" element={<HowItWorksPage />} />
+              )}
             </Route>
           </Routes>
         </ChatProvider>
