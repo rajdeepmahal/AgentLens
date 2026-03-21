@@ -172,7 +172,7 @@ export default function ChatPage(): JSX.Element {
           gtAvailable={gtAvailable}
           onGtClick={handleGtClick}
           gtHint={gtHint}
-          parallelWorkers={config?.parallel_workers ?? 3}
+          parallelWorkers={config?.parallel_workers ?? 1}
           onParallelWorkersChange={(value) => config && handleConfigChange({ ...config, parallel_workers: value })}
         />
       )}

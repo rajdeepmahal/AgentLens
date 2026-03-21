@@ -116,23 +116,47 @@ export default function InlinePromptComposer({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      {/* Actions bar — outside scroll container, never scrolls */}
-      <div className="flex-shrink-0 flex items-center gap-2 py-2">
-        <button
-          onClick={addPrompt}
-          disabled={disabled || prompts.length >= 100}
-          className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
-            disabled:opacity-40 disabled:cursor-not-allowed
-            text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add Prompt
-        </button>
+      {/* Actions bar — hidden when all prompts are locked (Test Plan) */}
+      {(() => {
+        const allLocked = prompts.length > 0 && prompts.every(p => p.promptLocked);
+        if (allLocked && !showAgentTemplate) return null;
 
-        <span className="ml-auto text-xs font-medium text-amber-600 dark:text-amber-400 pr-2">
-          {prompts.length}/100 prompts
-        </span>
-      </div>
+        if (showAgentTemplate) {
+          return (
+            <div className="flex-shrink-0 flex items-center gap-2 py-2">
+              <button
+                onClick={addPrompt}
+                disabled={disabled}
+                className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                  disabled:opacity-40 disabled:cursor-not-allowed
+                  text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Agent
+              </button>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex-shrink-0 flex items-center gap-2 py-2">
+            <button
+              onClick={addPrompt}
+              disabled={disabled || prompts.length >= 100}
+              className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                disabled:opacity-40 disabled:cursor-not-allowed
+                text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Prompt
+            </button>
+
+            <span className="ml-auto text-xs font-medium text-amber-600 dark:text-amber-400 pr-2">
+              {prompts.length}/100 prompts
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Scrollable prompt cards + Ground Truth */}
       {prompts.length > 0 && (
@@ -144,7 +168,7 @@ export default function InlinePromptComposer({
               index={i}
               onChange={handlePromptChange}
               onRemove={removePrompt}
-              showRemove
+              showRemove={showAgentTemplate || prompts.length > 1}
               disabled={disabled}
               llmModel={llmModel}
               llmApiKey={llmApiKey}

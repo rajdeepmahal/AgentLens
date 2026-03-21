@@ -202,20 +202,20 @@ function ScenariosBubble({
                 <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
                   <Cpu className="w-3 h-3 text-primary-600 dark:text-primary-400" />
                   <span className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
-                    {config?.parallel_workers ?? 3}
+                    {config?.parallel_workers ?? 1}
                   </span>
                   <div className="flex flex-col">
                     <button
-                      onClick={() => config && handleConfigChange({ ...config, parallel_workers: Math.min(4, (config.parallel_workers ?? 3) + 1) })}
-                      disabled={isRunActive || (config?.parallel_workers ?? 3) >= 4}
+                      onClick={() => config && handleConfigChange({ ...config, parallel_workers: Math.min(4, (config.parallel_workers ?? 1) + 1) })}
+                      disabled={isRunActive || (config?.parallel_workers ?? 1) >= 4}
                       className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                       aria-label="Increase parallel workers"
                     >
                       <ChevronUp className="w-3 h-3" />
                     </button>
                     <button
-                      onClick={() => config && handleConfigChange({ ...config, parallel_workers: Math.max(1, (config.parallel_workers ?? 3) - 1) })}
-                      disabled={isRunActive || (config?.parallel_workers ?? 3) <= 1}
+                      onClick={() => config && handleConfigChange({ ...config, parallel_workers: Math.max(1, (config.parallel_workers ?? 1) - 1) })}
+                      disabled={isRunActive || (config?.parallel_workers ?? 1) <= 1}
                       className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                       aria-label="Decrease parallel workers"
                     >

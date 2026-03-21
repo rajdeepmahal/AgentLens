@@ -56,7 +56,7 @@ const defaultConfig: ConfigFormData = {
   q_agent_version: 'sidecar-v1-memory',
   conversation_mode: 'isolated',
   stream_enabled: true,
-  parallel_workers: 3,
+  parallel_workers: 1,
   run_count: 1,
 };
 
@@ -149,7 +149,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
           // Enforce hardcoded values — saved profiles cannot override these
           base.q_agent_version = 'sidecar-v1-memory';
           base.stream_enabled = true;
-          base.parallel_workers = base.conversation_mode === 'shared' ? 1 : 3;
+          base.parallel_workers = 1;
         }
       } catch (e) {
         console.error('Failed to parse saved config profiles:', e);
@@ -312,7 +312,7 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
         next.run_count = 1;
       } else if (prev.conversation_mode === 'shared') {
         // Switching back to isolated — restore default
-        next.parallel_workers = 3;
+        next.parallel_workers = 1;
       }
       return next;
     });
