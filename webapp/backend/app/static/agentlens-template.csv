@@ -1,2 +1,2 @@
-Prompt,Judge-Criteria-1,Judge-Criteria-2,Judge-Criteria-3,Expected-Tool,FilePath,Max-Turns,Unscripted
-"Enter your prompt here","Q must provide the requested information",,,,,,
+Prompt,Judge-Criteria-1,Judge-Criteria-2,Judge-Criteria-3,Judge-Criteria-4,Expected-Tool,FilePath,Max-Turns,Unscripted
+"Enter your prompt here","Q must provide the requested information","Q must include a numeric value","Q must be relevant to the question","Q must be accurate and complete",,,,
