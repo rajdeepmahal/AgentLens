@@ -23,6 +23,8 @@ import ProgressTracker from './ProgressTracker';
 import GroundTruthUpload from './GroundTruthUpload';
 import FileAttachmentUpload from './FileAttachmentUpload';
 import { useChat } from '../contexts/ChatContext';
+import { FEATURE_FLAGS } from '../featureFlags';
+import { Scale } from 'lucide-react';
 import type {
   ChatMessage,
   SystemScenariosMessage,
@@ -155,9 +157,10 @@ function ScenariosBubble({
   isRunActive?: boolean;
 }) {
   const { id, scenarios, selectedIds, frozen } = message;
-  const { handleGroundTruthChange, attachmentConfig, handleAttachmentChange, config, handleConfigChange } = useChat();
+  const { handleGroundTruthChange, attachmentConfig, handleAttachmentChange, config, handleConfigChange, evaluationMode, setEvaluationMode, deepEval, setDeepEval, hasGroundTruth } = useChat();
   const isIsolated = config?.conversation_mode !== 'shared';
   const [runCount, setRunCount] = useState(1);
+  const gtAvailable = hasGroundTruth;
 
   const selectedScenarios = scenarios.filter(s => selectedIds.has(s.testrail_id));
   const hasAttachmentScenarios = selectedScenarios.some(s => s.has_file_attachment);
@@ -196,6 +199,60 @@ function ScenariosBubble({
             </span>
           </div>
           <div className="flex items-center gap-3">
+            {/* Evaluation mode controls */}
+            <div className="flex items-center gap-1.5 mr-1">
+              <Tooltip text="AI reviews the agent's response against your judge criteria for relevance, completeness, and faithfulness">
+                <button
+                  onClick={() => setEvaluationMode('judge')}
+                  disabled={isRunActive}
+                  className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
+                    ${evaluationMode === 'judge'
+                      ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  <Scale className="w-3 h-3 inline mr-1" />Judge
+                </button>
+              </Tooltip>
+              {FEATURE_FLAGS.GROUND_TRUTH_ENABLED && (
+                <Tooltip text={gtAvailable
+                  ? 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'
+                  : 'Upload ground truth files in the Factual Grounding section to enable this mode.'}>
+                  <button
+                    onClick={() => gtAvailable && setEvaluationMode('ground_truth')}
+                    disabled={isRunActive || !gtAvailable}
+                    className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
+                      ${evaluationMode === 'ground_truth'
+                        ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
+                        : gtAvailable
+                          ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                          : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600'
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  >
+                    &#128202; Ground Truth
+                  </button>
+                </Tooltip>
+              )}
+              <Tooltip text={FEATURE_FLAGS.DEEP_EVAL_ENABLED
+                ? 'Auto-CoT Deep Evaluation: generates detailed sub-steps for each criterion before judging, improving accuracy for complex criteria (~5-10s extra)'
+                : 'Deep Eval — coming soon'}>
+                <button
+                  onClick={() => FEATURE_FLAGS.DEEP_EVAL_ENABLED && setDeepEval(!deepEval)}
+                  disabled={isRunActive || !FEATURE_FLAGS.DEEP_EVAL_ENABLED || evaluationMode !== 'judge'}
+                  className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border flex items-center gap-1
+                    ${!FEATURE_FLAGS.DEEP_EVAL_ENABLED || evaluationMode !== 'judge'
+                      ? 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-not-allowed'
+                      : deepEval
+                        ? 'border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50'
+                        : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Deep Eval
+                </button>
+              </Tooltip>
+            </div>
+
             {/* Parallel workers — only in isolated mode */}
             {isIsolated && (
               <Tooltip text="Parallel workers: 1–4 concurrent requests">
