@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { Sparkles } from 'lucide-react';
 import ChatFeed from '../components/ChatFeed';
 import ChatInput from '../components/ChatInput';
+import Tooltip from '../components/Tooltip';
 import PromptComposerModal from '../components/PromptComposerModal';
 import TestPlansModal from '../components/TestPlansModal';
 import ConfigSlideOver from '../components/ConfigSlideOver';
@@ -136,6 +138,22 @@ export default function ChatPage(): JSX.Element {
               >
                 &#128202; Ground Truth
               </button>
+            )}
+            {FEATURE_FLAGS.DEEP_EVAL_ENABLED && evaluationMode === 'judge' && (
+              <Tooltip text="Auto-CoT Deep Evaluation: generates detailed sub-steps for each criterion before judging, improving accuracy for complex criteria (~5-10s extra)">
+                <button
+                  onClick={() => setDeepEval(!deepEval)}
+                  disabled={isRunActive}
+                  className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border flex items-center gap-1
+                    ${deepEval
+                      ? 'border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Deep Eval
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>
