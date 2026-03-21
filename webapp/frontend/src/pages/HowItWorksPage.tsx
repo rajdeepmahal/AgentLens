@@ -169,7 +169,7 @@ const initialNodes: Node[] = [
   { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
 
   // AgentLens Engine shell — wraps inputs + results
-  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false, selectable: false },
+  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false },
 
   // 4 input nodes INSIDE the shell — 50px top for label, 100px even gaps
   { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts from a CSV', color: 'amber', small: true } },
