@@ -382,7 +382,7 @@ export default function HowItWorksPage(): JSX.Element {
             onClick={closeFocus}
           >
             <div
-              className={`relative max-w-lg w-full mx-4 rounded-2xl border-2 ${accent.border}
+              className={`relative max-w-xl w-full mx-4 rounded-2xl border-2 ${accent.border}
                 bg-white/95 dark:bg-surface-900/95 backdrop-blur-md shadow-2xl
                 ${closing ? 'animate-pop-out' : 'animate-pop-in'}`}
               style={{ transformOrigin: `${originRef.current.x} ${originRef.current.y}` }}
