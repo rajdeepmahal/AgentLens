@@ -414,6 +414,11 @@ class TestExecutor:
                 evaluation_mode=evaluation_mode,
             )
 
+        # Tag results with deep_eval flag for HTML export
+        if deep_eval:
+            for r in results:
+                r["deep_eval"] = True
+
         # If cancelled, skip all post-processing (summary, HTML export, broadcast).
         # The cancel endpoint already set the run status to CANCELLED and the
         # executor's CancelledError handler broadcasts run_completed.
@@ -1900,6 +1905,7 @@ class TestExecutor:
                             "error_message": result.get("error_message", ""),
                         }
                     jsonl_record["evaluation_mode"] = result.get("evaluation_mode", "judge")
+                    jsonl_record["deep_eval"] = result.get("deep_eval", False)
                     # Serialize grounding_result dataclass if present
                     grounding = result.get("grounding_result")
                     logger.info(f"HTML export: scenario={result.get('scenario_name', result.get('testrail_id', '?'))}, grounding={'present' if grounding else 'MISSING'}")

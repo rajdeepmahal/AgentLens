@@ -105,6 +105,7 @@ class TestRunResponse(BaseModel):
     has_grounding: bool = False
     grounding_passed: int = 0
     grounding_failed: int = 0
+    deep_eval: bool = False
 
 
 class ScenarioResultResponse(BaseModel):

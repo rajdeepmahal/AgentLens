@@ -693,6 +693,15 @@ class HTMLViewer:
             f'</div>'
         ) if q_agent_version else ""
 
+        is_deep_eval = first.get("deep_eval", False)
+        deep_eval_html = (
+            f'<div class="env-item">'
+            f'<span class="material-icons">auto_awesome</span>'
+            f'<span class="env-item-label">Deep Eval</span>'
+            f'<span class="env-badge feature">enabled</span>'
+            f'</div>'
+        ) if is_deep_eval else ""
+
         html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2537,6 +2546,7 @@ class HTMLViewer:
                     <span class="env-badge {env_badge_class}">{run_env}</span>
                 </div>
                 {agent_version_html}
+                {deep_eval_html}
             </div>
         </div>
     </section>
