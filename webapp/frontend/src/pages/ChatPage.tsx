@@ -27,6 +27,8 @@ export default function ChatPage(): JSX.Element {
     evaluationMode,
     setEvaluationMode,
     hasGroundTruth,
+    deepEval,
+    setDeepEval,
   } = useChat();
 
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
@@ -185,6 +187,8 @@ export default function ChatPage(): JSX.Element {
           parallelWorkers={config?.parallel_workers ?? 1}
           onParallelWorkersChange={(value) => config && handleConfigChange({ ...config, parallel_workers: value })}
           storageKey={openedFromTestPlans ? 'qagent_testplan_prompts' : undefined}
+          deepEval={deepEval}
+          onDeepEvalChange={setDeepEval}
         />
       )}
 

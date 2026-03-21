@@ -38,6 +38,8 @@ interface ChatState {
   evaluationMode: EvaluationMode;
   setEvaluationMode: (mode: EvaluationMode) => void;
   hasGroundTruth: boolean;
+  deepEval: boolean;
+  setDeepEval: (enabled: boolean) => void;
 }
 
 const ChatContext = createContext<ChatState | null>(null);
@@ -50,6 +52,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [attachmentConfig, setAttachmentConfig] = useState<AttachmentConfig | null>(null);
   const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>('judge');
   const [hasGroundTruth, setHasGroundTruth] = useState(false);
+  const [deepEval, setDeepEval] = useState(false);
+  const deepEvalRef = useRef(false);
   const groundTruthRef = useRef<GroundTruthConfig | null>(null);
   const evaluationModeRef = useRef<EvaluationMode>(evaluationMode);
   const attachmentRef = useRef<AttachmentConfig | null>(null);
@@ -71,6 +75,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     evaluationModeRef.current = evaluationMode;
   }, [evaluationMode]);
+  useEffect(() => {
+    deepEvalRef.current = deepEval;
+  }, [deepEval]);
 
   // On mount, check for restored active run
   useEffect(() => {
@@ -318,6 +325,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         run_count: c.run_count,
         scenario_ids: scenarioIds,
         evaluation_mode: evaluationModeRef.current,
+        deep_eval: deepEvalRef.current,
         ...(gt?.datasetFileId ? {
           ground_truth_file_id: gt.datasetFileId,
           ground_truth_file_ids: gt.datasetFileIds,
@@ -401,6 +409,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         parallel_workers: c.parallel_workers,
         run_count: c.run_count,
         evaluation_mode: evaluationModeRef.current,
+        deep_eval: deepEvalRef.current,
         ...(endpointMode ? { endpoint_mode: endpointMode } : {}),
         ...(toolGroups?.length ? { tool_groups: toolGroups } : {}),
         ...(groundTruth?.datasetFileId ? {
@@ -523,6 +532,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       evaluationMode,
       setEvaluationMode,
       hasGroundTruth,
+      deepEval,
+      setDeepEval,
     }}>
       {children}
     </ChatContext.Provider>

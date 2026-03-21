@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Play, Repeat, ChevronUp, ChevronDown, Cpu } from 'lucide-react';
+import { X, Play, Repeat, ChevronUp, ChevronDown, Cpu, Sparkles } from 'lucide-react';
 import InlinePromptComposer from './InlinePromptComposer';
 import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
@@ -28,6 +28,8 @@ interface PromptComposerModalProps {
   onParallelWorkersChange: (value: number) => void;
   orgContext?: { organization_name?: string; symbol?: string; exchange?: string };
   storageKey?: string;
+  deepEval?: boolean;
+  onDeepEvalChange?: (enabled: boolean) => void;
 }
 
 export default function PromptComposerModal({
@@ -50,6 +52,8 @@ export default function PromptComposerModal({
   onParallelWorkersChange,
   orgContext,
   storageKey: storageKeyProp,
+  deepEval = false,
+  onDeepEvalChange,
 }: PromptComposerModalProps): JSX.Element {
   const { isOpen: isConfigOpen } = useConfigPanel();
   const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
@@ -132,6 +136,24 @@ export default function PromptComposerModal({
                 </>
               )}
             </div>
+
+            {/* Deep Eval toggle — only when Judge mode and feature flag enabled */}
+            {FEATURE_FLAGS.DEEP_EVAL_ENABLED && evaluationMode === 'judge' && (
+              <Tooltip text="Auto-CoT Deep Evaluation: generates detailed sub-steps for each criterion before judging, improving accuracy for complex criteria (~5-10s extra)">
+                <button
+                  onClick={() => onDeepEvalChange?.(!deepEval)}
+                  disabled={isRunActive}
+                  className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border flex items-center gap-1
+                    ${deepEval
+                      ? 'border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50'
+                      : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Deep Eval
+                </button>
+              </Tooltip>
+            )}
 
             {/* Parallel workers — only in isolated mode */}
             {isIsolated && (

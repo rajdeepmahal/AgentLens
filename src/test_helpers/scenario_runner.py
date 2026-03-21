@@ -487,7 +487,18 @@ The AI agent's messages appear as "user" role in your conversation (this is due 
     
     # Build the golden judge system prompt with scenario context
     criteria_list = scenario_def["judge_criteria"]
-    criteria_str = "\n".join(
+    cot_steps_map = scenario_def.get("_cot_steps_map", {})
+
+    criteria_parts = []
+    for idx, criterion in enumerate(criteria_list):
+        parts = [f"{idx + 1}. {criterion}"]
+        steps = cot_steps_map.get(criterion, [])
+        if steps:
+            parts.append("   Evaluation sub-steps:")
+            for step in steps:
+                parts.append(f"   - {step}")
+        criteria_parts.append("\n".join(parts))
+    criteria_str = "\n\n".join(criteria_parts) if cot_steps_map else "\n".join(
         [f"{idx + 1}. {criterion}" for idx, criterion in enumerate(criteria_list)]
     )
     
