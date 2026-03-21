@@ -178,7 +178,7 @@ const initialNodes: Node[] = [
   { id: 'custom-prompts', type: 'pipeline', position: { x: 20, y: 350 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Build your own prompts', color: 'amber', small: true } },
 
   // Results — inside the AgentLens shell, below inputs
-  { id: 'results', type: 'pipeline', position: { x: 20, y: 490 }, data: { label: 'Results', icon: 'chart', description: 'View Pass, Fail, or Needs Review', color: 'green', small: true } },
+  { id: 'results', type: 'pipeline', position: { x: 20, y: 490 }, data: { label: 'Results', icon: 'chart', description: 'Review all evaluation results', color: 'green', small: true } },
 
   // External — QAgent and Judge outside the shell, spread apart vertically
   { id: 'qagent', type: 'pipeline', position: { x: 500, y: 50 }, data: { label: 'QAgent', icon: 'bot', description: '', color: 'blue', imageSrc: q4LogoSrc } },
@@ -323,9 +323,6 @@ export default function HowItWorksPage(): JSX.Element {
           <h1 className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100">
             How It Works
           </h1>
-          <span className="text-[10px] text-surface-400 dark:text-surface-500 hidden sm:inline">
-            Click any step to learn more
-          </span>
         </div>
 
         {/* Step pills */}
