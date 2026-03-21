@@ -11,5 +11,5 @@ export const FEATURE_FLAGS = {
   /** Animated "How It Works" architecture page */
   HOW_IT_WORKS_ENABLED: true,
   /** Deep Eval: Auto-CoT evaluation sub-steps for improved judge accuracy */
-  DEEP_EVAL_ENABLED: false,
+  DEEP_EVAL_ENABLED: true,
 } as const;
