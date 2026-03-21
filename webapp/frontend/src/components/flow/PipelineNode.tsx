@@ -103,13 +103,16 @@ function PipelineNode({ data }: NodeProps): JSX.Element {
 
   return (
     <>
-      {/* Handles */}
+      {/* Target handles (incoming edges) */}
       <Handle type="target" position={Position.Left} id="left" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
       <Handle type="target" position={Position.Top} id="top" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
-      <Handle type="target" position={Position.Bottom} id="bottom" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
+      <Handle type="target" position={Position.Bottom} id="target-bottom" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
+      <Handle type="target" position={Position.Right} id="target-right" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
+      {/* Source handles (outgoing edges) */}
       <Handle type="source" position={Position.Right} id="right" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
+      <Handle type="source" position={Position.Left} id="source-left" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
       <Handle type="source" position={Position.Bottom} id="bottom" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
-      <Handle type="source" position={Position.Top} id="top" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
+      <Handle type="source" position={Position.Top} id="source-top" className="!bg-surface-300 dark:!bg-surface-600 !w-2 !h-2 !border-0" />
 
       {/* Node card */}
       <div
@@ -126,7 +129,7 @@ function PipelineNode({ data }: NodeProps): JSX.Element {
               transition-all duration-500 ${isActive ? 'scale-110' : ''} animate-float`}
               style={{ animationDelay: `${(label.charCodeAt(0) % 5) * 0.4}s` }}>
               {imageSrc ? (
-                <img src={imageSrc} alt={label} className={`${small ? 'w-3.5 h-3.5' : 'w-5 h-5'} object-contain`} />
+                <img src={imageSrc} alt={label} className={`${small ? 'w-3.5 h-3.5' : 'w-7 h-7'} object-contain`} />
               ) : (
                 <Icon className={`${small ? 'w-3.5 h-3.5' : 'w-4.5 h-4.5'} ${colors.icon} transition-colors`} />
               )}

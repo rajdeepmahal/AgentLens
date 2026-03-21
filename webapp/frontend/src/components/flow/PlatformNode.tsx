@@ -1,27 +1,37 @@
 import { memo } from 'react';
-import { type NodeProps } from '@xyflow/react';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
 
 interface PlatformNodeData {
   label: string;
   width: number;
   height: number;
+  imageSrc?: string;
   [key: string]: unknown;
 }
 
 function PlatformNode({ data }: NodeProps): JSX.Element {
-  const { label, width, height } = data as PlatformNodeData;
+  const { label, width, height, imageSrc } = data as PlatformNodeData;
 
   return (
-    <div
-      style={{ width, height }}
-      className="rounded-2xl border-2 border-dashed border-primary-300/60 dark:border-primary-700/60 bg-primary-50/20 dark:bg-primary-950/20 pointer-events-none"
-    >
-      <div className="absolute bottom-3 left-4 flex items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-primary-400/70 dark:text-primary-500/70">
-          {label}
-        </span>
+    <>
+      <Handle type="target" position={Position.Left} id="left" className="!bg-transparent !w-0 !h-0 !border-0" />
+      <Handle type="target" position={Position.Right} id="target-right" className="!bg-transparent !w-0 !h-0 !border-0" />
+      <Handle type="source" position={Position.Right} id="right" className="!bg-transparent !w-0 !h-0 !border-0" />
+
+      <div
+        style={{ width, height }}
+        className="rounded-2xl border-2 border-primary-400/50 dark:border-primary-600/50 bg-primary-100/30 dark:bg-primary-900/20 pointer-events-none"
+      >
+        <div className="flex items-center justify-center gap-3 py-3">
+          {imageSrc && (
+            <img src={imageSrc} alt={label} className="w-9 h-9 object-contain" />
+          )}
+          <span className="text-base font-bold uppercase tracking-wider text-primary-600 dark:text-primary-300 whitespace-nowrap">
+            {label}
+          </span>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

@@ -18,7 +18,6 @@ import {
   ClipboardList,
   LayoutTemplate,
   PenLine,
-  Paperclip,
   Cpu,
   Bot,
   Scale,
@@ -103,18 +102,6 @@ const NODE_DETAILS: Record<string, {
       'Add up to 100 prompts per run with individual file attachments',
     ],
   },
-  files: {
-    label: 'Document Upload',
-    icon: Paperclip,
-    color: 'slate',
-    tagline: 'Upload a single document and evaluate all your prompts against it.',
-    bullets: [
-      'Upload one PDF, CSV, or text file per evaluation run',
-      'All prompts in the run use that same document as context',
-      'Evaluate whether the agent accurately extracts and answers from your file',
-      'Ideal for validating financial reports, data tables, and company filings',
-    ],
-  },
   engine: {
     label: 'AgentLens Engine',
     icon: Cpu,
@@ -174,53 +161,52 @@ const NODE_DETAILS: Record<string, {
 
 /* ── Node positions ────────────────────────────────────────────── */
 
-const ENGINE_Y = 180;
-const RIGHT_Y = ENGINE_Y + 20; // same center line as engine for straight arrows
-
 const initialNodes: Node[] = [
   // Headline
-  { id: 'headline', type: 'headline', position: { x: 350, y: -70 }, data: { title: 'Evaluate your AI agent\'s answers', subtitle: 'From prompts to verdicts in minutes' }, draggable: false, selectable: false },
+  { id: 'headline', type: 'headline', position: { x: 300, y: -130 }, data: { title: 'Evaluate Q Responses', subtitle: 'From prompts to verdicts in minutes' }, draggable: false, selectable: false },
 
-  // User
-  { id: 'user', type: 'user', position: { x: -140, y: 200 }, data: { label: 'User' } },
+  // User — far left
+  { id: 'user', type: 'user', position: { x: -160, y: 170 }, data: { label: 'User' } },
 
-  // 5 input nodes on the left
-  { id: 'upload-csv', type: 'pipeline', position: { x: 50, y: 0 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts and criteria from a CSV file', color: 'amber', small: true } },
-  { id: 'test-plans', type: 'pipeline', position: { x: 50, y: 120 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Standardized evaluation suites', color: 'amber', small: true } },
-  { id: 'agent-templates', type: 'pipeline', position: { x: 50, y: 240 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured QAgent workflow templates', color: 'amber', small: true } },
-  { id: 'custom-prompts', type: 'pipeline', position: { x: 50, y: 360 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Write your own prompts with custom judge criteria', color: 'amber', small: true } },
-  { id: 'files', type: 'pipeline', position: { x: 50, y: 480 }, data: { label: 'Document Upload', icon: 'paperclip', description: 'Upload one document and evaluate all your prompts against it', color: 'slate', small: true } },
+  // AgentLens Engine shell — wraps inputs + results
+  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false, selectable: false },
 
-  // Engine in the center
-  { id: 'engine', type: 'pipeline', position: { x: 400, y: ENGINE_Y }, data: { label: 'AgentLens Engine', icon: 'cpu', description: 'Setup, orchestration, and live progress — all in one place', color: 'purple', highlight: true, imageSrc: agentLensLogoSrc } },
+  // 4 input nodes INSIDE the shell — 50px top for label, 100px even gaps
+  { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load from a CSV file', color: 'amber', small: true } },
+  { id: 'test-plans', type: 'pipeline', position: { x: 20, y: 150 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Ready-to-run evaluation suites', color: 'amber', small: true } },
+  { id: 'agent-templates', type: 'pipeline', position: { x: 20, y: 250 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured agents', color: 'amber', small: true } },
+  { id: 'custom-prompts', type: 'pipeline', position: { x: 20, y: 350 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Build your own prompts', color: 'amber', small: true } },
 
-  // QAgent, Judge, Results — all on SAME horizontal line, flowing right
-  { id: 'qagent', type: 'pipeline', position: { x: 730, y: RIGHT_Y }, data: { label: 'QAgent', icon: 'bot', description: 'The AI agent being evaluated', color: 'blue', imageSrc: q4LogoSrc } },
-  { id: 'judge', type: 'pipeline', position: { x: 1030, y: RIGHT_Y }, data: { label: 'Judge', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
-  { id: 'results', type: 'pipeline', position: { x: 1340, y: RIGHT_Y }, data: { label: 'Results', icon: 'chart', description: 'View Pass, Fail, or Needs Review at a glance', color: 'green' } },
+  // Results — inside the AgentLens shell, below inputs
+  { id: 'results', type: 'pipeline', position: { x: 20, y: 490 }, data: { label: 'Results', icon: 'chart', description: 'View Pass, Fail, or Needs Review', color: 'green', small: true } },
+
+  // External — QAgent and Judge outside the shell, spread apart vertically
+  { id: 'qagent', type: 'pipeline', position: { x: 500, y: 50 }, data: { label: 'QAgent', icon: 'bot', description: '', color: 'blue', imageSrc: q4LogoSrc } },
+  { id: 'judge', type: 'pipeline', position: { x: 500, y: 400 }, data: { label: 'Judge', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
 ];
 
 /* ── Edge definitions ──────────────────────────────────────────── */
 
+const userMarker = { type: MarkerType.ArrowClosed as const, color: '#a78bfa', width: 12, height: 12 };
+
 const initialEdges: Edge[] = [
-  // User → Inputs
-  { id: 'user-csv', source: 'user', target: 'upload-csv', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
-  { id: 'user-plans', source: 'user', target: 'test-plans', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
-  { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
-  { id: 'user-custom', source: 'user', target: 'custom-prompts', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.2 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
-  { id: 'user-files', source: 'user', target: 'files', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.8 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#a78bfa', width: 12, height: 12 } },
+  // User → each input node
+  { id: 'user-csv', source: 'user', target: 'upload-csv', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4 }, markerEnd: userMarker },
+  { id: 'user-plans', source: 'user', target: 'test-plans', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.5 }, markerEnd: userMarker },
+  { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: userMarker },
+  { id: 'user-custom', source: 'user', target: 'custom-prompts', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.2 }, markerEnd: userMarker },
 
-  // Inputs → Engine (all converge)
-  { id: 'csv-engine', source: 'upload-csv', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', color: '#f59e0b', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
-  { id: 'plans-engine', source: 'test-plans', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📝', color: '#f59e0b', duration: 3.5 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
-  { id: 'templates-engine', source: 'agent-templates', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '🧩', color: '#f59e0b', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
-  { id: 'custom-engine', source: 'custom-prompts', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '✏️', color: '#f59e0b', duration: 3.2 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
-  { id: 'files-engine', source: 'files', target: 'engine', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📄', color: '#f59e0b', duration: 3.8 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 14, height: 14 } },
+  // AgentLens → QAgent (sends prompts out — from top-right)
+  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', color: '#8b5cf6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
 
-  // Engine → QAgent → Judge → Results (straight horizontal, all same Y)
-  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', color: '#8b5cf6', duration: 2.5, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
-  { id: 'qagent-judge', source: 'qagent', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '🤖', color: '#3b82f6', duration: 2.8, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
-  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '✅', color: '#22c55e', duration: 2.5, straight: true }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
+  // QAgent → AgentLens (response comes back)
+  { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '💭', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
+
+  // AgentLens → Judge (sends response + criteria — from bottom-right)
+  { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
+
+  // Judge → AgentLens Results (verdict comes back)
+  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '✅', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
@@ -230,14 +216,13 @@ const edgeTypes = { animated: AnimatedEdge };
 
 /* ── Step order for header pills ───────────────────────────────── */
 
-const STEP_ORDER = ['upload-csv', 'test-plans', 'agent-templates', 'custom-prompts', 'files', 'engine', 'qagent', 'judge', 'results'];
+const STEP_ORDER = ['upload-csv', 'test-plans', 'agent-templates', 'custom-prompts', 'engine', 'qagent', 'judge', 'results'];
 
 const STEP_LABELS: Record<string, string> = {
   'upload-csv': 'Upload',
   'test-plans': 'Plans',
   'agent-templates': 'Templates',
   'custom-prompts': 'Custom',
-  files: 'Files',
   engine: 'Engine',
   qagent: 'QAgent',
   judge: 'Judge',
