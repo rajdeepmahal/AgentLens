@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import ChatPage from './pages/ChatPage'
 import RunDetail from './pages/RunDetail'
 import HowItWorksPage from './pages/HowItWorksPage'
+import HelpPage from './pages/HelpPage'
 import { FEATURE_FLAGS } from './featureFlags'
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
               {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
                 <Route path="how-it-works" element={<HowItWorksPage />} />
               )}
+              <Route path="help" element={<HelpPage />} />
             </Route>
           </Routes>
         </ChatProvider>

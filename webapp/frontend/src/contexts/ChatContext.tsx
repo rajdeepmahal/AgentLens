@@ -31,7 +31,7 @@ interface ChatState {
   handleConfigChange: (config: ConfigFormData) => void;
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
-  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => void;
+  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => Promise<boolean>;
   handleRerun: (completedMessageId: string) => void;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
@@ -358,13 +358,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [openConfig, addMessage, updateScenariosMessage]);
 
-  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => {
-    if (isRunActive || prompts.length === 0) return;
+  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]): Promise<boolean> => {
+    if (isRunActive || prompts.length === 0) return false;
 
     const emptyFieldId = findFirstEmptyField();
     if (emptyFieldId) {
       focusConfigField(emptyFieldId);
-      return;
+      return false;
     }
 
     const c = configRef.current!;
@@ -427,6 +427,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         runId: result.id,
         totalScenarios: expandedTotal,
       });
+      return true;
     } catch (err) {
       const errorText = err instanceof APIError ? err.message : 'Failed to start inline run';
       addMessage({
@@ -439,6 +440,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         warnings: [],
       });
       setIsRunActive(false);
+      return false;
     }
   }, [isRunActive, openConfig, addMessage]);
 

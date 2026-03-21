@@ -644,6 +644,11 @@ export default function NewRun() {
                 llmModel={config?.llm_model}
                 llmApiKey={config?.llm_api_key}
                 showAgentTemplate={inputMode === 'build_agents'}
+                orgContext={{
+                  organization_name: config?.organization_name,
+                  symbol: config?.symbol,
+                  exchange: config?.exchange,
+                }}
                 {...(inputMode === 'build_agents' ? { endpointMode: 'conversation' as const, storageKey: 'qagent_agent_prompts' } : {})}
               />
             )}

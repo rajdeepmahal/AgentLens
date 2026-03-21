@@ -6,6 +6,7 @@ import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
 import type { GroundTruthConfig } from './GroundTruthUpload';
 import { FEATURE_FLAGS } from '../featureFlags';
+import { useConfigPanel } from '../contexts/ConfigPanelContext';
 
 interface PromptComposerModalProps {
   mode: 'inline' | 'build_agents';
@@ -25,6 +26,8 @@ interface PromptComposerModalProps {
   gtHint: boolean;
   parallelWorkers: number;
   onParallelWorkersChange: (value: number) => void;
+  orgContext?: { organization_name?: string; symbol?: string; exchange?: string };
+  storageKey?: string;
 }
 
 export default function PromptComposerModal({
@@ -45,31 +48,34 @@ export default function PromptComposerModal({
   gtHint,
   parallelWorkers,
   onParallelWorkersChange,
+  orgContext,
+  storageKey: storageKeyProp,
 }: PromptComposerModalProps): JSX.Element {
+  const { isOpen: isConfigOpen } = useConfigPanel();
   const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
   const isIsolated = conversationMode === 'isolated';
   const [runCount, setRunCount] = useState(1);
 
-  // Close on Escape key
+  // Close on Escape key — but not while the config panel is open above us
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !isConfigOpen) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isConfigOpen]);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[45] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      {/* Backdrop */}
+      {/* Backdrop — don't close the modal if the config panel is open above us */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={isConfigOpen ? undefined : onClose}
       />
 
       {/* Modal panel */}
@@ -222,8 +228,9 @@ export default function PromptComposerModal({
             llmModel={llmModel}
             llmApiKey={llmApiKey}
             endpointMode={mode === 'build_agents' ? 'conversation' : undefined}
-            storageKey={mode === 'build_agents' ? 'qagent_agent_prompts' : undefined}
+            storageKey={mode === 'build_agents' ? 'qagent_agent_prompts' : storageKeyProp}
             showAgentTemplate={mode === 'build_agents'}
+            orgContext={orgContext}
           />
         </div>
       </div>

@@ -68,7 +68,7 @@ export default function ChatPage(): JSX.Element {
     setInlinePrompts(prompts);
   }, []);
 
-  const handleRunFromModal = (runCount: number): void => {
+  const handleRunFromModal = async (runCount: number): Promise<void> => {
     const validPrompts = inlinePrompts.filter(
       p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
     );
@@ -79,8 +79,13 @@ export default function ChatPage(): JSX.Element {
     }
     const endpointMode = composerMode === 'build_agents' ? 'conversation' : undefined;
     const toolGroups = composerMode === 'build_agents' ? ['standard', 'dashboardPresentation'] : undefined;
-    handleInlineRun(validPrompts, inlineGroundTruth, endpointMode, toolGroups);
-    setComposerMode(null);
+    const started = await handleInlineRun(validPrompts, inlineGroundTruth, endpointMode, toolGroups);
+    // Only close the modal if the run actually started — if config is
+    // incomplete, the config panel opens ON TOP of the modal (higher z-index)
+    // so the user can fill it in without losing their prompts.
+    if (started) {
+      setComposerMode(null);
+    }
   };
 
   const inlineReady = inlinePrompts.some(
@@ -167,6 +172,11 @@ export default function ChatPage(): JSX.Element {
           isRunActive={isRunActive}
           llmModel={config?.llm_model}
           llmApiKey={config?.llm_api_key}
+          orgContext={{
+            organization_name: config?.organization_name,
+            symbol: config?.symbol,
+            exchange: config?.exchange,
+          }}
           evaluationMode={evaluationMode}
           setEvaluationMode={setEvaluationMode}
           gtAvailable={gtAvailable}
@@ -174,6 +184,7 @@ export default function ChatPage(): JSX.Element {
           gtHint={gtHint}
           parallelWorkers={config?.parallel_workers ?? 1}
           onParallelWorkersChange={(value) => config && handleConfigChange({ ...config, parallel_workers: value })}
+          storageKey={openedFromTestPlans ? 'qagent_testplan_prompts' : undefined}
         />
       )}
 
@@ -181,9 +192,8 @@ export default function ChatPage(): JSX.Element {
       {testPlansOpen && (
         <TestPlansModal
           onSelect={(prompts) => {
-            // Write prompts to sessionStorage so InlinePromptComposer
-            // picks them up when it mounts (or re-reads on key change)
-            sessionStorage.setItem('qagent_inline_prompts', JSON.stringify(prompts));
+            // Write to a SEPARATE key so test plan data never leaks into Write Prompts
+            sessionStorage.setItem('qagent_testplan_prompts', JSON.stringify(prompts));
             setInlinePrompts(prompts);
             setTestPlansOpen(false);
             setOpenedFromTestPlans(true);

@@ -5,6 +5,12 @@ import AgentTemplateModal from './AgentTemplateModal';
 import type { AgentTemplate } from '../data/agentTemplates';
 import type { InlinePromptData } from '../types';
 
+interface OrgContext {
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+}
+
 interface InlinePromptEditorProps {
   prompt: InlinePromptData;
   index: number;
@@ -15,13 +21,22 @@ interface InlinePromptEditorProps {
   llmModel?: string;
   llmApiKey?: string;
   showAgentTemplate?: boolean;
+  orgContext?: OrgContext;
 }
 
-async function fetchSuggestions(prompt: string, model: string, apiKey: string, existingCriteria: string[]): Promise<string[]> {
+async function fetchSuggestions(prompt: string, model: string, apiKey: string, existingCriteria: string[], orgContext?: OrgContext): Promise<string[]> {
   const resp = await fetch('/api/suggest-criteria', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, llm_model: model, llm_api_key: apiKey, existing_criteria: existingCriteria }),
+    body: JSON.stringify({
+      prompt,
+      llm_model: model,
+      llm_api_key: apiKey,
+      existing_criteria: existingCriteria,
+      organization_name: orgContext?.organization_name ?? '',
+      symbol: orgContext?.symbol ?? '',
+      exchange: orgContext?.exchange ?? '',
+    }),
   });
   if (!resp.ok) return [];
   const data = await resp.json();
@@ -38,6 +53,7 @@ export default function InlinePromptEditor({
   llmModel,
   llmApiKey,
   showAgentTemplate = false,
+  orgContext,
 }: InlinePromptEditorProps): JSX.Element {
   const newCriterionRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -69,7 +85,7 @@ export default function InlinePromptEditor({
     setSuggestions([]);
 
     const existing = prompt.criteria.filter(c => c.trim().length > 0);
-    fetchSuggestions(prompt.prompt, llmModel, llmApiKey, existing)
+    fetchSuggestions(prompt.prompt, llmModel, llmApiKey, existing, orgContext)
       .then((criteria) => {
         if (!controller.signal.aborted) {
           setSuggestions(criteria);

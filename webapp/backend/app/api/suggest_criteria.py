@@ -25,6 +25,7 @@ Each criterion MUST:
 - Start with "Q must" (always use this exact prefix, never "QAgent must", "Response must", or any other format)
 - Be specific and measurable
 - Be grounded in IR domain expectations (e.g., correct financial figures, proper fiscal period references, accurate ticker/company identification, appropriate sourcing of SEC filings or earnings transcripts)
+- Reference the specific company/ticker when user context is provided (e.g., "Q must report Apple's revenue" not "Q must report the company's revenue")
 
 Respond with a JSON object: {"criteria": ["Q must ...", "Q must ...", ...]}"""
 
@@ -34,6 +35,9 @@ class SuggestCriteriaRequest(BaseModel):
     llm_model: str = Field(default="gpt-4o-mini")
     llm_api_key: str = Field(..., min_length=1)
     existing_criteria: List[str] = Field(default_factory=list)
+    organization_name: str = Field(default="")
+    symbol: str = Field(default="")
+    exchange: str = Field(default="")
 
 
 class SuggestCriteriaResponse(BaseModel):
@@ -49,7 +53,19 @@ async def suggest_criteria(req: SuggestCriteriaRequest) -> SuggestCriteriaRespon
 
     provider = model_info["provider"]
     existing = [c for c in req.existing_criteria if c.strip()]
+
+    # Build user context from org config (same fields the judge system prompt uses)
+    context_parts = []
+    if req.organization_name:
+        context_parts.append(f"Organization: {req.organization_name}")
+    if req.symbol:
+        context_parts.append(f"Ticker: {req.symbol}")
+    if req.exchange:
+        context_parts.append(f"Exchange: {req.exchange}")
+
     user_message = f"Prompt: {req.prompt}"
+    if context_parts:
+        user_message += "\n\nUser context (the organization QAgent is configured for):\n" + "\n".join(context_parts)
     if existing:
         user_message += "\n\nThe following criteria already exist — do NOT suggest these or anything semantically similar:\n" + "\n".join(f"- {c}" for c in existing)
 

@@ -25,6 +25,12 @@ export interface InlineRunPayload {
   groundTruthConfig: GroundTruthConfig | null;
 }
 
+interface OrgContext {
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+}
+
 interface InlinePromptComposerProps {
   onPromptsChange: (prompts: InlinePromptData[]) => void;
   onGroundTruthChange: (config: GroundTruthConfig | null) => void;
@@ -34,6 +40,7 @@ interface InlinePromptComposerProps {
   endpointMode?: 'chats' | 'conversation';
   storageKey?: string;
   showAgentTemplate?: boolean;
+  orgContext?: OrgContext;
 }
 
 export default function InlinePromptComposer({
@@ -45,6 +52,7 @@ export default function InlinePromptComposer({
   endpointMode,
   storageKey,
   showAgentTemplate = false,
+  orgContext,
 }: InlinePromptComposerProps): JSX.Element {
   // endpointMode is passed through to the parent via callbacks for MVP;
   // no internal behavior change needed.
@@ -69,6 +77,10 @@ export default function InlinePromptComposer({
     return [createEmptyPrompt()];
   });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptsRef = useRef(prompts);
+  promptsRef.current = prompts;
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
 
   // Debounced save to sessionStorage
   useEffect(() => {
@@ -82,6 +94,15 @@ export default function InlinePromptComposer({
     }, 500);
     return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
   }, [prompts, activeKey]);
+
+  // Flush save on unmount so prompts aren't lost when the modal closes
+  useEffect(() => {
+    return () => {
+      try {
+        sessionStorage.setItem(activeKeyRef.current, JSON.stringify(promptsRef.current));
+      } catch { /* ignore */ }
+    };
+  }, []);
 
   // Notify parent on change
   useEffect(() => {
@@ -173,6 +194,7 @@ export default function InlinePromptComposer({
               llmModel={llmModel}
               llmApiKey={llmApiKey}
               showAgentTemplate={showAgentTemplate}
+              orgContext={orgContext}
             />
           ))}
 
