@@ -166,7 +166,7 @@ const initialNodes: Node[] = [
   { id: 'headline', type: 'headline', position: { x: 300, y: -130 }, data: { title: 'Evaluate Q Responses', subtitle: 'From prompts to verdicts in minutes' }, draggable: false, selectable: false },
 
   // User — far left
-  { id: 'user', type: 'user', position: { x: -160, y: 170 }, data: { label: 'User' } },
+  { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
 
   // AgentLens Engine shell — wraps inputs + results
   { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false, selectable: false },
@@ -190,7 +190,7 @@ const initialNodes: Node[] = [
 const userMarker = { type: MarkerType.ArrowClosed as const, color: '#a78bfa', width: 12, height: 12 };
 
 const initialEdges: Edge[] = [
-  // User → each input node
+  // User → each input card
   { id: 'user-csv', source: 'user', target: 'upload-csv', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4 }, markerEnd: userMarker },
   { id: 'user-plans', source: 'user', target: 'test-plans', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.5 }, markerEnd: userMarker },
   { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: userMarker },
