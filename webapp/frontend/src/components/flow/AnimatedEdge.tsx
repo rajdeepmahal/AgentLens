@@ -3,6 +3,7 @@ import { getBezierPath, getStraightPath, type EdgeProps } from '@xyflow/react';
 
 interface AnimatedEdgeData {
   emoji?: string;
+  label?: string;
   color?: string;
   duration?: number;
   straight?: boolean;
@@ -21,7 +22,7 @@ function AnimatedEdge({
   markerEnd,
   data,
 }: EdgeProps): JSX.Element {
-  const { emoji, color, duration = 3, straight = false } = (data ?? {}) as AnimatedEdgeData;
+  const { emoji, label, color, duration = 3, straight = false } = (data ?? {}) as AnimatedEdgeData;
   const strokeColor = color ?? (style as Record<string, string>)?.stroke ?? '#8b5cf6';
 
   const [edgePath] = straight
@@ -36,10 +37,10 @@ function AnimatedEdge({
         d={edgePath}
         fill="none"
         stroke={strokeColor}
-        strokeWidth={2}
+        strokeWidth={1.5}
         strokeDasharray="6 4"
         markerEnd={markerEnd as string}
-        style={{ opacity: 0.5 }}
+        style={{ opacity: 0.3 }}
       />
 
       {/* Animated dash overlay */}
@@ -47,9 +48,10 @@ function AnimatedEdge({
         d={edgePath}
         fill="none"
         stroke={strokeColor}
-        strokeWidth={2}
+        strokeWidth={1.5}
         strokeDasharray="6 4"
         markerEnd={markerEnd as string}
+        style={{ opacity: 0.6 }}
       >
         <animate
           attributeName="stroke-dashoffset"
@@ -60,22 +62,62 @@ function AnimatedEdge({
         />
       </path>
 
-      {/* Traveling emoji */}
+      {/* Traveling emoji + label */}
       {emoji && (
         <g>
-          <text
-            fontSize="14"
-            dominantBaseline="central"
-            textAnchor="middle"
-            style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))' }}
-          >
-            <animateMotion
-              dur={`${duration}s`}
-              repeatCount="indefinite"
-              path={edgePath}
-            />
-            {emoji}
-          </text>
+          {label && (
+            <>
+              <rect
+                rx="5"
+                ry="5"
+                width={label.length * 6 + 26}
+                height="18"
+                x={-(label.length * 6 + 26) / 2}
+                y="-9"
+                fill={strokeColor}
+                stroke={strokeColor}
+                strokeWidth="3"
+                paintOrder="stroke"
+                opacity="1"
+                style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))' }}
+              >
+                <animateMotion
+                  dur={`${duration}s`}
+                  repeatCount="indefinite"
+                  path={edgePath}
+                />
+              </rect>
+              <text
+                fontSize="8"
+                fontWeight="600"
+                fill="white"
+                dominantBaseline="central"
+                textAnchor="middle"
+              >
+                <animateMotion
+                  dur={`${duration}s`}
+                  repeatCount="indefinite"
+                  path={edgePath}
+                />
+                {emoji} {label}
+              </text>
+            </>
+          )}
+          {!label && (
+            <text
+              fontSize="12"
+              dominantBaseline="central"
+              textAnchor="middle"
+              style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))' }}
+            >
+              <animateMotion
+                dur={`${duration}s`}
+                repeatCount="indefinite"
+                path={edgePath}
+              />
+              {emoji}
+            </text>
+          )}
         </g>
       )}
     </>

@@ -1,0 +1,3 @@
+name,prompt,judge_criteria,expected_tool
+Example Scenario 1,What is the current ratio of my company?,Q must include a numeric value,get_fundamentals
+Example Scenario 2,Who are the top 10 shareholders?,Q must list at least 10 shareholders,get_institutional_ownership_aggregate

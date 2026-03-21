@@ -76,7 +76,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
           onKeyDown={handleKeyDown}
           tabIndex={0}
           className={`
-            flex-1 min-w-0 max-w-xl flex items-center gap-3 px-5 py-3
+            flex-1 min-w-0 max-w-3xl flex items-center gap-3 px-5 py-3
             border rounded-2xl transition-all duration-200
             ${isDragging
               ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80 shadow-md shadow-primary-200/30 dark:shadow-primary-900/30'
@@ -104,13 +104,25 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
               </button>
             </>
           ) : (
-            <div className="flex-1 min-w-0 select-none">
-              <span className={`text-base transition-colors ${isDragging ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-700 dark:text-surface-200'}`}>
-                {isDragging ? 'Drop your file here...' : 'Drag and drop your scenario file here'}
-              </span>
-              <span className={`text-sm transition-colors block sm:inline sm:ml-2 ${isDragging ? 'text-primary-500' : 'text-surface-400 dark:text-surface-500'}`}>
-                Supports CSV format
-              </span>
+            <div className="flex-1 min-w-0 flex items-center justify-between select-none">
+              <div>
+                <span className={`text-base transition-colors ${isDragging ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-surface-700 dark:text-surface-200'}`}>
+                  {isDragging ? 'Drop your file here...' : 'Drag and drop your scenario file here'}
+                </span>
+                <span className={`text-sm transition-colors block sm:inline sm:ml-2 ${isDragging ? 'text-primary-500' : 'text-surface-400 dark:text-surface-500'}`}>
+                  Supports CSV format
+                </span>
+              </div>
+              {!isDragging && (
+                <a
+                  href="/api/test-plans/template.csv"
+                  download="agentlens-template.csv"
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex-shrink-0 text-xs font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:underline transition-colors"
+                >
+                  Download Template
+                </a>
+              )}
             </div>
           )}
         </div>

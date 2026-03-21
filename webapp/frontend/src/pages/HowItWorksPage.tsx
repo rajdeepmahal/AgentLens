@@ -172,9 +172,9 @@ const initialNodes: Node[] = [
   { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false, selectable: false },
 
   // 4 input nodes INSIDE the shell — 50px top for label, 100px even gaps
-  { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load from a CSV file', color: 'amber', small: true } },
-  { id: 'test-plans', type: 'pipeline', position: { x: 20, y: 150 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Ready-to-run evaluation suites', color: 'amber', small: true } },
-  { id: 'agent-templates', type: 'pipeline', position: { x: 20, y: 250 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured agents', color: 'amber', small: true } },
+  { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts from a CSV', color: 'amber', small: true } },
+  { id: 'test-plans', type: 'pipeline', position: { x: 20, y: 150 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Ready-to-run prompt plans', color: 'amber', small: true } },
+  { id: 'agent-templates', type: 'pipeline', position: { x: 20, y: 250 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured agent prompts', color: 'amber', small: true } },
   { id: 'custom-prompts', type: 'pipeline', position: { x: 20, y: 350 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Build your own prompts', color: 'amber', small: true } },
 
   // Results — inside the AgentLens shell, below inputs
@@ -196,17 +196,17 @@ const initialEdges: Edge[] = [
   { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: userMarker },
   { id: 'user-custom', source: 'user', target: 'custom-prompts', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.2 }, markerEnd: userMarker },
 
-  // AgentLens → QAgent (sends prompts out — from top-right)
-  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', color: '#8b5cf6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
-
   // QAgent → AgentLens (response comes back)
-  { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '💭', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
-
-  // AgentLens → Judge (sends response + criteria — from bottom-right)
-  { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
+  { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '💭', label: 'Response', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
 
   // Judge → AgentLens Results (verdict comes back)
-  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '✅', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
+  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '🏆', label: 'Verdict', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
+
+  // AgentLens → QAgent (sends prompts out — rendered last to be on top)
+  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', label: 'Prompts', color: '#8b5cf6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
+
+  // AgentLens → Judge (sends response + criteria)
+  { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', label: 'Response + Criteria', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */

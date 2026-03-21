@@ -10,8 +10,11 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 
 router = APIRouter()
+
+TEMPLATE_PATH = Path(__file__).parent.parent / "static" / "agentlens-template.csv"
 
 TEST_PLANS_DIR = Path(os.environ.get(
     "TEST_PLANS_DIR",
@@ -69,6 +72,18 @@ def _count_prompts(filepath: Path) -> int:
     except Exception:
         pass
     return count
+
+
+@router.get("/template.csv")
+async def download_template():
+    """Download a CSV template with the correct column headers and example rows."""
+    if not TEMPLATE_PATH.exists():
+        raise HTTPException(status_code=404, detail="Template file not found")
+    return FileResponse(
+        path=str(TEMPLATE_PATH),
+        filename="agentlens-template.csv",
+        media_type="text/csv",
+    )
 
 
 @router.get("")

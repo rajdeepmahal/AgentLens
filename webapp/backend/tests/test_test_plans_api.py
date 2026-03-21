@@ -339,3 +339,32 @@ class TestGetTestPlan:
                 assert response.status_code == 200
                 prompts = response.json()["prompts"]
                 assert prompts[0]["criteria"] == [""]
+
+
+# ═══════════════════════════════════════════════════════════════
+# Template download tests
+# ═══════════════════════════════════════════════════════════════
+
+class TestTemplateDownload:
+    """Tests for GET /api/test-plans/template.csv"""
+
+    def test_download_template_returns_csv(self):
+        """Given the template file exists,
+        When GET /api/test-plans/template.csv is called,
+        Then it returns a CSV file with correct headers."""
+        response = client.get("/api/test-plans/template.csv")
+        assert response.status_code == 200
+        assert "text/csv" in response.headers.get("content-type", "")
+        content = response.text
+        assert "name" in content
+        assert "prompt" in content
+        assert "judge_criteria" in content
+
+    def test_download_template_has_example_rows(self):
+        """Given the template file exists,
+        When downloaded,
+        Then it contains example data rows."""
+        response = client.get("/api/test-plans/template.csv")
+        assert response.status_code == 200
+        lines = response.text.strip().split("\n")
+        assert len(lines) >= 2  # header + at least 1 example row
