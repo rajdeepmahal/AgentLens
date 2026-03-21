@@ -356,9 +356,9 @@ class TestTemplateDownload:
         assert response.status_code == 200
         assert "text/csv" in response.headers.get("content-type", "")
         content = response.text
-        assert "name" in content
-        assert "prompt" in content
-        assert "judge_criteria" in content
+        assert "Prompt" in content
+        assert "Judge-Criteria-1" in content
+        assert "Expected-Tool" in content
 
     def test_download_template_has_example_rows(self):
         """Given the template file exists,
