@@ -137,23 +137,25 @@ export default function PromptComposerModal({
               )}
             </div>
 
-            {/* Deep Eval toggle — only when Judge mode and feature flag enabled */}
-            {FEATURE_FLAGS.DEEP_EVAL_ENABLED && evaluationMode === 'judge' && (
-              <Tooltip text="Auto-CoT Deep Evaluation: generates detailed sub-steps for each criterion before judging, improving accuracy for complex criteria (~5-10s extra)">
-                <button
-                  onClick={() => onDeepEvalChange?.(!deepEval)}
-                  disabled={isRunActive}
-                  className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border flex items-center gap-1
-                    ${deepEval
+            {/* Deep Eval toggle — always visible, disabled when flag is off or not in Judge mode */}
+            <Tooltip text={FEATURE_FLAGS.DEEP_EVAL_ENABLED
+              ? 'Auto-CoT Deep Evaluation: generates detailed sub-steps for each criterion before judging, improving accuracy for complex criteria (~5-10s extra)'
+              : 'Deep Eval — coming soon'}>
+              <button
+                onClick={() => FEATURE_FLAGS.DEEP_EVAL_ENABLED && evaluationMode === 'judge' && onDeepEvalChange?.(!deepEval)}
+                disabled={isRunActive || !FEATURE_FLAGS.DEEP_EVAL_ENABLED || evaluationMode !== 'judge'}
+                className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border flex items-center gap-1
+                  ${!FEATURE_FLAGS.DEEP_EVAL_ENABLED || evaluationMode !== 'judge'
+                    ? 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-not-allowed'
+                    : deepEval
                       ? 'border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50'
                       : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                >
-                  <Sparkles className="w-3 h-3" />
-                  Deep Eval
-                </button>
-              </Tooltip>
-            )}
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <Sparkles className="w-3 h-3" />
+                Deep Eval
+              </button>
+            </Tooltip>
 
             {/* Parallel workers — only in isolated mode */}
             {isIsolated && (

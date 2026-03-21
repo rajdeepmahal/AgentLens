@@ -16,6 +16,7 @@ import {
   ChevronUp,
   ChevronDown,
   Cpu,
+  Scale,
 } from 'lucide-react';
 import Tooltip from './Tooltip';
 import { useNavigate } from 'react-router-dom';
@@ -24,7 +25,6 @@ import GroundTruthUpload from './GroundTruthUpload';
 import FileAttachmentUpload from './FileAttachmentUpload';
 import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
-import { Scale } from 'lucide-react';
 import type {
   ChatMessage,
   SystemScenariosMessage,
