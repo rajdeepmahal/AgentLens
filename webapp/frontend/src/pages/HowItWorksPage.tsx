@@ -206,7 +206,7 @@ const initialEdges: Edge[] = [
   { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', zIndex: 10, data: { emoji: '🏆', label: 'Verdict', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
 
   // Results → User (results delivered back to user)
-  { id: 'results-user', source: 'results', target: 'user', sourceHandle: 'source-left', targetHandle: 'target-bottom', type: 'animated', zIndex: 10, data: { emoji: '📊', label: 'Review', color: '#22c55e', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 12, height: 12 } },
+  { id: 'results-user', source: 'results', target: 'user', sourceHandle: 'source-left', targetHandle: 'target-bottom', type: 'animated', zIndex: 10, data: { emoji: '📊', label: 'Review', color: '#f59e0b', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#f59e0b', width: 12, height: 12 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
