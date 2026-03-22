@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/base.fixture';
 
 test.describe('Landing Page', () => {
-  test('should display the AgentLens logo in the header', async ({ header }) => {
+  test('should display the AgentLens logo in the header', async ({ landingPage, header }) => {
     await expect(header.logo).toBeVisible();
   });
 
@@ -26,7 +26,7 @@ test.describe('Landing Page', () => {
     expect(await landingPage.isSendDisabled()).toBe(true);
   });
 
-  test('should show header navigation buttons', async ({ header }) => {
+  test('should show header navigation buttons', async ({ landingPage, header }) => {
     await expect(header.helpButton).toBeVisible();
     await expect(header.settingsButton).toBeVisible();
   });

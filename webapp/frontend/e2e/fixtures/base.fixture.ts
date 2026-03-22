@@ -23,6 +23,12 @@ type AppFixtures = {
 
 export const test = base.extend<AppFixtures>({
   header: async ({ page }, use) => {
+    // Navigate to landing if not already there
+    if (page.url() === 'about:blank') {
+      await page.goto('/');
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(500);
+    }
     await use(new HeaderComponent(page));
   },
 
@@ -34,16 +40,8 @@ export const test = base.extend<AppFixtures>({
     const landing = new LandingPage(page);
     await landing.goto();
 
-    // Close config panel if it auto-opens on first load
-    // The panel slides in from the right — wait briefly for animation
-    await page.waitForTimeout(600);
-    const panel = page.locator('.fixed.top-0.right-0.h-full');
-    const panelClasses = await panel.getAttribute('class').catch(() => '');
-    if (panelClasses && panelClasses.includes('translate-x-0') && !panelClasses.includes('translate-x-full')) {
-      // Panel is open — click its X button to close
-      await panel.locator('button').first().click();
-      await page.waitForTimeout(400);
-    }
+    // Wait for app to settle
+    await page.waitForTimeout(500);
 
     await use(landing);
   },
