@@ -172,19 +172,19 @@ const initialNodes: Node[] = [
   { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
 
   // AgentLens Engine shell — wraps inputs + results
-  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false },
+  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 340, height: 680, imageSrc: agentLensLogoSrc }, draggable: false },
 
-  // 4 input nodes INSIDE the shell — 50px top for label, 100px even gaps
-  { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts from a CSV', color: 'amber', small: true } },
-  { id: 'test-plans', type: 'pipeline', position: { x: 20, y: 150 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Ready-to-run prompt plans', color: 'amber', small: true } },
-  { id: 'agent-templates', type: 'pipeline', position: { x: 20, y: 250 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured agent prompts', color: 'amber', small: true } },
-  { id: 'custom-prompts', type: 'pipeline', position: { x: 20, y: 350 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Build your own prompts', color: 'amber', small: true } },
+  // 4 input nodes INSIDE the shell — 70px top for header row, 110px gaps
+  { id: 'upload-csv', type: 'pipeline', position: { x: 30, y: 70 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts from a CSV', color: 'amber', small: true } },
+  { id: 'test-plans', type: 'pipeline', position: { x: 30, y: 180 }, data: { label: 'Pre-Built Test Plans', icon: 'clipboard', description: 'Ready-to-run prompt plans', color: 'amber', small: true } },
+  { id: 'agent-templates', type: 'pipeline', position: { x: 30, y: 290 }, data: { label: 'Agent Templates', icon: 'template', description: 'Pre-configured agent prompts', color: 'amber', small: true } },
+  { id: 'custom-prompts', type: 'pipeline', position: { x: 30, y: 400 }, data: { label: 'Custom Prompts', icon: 'pen', description: 'Build your own prompts', color: 'amber', small: true } },
 
   // Results — inside the AgentLens shell, below inputs
-  { id: 'results', type: 'pipeline', position: { x: 20, y: 490 }, data: { label: 'Results', icon: 'chart', description: 'Review all evaluation results', color: 'green', small: true } },
+  { id: 'results', type: 'pipeline', position: { x: 30, y: 550 }, data: { label: 'Results', icon: 'chart', description: 'Review all evaluation results', color: 'green', small: true } },
 
   // External — QAgent and Judge outside the shell, spread apart vertically
-  { id: 'qagent', type: 'pipeline', position: { x: 500, y: 50 }, data: { label: 'QAgent', icon: 'bot', description: '', color: 'blue', imageSrc: q4LogoSrc } },
+  { id: 'qagent', type: 'pipeline', position: { x: 500, y: 50 }, data: { label: 'QAgent', icon: 'bot', description: 'The AI agent being evaluated', color: 'blue', imageSrc: q4LogoSrc } },
   { id: 'judge', type: 'pipeline', position: { x: 500, y: 400 }, data: { label: 'Judge', icon: 'scale', description: 'Evaluates relevance, completeness, and faithfulness', color: 'teal', wide: true } },
 ];
 
@@ -330,10 +330,10 @@ export default function HowItWorksPage(): JSX.Element {
             <button
               key={step}
               onClick={() => handlePillClick(step)}
-              className={`px-2 py-0.5 text-[10px] font-semibold rounded-full transition-all duration-300
+              className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all duration-300
                 ${focusedNode === step
                   ? 'bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300'
-                  : 'text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'
+                  : 'text-surface-600 dark:text-surface-300 hover:text-surface-800 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800'
                 }`}
             >
               {STEP_LABELS[step] ?? step}
