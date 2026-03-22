@@ -41,7 +41,7 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **Write Prompts** — Write prompts and judge criteria in a modal overlay; add up to 50 prompts with optional expected tool fields
 - **Test Agents** — Run prompts against the `/conversation` endpoint (same as production AI Partner) with access to agent templates
 - **Test Plans** — Load pre-built CSV test plans from the server; plans are organized by category and load into the Write Prompts modal with editable criteria
-- **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM
+- **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM, with organization context (company name, ticker, exchange) for company-specific suggestions
 - **Agent Templates** — 23 pre-built templates across 4 categories (IR Research, Relationship Management, Earnings, CRM) sourced from the Q4 widget library
 
 ### Test Execution
@@ -53,8 +53,10 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ### Evaluation
 - **LLM Judge** — Evaluate responses with Claude (Haiku, Sonnet, Opus) or GPT-4o Mini
+- **Deep Eval (Auto-CoT)** — Optional enhancement that generates detailed evaluation sub-steps for each criterion before judging, improving accuracy for complex criteria (inspired by G-Eval, EMNLP 2023)
 - **Failure Classification** — Results categorized as objective (factual error) or subjective (judgment-based)
 - **Factual Grounding** — Upload ground truth datasets with tolerance thresholds for numerical accuracy
+- **Unscripted Conversations** — Toggle per-prompt to enable multi-turn conversations driven by an AI user simulator, with configurable max turns (2-20)
 - **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
 - **Tool Verification** — Validate that the agent calls expected tools during execution
 
@@ -66,6 +68,9 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
 - **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
 - **Dark Mode** — Full dark mode support with top bar toggle; auto-detects OS preference on first visit
+- **Help Page** — Built-in guide with step-by-step screenshots, LLM-as-a-Judge education, best practices for criteria writing, and known limitations
+- **How It Works** — Animated architecture diagram showing the full evaluation flow from prompts to verdicts, with clickable detail cards for each component
+- **Feature Flags** — Major features gated behind toggles in `featureFlags.ts` for safe rollout (`DEEP_EVAL_ENABLED`, `GROUND_TRUTH_ENABLED`, `HOW_IT_WORKS_ENABLED`)
 
 ### Security
 - **API Key Cleanup** — API keys are cleared from environment variables after each run
@@ -140,8 +145,12 @@ Running `./start.sh` generates a sample CSV file at `sample/sample-prompts.csv`.
 | Column | Required | Description |
 |--------|----------|-------------|
 | `Prompt` | Yes | The question or instruction to send to the agent |
-| `Judge-Criteria` | Yes | Pass/fail criteria the LLM judge evaluates against |
-| `FilePath` | No | Set to `Y` if the prompt requires a file attachment |
+| `Judge-Criteria-1` | Yes | First pass/fail criterion the LLM judge evaluates against |
+| `Judge-Criteria-2, 3, 4` | No | Additional judge criteria (add as many columns as needed) |
+| `Expected-Tool` | No | Tool the agent should call (e.g., `get_fundamentals`) |
+| `FilePath` | No | Path to a file attachment for this scenario |
+| `Max-Turns` | No | Maximum conversation turns allowed (2-20, default 2) |
+| `Unscripted` | No | Set to `true` for multi-turn AI-driven conversation |
 
 ### Four Ways to Create Tests
 
@@ -152,8 +161,10 @@ The landing page shows four icon buttons. Upload File opens inline; the other th
 **Write Prompts** — Best for quick ad-hoc testing. Opens a modal where you click **Add Prompt** to create prompts. Each prompt card has:
 - A text area for the prompt
 - An optional **Expected Tool** field
+- **File Attachment** — attach files per prompt for document analysis scenarios
+- **Unscripted toggle** — enable multi-turn AI-driven conversation with configurable **Max Turns** (2-20)
 - **Judge Criteria** inputs (press Enter to add more)
-- **AI Suggest** button — generates criteria from your prompt using the configured LLM
+- **AI Suggest** button — generates criteria from your prompt using the configured LLM (uses your org context for company-specific suggestions)
 - **Agent Template** button — pick from 23 pre-built templates across 4 categories (IR Research, Relationship Management, Earnings, CRM)
 - Dismiss (X) buttons on each AI suggestion chip
 
@@ -327,13 +338,15 @@ AgentLens/
 │   │   │   │   └── websocket.py        # Real-time progress streaming
 │   │   │   ├── core/       # App state, models
 │   │   │   ├── schemas/    # Pydantic request/response models
-│   │   │   └── services/   # Test executor, token manager, validators
-│   │   └── tests/          # Backend test suite
+│   │   │   └── services/   # Test executor, token manager, CoT generator, validators
+│   │   └── tests/          # Backend test suite (1200+ tests)
 │   └── frontend/
 │       └── src/
-│           ├── components/  # ChatBubble, ProgressTracker, PromptComposerModal, etc.
+│           ├── components/  # ChatBubble, ProgressTracker, PromptComposerModal, InlinePromptEditor, etc.
+│           │   └── flow/    # React Flow custom nodes/edges (PipelineNode, PlatformNode, AnimatedEdge, etc.)
 │           ├── contexts/    # ChatContext (state management), ConfigPanelContext (settings panel)
-│           └── pages/       # ChatPage (home), NewRun (run setup), RunDetail (results)
+│           ├── pages/       # ChatPage (home), RunDetail (results), HelpPage, HowItWorksPage
+│           └── featureFlags.ts  # Feature flag toggles (DEEP_EVAL_ENABLED, GROUND_TRUTH_ENABLED, etc.)
 ├── test_plans/              # Pre-loaded CSV test plans (subdirs: fundamentals/, master-prompts/)
 ├── pyproject.toml           # Core Python dependencies
 └── uv.lock                  # Locked dependency versions

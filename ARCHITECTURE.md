@@ -190,7 +190,8 @@ AgentLens/
 │   │   │       ├── claim_verifiers.py    # Claim verification strategies
 │   │   │       ├── gt_index.py           # Ground truth indexing for fast lookup
 │   │   │       ├── progress_manager.py   # WebSocket progress broadcasting
-│   │   │       └── token_manager.py      # Q4 Platform auth token management
+│   │   │       ├── token_manager.py      # Q4 Platform auth token management
+│   │   │       └── cot_generator.py      # Deep Eval: Auto-CoT evaluation sub-step generation
 │   │   ├── tests/                 # Backend test suite
 │   │   └── test_plans/            # Pre-built test plan CSVs
 │   │       ├── fundamentals/     # 9 fundamental test plan CSVs
@@ -204,8 +205,8 @@ AgentLens/
 │           │   ├── ChatBubble.tsx          # Scenario table, selection, frozen summary
 │           │   ├── ChatFeed.tsx            # Message list with auto-scroll
 │           │   ├── ChatInput.tsx           # YAML/CSV file upload with drag-and-drop
-│           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria + AI suggest
-│           │   ├── InlinePromptComposer.tsx# Multi-prompt container (up to 50)
+│           │   ├── InlinePromptEditor.tsx  # Single prompt + criteria + AI suggest + Unscripted toggle + Max Turns
+│           │   ├── InlinePromptComposer.tsx# Multi-prompt container (up to 100)
 │           │   ├── ProgressTracker.tsx     # Real-time run progress with WebSocket
 │           │   ├── PromptComposerModal.tsx # Modal overlay for Write Prompts and Test Agents
 │           │   ├── PromptFileAttachment.tsx# Per-prompt file attachment
@@ -217,16 +218,25 @@ AgentLens/
 │           │   ├── FileAttachmentUpload.tsx# File attachment upload
 │           │   ├── FileUpload.tsx          # Generic file upload component
 │           │   ├── JudgeReasoning.tsx      # Formatted judge verdict display
-│           │   └── Layout.tsx             # Top bar with branding + dark mode toggle
+│           │   └── Layout.tsx             # Top bar with branding, How It Works, Help, dark mode toggle
+│           ├── components/flow/   # React Flow custom nodes/edges (HowItWorksPage)
+│           │   ├── AnimatedEdge.tsx       # Animated edge with emoji labels
+│           │   ├── HeadlineNode.tsx       # Title node
+│           │   ├── PipelineNode.tsx       # Card node (inputs, outputs, QAgent, Judge)
+│           │   ├── PlatformNode.tsx       # AgentLens Engine shell container
+│           │   └── UserNode.tsx           # User avatar node
 │           ├── data/              # Static data definitions
 │           │   └── agentTemplates.ts    # 23 agent template definitions (4 categories)
 │           ├── contexts/          # React context providers
 │           │   ├── ChatContext.tsx        # Chat state, run orchestration, inline run support
 │           │   └── ConfigPanelContext.tsx # Settings panel open/close state
 │           ├── pages/             # Page components
-│           │   ├── ChatPage.tsx   # Home page — upload/inline mode toggle + chat feed
-│           │   ├── NewRun.tsx     # New run setup — file upload, inline prompts, config, execution
-│           │   └── RunDetail.tsx  # Results viewer with export options
+│           │   ├── ChatPage.tsx   # Home page — upload, Write Prompts, Test Agents, Test Plans
+│           │   ├── RunDetail.tsx  # Results viewer with HTML export iframe
+│           │   ├── HelpPage.tsx   # Help page — screenshots, LLM-as-a-Judge education
+│           │   ├── HowItWorksPage.tsx # Animated architecture diagram (React Flow)
+│           │   └── NewRun.tsx     # Legacy run setup (not routed, kept for reference)
+│           ├── featureFlags.ts    # Feature flag toggles (DEEP_EVAL, GROUND_TRUTH, HOW_IT_WORKS)
 │           └── types/             # TypeScript type definitions
 │
 ├── pyproject.toml                  # Python dependencies (uv)
