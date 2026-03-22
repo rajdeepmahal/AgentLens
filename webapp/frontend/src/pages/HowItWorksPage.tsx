@@ -72,7 +72,7 @@ const NODE_DETAILS: Record<string, {
     color: 'amber',
     tagline: 'Ready-to-run, standardized evaluation suites designed for consistent quality tracking.',
     bullets: [
-      'Curated Suites — choose from plans like Ownership, Fundamentals, Financial Metrics',
+      'Curated Suites — choose from plans covering Fundamentals, Ownership, Company Analysis, and Master Prompts',
       'Pre-Defined Criteria — each plan contains curated prompts with judge criteria already set',
       'Locked Prompts — ensures repeatable, comparable results across runs',
       'Editable Criteria — tune how strictly you evaluate while keeping prompts consistent',
@@ -99,6 +99,7 @@ const NODE_DETAILS: Record<string, {
       'Free-Form Prompts — write any prompt to evaluate specific agent capabilities',
       'Judge Criteria — define custom criteria (e.g., "Q must include a numeric value")',
       'AI Suggest — auto-generate criteria from your prompt with one click',
+      'Unscripted Prompts — enable multi-turn conversations where an AI user simulator drives follow-up questions (configurable max turns)',
       'Scale — add up to 100 prompts per run with individual file attachments',
     ],
   },
@@ -126,6 +127,7 @@ const NODE_DETAILS: Record<string, {
       'Multi-Environment — evaluate across Dev, Stage, or Production environments',
       'Real Conversations — each prompt is sent as a real conversation with the agent',
       'Conversation Modes — run in isolated sessions or as a multi-turn conversation',
+      'Unscripted Mode — AI user simulator generates follow-up questions to test the agent across multiple turns',
       'Rich Responses — the agent responds with answers, data, charts, and tool actions',
     ],
   },
@@ -137,11 +139,12 @@ const NODE_DETAILS: Record<string, {
     bullets: [
       'Full Context — reviews the response, tool calls, and your criteria together',
       'Per-Criterion Scoring — every criterion is checked individually with a clear explanation',
+      'Deep Eval (CoT) — optional chain-of-thought mode that generates detailed sub-steps before judging, improving accuracy for complex criteria',
       'Three Verdicts — Pass, Fail, or Needs Review for each criterion',
       'Model Choice — pick your judge model from leading AI providers',
     ],
     modelBadges: [
-      { provider: 'Anthropic', models: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku'], logoSrc: anthropicLogoSrc },
+      { provider: 'Anthropic', models: ['Claude Opus 4.6', 'Claude Sonnet 4.6', 'Claude 4.5 Haiku'], logoSrc: anthropicLogoSrc },
       { provider: 'OpenAI', models: ['GPT-4o Mini'], logoSrc: openaiLogoSrc, logoVariant: 'light' },
     ],
   },
