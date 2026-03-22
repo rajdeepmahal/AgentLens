@@ -55,7 +55,8 @@ export class TestPlansModal {
   // ── Plan Cards ──
 
   get planCards(): Locator {
-    return this.dialog.getByRole('button').filter({ hasText: /prompts$/ });
+    // Use data-testid to uniquely identify plan cards (not category tabs)
+    return this.dialog.locator('[data-testid^="plan-card-"]');
   }
 
   getPlanByName(name: string): Locator {

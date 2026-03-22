@@ -6,27 +6,43 @@ import { type Page, type Locator } from '@playwright/test';
 export class ConfigPanel {
   readonly page: Page;
   readonly panel: Locator;
+  readonly backdrop: Locator;
+  readonly closeButton: Locator;
   readonly title: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.panel = page.locator('.fixed.top-0.right-0.h-full');
+    this.panel = page.getByTestId('config-panel');
+    this.backdrop = page.getByTestId('config-backdrop');
+    this.closeButton = page.getByTestId('config-close');
     this.title = page.getByRole('heading', { name: 'Configuration' });
   }
 
   async isOpen(): Promise<boolean> {
-    const classes = await this.panel.getAttribute('class') ?? '';
-    return classes.includes('translate-x-0') && !classes.includes('translate-x-full');
+    const openAttr = await this.panel.getAttribute('data-open');
+    return openAttr === 'true';
+  }
+
+  async waitForOpen(): Promise<void> {
+    await this.panel.waitFor({ state: 'visible' });
+    // Wait for the slide-in animation to reach open state
+    await this.page.waitForFunction(
+      () => document.querySelector('[data-testid="config-panel"]')?.getAttribute('data-open') === 'true',
+    );
+  }
+
+  async waitForClosed(): Promise<void> {
+    await this.page.waitForFunction(
+      () => document.querySelector('[data-testid="config-panel"]')?.getAttribute('data-open') === 'false',
+    );
   }
 
   async close(): Promise<void> {
-    // Click the X button in the panel header
-    await this.panel.locator('button').first().click();
+    await this.closeButton.click();
   }
 
   async closeViaBackdrop(): Promise<void> {
-    // Click the backdrop overlay (sibling of the panel)
-    await this.page.locator('.fixed.inset-0.bg-black\\/25').click({ force: true });
+    await this.backdrop.click({ force: true });
   }
 
   async closeViaEscape(): Promise<void> {
@@ -57,14 +73,5 @@ export class ConfigPanel {
 
   get llmApiKeyInput(): Locator {
     return this.panel.getByPlaceholder('sk-...');
-  }
-
-  /**
-   * Check if a required field has an error state (red border).
-   */
-  async hasFieldError(fieldId: string): Promise<boolean> {
-    const field = this.panel.locator(`#${fieldId}`);
-    const classes = await field.getAttribute('class') ?? '';
-    return classes.includes('input-error') || classes.includes('border-danger');
   }
 }

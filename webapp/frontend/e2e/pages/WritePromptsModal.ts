@@ -38,9 +38,7 @@ export class WritePromptsModal {
   }
 
   async closeViaBackdrop(): Promise<void> {
-    // Click the backdrop (first child div of the portal container)
-    const backdrop = this.page.locator('[role="dialog"] > div:first-child');
-    await backdrop.click({ position: { x: 10, y: 10 } });
+    await this.page.getByTestId('modal-backdrop').click({ position: { x: 10, y: 10 } });
   }
 
   // ── Header Controls ──
@@ -82,8 +80,7 @@ export class WritePromptsModal {
   // ── Parallel Workers ──
 
   async getParallelWorkers(): Promise<string> {
-    const container = this.dialog.getByRole('button', { name: 'Increase parallel workers' }).locator('..').locator('..');
-    return container.locator('span.text-xs.font-bold').innerText();
+    return this.dialog.getByTestId('parallel-workers-value').innerText();
   }
 
   async increaseParallelWorkers(): Promise<void> {
@@ -97,8 +94,7 @@ export class WritePromptsModal {
   // ── Run Count ──
 
   async getRunCount(): Promise<string> {
-    const container = this.dialog.getByRole('button', { name: 'Increase run count' }).locator('..').locator('..');
-    return container.locator('span.text-xs.font-bold').innerText();
+    return this.dialog.getByTestId('run-count-value').innerText();
   }
 
   async increaseRunCount(): Promise<void> {
@@ -128,10 +124,6 @@ export class WritePromptsModal {
   }
 
   getPromptCard(index: number): PromptCard {
-    // Each prompt card is a container div — we scope by the prompt textarea's index
-    const cards = this.dialog.locator('.space-y-3 > div').filter({
-      has: this.page.getByRole('textbox', { name: new RegExp(`Prompt ${index + 1} text`) }),
-    });
-    return new PromptCard(this.page, cards.first(), index);
+    return new PromptCard(this.page, this.dialog.getByTestId(`prompt-card-${index}`), index);
   }
 }

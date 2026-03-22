@@ -173,6 +173,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
               {filtered.map((plan) => (
                 <button
                   key={plan.id}
+                  data-testid={`plan-card-${plan.id}`}
                   onClick={() => handleSelectPlan(plan)}
                   disabled={loadingPlan !== null}
                   className="text-left p-4 rounded-xl border border-surface-200 dark:border-surface-700

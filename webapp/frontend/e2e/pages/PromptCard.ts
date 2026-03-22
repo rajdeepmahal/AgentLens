@@ -89,17 +89,12 @@ export class PromptCard {
 
   // ── Max Turns ──
 
-  get maxTurnsValue(): Locator {
-    return this.container.locator('button[aria-label="Increase max turns"]').locator('..');
-  }
-
   async isMaxTurnsVisible(): Promise<boolean> {
     return this.container.getByRole('button', { name: 'Increase max turns' }).isVisible();
   }
 
   async getMaxTurns(): Promise<string> {
-    // The value is in a span between the Increase/Decrease buttons
-    return this.container.getByRole('button', { name: 'Increase max turns' }).locator('..').locator('..').locator('span.text-xs.font-bold').innerText();
+    return this.container.getByTestId(`max-turns-value-${this.index}`).innerText();
   }
 
   async increaseMaxTurns(): Promise<void> {

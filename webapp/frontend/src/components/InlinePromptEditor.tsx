@@ -184,7 +184,7 @@ export default function InlinePromptEditor({
   const hasCriteria = prompt.criteria.some(c => c.trim().length > 0);
 
   return (
-    <div className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
+    <div data-testid={`prompt-card-${index}`} className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
         <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
@@ -297,7 +297,7 @@ export default function InlinePromptEditor({
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-surface-500 dark:text-surface-400">Max Turns</span>
             <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
-              <span className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+              <span data-testid={`max-turns-value-${index}`} className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
                 {prompt.maxTurns ?? 5}
               </span>
               <div className="flex flex-col">

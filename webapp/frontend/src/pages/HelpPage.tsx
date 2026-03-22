@@ -10,6 +10,8 @@ export default function HelpPage(): JSX.Element {
       <div className="flex-shrink-0 h-10 px-4 flex items-center gap-3 border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm">
         <button
           onClick={() => navigate('/')}
+          data-testid="help-back-button"
+          aria-label="Back to home"
           className="p-1 rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />

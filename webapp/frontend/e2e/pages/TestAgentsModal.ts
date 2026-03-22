@@ -26,7 +26,7 @@ export class TestAgentsModal {
   }
 
   get addAgentButton(): Locator {
-    return this.dialog.getByRole('button', { name: 'Add Prompt' });
+    return this.dialog.getByRole('button', { name: 'Add Agent' });
   }
 
   async clickAddAgent(): Promise<void> {
@@ -34,9 +34,6 @@ export class TestAgentsModal {
   }
 
   getPromptCard(index: number): PromptCard {
-    const cards = this.dialog.locator('.space-y-3 > div').filter({
-      has: this.page.getByRole('textbox', { name: new RegExp(`Prompt ${index + 1} text`) }),
-    });
-    return new PromptCard(this.page, cards.first(), index);
+    return new PromptCard(this.page, this.dialog.getByTestId(`prompt-card-${index}`), index);
   }
 }

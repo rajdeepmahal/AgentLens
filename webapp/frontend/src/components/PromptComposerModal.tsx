@@ -78,6 +78,7 @@ export default function PromptComposerModal({
     >
       {/* Backdrop — don't close the modal if the config panel is open above us */}
       <div
+        data-testid="modal-backdrop"
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={isConfigOpen ? undefined : onClose}
       />
@@ -162,7 +163,7 @@ export default function PromptComposerModal({
               <Tooltip text="Parallel workers: 1–4 concurrent requests">
                 <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
                   <Cpu className="w-3 h-3 text-primary-600 dark:text-primary-400" />
-                  <span className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+                  <span data-testid="parallel-workers-value" className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
                     {parallelWorkers}
                   </span>
                   <div className="flex flex-col">
@@ -192,7 +193,7 @@ export default function PromptComposerModal({
               <Tooltip text="Run count: 1–10 times per scenario">
                 <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-success-300 dark:border-success-700 bg-success-50 dark:bg-success-950/50">
                   <Repeat className="w-3 h-3 text-success-600 dark:text-success-400" />
-                  <span className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">
+                  <span data-testid="run-count-value" className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">
                     {runCount}
                   </span>
                   <div className="flex flex-col">

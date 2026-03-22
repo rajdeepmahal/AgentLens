@@ -23,8 +23,8 @@ test.describe('Navigation', () => {
     await page.waitForURL('/help');
     expect(page.url()).toContain('/help');
 
-    // Click back
-    await page.locator('button').first().click();
+    // Click the back button
+    await page.getByTestId('help-back-button').click();
     await page.waitForURL('/');
   });
 

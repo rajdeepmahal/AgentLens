@@ -11,8 +11,7 @@ export class HelpPage {
   constructor(page: Page) {
     this.page = page;
     this.heading = page.getByRole('heading', { name: 'Help' });
-    // The back button is the first button inside the Help page header
-    this.backButton = page.locator('main button').first();
+    this.backButton = page.getByTestId('help-back-button');
   }
 
   async goto(): Promise<void> {

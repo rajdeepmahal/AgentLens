@@ -316,6 +316,8 @@ export default function HowItWorksPage(): JSX.Element {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/')}
+            data-testid="how-it-works-back-button"
+            aria-label="Back to home"
             className="p-1 rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />

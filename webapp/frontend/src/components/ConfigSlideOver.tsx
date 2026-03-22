@@ -24,6 +24,7 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
     <>
       {/* Backdrop */}
       <div
+        data-testid="config-backdrop"
         className={`fixed inset-0 bg-black/25 z-40 transition-opacity duration-300 ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
@@ -33,6 +34,8 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
       {/* Panel */}
       <div
         ref={panelRef}
+        data-testid="config-panel"
+        data-open={isOpen}
         className={`
           fixed top-0 right-0 h-full w-[480px] max-w-[90vw] z-50
           bg-white/95 dark:bg-surface-900/95 backdrop-blur-xl shadow-soft-xl
@@ -47,6 +50,8 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
           <h2 className="font-f1 text-base font-semibold text-white dark:text-surface-100 flex-1">Configuration</h2>
           <button
             onClick={close}
+            data-testid="config-close"
+            aria-label="Close configuration panel"
             className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/15 dark:text-surface-500 dark:hover:text-surface-200 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />

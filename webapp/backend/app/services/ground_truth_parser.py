@@ -715,6 +715,7 @@ class GroundTruthParser:
                 return ParseResult(content_mode="unstructured", raw_text=f.read().strip())
 
         import pandas as pd
+        from io import StringIO
 
         encoding = self._detect_encoding(file_path)
         try:
@@ -728,7 +729,7 @@ class GroundTruthParser:
         rows: List[Dict[str, Any]] = []
         columns: List[str] = []
         try:
-            dfs = pd.read_html(html_content)
+            dfs = pd.read_html(StringIO(html_content))
             if dfs:
                 # Combine all tables
                 combined = pd.concat(dfs, ignore_index=True)

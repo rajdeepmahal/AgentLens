@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/base.fixture';
 
 test.describe('Data Isolation', () => {
-  test('should not carry test plan data into Write Prompts modal', async ({ landingPage, testPlansModal, writePromptsModal }) => {
+  test('should not carry test plan data into Write Prompts modal', async ({ landingPage, testPlansModal, writePromptsModal, page }) => {
     // First, type something in Write Prompts and save it
     await landingPage.openWritePrompts();
     await writePromptsModal.waitForVisible();
@@ -14,24 +14,25 @@ test.describe('Data Isolation', () => {
     // Now load a Test Plan
     await landingPage.openTestPlans();
     await testPlansModal.waitForVisible();
-    await testPlansModal.page.waitForTimeout(1000);
 
-    // Select a plan (opens Write Prompts modal with plan prompts)
-    const firstPlan = testPlansModal.planCards.first();
-    if (await firstPlan.isVisible()) {
-      await firstPlan.click();
-      await writePromptsModal.waitForVisible();
+    // Wait for plans to finish loading — ensure "All" tab is active and cards appear
+    await testPlansModal.getCategoryTab('All').click();
+    await testPlansModal.planCards.first().waitFor({ state: 'visible', timeout: 10000 });
 
-      // Close the test plan prompts
-      await writePromptsModal.closeViaButton();
-      await writePromptsModal.waitForHidden();
+    // Click the first plan card
+    await testPlansModal.planCards.first().click();
 
-      // Close the test plans modal (it reopens after closing Write Prompts from test plan)
-      if (await testPlansModal.isVisible()) {
-        await testPlansModal.close();
-        await testPlansModal.waitForHidden();
-      }
-    }
+    // Wait for the Write Prompts modal to appear (plan loads async then modal opens)
+    await writePromptsModal.waitForVisible();
+
+    // Close the test plan prompts
+    await writePromptsModal.closeViaButton();
+    await writePromptsModal.waitForHidden();
+
+    // Close the test plans modal (it reopens after closing Write Prompts from test plan)
+    await testPlansModal.waitForVisible();
+    await testPlansModal.close();
+    await testPlansModal.waitForHidden();
 
     // Open Write Prompts independently
     await landingPage.openWritePrompts();
