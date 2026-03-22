@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate, Lock } from 'lucide-react';
+import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate, Lock, RefreshCw, ChevronUp, ChevronDown } from 'lucide-react';
 import PromptFileAttachment from './PromptFileAttachment';
 import AgentTemplateModal from './AgentTemplateModal';
 import type { AgentTemplate } from '../data/agentTemplates';
@@ -277,6 +277,54 @@ export default function InlinePromptEditor({
         onChange={updateAttachments}
         disabled={disabled}
       />
+
+      {/* Unscripted Conversation Toggle */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onChange(index, { ...prompt, isUnscripted: !prompt.isUnscripted, ...(!prompt.isUnscripted && !prompt.maxTurns ? { maxTurns: 5 } : {}) })}
+          disabled={disabled}
+          className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
+            ${prompt.isUnscripted
+              ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+              : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
+            } disabled:opacity-50 disabled:cursor-not-allowed`}
+        >
+          <RefreshCw className="w-3 h-3" />
+          Unscripted
+        </button>
+        {prompt.isUnscripted && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-surface-500 dark:text-surface-400">Max Turns</span>
+            <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
+              <span className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+                {prompt.maxTurns ?? 5}
+              </span>
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => onChange(index, { ...prompt, maxTurns: Math.min(20, (prompt.maxTurns ?? 5) + 1) })}
+                  disabled={disabled || (prompt.maxTurns ?? 5) >= 20}
+                  className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  aria-label="Increase max turns"
+                >
+                  <ChevronUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(index, { ...prompt, maxTurns: Math.max(2, (prompt.maxTurns ?? 5) - 1) })}
+                  disabled={disabled || (prompt.maxTurns ?? 5) <= 2}
+                  className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  aria-label="Decrease max turns"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+            <span className="text-[10px] text-surface-400 dark:text-surface-500">AI user simulator drives the conversation</span>
+          </div>
+        )}
+      </div>
 
       {/* Judge Criteria */}
       <div className="space-y-1.5">
