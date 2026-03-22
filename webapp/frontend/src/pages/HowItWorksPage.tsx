@@ -199,17 +199,11 @@ const initialEdges: Edge[] = [
   { id: 'user-templates', source: 'user', target: 'agent-templates', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 5 }, markerEnd: userMarker },
   { id: 'user-custom', source: 'user', target: 'custom-prompts', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { color: '#a78bfa', duration: 4.2 }, markerEnd: userMarker },
 
-  // QAgent → AgentLens (response comes back)
-  { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '💭', label: 'Response', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
-
-  // Judge → AgentLens Results (verdict comes back)
-  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', data: { emoji: '🏆', label: 'Verdict', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
-
-  // AgentLens → QAgent (sends prompts out — rendered last to be on top)
-  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '💬', label: 'Prompts', color: '#8b5cf6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
-
-  // AgentLens → Judge (sends response + criteria)
-  { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', data: { emoji: '📋', label: 'Response + Criteria', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
+  // Labeled edges — zIndex ensures pills render above all edge lines
+  { id: 'engine-qagent', source: 'engine', target: 'qagent', sourceHandle: 'right', targetHandle: 'left', type: 'animated', zIndex: 10, data: { emoji: '💬', label: 'Prompts', color: '#8b5cf6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6', width: 16, height: 16 } },
+  { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', zIndex: 10, data: { emoji: '💭', label: 'Response', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
+  { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', zIndex: 10, data: { emoji: '📋', label: 'Response + Criteria', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
+  { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', zIndex: 10, data: { emoji: '🏆', label: 'Verdict', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
