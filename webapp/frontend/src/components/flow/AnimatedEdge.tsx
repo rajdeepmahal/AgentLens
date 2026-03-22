@@ -70,10 +70,10 @@ function AnimatedEdge({
               <rect
                 rx="5"
                 ry="5"
-                width={label.length * 6 + 26}
-                height="18"
-                x={-(label.length * 6 + 26) / 2}
-                y="-9"
+                width={label.length * 5 + 22}
+                height="16"
+                x={-(label.length * 5 + 22) / 2}
+                y="-8"
                 fill={strokeColor}
                 stroke={strokeColor}
                 strokeWidth="3"
@@ -88,7 +88,7 @@ function AnimatedEdge({
                 />
               </rect>
               <text
-                fontSize="8"
+                fontSize="7"
                 fontWeight="600"
                 fill="white"
                 dominantBaseline="central"
