@@ -39,19 +39,22 @@ git diff --name-only HEAD -- webapp/frontend/src/
 ```
 
 Map changed files to pages/components:
-- `NewRun.tsx` → New run page (`/`) — primary UI for creating and running tests
-- `ChatPage.tsx`, `ChatInput.tsx`, `ChatBubble.tsx`, `ChatFeed.tsx` → Main chat page (`/`)
-- `InlinePromptComposer.tsx`, `InlinePromptEditor.tsx` → Write Prompts mode
-- `PromptComposerModal.tsx` → Write Prompts / Test Agents modal overlay (portal-based, wide layout with eval toggle + run count)
+- `ChatPage.tsx`, `ChatInput.tsx`, `ChatBubble.tsx`, `ChatFeed.tsx` → Main chat page (`/`) — landing, CSV upload, scenario cards with evaluation controls (Judge, Deep Eval, Ground Truth)
+- `InlinePromptComposer.tsx`, `InlinePromptEditor.tsx` → Write Prompts mode — prompt cards with criteria, expected tool, file attachments, Unscripted toggle, Max Turns
+- `PromptComposerModal.tsx` → Write Prompts / Test Agents modal overlay (portal-based, wide layout with eval toggle + run count + Deep Eval)
 - `AgentTemplateModal.tsx` → Agent Template picker modal (portal-based, category tabs, template cards)
-- `TestPlansModal.tsx` → Test Plans picker modal (portal-based, API-driven plan list from /api/test-plans)
-- `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel
+- `TestPlansModal.tsx` → Test Plans picker modal (portal-based, API-driven plan list from /api/test-plans, loads maxTurns/isUnscripted from CSV)
+- `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel (z-50, opens on top of modals)
 - `ProgressTracker.tsx` → Run progress view
-- `RunDetail.tsx` → Results page (`/runs/:id`)
-- `JudgeReasoning.tsx` → Judge reasoning display (within run detail)
-- `Layout.tsx` → Header/navigation (all pages)
+- `RunDetail.tsx` → Results page (`/runs/:id`) — HTML export in iframe
+- `HelpPage.tsx` → Help page (`/help`) — screenshots, LLM-as-a-Judge education, best practices
+- `HowItWorksPage.tsx` → How It Works page (`/how-it-works`) — animated React Flow architecture diagram (behind HOW_IT_WORKS_ENABLED flag)
+- `flow/*.tsx` → React Flow custom nodes/edges (PipelineNode, PlatformNode, HeadlineNode, UserNode, AnimatedEdge) — used by HowItWorksPage
+- `Layout.tsx` → Header/navigation (all pages) — How It Works, Help, theme toggle, Settings buttons
 - `GroundTruthUpload.tsx`, `FileAttachmentUpload.tsx`, `FileUpload.tsx` → Upload sections
+- `PromptFileAttachment.tsx` → Per-prompt file attachment (inside InlinePromptEditor)
 - `Tooltip.tsx` → Hover tooltips (used by icon buttons and modal headers)
+- `NewRun.tsx` → Legacy new run page (not routed in App.tsx, kept for reference)
 
 ### Step 2: Navigate and Verify
 
