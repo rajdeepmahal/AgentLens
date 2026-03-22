@@ -75,7 +75,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
       const resp = await fetch(`/api/test-plans/${encodeURIComponent(plan.filename)}`);
       if (!resp.ok) throw new Error(`Failed to load plan: ${resp.statusText}`);
       const data = await resp.json();
-      const prompts: InlinePromptData[] = data.prompts.map((p: { prompt: string; criteria: string[]; expectedTool: string }) => ({
+      const prompts: InlinePromptData[] = data.prompts.map((p: { prompt: string; criteria: string[]; expectedTool: string; maxTurns?: number; isUnscripted?: boolean }) => ({
         id: crypto.randomUUID(),
         prompt: p.prompt,
         criteria: p.criteria.length > 0 ? p.criteria : [''],
@@ -85,6 +85,8 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
         attachmentIds: [],
         attachmentNames: [],
         promptLocked: true,
+        ...(p.maxTurns ? { maxTurns: p.maxTurns } : {}),
+        ...(p.isUnscripted ? { isUnscripted: true } : {}),
       }));
       onSelect(prompts);
     } catch (err) {

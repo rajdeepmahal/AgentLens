@@ -154,10 +154,17 @@ async def get_test_plan(filename: str):
                     criteria.append(c)
             if not criteria:
                 criteria = [""]
-            prompts.append({
+            max_turns_raw = row.get("Max-Turns", "").strip()
+            unscripted_raw = row.get("Unscripted", "").strip().lower()
+            prompt_entry: dict = {
                 "prompt": prompt_text,
                 "criteria": criteria,
                 "expectedTool": row.get("Expected-Tool", "").strip(),
-            })
+            }
+            if max_turns_raw and max_turns_raw.isdigit():
+                prompt_entry["maxTurns"] = int(max_turns_raw)
+            if unscripted_raw in ("true", "yes", "1"):
+                prompt_entry["isUnscripted"] = True
+            prompts.append(prompt_entry)
 
     return {"filename": filename, "prompts": prompts}
