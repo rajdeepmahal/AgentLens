@@ -166,7 +166,7 @@ const NODE_DETAILS: Record<string, {
 
 const initialNodes: Node[] = [
   // Headline
-  { id: 'headline', type: 'headline', position: { x: 300, y: -130 }, data: { title: 'Evaluate Q Responses', subtitle: 'From prompts to verdicts in minutes' }, draggable: false, selectable: false },
+  { id: 'headline', type: 'headline', position: { x: 300, y: -130 }, data: { title: 'Automated Agent Evaluation at Scale', subtitle: '' }, draggable: false, selectable: false },
 
   // User — far left
   { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
