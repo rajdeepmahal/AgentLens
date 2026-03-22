@@ -1,12 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const isCI = !!process.env.CI;
+
+// In CI, Python deps are installed globally via setup-python; locally we use a venv
+const backendCommand = isCI
+  ? 'PYTHONPATH="$(pwd)" uvicorn app.main:app --host 0.0.0.0 --port 8000'
+  : 'source webapp/backend/venv/bin/activate && PYTHONPATH="$(pwd)" uvicorn app.main:app --host 0.0.0.0 --port 8000';
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? 'html' : 'list',
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  workers: isCI ? 1 : undefined,
+  reporter: isCI ? 'html' : 'list',
   timeout: 30_000,
 
   use: {
@@ -25,8 +32,8 @@ export default defineConfig({
   /* Start both servers if not already running */
   webServer: [
     {
-      command: 'cd ../.. && source webapp/backend/venv/bin/activate && PYTHONPATH="$(pwd)" uvicorn app.main:app --host 0.0.0.0 --port 8000',
-      cwd: '../../webapp/backend',
+      command: backendCommand,
+      cwd: isCI ? '../../webapp/backend' : '../..',
       port: 8000,
       reuseExistingServer: true,
       timeout: 30_000,
