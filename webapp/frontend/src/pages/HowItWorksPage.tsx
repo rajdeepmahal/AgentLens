@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -166,7 +166,7 @@ const NODE_DETAILS: Record<string, {
 
 const initialNodes: Node[] = [
   // Headline
-  { id: 'headline', type: 'headline', position: { x: 300, y: -130 }, data: { title: 'Automated Agent Evaluation at Scale', subtitle: '' }, draggable: false, selectable: false },
+  { id: 'headline', type: 'headline', position: { x: 100, y: -130 }, data: { title: 'Automated Agent Evaluation at Scale', subtitle: '' }, draggable: false, selectable: false },
 
   // User — far left
   { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
@@ -204,6 +204,9 @@ const initialEdges: Edge[] = [
   { id: 'qagent-engine', source: 'qagent', target: 'engine', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', zIndex: 10, data: { emoji: '💭', label: 'Response', color: '#3b82f6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6', width: 16, height: 16 } },
   { id: 'engine-judge', source: 'engine', target: 'judge', sourceHandle: 'right', targetHandle: 'left', type: 'animated', zIndex: 10, data: { emoji: '📋', label: 'Response + Criteria', color: '#14b8a6', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#14b8a6', width: 16, height: 16 } },
   { id: 'judge-results', source: 'judge', target: 'results', sourceHandle: 'source-left', targetHandle: 'target-right', type: 'animated', zIndex: 10, data: { emoji: '🏆', label: 'Verdict', color: '#22c55e', duration: 3 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 16, height: 16 } },
+
+  // Results → User (results delivered back to user)
+  { id: 'results-user', source: 'results', target: 'user', sourceHandle: 'source-left', targetHandle: 'target-bottom', type: 'animated', zIndex: 10, data: { emoji: '📊', label: 'Review', color: '#22c55e', duration: 4 }, markerEnd: { type: MarkerType.ArrowClosed, color: '#22c55e', width: 12, height: 12 } },
 ];
 
 /* ── Custom node types ─────────────────────────────────────────── */
@@ -241,9 +244,32 @@ const ACCENT_COLORS: Record<string, { border: string; iconBg: string; iconText: 
 
 export default function HowItWorksPage(): JSX.Element {
   const navigate = useNavigate();
-  const [nodes, , onNodesChange] = useNodesState(initialNodes);
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, , onEdgesChange] = useEdgesState(initialEdges);
   const [focusedNode, setFocusedNode] = useState<string | null>(null);
+
+  // Auto-cycling spotlight: sequentially highlights each node
+  const SPOTLIGHT_SEQUENCE = ['user', 'engine', 'upload-csv', 'test-plans', 'agent-templates', 'custom-prompts', 'qagent', 'judge', 'results', 'user'];
+  const spotlightIndex = useRef(0);
+
+  useEffect(() => {
+    // Don't run spotlight while a detail card is open
+    if (focusedNode) return;
+
+    const interval = setInterval(() => {
+      const activeId = SPOTLIGHT_SEQUENCE[spotlightIndex.current % SPOTLIGHT_SEQUENCE.length];
+      setNodes(prev => prev.map(n => ({
+        ...n,
+        data: {
+          ...n.data,
+          active: n.id === activeId,
+        },
+      })));
+      spotlightIndex.current += 1;
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [focusedNode, setNodes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [closing, setClosing] = useState(false);
   const closingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const originRef = useRef<{ x: string; y: string }>({ x: '50%', y: '50%' });

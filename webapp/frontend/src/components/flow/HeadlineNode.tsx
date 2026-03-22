@@ -12,7 +12,7 @@ function HeadlineNode({ data }: NodeProps): JSX.Element {
 
   return (
     <div className="text-center px-6 py-3 select-none pointer-events-none">
-      <h2 className="text-xl font-bold text-surface-800 dark:text-surface-100 leading-snug">
+      <h2 className="text-2xl font-bold text-surface-800 dark:text-surface-100 leading-snug">
         {title}
       </h2>
       {subtitle && (
