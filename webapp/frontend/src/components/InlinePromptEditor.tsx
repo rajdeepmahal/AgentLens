@@ -282,7 +282,7 @@ export default function InlinePromptEditor({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => onChange(index, { ...prompt, isUnscripted: !prompt.isUnscripted, maxTurns: prompt.isUnscripted ? undefined : (prompt.maxTurns || 5) })}
+          onClick={() => onChange(index, { ...prompt, isUnscripted: !prompt.isUnscripted, ...(!prompt.isUnscripted && !prompt.maxTurns ? { maxTurns: 5 } : {}) })}
           disabled={disabled}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
             ${prompt.isUnscripted

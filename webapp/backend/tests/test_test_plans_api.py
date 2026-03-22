@@ -342,6 +342,109 @@ class TestGetTestPlan:
 
 
 # ═══════════════════════════════════════════════════════════════
+# Max-Turns and Unscripted column tests
+# ═══════════════════════════════════════════════════════════════
+
+class TestMaxTurnsAndUnscripted:
+    """Tests for Max-Turns and Unscripted CSV column parsing."""
+
+    def test_max_turns_parsed_as_integer(self):
+        """Given a CSV with Max-Turns=5, When loaded, Then maxTurns is 5."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-turns.csv", [
+                {"Prompt": "Multi-turn test", "Judge-Criteria-1": "C1", "Max-Turns": "5"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-turns.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert prompts[0]["maxTurns"] == 5
+
+    def test_unscripted_true_parsed(self):
+        """Given a CSV with Unscripted=true, When loaded, Then isUnscripted is True."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-unscripted.csv", [
+                {"Prompt": "Unscripted test", "Judge-Criteria-1": "C1", "Unscripted": "true"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-unscripted.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert prompts[0]["isUnscripted"] is True
+
+    def test_unscripted_yes_and_one_accepted(self):
+        """Given Unscripted=yes or 1, When loaded, Then isUnscripted is True."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-unscripted-variants.csv", [
+                {"Prompt": "Yes variant", "Judge-Criteria-1": "C1", "Unscripted": "YES"},
+                {"Prompt": "One variant", "Judge-Criteria-1": "C1", "Unscripted": "1"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-unscripted-variants.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert prompts[0]["isUnscripted"] is True
+                assert prompts[1]["isUnscripted"] is True
+
+    def test_non_numeric_max_turns_omitted(self):
+        """Given Max-Turns=abc, When loaded, Then maxTurns is absent."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-bad-turns.csv", [
+                {"Prompt": "Bad turns", "Judge-Criteria-1": "C1", "Max-Turns": "abc"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-bad-turns.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert "maxTurns" not in prompts[0]
+
+    def test_zero_max_turns_omitted(self):
+        """Given Max-Turns=0, When loaded, Then maxTurns is absent (0 is invalid)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-zero-turns.csv", [
+                {"Prompt": "Zero turns", "Judge-Criteria-1": "C1", "Max-Turns": "0"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-zero-turns.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert "maxTurns" not in prompts[0]
+
+    def test_missing_columns_omits_fields(self):
+        """Given a CSV without Max-Turns/Unscripted columns,
+        When loaded, Then those fields are absent from the response."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-no-columns.csv", [
+                {"Prompt": "No extra columns", "Judge-Criteria-1": "C1"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-no-columns.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert "maxTurns" not in prompts[0]
+                assert "isUnscripted" not in prompts[0]
+
+    def test_unscripted_false_omitted(self):
+        """Given Unscripted=false, When loaded, Then isUnscripted is absent."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_csv(Path(tmpdir), "test-unscripted-false.csv", [
+                {"Prompt": "Not unscripted", "Judge-Criteria-1": "C1", "Unscripted": "false"},
+            ])
+            from unittest.mock import patch
+            with patch("app.api.test_plans.TEST_PLANS_DIR", Path(tmpdir)):
+                response = client.get("/api/test-plans/test-unscripted-false.csv")
+                assert response.status_code == 200
+                prompts = response.json()["prompts"]
+                assert "isUnscripted" not in prompts[0]
+
+
+# ═══════════════════════════════════════════════════════════════
 # Template download tests
 # ═══════════════════════════════════════════════════════════════
 

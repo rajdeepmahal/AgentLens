@@ -161,7 +161,7 @@ async def get_test_plan(filename: str):
                 "criteria": criteria,
                 "expectedTool": row.get("Expected-Tool", "").strip(),
             }
-            if max_turns_raw and max_turns_raw.isdigit():
+            if max_turns_raw and max_turns_raw.isdigit() and int(max_turns_raw) > 0:
                 prompt_entry["maxTurns"] = int(max_turns_raw)
             if unscripted_raw in ("true", "yes", "1"):
                 prompt_entry["isUnscripted"] = True
