@@ -371,6 +371,11 @@ class TestExecutor:
                 "criteria_count": len(cot_steps_map),
             })
             logger.info(f"Deep Eval CoT generated for {len(cot_steps_map)}/{len(all_criteria)} criteria")
+            # Log the actual sub-steps for debugging
+            for criterion, steps in cot_steps_map.items():
+                logger.info(f"[DeepEval CoT] Criterion: {criterion}")
+                for i, step in enumerate(steps, 1):
+                    logger.info(f"[DeepEval CoT]   Sub-step {i}: {step}")
 
         # Inject CoT steps into scenario dicts for the judge prompt builder
         if cot_steps_map:

@@ -501,7 +501,13 @@ The AI agent's messages appear as "user" role in your conversation (this is due 
     criteria_str = "\n\n".join(criteria_parts) if cot_steps_map else "\n".join(
         [f"{idx + 1}. {criterion}" for idx, criterion in enumerate(criteria_list)]
     )
-    
+
+    # Log the enriched criteria for debugging Deep Eval
+    if cot_steps_map:
+        import logging as _logging
+        _logger = _logging.getLogger(__name__)
+        _logger.info(f"[DeepEval] Enriched criteria_str for scenario '{scenario_def.get('name', '?')[:60]}':\n{criteria_str}")
+
     # Extract user context from QAgent for faithfulness verification
     agent = scenario_def["agent"]
     user_context = {}
