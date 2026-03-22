@@ -60,10 +60,10 @@ const NODE_DETAILS: Record<string, {
     color: 'amber',
     tagline: 'Bulk-load evaluation scenarios from a CSV file and run them all at once.',
     bullets: [
-      'Upload a CSV with prompts, judge criteria, and expected tools',
-      'Supports dozens of scenarios in a single file',
-      'Scenarios appear as selectable cards — pick which ones to run',
-      'Attach files to individual scenarios for context-aware evaluation',
+      'CSV Import — upload prompts, judge criteria, and expected tools in one file',
+      'Bulk Scale — supports dozens of scenarios in a single upload',
+      'Selective Execution — scenarios appear as selectable cards so you pick which ones to run',
+      'File Attachments — attach files to individual scenarios for context-aware evaluation',
     ],
   },
   'test-plans': {
@@ -72,10 +72,10 @@ const NODE_DETAILS: Record<string, {
     color: 'amber',
     tagline: 'Ready-to-run, standardized evaluation suites designed for consistent quality tracking.',
     bullets: [
-      'Choose from plans like Ownership, Fundamentals, Financial Metrics',
-      'Each plan contains curated prompts with pre-defined judge criteria',
-      'Prompts are locked to ensure repeatable, comparable results across runs',
-      'Judge criteria remain editable — tune how strictly you evaluate',
+      'Curated Suites — choose from plans like Ownership, Fundamentals, Financial Metrics',
+      'Pre-Defined Criteria — each plan contains curated prompts with judge criteria already set',
+      'Locked Prompts — ensures repeatable, comparable results across runs',
+      'Editable Criteria — tune how strictly you evaluate while keeping prompts consistent',
     ],
   },
   'agent-templates': {
@@ -84,10 +84,10 @@ const NODE_DETAILS: Record<string, {
     color: 'amber',
     tagline: 'Pre-configured QAgent workflow templates for common evaluation patterns.',
     bullets: [
-      'Select from templates covering standard agent capabilities',
-      'Each template provides a pre-written prompt for a specific workflow',
-      'Prompt is locked after selection — ensures consistent evaluation',
-      'Add your own judge criteria to evaluate the agent\'s performance',
+      'Template Library — select from templates covering standard agent capabilities',
+      'Workflow Coverage — each template provides a pre-written prompt for a specific workflow',
+      'Consistent Evaluation — prompt is locked after selection to ensure repeatability',
+      'Custom Criteria — add your own judge criteria to evaluate the agent\'s performance',
     ],
   },
   'custom-prompts': {
@@ -96,10 +96,10 @@ const NODE_DETAILS: Record<string, {
     color: 'amber',
     tagline: 'Full control — write your own prompts with custom judge criteria.',
     bullets: [
-      'Write any prompt to evaluate specific agent capabilities',
-      'Define custom judge criteria (e.g., "Q must include a numeric value")',
-      'AI-powered suggestions help generate criteria automatically',
-      'Add up to 100 prompts per run with individual file attachments',
+      'Free-Form Prompts — write any prompt to evaluate specific agent capabilities',
+      'Judge Criteria — define custom criteria (e.g., "Q must include a numeric value")',
+      'AI Suggest — auto-generate criteria from your prompt with one click',
+      'Scale — add up to 100 prompts per run with individual file attachments',
     ],
   },
   engine: {
@@ -107,13 +107,13 @@ const NODE_DETAILS: Record<string, {
     icon: Cpu,
     color: 'purple',
     imageSrc: agentLensLogoSrc,
-    tagline: 'Configure once, evaluate at scale — the engine handles the rest.',
+    tagline: 'Configure once, evaluate at scale — the engine orchestrates and enhances your evaluations.',
     bullets: [
-      'Choose your Q4 environment, organization, and judge model',
-      'Run multiple evaluations in parallel for faster results',
-      'Track live progress as each evaluation completes',
-      'Automatically manages authentication and session handling',
-      'Settings are saved so you only configure once',
+      'AI Suggest — automatically generates judge criteria from your prompts using your org context',
+      'Deep Eval — auto-generates detailed evaluation sub-steps for each criterion so the judge knows exactly what to check',
+      'Parallel Execution — run multiple evaluations concurrently for faster results',
+      'Auto Authentication — manages login, sessions, and token refresh automatically',
+      'Persistent Settings — configure once and your settings are saved across sessions',
     ],
   },
   qagent: {
@@ -123,10 +123,10 @@ const NODE_DETAILS: Record<string, {
     imageSrc: q4LogoSrc,
     tagline: 'The AI agent you\'re evaluating — Q4\'s intelligent assistant.',
     bullets: [
-      'Evaluate it across Dev, Stage, or Production environments',
-      'Each prompt is sent as a real conversation with the agent',
-      'Run each prompt in its own session or as a multi-turn conversation',
-      'The agent responds with answers, data, charts, and tool actions',
+      'Multi-Environment — evaluate across Dev, Stage, or Production environments',
+      'Real Conversations — each prompt is sent as a real conversation with the agent',
+      'Conversation Modes — run in isolated sessions or as a multi-turn conversation',
+      'Rich Responses — the agent responds with answers, data, charts, and tool actions',
     ],
   },
   judge: {
@@ -135,10 +135,10 @@ const NODE_DETAILS: Record<string, {
     color: 'teal',
     tagline: 'A separate AI that evaluates the relevance, completeness, and faithfulness of QAgent\'s answers.',
     bullets: [
-      'Reviews the full picture — the response, tool calls, and your criteria',
-      'Every criterion is checked individually — did the agent meet it or not?',
-      'Three possible outcomes: Pass, Fail, or Needs Review — with a clear explanation',
-      'Pick your judge model from leading AI providers',
+      'Full Context — reviews the response, tool calls, and your criteria together',
+      'Per-Criterion Scoring — every criterion is checked individually with a clear explanation',
+      'Three Verdicts — Pass, Fail, or Needs Review for each criterion',
+      'Model Choice — pick your judge model from leading AI providers',
     ],
     modelBadges: [
       { provider: 'Anthropic', models: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku'], logoSrc: anthropicLogoSrc },
@@ -151,10 +151,10 @@ const NODE_DETAILS: Record<string, {
     color: 'green',
     tagline: 'See how the agent performed — at a glance or in detail.',
     bullets: [
-      'Clear Pass, Fail, or Needs Review for every prompt and criterion',
-      'Expand any result to read the full agent response and tool calls',
-      'See the judge\'s reasoning behind each verdict',
-      'Export and share results with your team',
+      'Status Dashboard — clear Pass, Fail, or Needs Review for every prompt and criterion',
+      'Detailed View — expand any result to read the full agent response and tool calls',
+      'Judge Reasoning — see the judge\'s reasoning behind each verdict',
+      'Export & Share — download results as CSV or HTML to share with your team',
     ],
   },
 };
@@ -169,7 +169,7 @@ const initialNodes: Node[] = [
   { id: 'user', type: 'user', position: { x: -160, y: 200 }, data: { label: 'User' } },
 
   // AgentLens Engine shell — wraps inputs + results
-  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false, selectable: false },
+  { id: 'engine', type: 'platform', position: { x: -25, y: -25 }, data: { label: 'AgentLens Engine', width: 310, height: 620, imageSrc: agentLensLogoSrc }, draggable: false },
 
   // 4 input nodes INSIDE the shell — 50px top for label, 100px even gaps
   { id: 'upload-csv', type: 'pipeline', position: { x: 20, y: 50 }, data: { label: 'Upload Scenarios', icon: 'upload', description: 'Bulk-load prompts from a CSV', color: 'amber', small: true } },
@@ -382,7 +382,7 @@ export default function HowItWorksPage(): JSX.Element {
             onClick={closeFocus}
           >
             <div
-              className={`relative max-w-md w-full mx-4 rounded-2xl border-2 ${accent.border}
+              className={`relative max-w-xl w-full mx-4 rounded-2xl border-2 ${accent.border}
                 bg-white/95 dark:bg-surface-900/95 backdrop-blur-md shadow-2xl
                 ${closing ? 'animate-pop-out' : 'animate-pop-in'}`}
               style={{ transformOrigin: `${originRef.current.x} ${originRef.current.y}` }}
@@ -422,7 +422,12 @@ export default function HowItWorksPage(): JSX.Element {
                     <li key={i} className="flex items-start gap-2.5">
                       <span className={`w-1.5 h-1.5 rounded-full ${accent.bullet} mt-1.5 flex-shrink-0`} />
                       <span className="text-sm text-surface-700 dark:text-surface-300 leading-relaxed">
-                        {bullet}
+                        {bullet.includes(' — ') ? (
+                          <>
+                            <strong className="text-surface-900 dark:text-surface-100">{bullet.split(' — ')[0]}</strong>
+                            {' — '}{bullet.split(' — ').slice(1).join(' — ')}
+                          </>
+                        ) : bullet}
                       </span>
                     </li>
                   ))}

@@ -73,6 +73,7 @@ class TestExecutor:
         tolerance_mode: str = "percent",
         run_count: int = 1,
         evaluation_mode: str = "judge",
+        deep_eval: bool = False,
     ):
         """
         Execute a test run from inline-authored scenarios.
@@ -130,6 +131,7 @@ class TestExecutor:
                 tolerance_mode=tolerance_mode,
                 uploaded_attachment_paths=None,
                 evaluation_mode=evaluation_mode,
+                deep_eval=deep_eval,
             )
 
         except asyncio.CancelledError:
@@ -165,6 +167,7 @@ class TestExecutor:
         run_count: int = 1,
         file_attachment_ids: Optional[List[str]] = None,
         evaluation_mode: str = "judge",
+        deep_eval: bool = False,
     ):
         """
         Execute a test run with all scenarios.
@@ -233,6 +236,7 @@ class TestExecutor:
                 tolerance_mode=tolerance_mode,
                 uploaded_attachment_paths=uploaded_attachment_paths,
                 evaluation_mode=evaluation_mode,
+                deep_eval=deep_eval,
             )
 
         except asyncio.CancelledError:
@@ -266,6 +270,7 @@ class TestExecutor:
         tolerance_mode: str = "percent",
         uploaded_attachment_paths: Optional[List[str]] = None,
         evaluation_mode: str = "judge",
+        deep_eval: bool = False,
     ):
         """
         Shared execution pipeline used by both file-based and inline runs.
@@ -337,6 +342,46 @@ class TestExecutor:
         else:
             logger.info(f"No ground truth file provided (ground_truth_file_id={ground_truth_file_id})")
 
+        # Deep Eval: generate CoT evaluation sub-steps before scenario execution
+        cot_steps_map: Dict[str, List[str]] = {}
+        if deep_eval:
+            from app.services.cot_generator import generate_cot_steps
+            logger.info(f"Deep Eval enabled for run {run_id} — generating CoT evaluation steps")
+            await progress_manager.broadcast(run_id, {
+                "type": "deep_eval_started",
+                "run_id": run_id,
+            })
+            # Collect all unique criteria across all scenarios
+            all_criteria: List[str] = []
+            seen: set = set()
+            for s in scenarios:
+                for c in s.get("judge_criteria", []):
+                    if c not in seen:
+                        all_criteria.append(c)
+                        seen.add(c)
+            if all_criteria:
+                cot_steps_map = await generate_cot_steps(
+                    criteria=all_criteria,
+                    llm_api_key=llm_api_key,
+                    llm_model=config.get("llm_model", "gpt-4o-mini"),
+                )
+            await progress_manager.broadcast(run_id, {
+                "type": "deep_eval_completed",
+                "run_id": run_id,
+                "criteria_count": len(cot_steps_map),
+            })
+            logger.info(f"Deep Eval CoT generated for {len(cot_steps_map)}/{len(all_criteria)} criteria")
+            # Log the actual sub-steps for debugging
+            for criterion, steps in cot_steps_map.items():
+                logger.info(f"[DeepEval CoT] Criterion: {criterion}")
+                for i, step in enumerate(steps, 1):
+                    logger.info(f"[DeepEval CoT]   Sub-step {i}: {step}")
+
+        # Inject CoT steps into scenario dicts for the judge prompt builder
+        if cot_steps_map:
+            for s in scenarios:
+                s["_cot_steps_map"] = cot_steps_map
+
         # Execute scenarios — shared mode runs sequentially in one chat,
         # isolated mode (default) runs in parallel with separate chats.
         conversation_mode = config.get("conversation_mode", "isolated")
@@ -373,6 +418,11 @@ class TestExecutor:
                 password=password,
                 evaluation_mode=evaluation_mode,
             )
+
+        # Tag results with deep_eval flag for HTML export
+        if deep_eval:
+            for r in results:
+                r["deep_eval"] = True
 
         # If cancelled, skip all post-processing (summary, HTML export, broadcast).
         # The cancel endpoint already set the run status to CANCELLED and the
@@ -1860,6 +1910,7 @@ class TestExecutor:
                             "error_message": result.get("error_message", ""),
                         }
                     jsonl_record["evaluation_mode"] = result.get("evaluation_mode", "judge")
+                    jsonl_record["deep_eval"] = result.get("deep_eval", False)
                     # Serialize grounding_result dataclass if present
                     grounding = result.get("grounding_result")
                     logger.info(f"HTML export: scenario={result.get('scenario_name', result.get('testrail_id', '?'))}, grounding={'present' if grounding else 'MISSING'}")

@@ -45,6 +45,9 @@ class RunConfigBase(BaseModel):
     tolerance_mode: Optional[str] = "percent"  # "percent" or "absolute"
     evaluation_mode: Optional[str] = "judge"  # "judge" or "ground_truth"
 
+    # Deep Eval: Auto-CoT evaluation sub-steps for improved judge accuracy
+    deep_eval: Optional[bool] = False
+
     # Agent Builder: conversation endpoint support
     endpoint_mode: Optional[str] = Field(None, description="chats or conversation")
     tool_groups: Optional[List[str]] = Field(None, description="Tool groups for conversation endpoint")
@@ -102,6 +105,7 @@ class TestRunResponse(BaseModel):
     has_grounding: bool = False
     grounding_passed: int = 0
     grounding_failed: int = 0
+    deep_eval: bool = False
 
 
 class ScenarioResultResponse(BaseModel):

@@ -257,6 +257,7 @@ export interface StartInlineRunRequest {
   tolerance_value?: number;
   tolerance_mode?: string;
   evaluation_mode?: EvaluationMode;
+  deep_eval?: boolean;
   endpoint_mode?: 'chats' | 'conversation';
   tool_groups?: string[];
 }
@@ -287,6 +288,7 @@ export interface StartTestRunRequest {
   tolerance_value?: number;
   tolerance_mode?: string;
   evaluation_mode?: EvaluationMode;
+  deep_eval?: boolean;
   scenario_ids?: number[] | null;
   markers?: string[];
   file_attachment_id?: string;

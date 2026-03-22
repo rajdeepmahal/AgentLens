@@ -132,6 +132,7 @@ async def start_test_run(
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
         has_grounding=bool(merged_gt_ids),
+        deep_eval=request.deep_eval or False,
     )
 
     await app_state.add_run(test_run)
@@ -156,6 +157,7 @@ async def start_test_run(
                 request.file_attachment_id, request.file_attachment_ids,
             ),
             evaluation_mode=request.evaluation_mode or "judge",
+            deep_eval=request.deep_eval or False,
         )
     )
     test_executor.register_task(run_id, task)
@@ -341,6 +343,7 @@ async def start_inline_run(
         tolerance_value=request.tolerance_value or 1.0,
         tolerance_mode=request.tolerance_mode or "percent",
         has_grounding=bool(merged_gt_ids),
+        deep_eval=request.deep_eval or False,
     )
 
     await app_state.add_run(test_run)
@@ -360,6 +363,7 @@ async def start_inline_run(
             tolerance_mode=request.tolerance_mode or "percent",
             run_count=request.run_count or 1,
             evaluation_mode=request.evaluation_mode or "judge",
+            deep_eval=request.deep_eval or False,
         )
     )
     test_executor.register_task(run_id, task)
@@ -574,6 +578,7 @@ def _run_to_response(run: TestRun) -> TestRunResponse:
         has_grounding=run.has_grounding,
         grounding_passed=run.grounding_passed,
         grounding_failed=run.grounding_failed,
+        deep_eval=run.deep_eval,
     )
 
 

@@ -20,7 +20,7 @@ function PlatformNode({ data }: NodeProps): JSX.Element {
 
       <div
         style={{ width, height }}
-        className="rounded-2xl border-2 border-primary-400/50 dark:border-primary-600/50 bg-primary-100/30 dark:bg-primary-900/20 pointer-events-none"
+        className="rounded-2xl border-2 border-primary-400/50 dark:border-primary-600/50 bg-primary-100/30 dark:bg-primary-900/20 cursor-pointer hover:border-primary-400 dark:hover:border-primary-500 transition-colors"
       >
         <div className="flex items-center justify-center gap-3 py-3">
           {imageSrc && (

@@ -160,6 +160,9 @@ class TestRun:
     tolerance_value: float = 1.0
     tolerance_mode: str = "percent"  # "percent" or "absolute"
 
+    # Deep Eval (Auto-CoT)
+    deep_eval: bool = False
+
     # Grounding summary
     has_grounding: bool = False
     grounding_passed: int = 0
