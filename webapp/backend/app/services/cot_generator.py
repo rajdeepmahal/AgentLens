@@ -60,6 +60,7 @@ async def generate_cot_steps(
         else:
             raw = await _call_anthropic(llm_api_key, llm_model, COT_SYSTEM_PROMPT, user_message)
 
+        logger.info(f"CoT generator raw response (first 500 chars): {raw[:500] if raw else '(empty)'}")
         parsed = json.loads(raw)
         if not isinstance(parsed, dict):
             raise ValueError("Response is not a dict")
@@ -86,7 +87,7 @@ async def generate_cot_steps(
 
 
 async def _call_openai(api_key: str, model: str, system: str, user: str) -> str:
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}"},
@@ -105,7 +106,7 @@ async def _call_openai(api_key: str, model: str, system: str, user: str) -> str:
 
 
 async def _call_anthropic(api_key: str, model: str, system: str, user: str) -> str:
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(
             "https://api.anthropic.com/v1/messages",
             headers={
