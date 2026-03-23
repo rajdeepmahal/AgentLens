@@ -120,6 +120,24 @@ class ScenarioResult:
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     grounding_result: Optional[GroundingResult] = None
+    judge_criteria: List[str] = field(default_factory=list)
+    criteria_verdicts: List[str] = field(default_factory=list)
+
+
+@dataclass
+class Annotation:
+    """Human annotation on a single criterion verdict."""
+    id: str                          # UUID
+    run_id: str
+    testrail_id: int
+    iteration: int
+    criterion_index: int
+    ai_verdict: str                  # "pass" | "fail" | "needs_review"
+    human_verdict: str               # "agree" | "override_pass" | "override_fail"
+    notes: Optional[str] = None      # max 2000 chars
+    annotator_name: str = ""         # max 100 chars
+    created_at: datetime = field(default_factory=datetime.utcnow)
+    updated_at: datetime = field(default_factory=datetime.utcnow)
 
 
 @dataclass
@@ -319,9 +337,49 @@ class AppState:
         async with self._lock:
             self._attachments.pop(attachment_id, None)
 
+    # Annotations — delegated to SQLite for persistence
+    # Uses sync functions directly; FastAPI endpoints are already async and SQLite
+    # operations are fast enough (<5ms) that they don't meaningfully block the event loop.
+    # For truly non-blocking behavior, the async wrappers in annotation_store can be used
+    # directly from route handlers.
+    async def add_annotation(self, annotation: Annotation) -> None:
+        """Add or update an annotation (upsert). Persisted to SQLite."""
+        from app.core.annotation_store import _add_annotation_sync
+        _add_annotation_sync(annotation)
+
+    async def get_annotation(self, run_id: str, testrail_id: int, iteration: int, criterion_index: int) -> Optional[Annotation]:
+        """Get a specific annotation from SQLite."""
+        from app.core.annotation_store import _get_annotation_sync
+        return _get_annotation_sync(run_id, testrail_id, iteration, criterion_index)
+
+    async def get_annotation_by_id(self, annotation_id: str) -> Optional[Annotation]:
+        """Get an annotation by its UUID from SQLite."""
+        from app.core.annotation_store import _get_annotation_by_id_sync
+        return _get_annotation_by_id_sync(annotation_id)
+
+    async def get_annotations_for_result(self, run_id: str, testrail_id: int, iteration: int) -> List[Annotation]:
+        """Get all annotations for a specific scenario result from SQLite."""
+        from app.core.annotation_store import _get_annotations_for_result_sync
+        return _get_annotations_for_result_sync(run_id, testrail_id, iteration)
+
+    async def get_annotations_for_run(self, run_id: str) -> List[Annotation]:
+        """Get all annotations for a run from SQLite."""
+        from app.core.annotation_store import _get_annotations_for_run_sync
+        return _get_annotations_for_run_sync(run_id)
+
+    async def delete_annotation(self, annotation_id: str) -> Optional[Annotation]:
+        """Delete an annotation by ID from SQLite."""
+        from app.core.annotation_store import _delete_annotation_sync
+        return _delete_annotation_sync(annotation_id)
+
+    async def delete_annotations_for_run(self, run_id: str) -> int:
+        """Delete all annotations for a run from SQLite."""
+        from app.core.annotation_store import _delete_annotations_for_run_sync
+        return _delete_annotations_for_run_sync(run_id)
+
     # Cleanup
     async def cleanup_completed_runs(self, max_age_hours: int = 24):
-        """Remove completed runs older than max_age_hours."""
+        """Remove completed runs and their annotations older than max_age_hours."""
         async with self._lock:
             cutoff = datetime.utcnow().timestamp() - (max_age_hours * 3600)
             to_remove = [
@@ -332,6 +390,15 @@ class AppState:
             ]
             for run_id in to_remove:
                 self._runs.pop(run_id)
+        # Clean up annotations for removed runs after releasing the lock
+        # (safe because the run IDs are no longer in _runs, so no new annotations
+        # can be created for them — the API checks run existence first)
+        for run_id in to_remove:
+            try:
+                await self.delete_annotations_for_run(run_id)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Failed to clean up annotations for run {run_id}: {e}")
 
 
 # Global state instance

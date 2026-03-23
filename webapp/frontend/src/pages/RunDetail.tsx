@@ -7,10 +7,16 @@ import {
   Download,
   StopCircle,
   FileSpreadsheet,
+  PencilLine,
+  LayoutDashboard,
 } from 'lucide-react';
 import { runsAPI, APIError } from '../api/client';
 import ProgressTracker from '../components/ProgressTracker';
+import AnnotationPanel from '../components/AnnotationPanel';
+import { FEATURE_FLAGS } from '../featureFlags';
 import type { TestRunDetail } from '../types';
+
+type DetailTab = 'dashboard' | 'annotate';
 
 export default function RunDetail() {
   const { runId } = useParams<{ runId: string }>();
@@ -20,7 +26,10 @@ export default function RunDetail() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
   const [htmlLoading, setHtmlLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<DetailTab>('dashboard');
   const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  const showAnnotationTab = FEATURE_FLAGS.HUMAN_ANNOTATION_ENABLED;
 
   useEffect(() => {
     if (runId) loadRunDetail();
@@ -156,10 +165,39 @@ export default function RunDetail() {
   return (
     <div className="flex flex-col h-screen animate-fade-in">
       {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 dark:border-surface-700 bg-white/85 dark:bg-surface-900/85 backdrop-blur-sm flex-shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 flex-shrink-0">
         <Link to="/" className="p-2 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors">
           <ArrowLeft className="w-5 h-5 text-surface-600 dark:text-surface-400" />
         </Link>
+
+        {/* Tab toggle (visible when annotation feature is enabled) */}
+        {showAnnotationTab && (
+          <div className="flex items-center bg-surface-100 dark:bg-surface-800 rounded-lg p-0.5">
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                activeTab === 'dashboard'
+                  ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm'
+                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300'
+              }`}
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Dashboard
+            </button>
+            <button
+              onClick={() => setActiveTab('annotate')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                activeTab === 'annotate'
+                  ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm'
+                  : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300'
+              }`}
+            >
+              <PencilLine className="w-3.5 h-3.5" />
+              Annotate
+            </button>
+          </div>
+        )}
+
         <div className="flex-1" />
         <button
           onClick={() => runsAPI.exportCsv(run.id)}
@@ -177,33 +215,43 @@ export default function RunDetail() {
         </button>
       </div>
 
-      {/* HTML dashboard iframe */}
-      {htmlLoading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <Loader2 className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
-            <p className="text-sm text-surface-500">Loading dashboard...</p>
-          </div>
-        </div>
-      ) : htmlContent ? (
-        <iframe
-          ref={iframeRef}
-          srcDoc={htmlContent}
-          className="flex-1 w-full border-0"
-          title="Test Results Dashboard"
-          sandbox="allow-scripts allow-same-origin"
+      {/* Content area — Dashboard (iframe) or Annotate (React panel) */}
+      {activeTab === 'annotate' && showAnnotationTab && runId ? (
+        <AnnotationPanel
+          runId={runId}
+          results={runDetail.results}
+          runStatus={run.status}
         />
       ) : (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <XCircle className="w-8 h-8 text-surface-300 mx-auto mb-3" />
-            <p className="text-sm text-surface-500">HTML dashboard not available for this run</p>
-            <Link to="/" className="btn-primary mt-4 text-sm">
-              <ArrowLeft className="w-4 h-4" />
-              Back to Home
-            </Link>
-          </div>
-        </div>
+        <>
+          {htmlLoading ? (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="text-center">
+                <Loader2 className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
+                <p className="text-sm text-surface-500">Loading dashboard...</p>
+              </div>
+            </div>
+          ) : htmlContent ? (
+            <iframe
+              ref={iframeRef}
+              srcDoc={htmlContent}
+              className="flex-1 w-full border-0"
+              title="Test Results Dashboard"
+              sandbox="allow-scripts allow-same-origin"
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="text-center">
+                <XCircle className="w-8 h-8 text-surface-300 mx-auto mb-3" />
+                <p className="text-sm text-surface-500">HTML dashboard not available for this run</p>
+                <Link to="/" className="btn-primary mt-4 text-sm">
+                  <ArrowLeft className="w-4 h-4" />
+                  Back to Home
+                </Link>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

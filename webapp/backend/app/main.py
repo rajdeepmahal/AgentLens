@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans
+from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations
 from app.core.config import settings
 from app.core.state import app_state
 
@@ -50,6 +50,10 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting AgentLens Web App...")
 
+    # Initialize SQLite annotation store
+    from app.core.annotation_store import init_db
+    init_db()
+
     # Ensure upload directory exists and purge orphaned files
     upload_dir = Path(settings.UPLOAD_DIR)
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -63,6 +67,8 @@ async def lifespan(app: FastAPI):
 
     # Shutdown
     cleanup_task.cancel()
+    from app.core.annotation_store import shutdown as shutdown_annotation_store
+    shutdown_annotation_store()
     logger.info("Shutting down...")
 
 
@@ -90,6 +96,7 @@ app.include_router(ground_truth.router, prefix="/api/ground-truth", tags=["Groun
 app.include_router(attachments.router, prefix="/api/attachments", tags=["Attachments"])
 app.include_router(suggest_criteria.router, prefix="/api/suggest-criteria", tags=["Suggest Criteria"])
 app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plans"])
+app.include_router(annotations.router, prefix="/api/runs", tags=["Annotations"])
 
 
 @app.get("/api/health")

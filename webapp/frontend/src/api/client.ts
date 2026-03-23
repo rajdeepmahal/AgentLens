@@ -3,7 +3,15 @@
  *
  * Centralized API client for communicating with the backend.
  */
-import type { StartTestRunRequest, StartInlineRunRequest, TestRun, TestRunDetail } from '../types';
+import type {
+  StartTestRunRequest,
+  StartInlineRunRequest,
+  TestRun,
+  TestRunDetail,
+  Annotation,
+  AnnotationSummary,
+  CreateAnnotationRequest,
+} from '../types';
 
 // Use relative paths so Vite dev proxy handles routing to the backend.
 // This avoids CORS issues and works with any host/port configuration.
@@ -194,6 +202,31 @@ export const attachmentsAPI = {
   },
 
   delete: (id: string) => request<any>(`/attachments/files/${id}`, { method: 'DELETE' }),
+};
+
+// Annotations API
+export const annotationsAPI = {
+  create: (runId: string, data: CreateAnnotationRequest) =>
+    request<Annotation>(`/runs/${runId}/annotations`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  list: (runId: string, testrailId?: number, iteration?: number) => {
+    const params = new URLSearchParams();
+    if (testrailId !== undefined) params.set('testrail_id', String(testrailId));
+    if (iteration !== undefined) params.set('iteration', String(iteration));
+    const qs = params.toString();
+    return request<Annotation[]>(`/runs/${runId}/annotations${qs ? `?${qs}` : ''}`);
+  },
+
+  delete: (runId: string, annotationId: string) =>
+    request<{ message: string }>(`/runs/${runId}/annotations/${annotationId}`, {
+      method: 'DELETE',
+    }),
+
+  summary: (runId: string) =>
+    request<AnnotationSummary>(`/runs/${runId}/annotations/summary`),
 };
 
 // WebSocket connection

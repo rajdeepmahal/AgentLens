@@ -23,6 +23,22 @@ from src.test_helpers.tool_checker import ToolCheckError
 logger = logging.getLogger(__name__)
 
 
+def _extract_criteria_verdicts(result: dict) -> List[str]:
+    """Derive per-criterion verdicts from passed/failed criteria lists."""
+    criteria = result.get("judge_criteria", [])
+    passed = set(result.get("passed_criteria", []))
+    failed = set(result.get("failed_criteria", []))
+    verdicts = []
+    for c in criteria:
+        if c in passed:
+            verdicts.append("pass")
+        elif c in failed:
+            verdicts.append("fail")
+        else:
+            verdicts.append("needs_review")
+    return verdicts
+
+
 class TestExecutor:
     """
     Executes scenario tests with parallel support and progress reporting.
@@ -756,6 +772,8 @@ class TestExecutor:
                     error_message=result.get("error_message"),
                     error_type=result.get("error_type"),
                     grounding_result=result.get("grounding_result"),
+                    judge_criteria=result.get("judge_criteria", []),
+                    criteria_verdicts=_extract_criteria_verdicts(result),
                 )
                 await app_state.add_scenario_result(run_id, scenario_result)
 
@@ -1028,6 +1046,8 @@ class TestExecutor:
                 error_message=result.get("error_message"),
                 error_type=result.get("error_type"),
                 grounding_result=result.get("grounding_result"),
+                judge_criteria=result.get("judge_criteria", []),
+                criteria_verdicts=_extract_criteria_verdicts(result),
             )
             await app_state.add_scenario_result(run_id, scenario_result)
 

@@ -88,3 +88,6 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# Feature flags — mirrors frontend featureFlags.ts
+HUMAN_ANNOTATION_ENABLED = False

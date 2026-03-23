@@ -106,6 +106,12 @@ class TestRunResponse(BaseModel):
     grounding_passed: int = 0
     grounding_failed: int = 0
     deep_eval: bool = False
+    # Annotation summary (present when HUMAN_ANNOTATION_ENABLED)
+    total_annotations: int = 0
+    total_criteria: int = 0
+    agreements: int = 0
+    overrides: int = 0
+    annotation_progress_percent: float = 0.0
 
 
 class ScenarioResultResponse(BaseModel):
@@ -124,6 +130,8 @@ class ScenarioResultResponse(BaseModel):
     error_message: Optional[str]
     error_type: Optional[str]
     grounding_result: Optional[GroundingResultResponse] = None
+    judge_criteria: List[str] = []
+    criteria_verdicts: List[str] = []
 
 
 class TestRunDetailResponse(BaseModel):

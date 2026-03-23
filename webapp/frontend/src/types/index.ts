@@ -144,6 +144,11 @@ export interface TestRun {
   has_grounding?: boolean;
   grounding_passed?: number;
   grounding_failed?: number;
+  total_annotations?: number;
+  total_criteria?: number;
+  agreements?: number;
+  overrides?: number;
+  annotation_progress_percent?: number;
 }
 
 export interface ScenarioResult {
@@ -161,6 +166,8 @@ export interface ScenarioResult {
   error_message?: string;
   error_type?: string;
   grounding_result?: GroundingResult;
+  judge_criteria?: string[];
+  criteria_verdicts?: string[];
 }
 
 export interface TestRunDetail {
@@ -295,6 +302,43 @@ export interface StartTestRunRequest {
   file_attachment_ids?: string[];
   endpoint_mode?: 'chats' | 'conversation';
   tool_groups?: string[];
+}
+
+// ── Human Annotation Types ──────────────────────────────────
+
+export type HumanVerdict = 'agree' | 'override_pass' | 'override_fail';
+
+export interface Annotation {
+  id: string;
+  run_id: string;
+  testrail_id: number;
+  iteration: number;
+  criterion_index: number;
+  ai_verdict: string;
+  human_verdict: HumanVerdict;
+  notes: string | null;
+  annotator_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnnotationSummary {
+  total_annotations: number;
+  total_criteria: number;
+  agreements: number;
+  overrides: number;
+  override_to_pass: number;
+  override_to_fail: number;
+  annotation_progress_percent: number;
+}
+
+export interface CreateAnnotationRequest {
+  testrail_id: number;
+  iteration: number;
+  criterion_index: number;
+  human_verdict: HumanVerdict;
+  notes?: string;
+  annotator_name: string;
 }
 
 export interface InlinePromptData {

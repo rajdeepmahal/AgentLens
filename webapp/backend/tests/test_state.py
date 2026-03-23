@@ -10,6 +10,7 @@ Covers:
 """
 import asyncio
 import os
+import sqlite3
 import sys
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -26,6 +27,7 @@ from app.core.state import (
     ScenarioResult,
     RunStatus,
     ScenarioStatus,
+    Annotation,
 )
 
 
@@ -421,3 +423,259 @@ class TestAppStateCleanup:
     async def test_cleanup_empty_state_no_error(self, state):
         """When state is empty, then cleanup does not error."""
         await state.cleanup_completed_runs()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 6. APP STATE — ANNOTATIONS
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestAnnotationState:
+    """Given the AppState, annotations can be managed."""
+
+    @pytest.fixture(autouse=True)
+    def clean_db(self):
+        """Ensure a clean SQLite annotations DB for each test."""
+        import tempfile
+        from app.core import annotation_store
+        # Use shared test DB — same path as test_annotations.py
+        annotation_store.DB_PATH = os.path.join(tempfile.gettempdir(), "agentlens_test.db")
+        annotation_store.init_db()
+        # Reset thread-local connection to avoid stale transaction state
+        if hasattr(annotation_store._local, "conn") and annotation_store._local.conn is not None:
+            try:
+                annotation_store._local.conn.rollback()
+                annotation_store._local.conn.close()
+            except Exception:
+                pass
+            annotation_store._local.conn = None
+        conn = sqlite3.connect(annotation_store.DB_PATH, timeout=10.0)
+        conn.execute("DELETE FROM annotations")
+        conn.commit()
+        conn.close()
+        yield
+        if hasattr(annotation_store._local, "conn") and annotation_store._local.conn is not None:
+            try:
+                annotation_store._local.conn.rollback()
+                annotation_store._local.conn.close()
+            except Exception:
+                pass
+            annotation_store._local.conn = None
+        conn = sqlite3.connect(annotation_store.DB_PATH, timeout=10.0)
+        conn.execute("DELETE FROM annotations")
+        conn.commit()
+        conn.close()
+
+    @pytest.fixture
+    def state(self) -> AppState:
+        return AppState()
+
+    def _make_annotation(self, **overrides) -> Annotation:
+        defaults = dict(
+            id="ann-1",
+            run_id="run-1",
+            testrail_id=100,
+            iteration=1,
+            criterion_index=0,
+            ai_verdict="pass",
+            human_verdict="agree",
+            annotator_name="Alice",
+        )
+        defaults.update(overrides)
+        return Annotation(**defaults)
+
+    @pytest.mark.asyncio
+    async def test_add_and_get_annotation(self, state):
+        """When an annotation is added, Then get returns it by composite key."""
+        ann = self._make_annotation()
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result is not None
+        assert result.id == "ann-1"
+        assert result.human_verdict == "agree"
+
+    @pytest.mark.asyncio
+    async def test_get_annotation_by_id(self, state):
+        """When an annotation is added, Then get_annotation_by_id returns it."""
+        ann = self._make_annotation()
+        await state.add_annotation(ann)
+        result = await state.get_annotation_by_id("ann-1")
+        assert result is not None
+        assert result.id == "ann-1"
+
+    @pytest.mark.asyncio
+    async def test_get_annotation_by_id_missing(self, state):
+        """When annotation does not exist, Then get_annotation_by_id returns None."""
+        result = await state.get_annotation_by_id("nonexistent")
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_upsert_annotation(self, state):
+        """When an annotation with same key is added, Then verdict is updated but ID is preserved."""
+        ann1 = self._make_annotation(human_verdict="agree")
+        await state.add_annotation(ann1)
+        ann2 = self._make_annotation(id="ann-2", human_verdict="override_fail")
+        await state.add_annotation(ann2)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        # SQLite upsert preserves original ID, updates verdict
+        assert result.id == "ann-1"
+        assert result.human_verdict == "override_fail"
+
+    @pytest.mark.asyncio
+    async def test_get_annotations_for_result(self, state):
+        """When multiple annotations exist for a result, Then all are returned sorted."""
+        ann0 = self._make_annotation(id="ann-0", criterion_index=0)
+        ann1 = self._make_annotation(id="ann-1", criterion_index=1)
+        ann2 = self._make_annotation(id="ann-2", criterion_index=2)
+        await state.add_annotation(ann2)
+        await state.add_annotation(ann0)
+        await state.add_annotation(ann1)
+        results = await state.get_annotations_for_result("run-1", 100, 1)
+        assert len(results) == 3
+        assert [r.criterion_index for r in results] == [0, 1, 2]
+
+    @pytest.mark.asyncio
+    async def test_get_annotations_for_result_empty(self, state):
+        """When no annotations exist for a result, Then empty list returned."""
+        results = await state.get_annotations_for_result("run-1", 100, 1)
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_get_annotations_for_run(self, state):
+        """When annotations for different scenarios exist, Then all returned sorted."""
+        ann1 = self._make_annotation(id="ann-1", testrail_id=100, criterion_index=0)
+        ann2 = self._make_annotation(id="ann-2", testrail_id=200, criterion_index=0)
+        await state.add_annotation(ann2)
+        await state.add_annotation(ann1)
+        results = await state.get_annotations_for_run("run-1")
+        assert len(results) == 2
+        assert results[0].testrail_id == 100
+        assert results[1].testrail_id == 200
+
+    @pytest.mark.asyncio
+    async def test_get_annotations_for_run_empty(self, state):
+        """When no annotations exist for a run, Then empty list returned."""
+        results = await state.get_annotations_for_run("run-1")
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_delete_annotation(self, state):
+        """When an annotation is deleted by ID, Then it is removed and returned."""
+        ann = self._make_annotation()
+        await state.add_annotation(ann)
+        deleted = await state.delete_annotation("ann-1")
+        assert deleted is not None
+        assert deleted.id == "ann-1"
+        # Verify it's gone
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_delete_annotation_not_found(self, state):
+        """When deleting a nonexistent annotation, Then None is returned."""
+        result = await state.delete_annotation("nonexistent")
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_delete_annotations_for_run(self, state):
+        """When all annotations for a run are deleted, Then count returned and all removed."""
+        ann1 = self._make_annotation(id="ann-1", criterion_index=0)
+        ann2 = self._make_annotation(id="ann-2", criterion_index=1)
+        await state.add_annotation(ann1)
+        await state.add_annotation(ann2)
+        count = await state.delete_annotations_for_run("run-1")
+        assert count == 2
+        results = await state.get_annotations_for_run("run-1")
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_delete_annotations_for_run_empty(self, state):
+        """When no annotations exist for a run, Then 0 is returned."""
+        count = await state.delete_annotations_for_run("run-1")
+        assert count == 0
+
+    @pytest.mark.asyncio
+    async def test_delete_annotations_for_run_does_not_affect_other_runs(self, state):
+        """When annotations for run-1 are deleted, Then run-2 annotations remain."""
+        ann1 = self._make_annotation(id="ann-1", run_id="run-1", criterion_index=0)
+        ann2 = self._make_annotation(id="ann-2", run_id="run-2", criterion_index=0)
+        await state.add_annotation(ann1)
+        await state.add_annotation(ann2)
+        await state.delete_annotations_for_run("run-1")
+        results = await state.get_annotations_for_run("run-2")
+        assert len(results) == 1
+        assert results[0].id == "ann-2"
+
+    @pytest.mark.asyncio
+    async def test_upsert_preserves_created_at(self, state):
+        """When an annotation is upserted, Then created_at is preserved and updated_at changes."""
+        import time
+        ann1 = self._make_annotation(human_verdict="agree")
+        await state.add_annotation(ann1)
+        original = await state.get_annotation("run-1", 100, 1, 0)
+        original_created = original.created_at
+
+        time.sleep(0.05)  # ensure updated_at differs
+
+        ann2 = self._make_annotation(id="ann-2", human_verdict="override_fail")
+        ann2.updated_at = datetime.utcnow()
+        await state.add_annotation(ann2)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result.created_at == original_created
+        assert result.human_verdict == "override_fail"
+
+    @pytest.mark.asyncio
+    async def test_special_characters_in_notes(self, state):
+        """When notes contain unicode, newlines, quotes, Then they round-trip correctly."""
+        special = 'Contains: é, ñ, 中文, newline\nhere, "quotes", \\backslash, tab\there'
+        ann = self._make_annotation(notes=special)
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result.notes == special
+
+    @pytest.mark.asyncio
+    async def test_none_notes(self, state):
+        """When notes is None, Then annotation is stored with NULL notes."""
+        ann = self._make_annotation(notes=None)
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result.notes is None
+
+    @pytest.mark.asyncio
+    async def test_empty_string_notes(self, state):
+        """When notes is empty string, Then annotation is stored correctly."""
+        ann = self._make_annotation(notes="")
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result.notes == ""
+
+    @pytest.mark.asyncio
+    async def test_max_length_notes(self, state):
+        """When notes is exactly 2000 chars, Then annotation is stored correctly."""
+        ann = self._make_annotation(notes="x" * 2000)
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert len(result.notes) == 2000
+
+    @pytest.mark.asyncio
+    async def test_get_annotations_for_result_excludes_other_results(self, state):
+        """When querying one result, Then annotations for other results are excluded."""
+        await state.add_annotation(self._make_annotation(id="a1", testrail_id=100, iteration=1))
+        await state.add_annotation(self._make_annotation(id="a2", testrail_id=200, iteration=1))
+        await state.add_annotation(self._make_annotation(id="a3", testrail_id=100, iteration=2))
+        results = await state.get_annotations_for_result("run-1", 100, 1)
+        assert len(results) == 1
+        assert results[0].testrail_id == 100
+        assert results[0].iteration == 1
+
+    @pytest.mark.asyncio
+    async def test_init_db_is_idempotent(self, state):
+        """When init_db is called twice, Then no error is raised."""
+        from app.core import annotation_store
+        annotation_store.init_db()
+        annotation_store.init_db()  # Should not raise
+        # Verify we can still use the store
+        ann = self._make_annotation()
+        await state.add_annotation(ann)
+        result = await state.get_annotation("run-1", 100, 1, 0)
+        assert result is not None

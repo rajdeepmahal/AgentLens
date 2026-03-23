@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 
-from app.core.config import settings
+from app.core.config import settings, HUMAN_ANNOTATION_ENABLED
 from app.core.state import app_state, TestRun, RunStatus
 from app.schemas.runs import (
     StartTestRunRequest,
@@ -382,28 +382,34 @@ async def list_test_runs(
     # Apply offset
     runs = runs[offset:offset + limit]
     
-    return [_run_to_response(r) for r in runs]
+    responses = []
+    for r in runs:
+        summary = await _compute_annotation_summary(r.id, r)
+        responses.append(_run_to_response(r, summary))
+    return responses
 
 
 @router.get("/{run_id}", response_model=TestRunDetailResponse)
 async def get_test_run(run_id: str):
     """Get detailed test run with all scenario results."""
     test_run = await app_state.get_run(run_id)
-    
+
     if not test_run:
         raise HTTPException(status_code=404, detail="Test run not found")
-    
+
     # Convert scenario results
     results = [
         _result_to_response(result)
         for result in test_run.results.values()
     ]
-    
+
     # Sort by testrail_id, then iteration
     results.sort(key=lambda r: (r.testrail_id, r.iteration))
-    
+
+    annotation_summary = await _compute_annotation_summary(run_id, test_run)
+
     return TestRunDetailResponse(
-        run=_run_to_response(test_run),
+        run=_run_to_response(test_run, annotation_summary),
         results=results,
     )
 
@@ -412,11 +418,12 @@ async def get_test_run(run_id: str):
 async def get_test_run_status(run_id: str):
     """Get current status of a test run (for polling)."""
     test_run = await app_state.get_run(run_id)
-    
+
     if not test_run:
         raise HTTPException(status_code=404, detail="Test run not found")
-    
-    return _run_to_response(test_run)
+
+    annotation_summary = await _compute_annotation_summary(run_id, test_run)
+    return _run_to_response(test_run, annotation_summary)
 
 
 @router.get("/{run_id}/export")
@@ -453,6 +460,8 @@ async def export_test_run_csv(run_id: str):
     Export test run results as CSV.
 
     Returns a downloadable CSV file with all scenario results.
+    When HUMAN_ANNOTATION_ENABLED is true, outputs one row per criterion
+    with annotation columns. Otherwise, outputs the original per-scenario format.
     """
     test_run = await app_state.get_run(run_id)
 
@@ -465,43 +474,67 @@ async def export_test_run_csv(run_id: str):
             detail="CSV export not available. Run must be completed first."
         )
 
+    # Build annotations lookup when feature is enabled
+    annotations_map: dict = {}
+    if HUMAN_ANNOTATION_ENABLED:
+        annotations = await app_state.get_annotations_for_run(run_id)
+        for a in annotations:
+            key = f"{a.testrail_id}_{a.iteration}_{a.criterion_index}"
+            annotations_map[key] = a
+
     output = io.StringIO()
     writer = csv.writer(output)
 
-    headers = [
-        "Scenario ID", "Iteration", "Scenario Name", "Status", "Prompt",
-        "Tools Called", "Tool Errors", "Judge Reasoning",
-        "Factual Grounding Status", "E2E Latency (ms)",
-    ]
-    writer.writerow(headers)
-
-    for result in sorted(
+    sorted_results = sorted(
         test_run.results.values(),
         key=lambda r: (r.testrail_id, r.iteration),
-    ):
-        gr = result.grounding_result
-        grounding_status = ""
-        if gr:
-            grounding_status = f"{gr.verdict} ({gr.passed_claims}/{gr.total_claims})"
-            # Append source documents if available
-            source_docs = list({
-                c.source_document for c in gr.claims
-                if c.source_document
-            })
-            if source_docs:
-                grounding_status += f" [sources: {', '.join(source_docs)}]"
-        writer.writerow([
-            result.testrail_id,
-            result.iteration,
-            result.scenario_name,
-            result.status.value,
-            result.prompt or "",
-            ", ".join(result.tool_calls) if result.tool_calls else "",
-            result.error_message or "",
-            result.judge_reasoning or "",
-            grounding_status,
-            result.duration_ms or "",
-        ])
+    )
+
+    if HUMAN_ANNOTATION_ENABLED:
+        headers = [
+            "Scenario ID", "Iteration", "Scenario Name", "Status", "Prompt",
+            "Criterion Index", "Criterion", "AI Verdict", "Human Verdict",
+            "Annotation Notes", "Annotator", "Annotated At",
+            "Tools Called", "Tool Errors", "Judge Reasoning",
+            "Factual Grounding Status", "E2E Latency (ms)",
+        ]
+        writer.writerow(headers)
+
+        for result in sorted_results:
+            grounding_status = _format_grounding_status(result)
+            shared_fields = _build_shared_fields(result, grounding_status)
+            criteria = result.judge_criteria or []
+            verdicts = result.criteria_verdicts or []
+
+            if not criteria:
+                # No criteria — write one row with empty criterion columns
+                writer.writerow(shared_fields[:5] + ["", "", "", "", "", "", ""] + shared_fields[5:])
+            else:
+                for idx, criterion in enumerate(criteria):
+                    ai_verdict = verdicts[idx] if idx < len(verdicts) else ""
+                    ann_key = f"{result.testrail_id}_{result.iteration}_{idx}"
+                    ann = annotations_map.get(ann_key)
+                    human_verdict = ann.human_verdict if ann else ""
+                    notes = ann.notes or "" if ann else ""
+                    annotator = ann.annotator_name if ann else ""
+                    annotated_at = ann.updated_at.isoformat() if ann else ""
+                    writer.writerow(
+                        shared_fields[:5]
+                        + [idx, criterion, ai_verdict, human_verdict, notes, annotator, annotated_at]
+                        + shared_fields[5:]
+                    )
+    else:
+        # Original format (backward compatible)
+        headers = [
+            "Scenario ID", "Iteration", "Scenario Name", "Status", "Prompt",
+            "Tools Called", "Tool Errors", "Judge Reasoning",
+            "Factual Grounding Status", "E2E Latency (ms)",
+        ]
+        writer.writerow(headers)
+
+        for result in sorted_results:
+            grounding_status = _format_grounding_status(result)
+            writer.writerow(_build_shared_fields(result, grounding_status))
 
     csv_content = output.getvalue()
     return Response(
@@ -511,6 +544,37 @@ async def export_test_run_csv(run_id: str):
             "Content-Disposition": f"attachment; filename=test-run-{run_id}.csv"
         },
     )
+
+
+def _format_grounding_status(result) -> str:
+    """Format grounding result into a human-readable status string."""
+    gr = result.grounding_result
+    if not gr:
+        return ""
+    grounding_status = f"{gr.verdict} ({gr.passed_claims}/{gr.total_claims})"
+    source_docs = list({
+        c.source_document for c in gr.claims
+        if c.source_document
+    })
+    if source_docs:
+        grounding_status += f" [sources: {', '.join(source_docs)}]"
+    return grounding_status
+
+
+def _build_shared_fields(result, grounding_status: str) -> list:
+    """Build the shared CSV fields for a scenario result row."""
+    return [
+        result.testrail_id,
+        result.iteration,
+        result.scenario_name,
+        result.status.value,
+        result.prompt or "",
+        ", ".join(result.tool_calls) if result.tool_calls else "",
+        result.error_message or "",
+        result.judge_reasoning or "",
+        grounding_status,
+        result.duration_ms or "",
+    ]
 
 
 @router.post("/{run_id}/cancel")
@@ -553,13 +617,32 @@ async def delete_test_run(run_id: str):
             detail="Cannot delete a running test. Cancel it first."
         )
     
+    await app_state.delete_annotations_for_run(run_id)
     await app_state.delete_run(run_id)
-    
+
     return {"message": "Test run deleted"}
 
 
-def _run_to_response(run: TestRun) -> TestRunResponse:
+async def _compute_annotation_summary(run_id: str, run: TestRun) -> dict:
+    """Compute annotation summary for a run when feature is enabled."""
+    if not HUMAN_ANNOTATION_ENABLED:
+        return {}
+    annotations = await app_state.get_annotations_for_run(run_id)
+    total_criteria = sum(len(r.judge_criteria) for r in run.results.values())
+    agreements = sum(1 for a in annotations if a.human_verdict == "agree")
+    overrides = sum(1 for a in annotations if a.human_verdict in ("override_pass", "override_fail"))
+    return {
+        "total_annotations": len(annotations),
+        "total_criteria": total_criteria,
+        "agreements": agreements,
+        "overrides": overrides,
+        "annotation_progress_percent": round(len(annotations) / total_criteria * 100, 1) if total_criteria > 0 else 0.0,
+    }
+
+
+def _run_to_response(run: TestRun, annotation_summary: Optional[dict] = None) -> TestRunResponse:
     """Convert TestRun to response schema."""
+    summary = annotation_summary or {}
     return TestRunResponse(
         id=run.id,
         status=run.status.value,
@@ -579,6 +662,11 @@ def _run_to_response(run: TestRun) -> TestRunResponse:
         grounding_passed=run.grounding_passed,
         grounding_failed=run.grounding_failed,
         deep_eval=run.deep_eval,
+        total_annotations=summary.get("total_annotations", 0),
+        total_criteria=summary.get("total_criteria", 0),
+        agreements=summary.get("agreements", 0),
+        overrides=summary.get("overrides", 0),
+        annotation_progress_percent=summary.get("annotation_progress_percent", 0.0),
     )
 
 
@@ -630,4 +718,6 @@ def _result_to_response(result) -> ScenarioResultResponse:
         error_message=result.error_message,
         error_type=result.error_type,
         grounding_result=grounding_resp,
+        judge_criteria=result.judge_criteria,
+        criteria_verdicts=result.criteria_verdicts,
     )
