@@ -720,4 +720,5 @@ def _result_to_response(result) -> ScenarioResultResponse:
         grounding_result=grounding_resp,
         judge_criteria=result.judge_criteria,
         criteria_verdicts=result.criteria_verdicts,
+        agent_response=result.raw_response,
     )

@@ -50,9 +50,20 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting AgentLens Web App...")
 
-    # Initialize SQLite annotation store
+    # Initialize SQLite annotation store (schema v1) and run store (schema v2)
     from app.core.annotation_store import init_db
+    from app.core.run_store import init_run_tables, load_recent_runs_sync
     init_db()
+    init_run_tables()
+
+    # Restore last 30 runs from SQLite into memory
+    try:
+        recent_runs = load_recent_runs_sync(limit=30)
+        for run in recent_runs:
+            app_state._runs[run.id] = run
+        logger.info(f"Restored {len(recent_runs)} run(s) from SQLite")
+    except Exception as e:
+        logger.warning(f"Failed to restore runs from SQLite: {e}")
 
     # Ensure upload directory exists and purge orphaned files
     upload_dir = Path(settings.UPLOAD_DIR)
@@ -68,7 +79,9 @@ async def lifespan(app: FastAPI):
     # Shutdown
     cleanup_task.cancel()
     from app.core.annotation_store import shutdown as shutdown_annotation_store
+    from app.core.run_store import shutdown as shutdown_run_store
     shutdown_annotation_store()
+    shutdown_run_store()
     logger.info("Shutting down...")
 
 

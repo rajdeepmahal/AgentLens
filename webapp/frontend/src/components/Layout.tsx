@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Settings2, Moon, Sun, Workflow, HelpCircle } from 'lucide-react';
+import { Settings2, Moon, Sun, Workflow, HelpCircle, History } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
@@ -38,6 +38,13 @@ export default function Layout(): JSX.Element {
 
         {/* Actions */}
         <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => navigate('/runs')}
+            title="Run History"
+            className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+          >
+            <History className="w-5 h-5" />
+          </button>
           {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
             <button
               onClick={() => navigate('/how-it-works')}

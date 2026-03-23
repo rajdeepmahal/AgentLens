@@ -218,27 +218,47 @@ class AppState:
     
     # Test Runs
     async def add_run(self, run: TestRun):
-        """Add a new test run."""
+        """Add a new test run and persist to SQLite."""
         async with self._lock:
             self._runs[run.id] = run
-    
+        try:
+            from app.core.run_store import upsert_run
+            await upsert_run(run)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to persist run {run.id} to DB: {e}")
+
     async def get_run(self, run_id: str) -> Optional[TestRun]:
         """Get a test run by ID."""
         return self._runs.get(run_id)
-    
+
     async def update_run(self, run_id: str, **updates):
-        """Update test run fields."""
+        """Update test run fields and persist changes to SQLite."""
         async with self._lock:
             if run_id in self._runs:
                 run = self._runs[run_id]
                 for key, value in updates.items():
                     if hasattr(run, key):
                         setattr(run, key, value)
-    
+        run = self._runs.get(run_id)
+        if run:
+            try:
+                from app.core.run_store import upsert_run
+                await upsert_run(run)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Failed to persist run update {run_id} to DB: {e}")
+
     async def delete_run(self, run_id: str):
-        """Delete a test run."""
+        """Delete a test run from memory and SQLite."""
         async with self._lock:
             self._runs.pop(run_id, None)
+        try:
+            from app.core.run_store import delete_run as db_delete_run
+            await db_delete_run(run_id)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to delete run {run_id} from DB: {e}")
     
     async def list_runs(self, limit: int = 20) -> List[TestRun]:
         """List test runs, most recent first."""
@@ -258,11 +278,17 @@ class AppState:
     
     # Scenario Results
     async def add_scenario_result(self, run_id: str, result: ScenarioResult):
-        """Add or update a scenario result."""
+        """Add or update a scenario result in memory and persist to SQLite."""
         async with self._lock:
             if run_id in self._runs:
                 key = f"{result.testrail_id}_{result.iteration}"
                 self._runs[run_id].results[key] = result
+        try:
+            from app.core.run_store import upsert_scenario_result
+            await upsert_scenario_result(run_id, result)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to persist scenario result {run_id}/{result.testrail_id} to DB: {e}")
 
     async def get_scenario_result(
         self,
@@ -390,15 +416,21 @@ class AppState:
             ]
             for run_id in to_remove:
                 self._runs.pop(run_id)
-        # Clean up annotations for removed runs after releasing the lock
-        # (safe because the run IDs are no longer in _runs, so no new annotations
-        # can be created for them — the API checks run existence first)
+        # Clean up SQLite data and annotations for removed runs after releasing
+        # the lock (safe because the run IDs are no longer in _runs, so no new
+        # annotations can be created for them — the API checks run existence first)
         for run_id in to_remove:
             try:
                 await self.delete_annotations_for_run(run_id)
             except Exception as e:
                 import logging
                 logging.getLogger(__name__).warning(f"Failed to clean up annotations for run {run_id}: {e}")
+            try:
+                from app.core.run_store import delete_run as db_delete_run
+                await db_delete_run(run_id)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Failed to clean up run {run_id} from SQLite: {e}")
 
 
 # Global state instance

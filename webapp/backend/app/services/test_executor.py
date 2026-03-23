@@ -24,19 +24,41 @@ logger = logging.getLogger(__name__)
 
 
 def _extract_criteria_verdicts(result: dict) -> List[str]:
-    """Derive per-criterion verdicts from passed/failed criteria lists."""
+    """Derive per-criterion verdicts from passed/failed criteria lists.
+
+    When the judge doesn't return per-criterion breakdowns (passed_criteria /
+    failed_criteria are empty), fall back to the scenario's overall verdict:
+    - scenario passed  → all criteria are "pass"
+    - scenario failed  → all criteria are "fail"
+    - otherwise        → all criteria are "needs_review"
+    """
     criteria = result.get("judge_criteria", [])
+    if not criteria:
+        return []
+
     passed = set(result.get("passed_criteria", []))
     failed = set(result.get("failed_criteria", []))
-    verdicts = []
-    for c in criteria:
-        if c in passed:
-            verdicts.append("pass")
-        elif c in failed:
-            verdicts.append("fail")
-        else:
-            verdicts.append("needs_review")
-    return verdicts
+
+    # If the judge provided per-criterion breakdowns, use them
+    if passed or failed:
+        verdicts = []
+        for c in criteria:
+            if c in passed:
+                verdicts.append("pass")
+            elif c in failed:
+                verdicts.append("fail")
+            else:
+                verdicts.append("needs_review")
+        return verdicts
+
+    # No per-criterion breakdown — infer from the overall scenario verdict
+    overall = result.get("judge_verdict", "").lower()
+    if overall == "pass":
+        return ["pass"] * len(criteria)
+    elif overall == "fail":
+        return ["fail"] * len(criteria)
+    else:
+        return ["needs_review"] * len(criteria)
 
 
 class TestExecutor:
@@ -698,10 +720,14 @@ class TestExecutor:
                 duration_ms = int((end_time - start_time).total_seconds() * 1000)
                 result["duration_ms"] = duration_ms
 
+                # Always extract and store agent response text (used for annotation panel and grounding)
+                agent_text = self._extract_agent_response_text(result.get("_log_record"))
+                if agent_text:
+                    result["agent_response"] = agent_text
+
                 # Run grounded evaluation if GT data is available and mode requires it
                 if gt_data and llm_api_key and evaluation_mode == "ground_truth":
                     try:
-                        agent_text = self._extract_agent_response_text(result.get("_log_record"))
                         logger.info(f"Grounding check: gt_data keys={list(gt_data.keys())}, agent_text={'YES' if agent_text else 'NO'} (len={len(agent_text) if agent_text else 0})")
                         if agent_text:
                             from app.services.grounded_evaluator import grounded_evaluator
@@ -769,6 +795,7 @@ class TestExecutor:
                     failure_type=result.get("failure_type"),
                     duration_ms=result.get("duration_ms"),
                     tool_calls=tool_calls_for_state,
+                    raw_response=result.get("agent_response"),
                     error_message=result.get("error_message"),
                     error_type=result.get("error_type"),
                     grounding_result=result.get("grounding_result"),
@@ -976,13 +1003,17 @@ class TestExecutor:
             duration_ms = int((end_time - start_time).total_seconds() * 1000)
             result["duration_ms"] = duration_ms
 
+            # Always extract and store agent response text (used for annotation panel and grounding)
+            agent_text = self._extract_agent_response_text(
+                result.get("_log_record"),
+                prev_response_count=result.get("_prev_response_count", 0),
+            )
+            if agent_text:
+                result["agent_response"] = agent_text
+
             # Grounding evaluation (same as isolated mode)
             if gt_data and llm_api_key and evaluation_mode == "ground_truth":
                 try:
-                    agent_text = self._extract_agent_response_text(
-                        result.get("_log_record"),
-                        prev_response_count=result.get("_prev_response_count", 0),
-                    )
                     if agent_text:
                         from app.services.grounded_evaluator import grounded_evaluator
                         grounding_result = await grounded_evaluator.evaluate(
@@ -1043,6 +1074,7 @@ class TestExecutor:
                 failure_type=result.get("failure_type"),
                 duration_ms=result.get("duration_ms"),
                 tool_calls=tool_calls_for_state,
+                raw_response=result.get("agent_response"),
                 error_message=result.get("error_message"),
                 error_type=result.get("error_type"),
                 grounding_result=result.get("grounding_result"),

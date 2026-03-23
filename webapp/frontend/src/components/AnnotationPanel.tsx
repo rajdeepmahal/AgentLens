@@ -8,6 +8,8 @@ import {
   AlertCircle,
   Ban,
   Loader2,
+  MessageSquare,
+  Brain,
 } from 'lucide-react';
 import { annotationsAPI } from '../api/client';
 import CriterionVerdictRow from './CriterionVerdictRow';
@@ -261,6 +263,8 @@ export default function AnnotationPanel({
               const evaluatable = isEvaluatable(result);
               const hasCriteria =
                 result.judge_criteria && result.judge_criteria.length > 0;
+              // When criteria_verdicts is empty, infer from the scenario's overall status
+              const fallbackVerdict = result.status === 'passed' ? 'pass' : result.status === 'failed' ? 'fail' : 'needs_review';
               const criteriaVerdicts = result.criteria_verdicts ?? [];
 
               // Count annotations for this scenario
@@ -296,7 +300,7 @@ export default function AnnotationPanel({
                     </div>
                     <StatusIcon status={result.status} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-surface-900 dark:text-surface-100 truncate">
+                      <p className="text-sm font-semibold text-primary-500 dark:text-primary-400 truncate">
                         {result.scenario_name}
                       </p>
                       <p className="text-xs text-surface-500 dark:text-surface-400">
@@ -317,45 +321,83 @@ export default function AnnotationPanel({
                     )}
                   </button>
 
-                  {/* Expanded criteria list */}
+                  {/* Expanded detail: agent response + judge reasoning + criteria */}
                   {isExpanded && evaluatable && (
-                    <div className="pb-2 px-4 pl-11 space-y-1 animate-fade-in">
-                      {!hasCriteria ? (
-                        <p className="text-xs text-surface-500 dark:text-surface-400 italic py-2 px-3">
-                          Per-criterion annotation not available &mdash; judge reasoning could not
-                          be parsed into individual criteria.
-                        </p>
-                      ) : (
-                        result.judge_criteria!.map((criterion, idx) => {
-                          const key = annotationKey(
-                            result.testrail_id,
-                            result.iteration,
-                            idx
-                          );
-                          return (
-                            <CriterionVerdictRow
-                              key={key}
-                              runId={runId}
-                              testrailId={result.testrail_id}
-                              iteration={result.iteration}
-                              criterionIndex={idx}
-                              criterionText={criterion}
-                              aiVerdict={criteriaVerdicts[idx] ?? 'needs_review'}
-                              annotation={annotations.get(key) ?? null}
-                              isRunCompleted={isCompleted}
-                              annotationEnabled={true}
-                              onAnnotationChange={(ann) =>
-                                handleAnnotationChange(
-                                  result.testrail_id,
-                                  result.iteration,
-                                  idx,
-                                  ann
-                                )
-                              }
-                            />
-                          );
-                        })
+                    <div className="pb-3 px-4 pl-11 space-y-3 animate-fade-in">
+
+                      {/* Agent Response */}
+                      {result.agent_response && (
+                        <div className="rounded-lg border border-surface-200 dark:border-surface-700 overflow-hidden">
+                          <div className="flex items-center gap-1.5 px-3 py-2 bg-surface-100 dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700">
+                            <MessageSquare className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
+                            <span className="text-xs font-semibold uppercase tracking-wide text-surface-500 dark:text-surface-400">
+                              Agent Response
+                            </span>
+                          </div>
+                          <div className="px-3 py-2.5 bg-white dark:bg-surface-900/60 max-h-48 overflow-y-auto">
+                            <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed">
+                              {result.agent_response}
+                            </p>
+                          </div>
+                        </div>
                       )}
+
+                      {/* Judge Reasoning */}
+                      {result.judge_reasoning && (
+                        <div className="rounded-lg border border-warning-200 dark:border-warning-800/60 overflow-hidden">
+                          <div className="flex items-center gap-1.5 px-3 py-2 bg-warning-50 dark:bg-warning-950/40 border-b border-warning-200 dark:border-warning-800/60">
+                            <Brain className="w-3.5 h-3.5 text-warning-600 dark:text-warning-400" />
+                            <span className="text-xs font-semibold uppercase tracking-wide text-warning-600 dark:text-warning-400">
+                              Judge Reasoning
+                            </span>
+                          </div>
+                          <div className="px-3 py-2.5 bg-warning-50/40 dark:bg-warning-950/20 max-h-32 overflow-y-auto">
+                            <p className="text-sm text-warning-800 dark:text-warning-300 whitespace-pre-wrap leading-relaxed">
+                              {result.judge_reasoning}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Criteria annotation rows */}
+                      <div className="space-y-1">
+                        {!hasCriteria ? (
+                          <p className="text-xs text-surface-500 dark:text-surface-400 italic py-2 px-3">
+                            Per-criterion annotation not available &mdash; judge reasoning could not
+                            be parsed into individual criteria.
+                          </p>
+                        ) : (
+                          result.judge_criteria!.map((criterion, idx) => {
+                            const key = annotationKey(
+                              result.testrail_id,
+                              result.iteration,
+                              idx
+                            );
+                            return (
+                              <CriterionVerdictRow
+                                key={key}
+                                runId={runId}
+                                testrailId={result.testrail_id}
+                                iteration={result.iteration}
+                                criterionIndex={idx}
+                                criterionText={criterion}
+                                aiVerdict={criteriaVerdicts[idx] ?? fallbackVerdict}
+                                annotation={annotations.get(key) ?? null}
+                                isRunCompleted={isCompleted}
+                                annotationEnabled={true}
+                                onAnnotationChange={(ann) =>
+                                  handleAnnotationChange(
+                                    result.testrail_id,
+                                    result.iteration,
+                                    idx,
+                                    ann
+                                  )
+                                }
+                              />
+                            );
+                          })
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

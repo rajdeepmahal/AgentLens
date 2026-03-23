@@ -6,6 +6,7 @@ import ChatPage from './pages/ChatPage'
 import RunDetail from './pages/RunDetail'
 import HowItWorksPage from './pages/HowItWorksPage'
 import HelpPage from './pages/HelpPage'
+import RunHistory from './pages/RunHistory'
 import { FEATURE_FLAGS } from './featureFlags'
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
               <Route index element={<ChatPage />} />
               <Route path="chat" element={<Navigate to="/" replace />} />
               <Route path="new-run" element={<Navigate to="/" replace />} />
+              <Route path="runs" element={<RunHistory />} />
               <Route path="runs/:runId" element={<RunDetail />} />
               {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
                 <Route path="how-it-works" element={<HowItWorksPage />} />

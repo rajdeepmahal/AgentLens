@@ -168,6 +168,7 @@ export interface ScenarioResult {
   grounding_result?: GroundingResult;
   judge_criteria?: string[];
   criteria_verdicts?: string[];
+  agent_response?: string;
 }
 
 export interface TestRunDetail {

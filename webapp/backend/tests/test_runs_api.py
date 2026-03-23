@@ -505,3 +505,111 @@ class TestCancelAndDelete:
         """When deleting a missing run, then 404 is returned."""
         response = client.delete("/api/runs/nonexistent")
         assert response.status_code == 404
+
+
+# ═══════════════════════════════════════════════════════════════
+# 6. AGENT RESPONSE IN RUN DETAIL
+# ═══════════════════════════════════════════════════════════════
+
+
+class TestAgentResponseField:
+    """Given scenario results with agent responses, the detail endpoint should expose them."""
+
+    @pytest.fixture
+    def client(self):
+        from fastapi.testclient import TestClient
+        from app.api.runs import router
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        app.include_router(router, prefix="/api/runs")
+        return TestClient(app)
+
+    @pytest.fixture(autouse=True)
+    def reset_state(self):
+        from app.core.state import app_state
+        app_state._runs.clear()
+        yield
+        app_state._runs.clear()
+
+    def _make_run(self, run_id="run-1", **overrides) -> TestRun:
+        defaults = dict(
+            id=run_id,
+            scenario_file_id="file-1",
+            scenario_file_name="test.yaml",
+            environment="dev",
+            llm_model="gpt-4o-mini",
+            parallel_workers=3,
+            status=RunStatus.COMPLETED,
+        )
+        defaults.update(overrides)
+        return TestRun(**defaults)
+
+    def test_agent_response_included_in_result(self, client):
+        """Given a result with raw_response, when detail is fetched, then agent_response is returned."""
+        from app.core.state import app_state
+
+        run = self._make_run()
+        run.results["100_1"] = ScenarioResult(
+            testrail_id=100,
+            scenario_name="Who are my top 5 shareholders?",
+            iteration=1,
+            status=ScenarioStatus.NEEDS_REVIEW,
+            raw_response="Here are the top 5 shareholders by position size: 1. Vanguard Group 8.2%...",
+            judge_reasoning="Response lists shareholders but does not rank by current position size.",
+            judge_criteria=["QAgent must provide top 5 ranked by position size"],
+            criteria_verdicts=["needs_review"],
+        )
+        app_state._runs["run-1"] = run
+
+        response = client.get("/api/runs/run-1")
+        assert response.status_code == 200
+        data = response.json()
+        result = data["results"][0]
+
+        assert result["agent_response"] == "Here are the top 5 shareholders by position size: 1. Vanguard Group 8.2%..."
+
+    def test_agent_response_none_when_not_available(self, client):
+        """Given a result without raw_response, when detail is fetched, then agent_response is null."""
+        from app.core.state import app_state
+
+        run = self._make_run()
+        run.results["100_1"] = ScenarioResult(
+            testrail_id=100,
+            scenario_name="Test Scenario",
+            iteration=1,
+            status=ScenarioStatus.PASSED,
+        )
+        app_state._runs["run-1"] = run
+
+        response = client.get("/api/runs/run-1")
+        assert response.status_code == 200
+        result = response.json()["results"][0]
+        assert result["agent_response"] is None
+
+    def test_agent_response_and_judge_reasoning_both_present(self, client):
+        """Given a result with both fields, when fetched, then both are returned correctly."""
+        from app.core.state import app_state
+
+        agent_text = "The stock closed at $182.50 yesterday."
+        reasoning = "The response provides the closing price but omits the date context."
+
+        run = self._make_run()
+        run.results["200_1"] = ScenarioResult(
+            testrail_id=200,
+            scenario_name="What is the latest closed stock price of NVIDIA?",
+            iteration=1,
+            status=ScenarioStatus.FAILED,
+            raw_response=agent_text,
+            judge_reasoning=reasoning,
+            judge_criteria=["QAgent must provide the current closing stock price with date"],
+            criteria_verdicts=["fail"],
+        )
+        app_state._runs["run-1"] = run
+
+        response = client.get("/api/runs/run-1")
+        assert response.status_code == 200
+        result = response.json()["results"][0]
+
+        assert result["agent_response"] == agent_text
+        assert result["judge_reasoning"] == reasoning

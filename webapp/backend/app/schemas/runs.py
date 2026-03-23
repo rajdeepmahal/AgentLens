@@ -132,6 +132,7 @@ class ScenarioResultResponse(BaseModel):
     grounding_result: Optional[GroundingResultResponse] = None
     judge_criteria: List[str] = []
     criteria_verdicts: List[str] = []
+    agent_response: Optional[str] = None
 
 
 class TestRunDetailResponse(BaseModel):
