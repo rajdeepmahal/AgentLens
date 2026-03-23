@@ -6,6 +6,21 @@ import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
 
 
+function Tooltip({ label, children }: { label: string; children: React.ReactNode }): JSX.Element {
+  return (
+    <div className="relative group/tip">
+      {children}
+      <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1.5 px-2 py-1 rounded-md text-xs font-medium whitespace-nowrap
+        bg-surface-800 dark:bg-surface-200 text-white dark:text-surface-900 shadow-lg
+        opacity-0 scale-95 group-hover/tip:opacity-100 group-hover/tip:scale-100 transition-all duration-150 z-50">
+        {label}
+        <div className="absolute left-1/2 -translate-x-1/2 -top-1 w-2 h-2 rotate-45 bg-surface-800 dark:bg-surface-200" />
+      </div>
+    </div>
+  );
+}
+
+
 export default function Layout(): JSX.Element {
   const { toggle } = useConfigPanel();
   const { isRunActive } = useChat();
@@ -24,6 +39,8 @@ export default function Layout(): JSX.Element {
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
+  const btnClass = "p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors";
+
   return (
     <div className="flex flex-col min-h-screen">
       {/* Top bar */}
@@ -38,45 +55,37 @@ export default function Layout(): JSX.Element {
 
         {/* Actions */}
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => navigate('/runs')}
-            title="Run History"
-            className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-          >
-            <History className="w-5 h-5" />
-          </button>
-          {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
-            <button
-              onClick={() => navigate('/how-it-works')}
-              title="How It Works"
-              className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-            >
-              <Workflow className="w-5 h-5" />
+          <Tooltip label="Run History">
+            <button onClick={() => navigate('/runs')} className={btnClass}>
+              <History className="w-5 h-5" />
             </button>
+          </Tooltip>
+          {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
+            <Tooltip label="How It Works">
+              <button onClick={() => navigate('/how-it-works')} className={btnClass}>
+                <Workflow className="w-5 h-5" />
+              </button>
+            </Tooltip>
           )}
-          <button
-            onClick={() => navigate('/help')}
-            title="Help"
-            className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-          >
-            <HelpCircle className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            title={darkMode ? 'Light mode' : 'Dark mode'}
-            className="p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-          >
-            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
-          <button
-            onClick={toggle}
-            disabled={isRunActive}
-            title="Settings"
-            className={`p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors
-              ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
-          >
-            <Settings2 className="w-5 h-5" />
-          </button>
+          <Tooltip label="Help">
+            <button onClick={() => navigate('/help')} className={btnClass}>
+              <HelpCircle className="w-5 h-5" />
+            </button>
+          </Tooltip>
+          <Tooltip label={darkMode ? 'Light Mode' : 'Dark Mode'}>
+            <button onClick={() => setDarkMode(!darkMode)} className={btnClass}>
+              {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+          </Tooltip>
+          <Tooltip label="Settings">
+            <button
+              onClick={toggle}
+              disabled={isRunActive}
+              className={`${btnClass} ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <Settings2 className="w-5 h-5" />
+            </button>
+          </Tooltip>
         </div>
       </header>
 
