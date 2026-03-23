@@ -22,6 +22,7 @@ graph TB
             AttAPI["/api/attachments"]
             SugAPI["/api/suggest-criteria"]
             TPAPI["/api/test-plans"]
+            AnnAPI["/api/annotations"]
             WS["WebSocket /ws/runs/{id}"]
         end
 
@@ -35,8 +36,10 @@ graph TB
             TM[Token Manager]
         end
 
-        subgraph State["In-Memory State"]
+        subgraph State["State (In-Memory + SQLite)"]
             AS["AppState<br/>Runs · Files · GT · Attachments"]
+            RS["RunStore<br/>SQLite persistence"]
+            ANS["AnnotationStore<br/>SQLite persistence"]
         end
     end
 
@@ -175,11 +178,17 @@ AgentLens/
 │   │   │   │   ├── attachments.py# File attachment uploads
 │   │   │   │   ├── suggest_criteria.py # AI criteria generation
 │   │   │   │   ├── test_plans.py # Test plans list and load endpoints
+│   │   │   │   ├── annotations.py# Human annotation CRUD
 │   │   │   │   └── websocket.py  # Real-time progress
 │   │   │   ├── core/              # App configuration and state
 │   │   │   │   ├── config.py            # LLM model config, app settings
 │   │   │   │   ├── state.py             # In-memory application state
+│   │   │   │   ├── run_store.py         # SQLite persistence for runs/results
+│   │   │   │   ├── annotation_store.py  # SQLite persistence for annotations
 │   │   │   │   └── financial_synonyms.py # Financial term synonym mappings
+│   │   │   ├── schemas/           # Pydantic request/response models
+│   │   │   │   ├── runs.py              # Run request/response schemas
+│   │   │   │   └── annotations.py       # Annotation request/response schemas
 │   │   │   └── services/         # Business logic
 │   │   │       ├── test_executor.py      # Orchestrates scenario runs
 │   │   │       ├── csv_validator.py      # CSV file validation
@@ -193,6 +202,9 @@ AgentLens/
 │   │   │       ├── token_manager.py      # Q4 Platform auth token management
 │   │   │       └── cot_generator.py      # Deep Eval: Auto-CoT evaluation sub-step generation
 │   │   ├── tests/                 # Backend test suite
+│   │   │   ├── test_annotations.py       # Annotation API tests
+│   │   │   ├── test_run_store.py         # Run store persistence tests
+│   │   │   └── test_agent_response_extraction.py # Agent response extraction tests
 │   │   └── test_plans/            # Pre-built test plan CSVs
 │   │       ├── fundamentals/     # 9 fundamental test plan CSVs
 │   │       └── master-prompts/   # 1 master prompts CSV
@@ -218,6 +230,12 @@ AgentLens/
 │           │   ├── FileAttachmentUpload.tsx# File attachment upload
 │           │   ├── FileUpload.tsx          # Generic file upload component
 │           │   ├── JudgeReasoning.tsx      # Formatted judge verdict display
+│           │   ├── AnnotationPanel.tsx    # Per-criterion annotation sidebar
+│           │   ├── AnnotationPopover.tsx  # Annotation popover for inline editing
+│           │   ├── AnnotationFilters.tsx  # Annotation filter controls
+│           │   ├── AnnotationAgreementSummary.tsx # Annotation agreement summary display
+│           │   ├── AnnotationProgressBar.tsx # Annotation progress indicator
+│           │   ├── CriterionVerdictRow.tsx # Individual criterion verdict with annotation controls
 │           │   └── Layout.tsx             # Top bar with branding, How It Works, Help, dark mode toggle
 │           ├── components/flow/   # React Flow custom nodes/edges (HowItWorksPage)
 │           │   ├── AnimatedEdge.tsx       # Animated edge with emoji labels
@@ -233,6 +251,7 @@ AgentLens/
 │           ├── pages/             # Page components
 │           │   ├── ChatPage.tsx   # Home page — upload, Write Prompts, Test Agents, Test Plans
 │           │   ├── RunDetail.tsx  # Results viewer with HTML export iframe
+│           │   ├── RunHistory.tsx # Run history page with day grouping
 │           │   ├── HelpPage.tsx   # Help page — screenshots, LLM-as-a-Judge education
 │           │   ├── HowItWorksPage.tsx # Animated architecture diagram (React Flow)
 │           │   └── NewRun.tsx     # Legacy run setup (not routed, kept for reference)
@@ -313,7 +332,11 @@ FastAPI application that orchestrates everything:
 | `api/attachments.py` | File attachment upload for document scenarios |
 | `api/suggest_criteria.py` | AI-powered judge criteria generation for inline prompts |
 | `api/test_plans.py` | List and load pre-built test plan CSVs from the test_plans directory |
+| `api/annotations.py` | Human annotation CRUD — create, list, delete, and summary endpoints |
 | `api/websocket.py` | WebSocket endpoint for real-time progress |
+| `core/run_store.py` | SQLite persistence for TestRun and ScenarioResult (write-through cache) |
+| `core/annotation_store.py` | SQLite persistence for human annotations |
+| `schemas/annotations.py` | Annotation request/response Pydantic models |
 
 ### webapp/frontend/
 
@@ -343,6 +366,9 @@ React SPA with chat-style interface:
 | `FileUpload.tsx` | Reusable file upload component with drag-and-drop |
 | `JudgeReasoning.tsx` | Formatted display of judge verdict and reasoning |
 | `Layout.tsx` | App shell — top bar with AgentLens branding, dark mode toggle, settings gear |
+| `RunHistory.tsx` | Run history page with day grouping |
+| `AnnotationPanel.tsx` | Per-criterion annotation sidebar |
+| `CriterionVerdictRow.tsx` | Individual criterion verdict with annotation controls |
 | `ChatContext.tsx` | React context — chat state, run orchestration, inline run support |
 | `ConfigPanelContext.tsx` | React context — settings panel open/close state |
 
@@ -350,7 +376,7 @@ React SPA with chat-style interface:
 
 | Decision | Rationale |
 |----------|-----------|
-| **Stateless backend** | No database — active runs stored in memory, results in HTML files |
+| **Hybrid persistence (in-memory + SQLite)** | Active state kept in memory for fast reads; runs, scenario results, and annotations persist to SQLite (`annotations.db`) via `run_store.py` and `annotation_store.py` (write-through cache pattern). Last 30 runs hydrated from SQLite on startup |
 | **WebSocket progress** | Real-time updates without polling; scenarios report status as they complete |
 | **LiteLLM abstraction** | Supports multiple LLM providers (Anthropic, OpenAI) via single interface |
 | **Standalone HTML reports** | Self-contained dashboard files that can be shared without the webapp |
@@ -620,6 +646,7 @@ graph TB
         HTTPX["HTTPX"]
         PW["Playwright"]
         Pandas["Pandas"]
+        SQLite3["sqlite3"]
     end
 
     subgraph CoreStack["Core Engine"]
@@ -636,7 +663,7 @@ graph TB
     end
 
     subgraph Infra["Infrastructure"]
-        NoDB["No Database<br/>(In-Memory State)"]
+        SQLite["SQLite<br/>(annotations.db)"]
         WS2["WebSocket<br/>(Real-time)"]
         JSONL["JSONL Logs"]
         HTML["HTML Reports<br/>(Material Design 3)"]

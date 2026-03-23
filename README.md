@@ -59,6 +59,7 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **Unscripted Conversations** — Toggle per-prompt to enable multi-turn conversations driven by an AI user simulator, with configurable max turns (2-20)
 - **File Attachments** — Attach files (PDF, DOCX, etc.) for document analysis scenarios
 - **Tool Verification** — Validate that the agent calls expected tools during execution
+- **Criteria Verdict Inference** — When the judge doesn't provide per-criterion breakdowns, verdicts are inferred from the overall scenario status (passed scenarios show "pass" on each criterion)
 
 ### Visualization
 - **Chart.js Rendering** — HTML viewer renders actual charts (pie, line, bar, dual-axis) in Q-Agent output by converting Highcharts-format configs to Chart.js; also renders KPI tiles and styled data tables
@@ -66,11 +67,14 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ### Results & Configuration
 - **Export Results** — Download results as HTML dashboard, CSV spreadsheet, or PDF report
+- **Run History** — Persistent run history with SQLite storage. Runs survive server restarts. History page accessible from header, grouped by day
+- **SQLite Persistence** — Runs, scenario results, and annotations stored in SQLite (`annotations.db`). Last 30 runs auto-hydrated on startup. Stale ghost runs automatically healed
+- **Human Annotation** (feature-flagged) — Per-criterion human annotation and override of AI judge verdicts. Includes annotation panel, progress tracking, agreement summary, and annotation-enriched CSV export. Behind `HUMAN_ANNOTATION_ENABLED` feature flag
 - **Configuration Management** — Settings persist in localStorage; sensitive fields use sessionStorage
 - **Dark Mode** — Full dark mode support with top bar toggle; auto-detects OS preference on first visit
 - **Help Page** — Built-in guide with step-by-step screenshots, LLM-as-a-Judge education, best practices for criteria writing, and known limitations
 - **How It Works** — Animated architecture diagram showing the full evaluation flow from prompts to verdicts, with clickable detail cards for each component
-- **Feature Flags** — Major features gated behind toggles in `featureFlags.ts` for safe rollout (`DEEP_EVAL_ENABLED`, `GROUND_TRUTH_ENABLED`, `HOW_IT_WORKS_ENABLED`)
+- **Feature Flags** — Major features gated behind toggles in `featureFlags.ts` for safe rollout (`DEEP_EVAL_ENABLED`, `GROUND_TRUTH_ENABLED`, `HOW_IT_WORKS_ENABLED`, `HUMAN_ANNOTATION_ENABLED`)
 
 ### Security
 - **API Key Cleanup** — API keys are cleared from environment variables after each run
@@ -335,18 +339,28 @@ AgentLens/
 │   │   │   │   ├── attachments.py      # File attachment upload
 │   │   │   │   ├── suggest_criteria.py # AI criteria generation
 │   │   │   │   ├── test_plans.py      # Test plan listing and loading
+│   │   │   │   ├── annotations.py      # Human annotation CRUD endpoints
 │   │   │   │   └── websocket.py        # Real-time progress streaming
 │   │   │   ├── core/       # App state, models
+│   │   │   │   ├── run_store.py        # SQLite run persistence
+│   │   │   │   └── annotation_store.py # SQLite annotation persistence
 │   │   │   ├── schemas/    # Pydantic request/response models
+│   │   │   │   └── annotations.py      # Annotation Pydantic models
 │   │   │   └── services/   # Test executor, token manager, CoT generator, validators
-│   │   └── tests/          # Backend test suite (1200+ tests)
+│   │   └── tests/          # Backend test suite (1300+ tests)
 │   └── frontend/
 │       └── src/
 │           ├── components/  # ChatBubble, ProgressTracker, PromptComposerModal, InlinePromptEditor, etc.
-│           │   └── flow/    # React Flow custom nodes/edges (PipelineNode, PlatformNode, AnimatedEdge, etc.)
+│           │   ├── flow/    # React Flow custom nodes/edges (PipelineNode, PlatformNode, AnimatedEdge, etc.)
+│           │   ├── AnnotationPanel.tsx          # Annotation sidebar
+│           │   ├── AnnotationPopover.tsx        # Annotation popover
+│           │   ├── AnnotationFilters.tsx        # Annotation filters
+│           │   ├── AnnotationAgreementSummary.tsx # Agreement metrics
+│           │   ├── AnnotationProgressBar.tsx    # Progress indicator
+│           │   └── CriterionVerdictRow.tsx      # Criterion verdict display
 │           ├── contexts/    # ChatContext (state management), ConfigPanelContext (settings panel)
-│           ├── pages/       # ChatPage (home), RunDetail (results), HelpPage, HowItWorksPage
-│           └── featureFlags.ts  # Feature flag toggles (DEEP_EVAL_ENABLED, GROUND_TRUTH_ENABLED, etc.)
+│           ├── pages/       # ChatPage (home), RunDetail (results), HelpPage, HowItWorksPage, RunHistory
+│           └── featureFlags.ts  # Feature flag toggles (DEEP_EVAL_ENABLED, GROUND_TRUTH_ENABLED, HUMAN_ANNOTATION_ENABLED, etc.)
 ├── test_plans/              # Pre-loaded CSV test plans (subdirs: fundamentals/, master-prompts/)
 ├── pyproject.toml           # Core Python dependencies
 └── uv.lock                  # Locked dependency versions
