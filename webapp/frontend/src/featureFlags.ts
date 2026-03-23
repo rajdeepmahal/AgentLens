@@ -13,5 +13,5 @@ export const FEATURE_FLAGS = {
   /** Deep Eval: Auto-CoT evaluation sub-steps for improved judge accuracy */
   DEEP_EVAL_ENABLED: true,
   /** Human Annotation: Per-criterion annotation and override of AI verdicts */
-  HUMAN_ANNOTATION_ENABLED: true,
+  HUMAN_ANNOTATION_ENABLED: false,
 } as const;
