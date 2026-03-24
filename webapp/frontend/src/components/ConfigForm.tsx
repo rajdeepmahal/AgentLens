@@ -16,6 +16,8 @@ interface ConfigFormProps {
   onConfigChange: (config: ConfigFormData) => void;
   initialConfig?: Partial<ConfigFormData>;
   rememberSettings?: boolean;
+  /** Parallel workers value set externally (e.g. from ChatBubble). Synced into internal state. */
+  externalParallelWorkers?: number;
 }
 
 export interface ConfigFormData {
@@ -113,7 +115,7 @@ function InputField({ label, required, hint, autoSet, children }: InputFieldProp
   );
 }
 
-export default function ConfigForm({ onConfigChange, initialConfig, rememberSettings = true }: ConfigFormProps) {
+export default function ConfigForm({ onConfigChange, initialConfig, rememberSettings = true, externalParallelWorkers }: ConfigFormProps) {
   const [config, setConfig] = useState<ConfigFormData>(() => {
     let base = { ...defaultConfig };
 
@@ -175,6 +177,16 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   useEffect(() => {
     loadOptions();
   }, []);
+
+  // Sync parallel_workers from external sources (e.g. ChatBubble stepper)
+  useEffect(() => {
+    if (externalParallelWorkers !== undefined) {
+      setConfig(prev => {
+        if (prev.parallel_workers === externalParallelWorkers) return prev;
+        return { ...prev, parallel_workers: externalParallelWorkers };
+      });
+    }
+  }, [externalParallelWorkers]);
 
   const stableOnConfigChange = useCallback(onConfigChange, [onConfigChange]);
 
@@ -307,10 +319,11 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
       // Enforce hardcoded values — not user-configurable
       next.q_agent_version = 'sidecar-v1-memory';
       next.stream_enabled = true;
-      if (next.conversation_mode === 'shared') {
+      // Only reset parallel_workers/run_count when conversation_mode itself changes
+      if (field === 'conversation_mode' && value === 'shared') {
         next.parallel_workers = 1;
         next.run_count = 1;
-      } else if (prev.conversation_mode === 'shared') {
+      } else if (field === 'conversation_mode' && prev.conversation_mode === 'shared') {
         // Switching back to isolated — restore default
         next.parallel_workers = 1;
       }

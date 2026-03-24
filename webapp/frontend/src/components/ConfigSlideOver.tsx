@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { X, Settings2 } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
+import { useChat } from '../contexts/ChatContext';
 import ConfigForm, { type ConfigFormData } from './ConfigForm';
 
 interface ConfigSlideOverProps {
@@ -8,6 +9,7 @@ interface ConfigSlideOverProps {
 }
 
 export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps) {
+  const { config: chatConfig } = useChat();
   const { isOpen, close } = useConfigPanel();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +62,7 @@ export default function ConfigSlideOver({ onConfigChange }: ConfigSlideOverProps
 
         {/* Body — ConfigForm stays mounted */}
         <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5">
-          <ConfigForm onConfigChange={onConfigChange} />
+          <ConfigForm onConfigChange={onConfigChange} externalParallelWorkers={chatConfig?.parallel_workers} />
         </div>
       </div>
     </>

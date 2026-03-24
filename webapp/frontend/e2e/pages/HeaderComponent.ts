@@ -15,10 +15,10 @@ export class HeaderComponent {
   constructor(page: Page) {
     this.page = page;
     this.logo = page.locator('header').getByText('AgentLens');
-    this.howItWorksButton = page.locator('button[title="How It Works"]');
-    this.helpButton = page.locator('button[title="Help"]');
-    this.themeToggle = page.locator('button[title="Light mode"], button[title="Dark mode"]');
-    this.settingsButton = page.locator('button[title="Settings"]');
+    this.howItWorksButton = page.getByRole('button', { name: 'How It Works' });
+    this.helpButton = page.getByRole('button', { name: 'Help' });
+    this.themeToggle = page.getByRole('button', { name: /Light Mode|Dark Mode/ });
+    this.settingsButton = page.getByRole('button', { name: 'Settings' });
   }
 
   async clickHowItWorks(): Promise<void> {

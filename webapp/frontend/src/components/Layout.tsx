@@ -57,29 +57,30 @@ export default function Layout(): JSX.Element {
         {/* Actions */}
         <div className="flex items-center gap-1.5">
           <Tooltip label="Run History">
-            <button onClick={() => !isRunActive && navigate('/runs')} className={`${btnClass} ${disabledDuringRun}`}>
+            <button aria-label="Run History" onClick={() => !isRunActive && navigate('/runs')} className={`${btnClass} ${disabledDuringRun}`}>
               <History className="w-5 h-5" />
             </button>
           </Tooltip>
           {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
             <Tooltip label="How It Works">
-              <button onClick={() => !isRunActive && navigate('/how-it-works')} className={`${btnClass} ${disabledDuringRun}`}>
+              <button aria-label="How It Works" onClick={() => !isRunActive && navigate('/how-it-works')} className={`${btnClass} ${disabledDuringRun}`}>
                 <Workflow className="w-5 h-5" />
               </button>
             </Tooltip>
           )}
           <Tooltip label="Help">
-            <button onClick={() => !isRunActive && navigate('/help')} className={`${btnClass} ${disabledDuringRun}`}>
+            <button aria-label="Help" onClick={() => !isRunActive && navigate('/help')} className={`${btnClass} ${disabledDuringRun}`}>
               <HelpCircle className="w-5 h-5" />
             </button>
           </Tooltip>
           <Tooltip label={darkMode ? 'Light Mode' : 'Dark Mode'}>
-            <button onClick={() => setDarkMode(!darkMode)} className={btnClass}>
+            <button aria-label={darkMode ? 'Light Mode' : 'Dark Mode'} onClick={() => setDarkMode(!darkMode)} className={btnClass}>
               {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
           </Tooltip>
           <Tooltip label="Settings">
             <button
+              aria-label="Settings"
               onClick={toggle}
               disabled={isRunActive}
               className={`${btnClass} ${disabledDuringRun}`}
