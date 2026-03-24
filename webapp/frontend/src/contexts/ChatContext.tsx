@@ -32,7 +32,7 @@ interface ChatState {
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
   handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => Promise<true | string>;
-  handleRerun: (completedMessageId: string) => void;
+  handleRerun: (completedMessageId: string) => Promise<void>;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
   evaluationMode: EvaluationMode;
@@ -510,22 +510,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       // File-based run: unfreeze scenarios and trigger handleRun
       handleRun(scenariosMessageId);
     } else if (lastInlineRunRef.current) {
-      // Inline run: replay with saved prompts and ground truth
+      // Inline run: replay with saved prompts and ground truth.
+      // handleInlineRun displays its own errors in the chat feed,
+      // so we don't need to add a duplicate message here.
       const { prompts, groundTruth, endpointMode, toolGroups } = lastInlineRunRef.current;
-      const result = await handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
-      if (result !== true) {
-        addMessage({
-          id: msgId(),
-          timestamp: Date.now(),
-          type: 'system_validation_error',
-          filename: '',
-          errorText: result,
-          errors: [],
-          warnings: [],
-        });
-      }
+      await handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
     }
-  }, [isRunActive, handleRun, handleInlineRun]);
+  }, [isRunActive, handleRun, handleInlineRun, addMessage]);
 
   return (
     <ChatContext.Provider value={{

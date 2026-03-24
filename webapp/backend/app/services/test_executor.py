@@ -911,7 +911,6 @@ class TestExecutor:
         # each new file must be processed at its turn — just like a real user
         # would upload a new file mid-conversation.
         processed_attachment_keys: set[str] = set()
-        shared_file_metadata = None
 
         for index, scenario in enumerate(scenarios):
             iteration = scenario.get("_iteration", 1)
@@ -947,9 +946,8 @@ class TestExecutor:
                 scenario["judge_criteria"] = ["Q must provide a response to the user's query"]
 
             try:
-                # Override file_attachment with uploaded paths for every scenario.
-                # EDS processing only happens on the first scenario — in shared mode
-                # the file persists in the chat context after upload.
+                # Override file_attachment with uploaded paths for every scenario
+                # (CSV global files — same paths applied to all flagged scenarios).
                 if uploaded_attachment_paths and scenario.get("file_attachment"):
                     if len(uploaded_attachment_paths) == 1:
                         scenario["file_attachment"] = uploaded_attachment_paths[0]
@@ -968,12 +966,7 @@ class TestExecutor:
                 if _att_key and _att_key not in processed_attachment_keys:
                     file_metadata = await self._preprocess_attachment(scenario, config, token)
                     if file_metadata is not None:
-                        shared_file_metadata = file_metadata
                         processed_attachment_keys.add(_att_key)
-                elif _att_key and _att_key in processed_attachment_keys:
-                    # Same file already in chat context — skip EDS upload
-                    # but still pass cached metadata for script building
-                    file_metadata = None
 
                 # Track response count before this scenario so we can
                 # isolate the current turn's responses for grounding
