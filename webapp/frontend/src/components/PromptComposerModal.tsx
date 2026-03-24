@@ -15,6 +15,7 @@ interface PromptComposerModalProps {
   onGroundTruthChange: (config: GroundTruthConfig | null) => void;
   onRun: (runCount: number) => void;
   onClose: () => void;
+  errorMessage?: string | null;
   runReady: boolean;
   isRunActive: boolean;
   llmModel?: string;
@@ -39,6 +40,7 @@ export default function PromptComposerModal({
   onGroundTruthChange,
   onRun,
   onClose,
+  errorMessage,
   runReady,
   isRunActive,
   llmModel,
@@ -243,6 +245,14 @@ export default function PromptComposerModal({
             </button>
           </div>
         </div>
+
+        {/* Validation error banner */}
+        {errorMessage && (
+          <div className="mx-6 mt-4 px-4 py-3 rounded-lg bg-danger-50 dark:bg-danger-950 border border-danger-200 dark:border-danger-800 text-sm text-danger-700 dark:text-danger-300 flex items-start gap-2">
+            <span className="text-danger-500 flex-shrink-0 mt-0.5">&#9888;</span>
+            <span>{errorMessage}</span>
+          </div>
+        )}
 
         {/* Body — prompt composer */}
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 rounded-b-2xl">

@@ -159,6 +159,34 @@ export default function NewRun() {
     }, 350);
   };
 
+  /** Block runs when file attachments conflict with shared session mode. */
+  const validateFileAttachmentSessionMode = (): string | null => {
+    if (!config || config.conversation_mode !== 'shared') return null;
+
+    // CSV Upload mode: file attachments are global (shared across all scenarios),
+    // so shared session mode works correctly — the file persists in chat context.
+    if (inputMode === 'upload') return null;
+
+    // Inline / Build Agents mode: block if different files across prompts
+    const promptsWithFiles = inlinePrompts.filter(
+      p => (p.attachmentIds?.length ?? 0) > 0 || p.attachmentId
+    );
+    if (promptsWithFiles.length < 2) return null;
+
+    const normalizeIds = (p: InlinePromptData): string => {
+      const ids = p.attachmentIds?.length
+        ? [...p.attachmentIds].sort()
+        : (p.attachmentId ? [p.attachmentId] : []);
+      return ids.join(',');
+    };
+    const uniqueSets = new Set(promptsWithFiles.map(normalizeIds));
+    if (uniqueSets.size > 1) {
+      return '"Single chat session" can only process one file attachment across all prompts. Switch to "Separate chats" in the config panel, or use the same file on all prompts.';
+    }
+
+    return null;
+  };
+
   const handleStartRun = async () => {
     if (!uploadedFile || !config) return;
 
@@ -172,6 +200,13 @@ export default function NewRun() {
 
     if (attachmentMissing) {
       setError('File attachment required — some selected scenarios need a file (e.g., PDF)');
+      return;
+    }
+
+    const sessionErr = validateFileAttachmentSessionMode();
+    if (sessionErr) {
+      setError(sessionErr);
+      setConfigCollapsed(false);
       return;
     }
 
@@ -252,6 +287,13 @@ export default function NewRun() {
       }
     }
 
+    const sessionErr = validateFileAttachmentSessionMode();
+    if (sessionErr) {
+      setError(sessionErr);
+      setConfigCollapsed(false);
+      return;
+    }
+
     setIsStarting(true);
     setError(null);
 
@@ -330,6 +372,13 @@ export default function NewRun() {
         setError(`Prompt ${i + 1} needs at least one judge criterion`);
         return;
       }
+    }
+
+    const sessionErr = validateFileAttachmentSessionMode();
+    if (sessionErr) {
+      setError(sessionErr);
+      setConfigCollapsed(false);
+      return;
     }
 
     setIsStarting(true);

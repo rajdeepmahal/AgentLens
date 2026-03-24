@@ -31,7 +31,7 @@ interface ChatState {
   handleConfigChange: (config: ConfigFormData) => void;
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
-  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => Promise<boolean>;
+  handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => Promise<true | string>;
   handleRerun: (completedMessageId: string) => void;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
@@ -297,7 +297,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const allIds = scenariosMsg.scenarios.map(s => s.testrail_id);
     const scenarioIds = selectedIds.length === allIds.length ? null : selectedIds;
 
+
     updateScenariosMessage(messageId, (msg) => ({ ...msg, frozen: true }));
+    // Clear any stale validation errors before starting the run
+    setMessages(prev => prev.filter(m => m.type !== 'system_validation_error'));
     setIsRunActive(true);
 
     try {
@@ -366,16 +369,40 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [openConfig, addMessage, updateScenariosMessage]);
 
-  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]): Promise<boolean> => {
-    if (isRunActive || prompts.length === 0) return false;
+  const handleInlineRun = useCallback(async (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]): Promise<true | string> => {
+    if (isRunActive || prompts.length === 0) return 'No prompts to run';
 
     const emptyFieldId = findFirstEmptyField();
     if (emptyFieldId) {
       focusConfigField(emptyFieldId);
-      return false;
+      return 'Required config fields are missing';
     }
 
     const c = configRef.current!;
+
+    // Block shared mode when different file attachments across prompts
+    if (c.conversation_mode === 'shared') {
+      const promptsWithFiles = prompts.filter(
+        p => (p.attachmentIds?.length ?? 0) > 0 || p.attachmentId
+      );
+      if (promptsWithFiles.length >= 2) {
+        const normalizeIds = (p: InlinePromptData): string => {
+          const ids = p.attachmentIds?.length
+            ? [...p.attachmentIds].sort()
+            : (p.attachmentId ? [p.attachmentId] : []);
+          return ids.join(',');
+        };
+        const uniqueSets = new Set(promptsWithFiles.map(normalizeIds));
+        if (uniqueSets.size > 1) {
+          const errText = '"Single chat session" can only process one file attachment across all prompts. Switch to "Separate chats" in the config panel, or use the same file on all prompts.';
+          openConfig();
+          return errText;
+        }
+      }
+    }
+
+    // Clear any stale validation errors before starting the run
+    setMessages(prev => prev.filter(m => m.type !== 'system_validation_error'));
     setIsRunActive(true);
     // Save params so rerun can replay this inline run
     lastInlineRunRef.current = { prompts, groundTruth, endpointMode, toolGroups };
@@ -449,7 +476,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         warnings: [],
       });
       setIsRunActive(false);
-      return false;
+      return errorText;
     }
   }, [isRunActive, openConfig, addMessage]);
 
@@ -478,7 +505,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const handleRerun = useCallback((completedMessageId: string) => {
+  const handleRerun = useCallback(async (completedMessageId: string) => {
     if (isRunActive) return;
 
     const currentMessages = messagesRef.current;
@@ -506,7 +533,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     } else if (lastInlineRunRef.current) {
       // Inline run: replay with saved prompts and ground truth
       const { prompts, groundTruth, endpointMode, toolGroups } = lastInlineRunRef.current;
-      handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
+      const result = await handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
+      if (result !== true) {
+        addMessage({
+          id: msgId(),
+          timestamp: Date.now(),
+          type: 'system_validation_error',
+          filename: '',
+          errorText: result,
+          errors: [],
+          warnings: [],
+        });
+      }
     }
   }, [isRunActive, handleRun, handleInlineRun]);
 

@@ -35,6 +35,7 @@ export default function ChatPage(): JSX.Element {
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
+  const [composerError, setComposerError] = useState<string | null>(null);
 
   const gtAvailable = hasGroundTruth || !!(inlineGroundTruth?.datasetFileIds?.length);
   const [gtHint, setGtHint] = useState(false);
@@ -73,18 +74,21 @@ export default function ChatPage(): JSX.Element {
       p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
     );
     if (validPrompts.length === 0) return;
+    setComposerError(null);
     // Update config run_count before triggering the run
     if (config) {
       handleConfigChange({ ...config, run_count: runCount });
     }
     const endpointMode = composerMode === 'build_agents' ? 'conversation' : undefined;
     const toolGroups = composerMode === 'build_agents' ? ['standard', 'dashboardPresentation'] : undefined;
-    const started = await handleInlineRun(validPrompts, inlineGroundTruth, endpointMode, toolGroups);
+    const result = await handleInlineRun(validPrompts, inlineGroundTruth, endpointMode, toolGroups);
     // Only close the modal if the run actually started — if config is
     // incomplete, the config panel opens ON TOP of the modal (higher z-index)
     // so the user can fill it in without losing their prompts.
-    if (started) {
+    if (result === true) {
       setComposerMode(null);
+    } else {
+      setComposerError(result);
     }
   };
 
@@ -109,8 +113,8 @@ export default function ChatPage(): JSX.Element {
         <div className="min-h-[72px]">
           <ChatInput
             onSendFile={handleSendFile}
-            onSwitchToInline={() => setComposerMode('inline')}
-            onSwitchToAgentBuilder={() => setComposerMode('build_agents')}
+            onSwitchToInline={() => { setComposerError(null); setComposerMode('inline'); }}
+            onSwitchToAgentBuilder={() => { setComposerError(null); setComposerMode('build_agents'); }}
             onOpenTestPlans={() => setTestPlansOpen(true)}
             disabled={isRunActive}
           />
@@ -126,6 +130,7 @@ export default function ChatPage(): JSX.Element {
           onPromptsChange={handleInlinePromptsChange}
           onGroundTruthChange={setInlineGroundTruth}
           onRun={handleRunFromModal}
+          errorMessage={composerError}
           onClose={() => {
             setComposerMode(null);
             if (openedFromTestPlans) {

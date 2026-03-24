@@ -311,6 +311,27 @@ async def start_inline_run(
                 detail=f"Scenario {i + 1}: at least one non-empty judge criterion is required"
             )
 
+    # Block shared session mode when prompts have different file attachments.
+    # In shared mode, only the first scenario's files get uploaded to EDS;
+    # subsequent scenarios' files are silently skipped.  Until the backend
+    # executor supports per-turn file uploads, reject at the API level.
+    conv_mode = request.conversation_mode or "isolated"
+    if conv_mode == "shared":
+        attachment_sets: list[str] = []
+        for sc in request.inline_scenarios:
+            ids = _merge_attachment_ids(sc.file_attachment_id, sc.file_attachment_ids)
+            attachment_sets.append(",".join(sorted(ids)) if ids else "")
+        non_empty_sets = [s for s in attachment_sets if s]
+        if len(non_empty_sets) >= 2 and len(set(non_empty_sets)) > 1:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    '"Single chat session" mode can only process one file attachment '
+                    "across all prompts. Switch to \"Separate chats\" or use the same "
+                    "file on all prompts."
+                ),
+            )
+
     # Convert inline scenarios to executor format
     scenarios = _inline_to_scenario_dicts(request.inline_scenarios)
 
