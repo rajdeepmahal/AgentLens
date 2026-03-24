@@ -1,12 +1,17 @@
 """
-Tests for shared session mode + file attachment validation.
+Tests for shared session mode + file attachment combinations.
+
+Verifies that all file attachment configurations work correctly with both
+shared and isolated session modes. The backend executor now processes each
+unique file at its own turn in shared mode (like a real user would upload
+files mid-conversation), so no combinations are blocked.
 
 Covers:
-  1. Shared mode with different files across prompts → 400 error
+  1. Shared mode with different files across prompts → allowed
   2. Shared mode with same file across prompts → allowed
   3. Shared mode with only one prompt having files → allowed
   4. Shared mode with no files → allowed
-  5. Isolated mode with different files → allowed (no restriction)
+  5. Isolated mode with different files → allowed
   6. Edge cases: legacy attachmentId, mixed legacy+new, empty arrays
 """
 import os
@@ -101,19 +106,20 @@ def _base_request(**overrides) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════
-# 1. SHARED MODE + DIFFERENT FILES → BLOCKED
+# 1. SHARED MODE + DIFFERENT FILES → ALLOWED
+#    (Backend processes each unique file at its turn)
 # ═══════════════════════════════════════════════════════════════
 
 
-class TestSharedModeDifferentFilesBlocked:
+class TestSharedModeDifferentFilesAllowed:
     """Given shared session mode with different file attachments across prompts,
-    the API should return 400 to prevent silent file-processing failures."""
+    the API should allow the run — the executor uploads each file at its turn."""
 
-    def test_two_prompts_different_files_shared_mode_returns_400(
-        self, client, two_attachments
+    def test_two_prompts_different_files_shared_mode_succeeds(
+        self, client, two_attachments, mock_executor_and_settings
     ):
         """Given 2 prompts with different files in shared mode,
-        when start-inline is called, then 400 is returned."""
+        when start-inline is called, then 200 is returned."""
         att_nvidia, att_amazon = two_attachments
         request = _base_request(
             conversation_mode="shared",
@@ -131,22 +137,15 @@ class TestSharedModeDifferentFilesBlocked:
             ],
         )
 
-        with patch("app.api.runs.settings") as mock_settings:
-            mock_settings.ENV_URLS = {
-                "dev": {"base_url": "https://dev.example.com", "api_url": "https://dev.example.com/api"},
-            }
-            response = client.post("/api/runs/start-inline", json=request)
+        response = client.post("/api/runs/start-inline", json=request)
 
-        assert response.status_code == 400
-        detail = response.json()["detail"]
-        assert "Single chat session" in detail
-        assert "Separate chats" in detail
+        assert response.status_code == 200
 
-    def test_three_prompts_mixed_files_shared_mode_returns_400(
-        self, client, two_attachments
+    def test_three_prompts_mixed_files_shared_mode_succeeds(
+        self, client, two_attachments, mock_executor_and_settings
     ):
         """Given 3 prompts where 2 have different files in shared mode,
-        when start-inline is called, then 400 is returned."""
+        when start-inline is called, then 200 is returned."""
         att_nvidia, att_amazon = two_attachments
         request = _base_request(
             conversation_mode="shared",
@@ -168,19 +167,15 @@ class TestSharedModeDifferentFilesBlocked:
             ],
         )
 
-        with patch("app.api.runs.settings") as mock_settings:
-            mock_settings.ENV_URLS = {
-                "dev": {"base_url": "https://dev.example.com", "api_url": "https://dev.example.com/api"},
-            }
-            response = client.post("/api/runs/start-inline", json=request)
+        response = client.post("/api/runs/start-inline", json=request)
 
-        assert response.status_code == 400
+        assert response.status_code == 200
 
-    def test_legacy_attachment_id_different_files_shared_mode_returns_400(
-        self, client, two_attachments
+    def test_legacy_attachment_id_different_files_shared_mode_succeeds(
+        self, client, two_attachments, mock_executor_and_settings
     ):
         """Given 2 prompts using legacy file_attachment_id with different files in shared mode,
-        when start-inline is called, then 400 is returned."""
+        when start-inline is called, then 200 is returned."""
         att_nvidia, att_amazon = two_attachments
         request = _base_request(
             conversation_mode="shared",
@@ -198,13 +193,9 @@ class TestSharedModeDifferentFilesBlocked:
             ],
         )
 
-        with patch("app.api.runs.settings") as mock_settings:
-            mock_settings.ENV_URLS = {
-                "dev": {"base_url": "https://dev.example.com", "api_url": "https://dev.example.com/api"},
-            }
-            response = client.post("/api/runs/start-inline", json=request)
+        response = client.post("/api/runs/start-inline", json=request)
 
-        assert response.status_code == 400
+        assert response.status_code == 200
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -246,7 +237,7 @@ class TestSharedModeSameFilesAllowed:
         self, client, two_attachments, mock_executor_and_settings
     ):
         """Given 2 prompts with the same files in different order in shared mode,
-        when start-inline is called, then 200 is returned (sort-stable comparison)."""
+        when start-inline is called, then 200 is returned."""
         att_nvidia, att_amazon = two_attachments
         request = _base_request(
             conversation_mode="shared",
@@ -392,7 +383,6 @@ class TestIsolatedModeAlwaysAllowed:
                 },
             ],
         )
-        # Ensure conversation_mode is not set (defaults to isolated)
         request.pop("conversation_mode", None)
 
         response = client.post("/api/runs/start-inline", json=request)
@@ -406,7 +396,7 @@ class TestIsolatedModeAlwaysAllowed:
 
 
 class TestSharedModeEdgeCases:
-    """Edge cases for the shared mode file attachment validation."""
+    """Edge cases for shared mode file attachment handling."""
 
     def test_mixed_legacy_and_new_attachment_fields_same_file_allowed(
         self, client, two_attachments, mock_executor_and_settings
@@ -480,34 +470,3 @@ class TestSharedModeEdgeCases:
         response = client.post("/api/runs/start-inline", json=request)
 
         assert response.status_code == 200
-
-    def test_error_message_is_user_friendly(self, client, two_attachments):
-        """Given the validation triggers, the error message should use
-        UI-facing labels (Separate chats, Single chat session)."""
-        att_nvidia, att_amazon = two_attachments
-        request = _base_request(
-            conversation_mode="shared",
-            inline_scenarios=[
-                {
-                    "prompt": "What is NVIDIA's revenue?",
-                    "judge_criteria": ["Q must provide revenue"],
-                    "file_attachment_ids": [att_nvidia],
-                },
-                {
-                    "prompt": "What is Amazon's revenue?",
-                    "judge_criteria": ["Q must provide revenue"],
-                    "file_attachment_ids": [att_amazon],
-                },
-            ],
-        )
-
-        with patch("app.api.runs.settings") as mock_settings:
-            mock_settings.ENV_URLS = {
-                "dev": {"base_url": "https://dev.example.com", "api_url": "https://dev.example.com/api"},
-            }
-            response = client.post("/api/runs/start-inline", json=request)
-
-        detail = response.json()["detail"]
-        assert "Single chat session" in detail
-        assert "Separate chats" in detail
-        assert "file attachment" in detail.lower()

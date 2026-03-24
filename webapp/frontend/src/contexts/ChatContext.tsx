@@ -380,27 +380,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const c = configRef.current!;
 
-    // Block shared mode when different file attachments across prompts
-    if (c.conversation_mode === 'shared') {
-      const promptsWithFiles = prompts.filter(
-        p => (p.attachmentIds?.length ?? 0) > 0 || p.attachmentId
-      );
-      if (promptsWithFiles.length >= 2) {
-        const normalizeIds = (p: InlinePromptData): string => {
-          const ids = p.attachmentIds?.length
-            ? [...p.attachmentIds].sort()
-            : (p.attachmentId ? [p.attachmentId] : []);
-          return ids.join(',');
-        };
-        const uniqueSets = new Set(promptsWithFiles.map(normalizeIds));
-        if (uniqueSets.size > 1) {
-          const errText = '"Single chat session" can only process one file attachment across all prompts. Switch to "Separate chats" in the config panel, or use the same file on all prompts.';
-          openConfig();
-          return errText;
-        }
-      }
-    }
-
     // Clear any stale validation errors before starting the run
     setMessages(prev => prev.filter(m => m.type !== 'system_validation_error'));
     setIsRunActive(true);
