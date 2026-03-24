@@ -480,8 +480,160 @@ class TestExecuteScenariosShared:
                 f"Scenario {i} still has stale file_attachment — would cause validation error"
             assert s["file_attachments"] == ["/uploads/nvidia.pdf", "/uploads/amazon.pdf"]
 
-        # EDS processing only happens once
+        # EDS processing only happens once (same global files on both scenarios)
         assert mock_preprocess.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_different_per_prompt_files_each_processed(self, executor, mock_agent, base_config):
+        """Given two scenarios with DIFFERENT file_attachment paths (inline per-prompt),
+        When _execute_scenarios_shared is called (no uploaded_attachment_paths override),
+        Then _preprocess_attachment is called once per unique file — both files get
+        uploaded to EDS at their respective turns, just like a real user would.
+        """
+        scenarios = [
+            {**make_scenario(1, "NVIDIA question"), "file_attachment": "/uploads/nvidia.pdf"},
+            {**make_scenario(2, "Amazon question"), "file_attachment": "/uploads/amazon.pdf"},
+        ]
+
+        file_metadata_values_seen = []
+        preprocess_call_count = 0
+
+        with patch.object(executor, "_create_agent", return_value=mock_agent), \
+             patch.object(executor, "_preprocess_attachment", new_callable=AsyncMock) as mock_preprocess, \
+             patch("app.services.progress_manager.progress_manager.broadcast", new_callable=AsyncMock), \
+             patch("app.core.state.app_state.add_scenario_result", new_callable=AsyncMock), \
+             patch.object(executor, "_run_scenario_with_agent", new_callable=AsyncMock) as mock_run, \
+             patch.object(executor, "_reclassify_result"):
+
+            async def preprocess_side_effect(scenario, config, token):
+                nonlocal preprocess_call_count
+                preprocess_call_count += 1
+                return [{"originalFileS3Id": f"s3-{preprocess_call_count}"}]
+
+            mock_preprocess.side_effect = preprocess_side_effect
+
+            async def capture(scenario, run_id, config, agent, file_metadata=None):
+                file_metadata_values_seen.append(file_metadata)
+                return {
+                    "testrail_id": scenario["testrail_id"],
+                    "scenario_name": scenario["name"],
+                    "status": "passed",
+                    "judge_verdict": "pass",
+                    "tool_calls": [],
+                }
+
+            mock_run.side_effect = capture
+
+            await executor._execute_scenarios_shared(
+                run_id="run-per-prompt",
+                scenarios=scenarios,
+                config=base_config,
+                token="tok",
+                password="pw",
+            )
+
+        # _preprocess_attachment called TWICE — once per unique file
+        assert mock_preprocess.call_count == 2
+        # Each scenario received its own file_metadata
+        assert file_metadata_values_seen[0] == [{"originalFileS3Id": "s3-1"}]
+        assert file_metadata_values_seen[1] == [{"originalFileS3Id": "s3-2"}]
+
+    @pytest.mark.asyncio
+    async def test_same_file_on_two_prompts_processed_once(self, executor, mock_agent, base_config):
+        """Given two scenarios with the SAME file_attachment path (inline, same file),
+        When _execute_scenarios_shared is called,
+        Then _preprocess_attachment is called only once — the file persists in chat context.
+        """
+        scenarios = [
+            {**make_scenario(1, "First question"), "file_attachment": "/uploads/nvidia.pdf"},
+            {**make_scenario(2, "Second question"), "file_attachment": "/uploads/nvidia.pdf"},
+        ]
+
+        file_metadata_values_seen = []
+
+        with patch.object(executor, "_create_agent", return_value=mock_agent), \
+             patch.object(executor, "_preprocess_attachment", new_callable=AsyncMock,
+                          return_value=[{"originalFileS3Id": "abc"}]) as mock_preprocess, \
+             patch("app.services.progress_manager.progress_manager.broadcast", new_callable=AsyncMock), \
+             patch("app.core.state.app_state.add_scenario_result", new_callable=AsyncMock), \
+             patch.object(executor, "_run_scenario_with_agent", new_callable=AsyncMock) as mock_run, \
+             patch.object(executor, "_reclassify_result"):
+
+            async def capture(scenario, run_id, config, agent, file_metadata=None):
+                file_metadata_values_seen.append(file_metadata)
+                return {
+                    "testrail_id": scenario["testrail_id"],
+                    "scenario_name": scenario["name"],
+                    "status": "passed",
+                    "judge_verdict": "pass",
+                    "tool_calls": [],
+                }
+
+            mock_run.side_effect = capture
+
+            await executor._execute_scenarios_shared(
+                run_id="run-same-file",
+                scenarios=scenarios,
+                config=base_config,
+                token="tok",
+                password="pw",
+            )
+
+        # Only processed once — same file path
+        assert mock_preprocess.call_count == 1
+        # First scenario got metadata, second did not (file already in context)
+        assert file_metadata_values_seen[0] == [{"originalFileS3Id": "abc"}]
+        assert file_metadata_values_seen[1] is None
+
+    @pytest.mark.asyncio
+    async def test_three_scenarios_two_unique_files(self, executor, mock_agent, base_config):
+        """Given three scenarios: file A, file B, file A again,
+        When _execute_scenarios_shared is called,
+        Then _preprocess_attachment is called exactly twice (once per unique file).
+        """
+        scenarios = [
+            {**make_scenario(1, "Q about A"), "file_attachment": "/uploads/a.pdf"},
+            {**make_scenario(2, "Q about B"), "file_attachment": "/uploads/b.pdf"},
+            {**make_scenario(3, "Another Q about A"), "file_attachment": "/uploads/a.pdf"},
+        ]
+
+        preprocess_call_count = 0
+
+        with patch.object(executor, "_create_agent", return_value=mock_agent), \
+             patch.object(executor, "_preprocess_attachment", new_callable=AsyncMock) as mock_preprocess, \
+             patch("app.services.progress_manager.progress_manager.broadcast", new_callable=AsyncMock), \
+             patch("app.core.state.app_state.add_scenario_result", new_callable=AsyncMock), \
+             patch.object(executor, "_run_scenario_with_agent", new_callable=AsyncMock) as mock_run, \
+             patch.object(executor, "_reclassify_result"):
+
+            async def preprocess_side_effect(scenario, config, token):
+                nonlocal preprocess_call_count
+                preprocess_call_count += 1
+                return [{"originalFileS3Id": f"s3-{preprocess_call_count}"}]
+
+            mock_preprocess.side_effect = preprocess_side_effect
+
+            async def capture(scenario, run_id, config, agent, file_metadata=None):
+                return {
+                    "testrail_id": scenario["testrail_id"],
+                    "scenario_name": scenario["name"],
+                    "status": "passed",
+                    "judge_verdict": "pass",
+                    "tool_calls": [],
+                }
+
+            mock_run.side_effect = capture
+
+            await executor._execute_scenarios_shared(
+                run_id="run-3-scenarios",
+                scenarios=scenarios,
+                config=base_config,
+                token="tok",
+                password="pw",
+            )
+
+        # Only 2 unique file paths → 2 preprocess calls
+        assert mock_preprocess.call_count == 2
 
 
 # ═══════════════════════════════════════════════════════════════

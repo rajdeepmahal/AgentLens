@@ -904,8 +904,13 @@ class TestExecutor:
             f"in chat {shared_agent.chat_id}"
         )
 
-        # Process file attachment once for the first scenario that needs it
-        first_attachment_processed = False
+        # Track which file paths have been uploaded to EDS so we only process
+        # each unique file once.  In shared mode, uploaded files persist in the
+        # chat context, so re-uploading the same file is wasteful.  But when
+        # different scenarios carry different files (inline per-prompt attachments),
+        # each new file must be processed at its turn — just like a real user
+        # would upload a new file mid-conversation.
+        processed_attachment_keys: set[str] = set()
         shared_file_metadata = None
 
         for index, scenario in enumerate(scenarios):
@@ -952,12 +957,23 @@ class TestExecutor:
                         scenario["file_attachments"] = uploaded_attachment_paths
                         scenario.pop("file_attachment", None)
 
+                # Build a key from the scenario's current file path(s) to
+                # decide whether EDS processing is needed for this turn.
+                _paths = scenario.get("file_attachments") or (
+                    [scenario["file_attachment"]] if scenario.get("file_attachment") else []
+                )
+                _att_key = ",".join(sorted(_paths)) if _paths else ""
+
                 file_metadata = None
-                if not first_attachment_processed:
+                if _att_key and _att_key not in processed_attachment_keys:
                     file_metadata = await self._preprocess_attachment(scenario, config, token)
                     if file_metadata is not None:
                         shared_file_metadata = file_metadata
-                        first_attachment_processed = True
+                        processed_attachment_keys.add(_att_key)
+                elif _att_key and _att_key in processed_attachment_keys:
+                    # Same file already in chat context — skip EDS upload
+                    # but still pass cached metadata for script building
+                    file_metadata = None
 
                 # Track response count before this scenario so we can
                 # isolate the current turn's responses for grounding
