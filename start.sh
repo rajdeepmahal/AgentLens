@@ -22,27 +22,6 @@ if [ -n "$EXISTING_BACKEND" ] || [ -n "$EXISTING_FRONTEND" ]; then
     sleep 1
 fi
 
-# --- Sample File Setup ---
-SAMPLE_DIR="$PROJECT_ROOT/sample"
-SAMPLE_FILE="$SAMPLE_DIR/sample-prompts.csv"
-
-if [ ! -f "$SAMPLE_FILE" ]; then
-    echo ""
-    echo "📄 Creating sample prompts file..."
-    mkdir -p "$SAMPLE_DIR"
-    cat > "$SAMPLE_FILE" << 'SAMPLEEOF'
-Prompt,Judge-Criteria,FilePath
-What is the LTM Revenue Growth Rate of Nvidia from Q2 2025?,Qagent must provide the requested info,
-What is the Price-to-Book (P/B) of Nvidia?,Qagent must provide the requested info,
-Who are my top 5 shareholders? Rank them by current position and provide the as-of date.,Qagent must provide the requested info,
-Compare my gross margin to my peer average and perform a gap analysis.,Qagent must provide the requested info,
-"Can you answer below questions about the file:
-1. What is the total revenue of NVIDIA?
-2. What is the data center revenue for Nvidia?",Qagent must provide the requested info,Y
-SAMPLEEOF
-    echo "Sample CSV created at: sample/sample-prompts.csv"
-fi
-
 # --- Backend Setup ---
 echo ""
 echo "📦 Backend (FastAPI)..."

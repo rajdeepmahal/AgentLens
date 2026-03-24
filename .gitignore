@@ -61,8 +61,5 @@ dmypy.json
 # Playwright MCP logs/screenshots
 .playwright-mcp/
 
-# Sample data (local only)
-sample/
-
 # Webapp runtime data (uploads, run results)
 webapp_data/

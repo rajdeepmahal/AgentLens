@@ -96,7 +96,7 @@ cd AgentLens
 ./start.sh
 ```
 
-That's it. The script creates a virtual environment, installs all Python and Node dependencies, starts both servers, and generates a sample CSV file at `sample/sample-prompts.csv`.
+That's it. The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
 
 **Debug mode** — run with `--debug` for auto-reload on code changes and verbose logging:
 
@@ -142,9 +142,9 @@ pip install playwright && playwright install chromium
 
 ## Usage
 
-### Sample Prompts
+### CSV Format
 
-Running `./start.sh` generates a sample CSV file at `sample/sample-prompts.csv`. Open it to see the expected format, add your own prompts, then upload it through the webapp. The CSV columns are:
+Click **Download Template** on the landing page to get a ready-to-use CSV template. Fill in your prompts and criteria, then upload it through the webapp. The CSV columns are:
 
 | Column | Required | Description |
 |--------|----------|-------------|
