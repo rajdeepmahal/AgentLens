@@ -303,6 +303,11 @@ Do NOT automatically run `/verify-ui` or `/audit-ui` — these are heavier and s
 
 Always use `git push` only after `/post-change` passes. For major features, suggest `/preflight` for a comprehensive check.
 
+The git pre-push hook (`.githooks/pre-push`) runs **E2E tests** automatically before every push. If E2E tests fail, the push is blocked. This prevents broken tests from reaching the remote. To run E2E tests manually:
+```bash
+cd webapp/frontend && npx playwright test --config=e2e/playwright.config.ts
+```
+
 ### Skill Quick Reference
 
 | Skill | When to Use | Weight |
