@@ -40,6 +40,7 @@ export default function Layout(): JSX.Element {
   }, [darkMode]);
 
   const btnClass = "p-2 rounded-lg text-surface-500 dark:text-surface-300 hover:text-surface-700 dark:hover:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors";
+  const disabledDuringRun = isRunActive ? 'opacity-40 cursor-not-allowed pointer-events-none' : '';
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -56,19 +57,19 @@ export default function Layout(): JSX.Element {
         {/* Actions */}
         <div className="flex items-center gap-1.5">
           <Tooltip label="Run History">
-            <button onClick={() => navigate('/runs')} className={btnClass}>
+            <button onClick={() => !isRunActive && navigate('/runs')} className={`${btnClass} ${disabledDuringRun}`}>
               <History className="w-5 h-5" />
             </button>
           </Tooltip>
           {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
             <Tooltip label="How It Works">
-              <button onClick={() => navigate('/how-it-works')} className={btnClass}>
+              <button onClick={() => !isRunActive && navigate('/how-it-works')} className={`${btnClass} ${disabledDuringRun}`}>
                 <Workflow className="w-5 h-5" />
               </button>
             </Tooltip>
           )}
           <Tooltip label="Help">
-            <button onClick={() => navigate('/help')} className={btnClass}>
+            <button onClick={() => !isRunActive && navigate('/help')} className={`${btnClass} ${disabledDuringRun}`}>
               <HelpCircle className="w-5 h-5" />
             </button>
           </Tooltip>
@@ -81,7 +82,7 @@ export default function Layout(): JSX.Element {
             <button
               onClick={toggle}
               disabled={isRunActive}
-              className={`${btnClass} ${isRunActive ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`${btnClass} ${disabledDuringRun}`}
             >
               <Settings2 className="w-5 h-5" />
             </button>
