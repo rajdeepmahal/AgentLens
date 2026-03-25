@@ -35,3 +35,6 @@ Pillow>=10.0.0
 langwatch-scenario==0.7.21
 pytest-asyncio>=0.21.0
 python-dotenv>=1.0.0
+
+# LLM proxy (transitive dep of langwatch-scenario — pinned to avoid supply-chain-attacked 1.82.7/1.82.8)
+litellm==1.82.0

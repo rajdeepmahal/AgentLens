@@ -106,6 +106,32 @@ jobs:
           path: webapp/frontend/test-results/
           retention-days: 7
 
+  dependency-audit:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install pip-audit
+        run: python -m pip install pip-audit
+
+      - name: Audit Python dependencies (requirements.txt)
+        run: pip-audit -r webapp/backend/requirements.txt
+
+      - name: Audit Python dependencies (pyproject.toml)
+        run: pip-audit .
+
+      - name: Audit npm dependencies
+        run: cd webapp/frontend && npm audit --audit-level=high
+
   dark-mode-check:
     name: Dark Mode Compliance
     runs-on: ubuntu-latest
