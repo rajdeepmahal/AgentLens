@@ -16,6 +16,8 @@ updates:
       # Pinned to 1.82.0 due to supply chain attack on 1.82.7/1.82.8 (BerriAI/litellm#24512)
       # Do NOT upgrade until litellm team confirms Trusted Publishers is enabled
       - dependency-name: "litellm"
+      # Core test framework — upgrade manually to avoid breaking test execution pipeline
+      - dependency-name: "langwatch-scenario"
 
   # npm dependencies (frontend)
   - package-ecosystem: "npm"
