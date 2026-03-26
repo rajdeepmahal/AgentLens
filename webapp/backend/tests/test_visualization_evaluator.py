@@ -248,8 +248,6 @@ class TestMultimodalJudgeFormat:
                         "verdict": "pass",
                         "reasoning": "Looks good",
                         "visual_issues": [],
-                        "data_accuracy_score": 0.9,
-                        "visual_quality_score": 0.85,
                     })
                 }
             }]
@@ -300,8 +298,6 @@ class TestMultimodalJudgeFormat:
                     "verdict": "partial",
                     "reasoning": "Minor issues",
                     "visual_issues": ["No title"],
-                    "data_accuracy_score": 0.7,
-                    "visual_quality_score": 0.6,
                 })
             }]
         }

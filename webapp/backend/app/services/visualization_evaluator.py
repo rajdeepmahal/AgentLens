@@ -54,19 +54,19 @@ You receive THREE evidence channels:
 
 Cross-reference all three to evaluate the visualization.
 
-VISUAL CORRECTNESS (40%):
+VISUAL CORRECTNESS:
 - Does the screenshot show a properly rendered visualization (not blank, not broken)?
 - Is the correct chart type displayed? (pie if requested, bar if requested, etc.)
 - Are axis labels, legends, and data labels visible and readable?
 - Is the layout clean with no overlapping elements?
 
-DATA ACCURACY (40%):
+DATA ACCURACY:
 - Do the values visible in the screenshot match the tool call parameters?
 - Are all expected data series/columns/KPIs present?
 - Are numbers correctly formatted and not truncated?
 - Cross-reference the visible text extraction against the tool call JSON — do they match?
 
-PRESENTATION QUALITY (20%):
+PRESENTATION QUALITY:
 - Is the title present and descriptive?
 - Is the color scheme professional and distinguishable?
 - Are there any rendering artifacts or error messages?
@@ -75,10 +75,8 @@ PRESENTATION QUALITY (20%):
 Return ONLY valid JSON:
 {
   "verdict": "pass" | "fail" | "partial",
-  "reasoning": "Step-by-step evaluation covering all three dimensions",
-  "visual_issues": ["list of specific issues found"],
-  "data_accuracy_score": 0.0-1.0,
-  "visual_quality_score": 0.0-1.0
+  "reasoning": "Step-by-step evaluation with a bullet per check (use ✓ or ✗ prefix)",
+  "visual_issues": ["list of specific issues found, empty if none"]
 }"""
 
 
@@ -626,8 +624,6 @@ class VisualizationEvaluator:
             verdict=verdict,
             reasoning=parsed.get("reasoning", "No reasoning provided"),
             visual_issues=parsed.get("visual_issues", []),
-            data_accuracy_score=parsed.get("data_accuracy_score"),
-            visual_quality_score=parsed.get("visual_quality_score"),
         )
 
 

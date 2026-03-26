@@ -33,8 +33,6 @@ class VisualEvalResult:
     verdict: str  # pass, fail, partial, skipped, error
     reasoning: str
     visual_issues: List[str] = field(default_factory=list)
-    data_accuracy_score: Optional[float] = None
-    visual_quality_score: Optional[float] = None
 
 
 @dataclass
