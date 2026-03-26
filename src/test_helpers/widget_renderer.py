@@ -312,7 +312,7 @@ function _convertHCtoChartJS(d){
         f'  if(!ctx)return;'
         f'  var rawData={raw_data_json};'
         f'  var cfg={config_json};'
-        f'  if(rawData.series&&rawData.xAxis){{cfg=_convertHCtoChartJS(rawData);}}'
+        f'  if(rawData.series&&(rawData.xAxis||rawData.chart)){{cfg=_convertHCtoChartJS(rawData);}}'
         f'  new Chart(ctx,cfg);'
         f'}}'
         f'if(typeof Chart!=="undefined"){{initChart();}}'
