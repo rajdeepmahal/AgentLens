@@ -785,6 +785,40 @@ class TestExecutor:
                             result["status"] = "failed"
                         # no_claims: keep judge status as fallback
 
+                # Visual eval status override and reasoning merge:
+                # Text PASS + Visual PASS → PASS (no change)
+                # Text PASS + Visual FAIL → NEEDS_REVIEW
+                # Text FAIL + anything    → FAIL (text judge is authoritative on data)
+                visual_eval = result.get("visual_eval_result")
+                if visual_eval and hasattr(visual_eval, 'verdict'):
+                    if result["status"] == "passed" and visual_eval.verdict in ("fail", "error"):
+                        result["status"] = "needs_review"
+                        logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
+
+                    # Append visual eval reasoning to judge reasoning
+                    # so it appears as a section in the HTML report
+                    viz_results = visual_eval.results if hasattr(visual_eval, 'results') else []
+                    if viz_results:
+                        viz_section = "\n\n3. VISUAL RENDERING\n"
+                        for vr in viz_results:
+                            if vr.verdict == "pass":
+                                viz_section += f"- ✓ {vr.tool_name} — rendered correctly\n"
+                            elif vr.verdict in ("fail", "error"):
+                                viz_section += f"- ✗ {vr.tool_name} — {vr.reasoning[:200]}\n"
+                            elif vr.verdict == "partial":
+                                viz_section += f"- ⚠ {vr.tool_name} — partial: {vr.reasoning[:200]}\n"
+                            for issue in vr.visual_issues:
+                                viz_section += f"  - {issue}\n"
+                        existing = result.get("judge_reasoning", "") or ""
+                        # Insert before "3. VERDICT" if present, otherwise append
+                        if "3. VERDICT" in existing:
+                            existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT")
+                        elif "## 3. VERDICT" in existing:
+                            existing = existing.replace("## 3. VERDICT", f"{viz_section}\n## 4. VERDICT")
+                        else:
+                            existing += viz_section
+                        result["judge_reasoning"] = existing
+
                 # Store evaluation_mode on results
                 result["evaluation_mode"] = evaluation_mode
 
@@ -1102,6 +1136,34 @@ class TestExecutor:
                     elif gr.verdict in ("fail", "partial"):
                         result["status"] = "failed"
                     # no_claims: keep judge status as fallback
+
+            # Visual eval status override and reasoning merge (same as _execute_scenarios)
+            visual_eval = result.get("visual_eval_result")
+            if visual_eval and hasattr(visual_eval, 'verdict'):
+                if result["status"] == "passed" and visual_eval.verdict in ("fail", "error"):
+                    result["status"] = "needs_review"
+                    logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
+
+                viz_results = visual_eval.results if hasattr(visual_eval, 'results') else []
+                if viz_results:
+                    viz_section = "\n\n3. VISUAL RENDERING\n"
+                    for vr in viz_results:
+                        if vr.verdict == "pass":
+                            viz_section += f"- ✓ {vr.tool_name} — rendered correctly\n"
+                        elif vr.verdict in ("fail", "error"):
+                            viz_section += f"- ✗ {vr.tool_name} — {vr.reasoning[:200]}\n"
+                        elif vr.verdict == "partial":
+                            viz_section += f"- ⚠ {vr.tool_name} — partial: {vr.reasoning[:200]}\n"
+                        for issue in vr.visual_issues:
+                            viz_section += f"  - {issue}\n"
+                    existing = result.get("judge_reasoning", "") or ""
+                    if "3. VERDICT" in existing:
+                        existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT")
+                    elif "## 3. VERDICT" in existing:
+                        existing = existing.replace("## 3. VERDICT", f"{viz_section}\n## 4. VERDICT")
+                    else:
+                        existing += viz_section
+                    result["judge_reasoning"] = existing
 
             # Store evaluation_mode on results
             result["evaluation_mode"] = evaluation_mode
