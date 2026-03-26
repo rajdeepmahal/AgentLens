@@ -9,7 +9,37 @@ inline styles that match the Material Design 3 theme of the HTML viewer.
 from __future__ import annotations
 
 import json
+import logging
+from pathlib import Path as _Path
 from typing import Any, Dict, List, Optional
+
+_logger = logging.getLogger(__name__)
+
+# Chart.js inline cache — loaded once, reused for all chart renders.
+_CHARTJS_CACHE: Optional[str] = None
+
+
+def _get_chartjs_inline() -> str:
+    """Return Chart.js source wrapped in a <script> tag.
+
+    Loads from the bundled ``chart.min.js`` file next to this module.
+    Cached after first load.  Raises FileNotFoundError if the file
+    is missing — no silent CDN fallback.
+    """
+    global _CHARTJS_CACHE
+    if _CHARTJS_CACHE is not None:
+        return _CHARTJS_CACHE
+
+    chartjs_path = _Path(__file__).parent / "chart.min.js"
+    if not chartjs_path.exists():
+        raise FileNotFoundError(
+            f"Bundled Chart.js not found at {chartjs_path}. "
+            "Run: curl -sL https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js "
+            f"-o {chartjs_path}"
+        )
+    _CHARTJS_CACHE = f"<script>{chartjs_path.read_text()}</script>"
+    _logger.info(f"Chart.js loaded from {chartjs_path} ({len(_CHARTJS_CACHE)} chars)")
+    return _CHARTJS_CACHE
 
 
 # ---------------------------------------------------------------------------
@@ -515,20 +545,17 @@ def render_standalone_page(tool_name: str, arguments_json: str) -> Optional[str]
     (``chart.min.js``) so the headless browser never needs CDN access.
     Returns ``None`` if *tool_name* is not a recognised presentation tool.
     """
-    from pathlib import Path as _Path
-
     fragment = render_widget(tool_name, arguments_json)
     if fragment is None:
         return None
 
     # For charts, inject Chart.js inline so headless Playwright
-    # doesn't depend on CDN connectivity.
+    # never depends on CDN connectivity.  No fallback — if the
+    # bundled file is missing, chart rendering fails explicitly.
     chartjs_script = ""
     widget_type = detect_widget_tool(tool_name)
     if widget_type == "chart":
-        chartjs_path = _Path(__file__).parent / "chart.min.js"
-        if chartjs_path.exists():
-            chartjs_script = f"<script>{chartjs_path.read_text()}</script>"
+        chartjs_script = _get_chartjs_inline()
 
     html = (
         "<!DOCTYPE html>"
