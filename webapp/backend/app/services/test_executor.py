@@ -716,8 +716,16 @@ class TestExecutor:
                 if original_criteria is not None:
                     scenario["judge_criteria"] = original_criteria
 
-                end_time = datetime.utcnow()
-                duration_ms = int((end_time - start_time).total_seconds() * 1000)
+                # Use QAgent E2E latency (HTTP request → response only),
+                # not wall-clock time which includes judge + normalizer.
+                log_record = result.get("_log_record")
+                e2e_total = log_record.get("e2e_latency_total_ms") if log_record else None
+                if e2e_total:
+                    duration_ms = int(e2e_total)
+                else:
+                    # Fallback to wall-clock if E2E latency not captured
+                    end_time = datetime.utcnow()
+                    duration_ms = int((end_time - start_time).total_seconds() * 1000)
                 result["duration_ms"] = duration_ms
 
                 # Always extract and store agent response text (used for annotation panel and grounding)
@@ -1076,8 +1084,15 @@ class TestExecutor:
                 results.append(result)
                 continue
 
-            end_time = datetime.utcnow()
-            duration_ms = int((end_time - start_time).total_seconds() * 1000)
+            # Use QAgent E2E latency (HTTP request → response only),
+            # not wall-clock time which includes judge + normalizer.
+            log_record = result.get("_log_record")
+            e2e_total = log_record.get("e2e_latency_total_ms") if log_record else None
+            if e2e_total:
+                duration_ms = int(e2e_total)
+            else:
+                end_time = datetime.utcnow()
+                duration_ms = int((end_time - start_time).total_seconds() * 1000)
             result["duration_ms"] = duration_ms
 
             # Always extract and store agent response text (used for annotation panel and grounding)
