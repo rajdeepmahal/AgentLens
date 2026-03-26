@@ -795,25 +795,28 @@ class TestExecutor:
                         result["status"] = "needs_review"
                         logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
 
-                    # Append full visual eval reasoning to judge reasoning
-                    # so it appears as a section in the HTML report.
-                    # Show the complete CoT reasoning from the multimodal judge,
-                    # not just a summary — users want to see what the judge saw.
+                    # Append visual eval reasoning to judge reasoning.
+                    # Strip any verdict/step-5 text from the visual eval reasoning
+                    # so it doesn't create a duplicate verdict in the HTML report.
                     viz_results = visual_eval.results if hasattr(visual_eval, 'results') else []
                     if viz_results:
                         viz_section = "\n\n3. VISUAL RENDERING\n"
                         for vr in viz_results:
-                            verdict_icon = {"pass": "✓", "fail": "✗", "partial": "⚠", "error": "✗"}.get(vr.verdict, "?")
-                            viz_section += f"**{verdict_icon} {vr.tool_name}** — {vr.verdict.upper()}\n"
                             if vr.reasoning:
-                                viz_section += f"{vr.reasoning}\n"
+                                # Strip any STEP 5 / VERDICT text the judge may have included
+                                clean_reasoning = vr.reasoning
+                                for marker in ["STEP 5", "VERDICT"]:
+                                    idx = clean_reasoning.upper().find(marker)
+                                    if idx >= 0:
+                                        clean_reasoning = clean_reasoning[:idx].rstrip()
+                                # Only include non-empty reasoning
+                                if clean_reasoning.strip():
+                                    viz_section += f"{clean_reasoning.strip()}\n"
                             if vr.visual_issues:
-                                viz_section += "Issues:\n"
                                 for issue in vr.visual_issues:
-                                    viz_section += f"- {issue}\n"
+                                    viz_section += f"- ✗ {issue}\n"
                         existing = result.get("judge_reasoning", "") or ""
                         # Insert before "3. VERDICT" — replace only FIRST occurrence
-                        # to avoid corrupting reasoning that mentions VERDICT elsewhere
                         if "3. VERDICT" in existing:
                             existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT", 1)
                         else:
@@ -1149,14 +1152,17 @@ class TestExecutor:
                 if viz_results:
                     viz_section = "\n\n3. VISUAL RENDERING\n"
                     for vr in viz_results:
-                        verdict_icon = {"pass": "✓", "fail": "✗", "partial": "⚠", "error": "✗"}.get(vr.verdict, "?")
-                        viz_section += f"**{verdict_icon} {vr.tool_name}** — {vr.verdict.upper()}\n"
                         if vr.reasoning:
-                            viz_section += f"{vr.reasoning}\n"
+                            clean_reasoning = vr.reasoning
+                            for marker in ["STEP 5", "VERDICT"]:
+                                idx = clean_reasoning.upper().find(marker)
+                                if idx >= 0:
+                                    clean_reasoning = clean_reasoning[:idx].rstrip()
+                            if clean_reasoning.strip():
+                                viz_section += f"{clean_reasoning.strip()}\n"
                         if vr.visual_issues:
-                            viz_section += "Issues:\n"
                             for issue in vr.visual_issues:
-                                viz_section += f"- {issue}\n"
+                                viz_section += f"- ✗ {issue}\n"
                     existing = result.get("judge_reasoning", "") or ""
                     if "3. VERDICT" in existing:
                         existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT", 1)
