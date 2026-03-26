@@ -101,14 +101,24 @@ Then check the tool call parameters:
 - Data points: Does the count of visible points roughly match the data arrays?
 - Write one bullet per check: "✓ [element] present — [detail]" or "✗ [element] missing — [detail]"
 
-STEP 4 — READABILITY
-Assess the visual quality:
+STEP 4 — READABILITY & FINANCIAL DATA QUALITY
+Assess the visual quality with attention to financial data presentation:
 - Are text labels readable or overlapping each other?
 - Can you distinguish between different data series (colors, chart types)?
 - Are data values legible or too small/crowded?
 - Is the layout clean and professional?
-- For tables: are columns aligned, is text truncated, are borders visible?
+- For tables: are columns aligned? Is text truncated? Are all columns visible
+  or are some cut off (common with wide tables like cross-ownership matrices)?
+- For tables: are row counts visible and matching expectations?
 - For KPIs: are values and labels clearly paired?
+- Scale: if data spans a wide range (e.g., $50B vs $72M), are smaller values
+  still visually meaningful or crushed to near-zero by the scale?
+- Multi-series: if 3+ lines on the same chart, can each line be followed
+  individually or do they overlap into an unreadable tangle?
+- Negative values: if the data includes negative numbers (quarter-over-quarter
+  declines, losses), do bars/lines render below the zero axis correctly?
+- Number formatting: are financial values displayed with appropriate formatting
+  (dollar signs, commas, M/B suffixes) or shown as raw numbers?
 - Write one bullet per observation: "✓ [aspect] — [detail]" or "✗ [aspect] — [issue]"
 
 STEP 5 — VERDICT
