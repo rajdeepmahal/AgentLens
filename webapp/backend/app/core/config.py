@@ -83,6 +83,11 @@ class Settings(BaseSettings):
         },
     }
     
+    # Visual Evaluation
+    VISUAL_EVAL_TIMEOUT_SECONDS: int = 20
+    VISUAL_EVAL_VIEWPORT_WIDTH: int = 1280
+    VISUAL_EVAL_VIEWPORT_HEIGHT: int = 720
+
     class Config:
         case_sensitive = True
 

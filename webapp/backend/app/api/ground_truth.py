@@ -161,7 +161,13 @@ async def delete_file(file_id: str):
 
     file_path = Path(gt.file_path)
     if file_path.exists():
-        file_path.unlink()
+        try:
+            file_path.unlink()
+        except OSError as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete file from disk: {e}",
+            )
 
     await app_state.delete_ground_truth(file_id)
     return {"message": "File deleted successfully"}

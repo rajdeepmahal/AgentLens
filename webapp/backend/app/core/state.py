@@ -4,6 +4,7 @@ In-Memory State Management
 Manages active test runs and uploaded files without a database.
 """
 import asyncio
+import copy
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field
@@ -120,6 +121,7 @@ class ScenarioResult:
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     grounding_result: Optional[GroundingResult] = None
+    visual_eval_result: Optional[Any] = None
     judge_criteria: List[str] = field(default_factory=list)
     criteria_verdicts: List[str] = field(default_factory=list)
 
@@ -221,9 +223,10 @@ class AppState:
         """Add a new test run and persist to SQLite."""
         async with self._lock:
             self._runs[run.id] = run
+            snapshot = copy.copy(run)
         try:
             from app.core.run_store import upsert_run
-            await upsert_run(run)
+            await upsert_run(snapshot)
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(f"Failed to persist run {run.id} to DB: {e}")
@@ -234,17 +237,18 @@ class AppState:
 
     async def update_run(self, run_id: str, **updates):
         """Update test run fields and persist changes to SQLite."""
+        snapshot = None
         async with self._lock:
             if run_id in self._runs:
                 run = self._runs[run_id]
                 for key, value in updates.items():
                     if hasattr(run, key):
                         setattr(run, key, value)
-        run = self._runs.get(run_id)
-        if run:
+                snapshot = copy.copy(run)
+        if snapshot:
             try:
                 from app.core.run_store import upsert_run
-                await upsert_run(run)
+                await upsert_run(snapshot)
             except Exception as e:
                 import logging
                 logging.getLogger(__name__).warning(f"Failed to persist run update {run_id} to DB: {e}")
@@ -279,13 +283,14 @@ class AppState:
     # Scenario Results
     async def add_scenario_result(self, run_id: str, result: ScenarioResult):
         """Add or update a scenario result in memory and persist to SQLite."""
+        result_snapshot = copy.copy(result)
         async with self._lock:
             if run_id in self._runs:
                 key = f"{result.testrail_id}_{result.iteration}"
                 self._runs[run_id].results[key] = result
         try:
             from app.core.run_store import upsert_scenario_result
-            await upsert_scenario_result(run_id, result)
+            await upsert_scenario_result(run_id, result_snapshot)
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(f"Failed to persist scenario result {run_id}/{result.testrail_id} to DB: {e}")

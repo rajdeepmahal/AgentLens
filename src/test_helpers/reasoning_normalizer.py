@@ -19,7 +19,7 @@ import litellm
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-4o-mini"  # fallback only — prefers the user's configured model
 
 SYSTEM_PROMPT = """\
 You are a formatting assistant. Rewrite the judge's reasoning into the exact structure below.
@@ -61,6 +61,8 @@ Rules:
 - Section headers must be numbered (1. TITLE, 2. TITLE, 3. TITLE)
 - Keep explanations concise
 - If criteria lists are not provided, infer pass/fail from the reasoning text
+- Do NOT add any title, heading, or preamble before section 1 (no "# FORMATTED ASSESSMENT", no "## Assessment", no introductory text)
+- Start your response directly with "1. RELEVANCE & COMPLETENESS"
 """
 
 
@@ -90,7 +92,10 @@ async def normalize_reasoning(
     if not raw_reasoning:
         return ""
 
-    model = os.getenv("NORMALIZER_MODEL", DEFAULT_MODEL)
+    # Use the same model the user configured for judging.
+    # SCENARIO_MODEL is set by test_executor before each run.
+    # NORMALIZER_MODEL is an explicit override if someone wants a different model.
+    model = os.getenv("NORMALIZER_MODEL") or os.getenv("SCENARIO_MODEL") or DEFAULT_MODEL
 
     # Build user message with context
     parts = [f"Raw reasoning:\n{raw_reasoning}"]
@@ -118,7 +123,13 @@ async def normalize_reasoning(
         )
         content = response.choices[0].message.content
         if content and content.strip():
-            return content.strip()
+            normalized = content.strip()
+            # Strip any title/header the model may prepend before "1."
+            # e.g., "# FORMATTED ASSESSMENT\n\n1. RELEVANCE..."
+            idx = normalized.find("1. ")
+            if idx > 0 and idx < 80:
+                normalized = normalized[idx:]
+            return normalized
         logger.warning("Normalizer returned empty content, falling back to raw reasoning")
         return raw_reasoning
     except Exception:
