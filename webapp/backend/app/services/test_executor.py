@@ -812,7 +812,6 @@ class TestExecutor:
                         for vr in viz_results:
                             if vr.reasoning:
                                 # Strip STEP 5 / VERDICT text and "STEP N —" prefixes
-                                import re
                                 clean_reasoning = vr.reasoning
                                 for marker in ["STEP 5", "VERDICT"]:
                                     idx = clean_reasoning.upper().find(marker)
