@@ -158,11 +158,15 @@ class VisualizationEvaluator:
     def _filter_viz_tool_calls(self, tool_calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Filter tool calls to only visualization/presentation tools.
 
+        When QAgent calls the same tool multiple times with the same title
+        (retry or refinement), keeps only the LAST occurrence — same
+        deduplication logic as html_viewer.py.
+
         Args:
             tool_calls: List of tool call dicts with ``function.name`` keys.
 
         Returns:
-            List of tool call dicts whose function name is in VIZ_TOOLS.
+            Deduplicated list of viz tool call dicts (last occurrence wins).
         """
         viz_calls: List[Dict[str, Any]] = []
         for tc in tool_calls:
@@ -170,7 +174,22 @@ class VisualizationEvaluator:
             name = func.get("name", "") if isinstance(func, dict) else ""
             if name in VIZ_TOOLS:
                 viz_calls.append(tc)
-        return viz_calls
+
+        # Deduplicate: keep last occurrence per (tool_name, title) pair
+        seen: Dict[tuple, Dict[str, Any]] = {}
+        for tc in viz_calls:
+            func = tc.get("function", {})
+            name = func.get("name", "")
+            arguments = func.get("arguments", "{}")
+            try:
+                args = json.loads(arguments) if isinstance(arguments, str) else arguments
+                title = args.get("title", "")
+            except Exception:
+                title = ""
+            key = (name, title)
+            seen[key] = tc  # last one wins
+
+        return list(seen.values())
 
     async def evaluate(
         self,
