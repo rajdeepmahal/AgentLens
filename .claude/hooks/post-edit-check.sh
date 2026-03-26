@@ -34,8 +34,16 @@ case "$FILE_PATH" in
     # For TypeScript, only flag if tsc is already known to be broken.
     # Full tsc is too slow for every edit (~3-5s). Instead, do a quick
     # check for common issues: missing dark: pairs in className strings.
-    if grep -n 'className=' "$FILE_PATH" | grep -E 'bg-white|bg-surface-50|text-surface-900|border-surface-200' | grep -v 'dark:' > /dev/null 2>&1; then
-      LINES=$(grep -n 'className=' "$FILE_PATH" | grep -E 'bg-white|bg-surface-50|text-surface-900|border-surface-200' | grep -v 'dark:')
+    #
+    # Patterns that MUST have a dark: counterpart (from design system):
+    #   bg-white, bg-surface-50, bg-surface-100, bg-primary-50
+    #   text-surface-900, text-surface-600, text-primary-600
+    #   border-surface-200, border-surface-300
+    #   hover:bg-primary-50, hover:text-danger-500
+    DARK_PATTERN='bg-white|bg-surface-50|bg-surface-100|bg-primary-50|text-surface-900|text-surface-600|text-primary-600|border-surface-200|border-surface-300|hover:bg-primary-50|hover:text-danger-500'
+
+    if grep -n 'className' "$FILE_PATH" | grep -E "$DARK_PATTERN" | grep -v 'dark:' > /dev/null 2>&1; then
+      LINES=$(grep -n 'className' "$FILE_PATH" | grep -E "$DARK_PATTERN" | grep -v 'dark:')
       echo "HOOK WARN: Possible missing dark: variants in $(basename "$FILE_PATH"):"
       echo "$LINES" | head -5
     fi

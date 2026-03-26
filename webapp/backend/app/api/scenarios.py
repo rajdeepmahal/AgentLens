@@ -223,9 +223,15 @@ async def delete_scenario_file(file_id: str):
     # Delete physical file
     file_path = Path(scenario_file.file_path)
     if file_path.exists():
-        file_path.unlink()
-    
+        try:
+            file_path.unlink()
+        except OSError as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete file from disk: {e}",
+            )
+
     # Remove from state
     await app_state.delete_file(file_id)
-    
+
     return {"message": "File deleted successfully"}

@@ -93,10 +93,11 @@ if $HAS_TSX; then
       *.tsx)
         if [ -f "$f" ]; then
           # Check for common light-mode classes without dark: counterparts
-          # Only check lines with className= to reduce false positives
-          PROBLEMS=$(grep -n 'className' "$f" 2>/dev/null | grep -E '\bbg-white\b' | grep -v 'dark:' || true)
+          # Only check lines with className to reduce false positives
+          DARK_PATTERN='bg-white|bg-surface-50|bg-surface-100|bg-primary-50|text-surface-900|text-surface-600|text-primary-600|border-surface-200|border-surface-300|hover:bg-primary-50|hover:text-danger-500'
+          PROBLEMS=$(grep -n 'className' "$f" 2>/dev/null | grep -E "$DARK_PATTERN" | grep -v 'dark:' || true)
           if [ -n "$PROBLEMS" ]; then
-            echo "  ⚠️  $f: bg-white without dark: variant"
+            echo "  ⚠️  $f: light-mode class without dark: variant"
             DM_ISSUES=$((DM_ISSUES + 1))
           fi
         fi

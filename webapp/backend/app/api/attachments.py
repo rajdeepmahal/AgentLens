@@ -72,7 +72,13 @@ async def delete_attachment(file_id: str):
 
     file_path = Path(attachment.file_path)
     if file_path.exists():
-        file_path.unlink()
+        try:
+            file_path.unlink()
+        except OSError as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete file from disk: {e}",
+            )
 
     await app_state.remove_attachment(file_id)
     return {"message": "Attachment deleted successfully"}
