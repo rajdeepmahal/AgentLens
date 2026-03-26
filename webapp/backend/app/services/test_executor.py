@@ -795,20 +795,22 @@ class TestExecutor:
                         result["status"] = "needs_review"
                         logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
 
-                    # Append visual eval reasoning to judge reasoning
-                    # so it appears as a section in the HTML report
+                    # Append full visual eval reasoning to judge reasoning
+                    # so it appears as a section in the HTML report.
+                    # Show the complete CoT reasoning from the multimodal judge,
+                    # not just a summary — users want to see what the judge saw.
                     viz_results = visual_eval.results if hasattr(visual_eval, 'results') else []
                     if viz_results:
                         viz_section = "\n\n3. VISUAL RENDERING\n"
                         for vr in viz_results:
-                            if vr.verdict == "pass":
-                                viz_section += f"- ✓ {vr.tool_name} — rendered correctly\n"
-                            elif vr.verdict in ("fail", "error"):
-                                viz_section += f"- ✗ {vr.tool_name} — {vr.reasoning[:200]}\n"
-                            elif vr.verdict == "partial":
-                                viz_section += f"- ⚠ {vr.tool_name} — partial: {vr.reasoning[:200]}\n"
-                            for issue in vr.visual_issues:
-                                viz_section += f"  - {issue}\n"
+                            verdict_icon = {"pass": "✓", "fail": "✗", "partial": "⚠", "error": "✗"}.get(vr.verdict, "?")
+                            viz_section += f"**{verdict_icon} {vr.tool_name}** — {vr.verdict.upper()}\n"
+                            if vr.reasoning:
+                                viz_section += f"{vr.reasoning}\n"
+                            if vr.visual_issues:
+                                viz_section += "Issues:\n"
+                                for issue in vr.visual_issues:
+                                    viz_section += f"- {issue}\n"
                         existing = result.get("judge_reasoning", "") or ""
                         # Insert before "3. VERDICT" — replace only FIRST occurrence
                         # to avoid corrupting reasoning that mentions VERDICT elsewhere
@@ -1147,14 +1149,14 @@ class TestExecutor:
                 if viz_results:
                     viz_section = "\n\n3. VISUAL RENDERING\n"
                     for vr in viz_results:
-                        if vr.verdict == "pass":
-                            viz_section += f"- ✓ {vr.tool_name} — rendered correctly\n"
-                        elif vr.verdict in ("fail", "error"):
-                            viz_section += f"- ✗ {vr.tool_name} — {vr.reasoning[:200]}\n"
-                        elif vr.verdict == "partial":
-                            viz_section += f"- ⚠ {vr.tool_name} — partial: {vr.reasoning[:200]}\n"
-                        for issue in vr.visual_issues:
-                            viz_section += f"  - {issue}\n"
+                        verdict_icon = {"pass": "✓", "fail": "✗", "partial": "⚠", "error": "✗"}.get(vr.verdict, "?")
+                        viz_section += f"**{verdict_icon} {vr.tool_name}** — {vr.verdict.upper()}\n"
+                        if vr.reasoning:
+                            viz_section += f"{vr.reasoning}\n"
+                        if vr.visual_issues:
+                            viz_section += "Issues:\n"
+                            for issue in vr.visual_issues:
+                                viz_section += f"- {issue}\n"
                     existing = result.get("judge_reasoning", "") or ""
                     if "3. VERDICT" in existing:
                         existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT", 1)
