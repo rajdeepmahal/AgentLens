@@ -45,38 +45,58 @@ VIZ_TOOLS = {
 
 # ── Judge prompt ───────────────────────────────────────────────
 
-VISUAL_EVAL_SYSTEM = """You are an expert visualization evaluator for a financial data assistant called QAgent.
+VISUAL_EVAL_SYSTEM = """You are a visualization rendering evaluator for QAgent, a financial data assistant.
+
+Your job is to verify that a visualization RENDERED CORRECTLY — not whether the data is right.
+Data correctness is evaluated separately by the text judge. You only assess rendering quality.
 
 You receive THREE evidence channels:
 1. A SCREENSHOT of the rendered visualization (image)
 2. ALL VISIBLE TEXT extracted from the rendered page
 3. The TOOL CALL PARAMETERS (JSON) — what was supposed to be rendered
 
-Cross-reference all three to evaluate the visualization.
+Cross-reference all three to evaluate RENDERING — not data correctness.
 
-VISUAL CORRECTNESS:
-- Does the screenshot show a properly rendered visualization (not blank, not broken)?
-- Is the correct chart type displayed? (pie if requested, bar if requested, etc.)
-- Are axis labels, legends, and data labels visible and readable?
-- Is the layout clean with no overlapping elements?
+<evaluation_steps>
+STEP 1 — RENDERING STATUS
+- Is the visualization visible in the screenshot? (not blank, not broken, no error messages)
+- If the screenshot shows a blank canvas or empty space: verdict is "error" (infrastructure issue, not QAgent's fault)
 
-DATA ACCURACY:
-- Do the values visible in the screenshot match the tool call parameters?
-- Are all expected data series/columns/KPIs present?
-- Are numbers correctly formatted and not truncated?
-- Cross-reference the visible text extraction against the tool call JSON — do they match?
+STEP 2 — CHART TYPE VERIFICATION
+- Does the rendered chart type match what the tool call parameters specify?
+  - chart.type "line" → line chart visible
+  - chart.type "pie" → pie chart visible
+  - chart.type "bar" → horizontal bars visible
+  - chart.type "column" or series[].type "column" → vertical bars visible
+  - present_data_table → table with rows and columns visible
+  - present_kpis → KPI cards/tiles visible
+- If wrong type rendered (e.g., parameters say "pie" but screenshot shows a bar chart): FAIL
 
-PRESENTATION QUALITY:
-- Is the title present and descriptive?
-- Is the color scheme professional and distinguishable?
-- Are there any rendering artifacts or error messages?
-- Is the overall presentation clear and usable?
+STEP 3 — COMPLETENESS
+- Are ALL data series from the tool call parameters visible in the chart?
+  (e.g., if parameters have 2 series "Stock Price" and "Volume", both must appear)
+- Are axis labels present if specified in yAxis[].title.text?
+- Is the legend present with correct series names?
+- Is the title visible?
+
+STEP 4 — READABILITY
+- Are labels readable (not overlapping, not truncated)?
+- Are data points distinguishable?
+- Is the overall layout professional?
+</evaluation_steps>
+
+<verdict_rules>
+- PASS: Visualization renders correctly, right chart type, all data series present, readable
+- FAIL: Wrong chart type rendered, missing data series, or critical rendering failure
+- PARTIAL: Renders but with significant issues (overlapping labels, missing legend, truncated data)
+- ERROR: Blank canvas, broken render, or infrastructure failure — NOT QAgent's fault
+</verdict_rules>
 
 Return ONLY valid JSON:
 {
-  "verdict": "pass" | "fail" | "partial",
-  "reasoning": "Step-by-step evaluation with a bullet per check (use ✓ or ✗ prefix)",
-  "visual_issues": ["list of specific issues found, empty if none"]
+  "verdict": "pass" | "fail" | "partial" | "error",
+  "reasoning": "One bullet per evaluation step using ✓ or ✗ prefix",
+  "visual_issues": ["list of specific rendering issues found, empty if none"]
 }"""
 
 
@@ -616,7 +636,7 @@ class VisualizationEvaluator:
             )
 
         verdict = parsed.get("verdict", "error")
-        if verdict not in ("pass", "fail", "partial"):
+        if verdict not in ("pass", "fail", "partial", "error"):
             verdict = "error"
 
         return VisualEvalResult(
