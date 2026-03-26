@@ -367,8 +367,10 @@ class TestEvaluateTimeout:
 
         mock_browser = MagicMock()
         mock_browser.close = AsyncMock()
+        mock_playwright_ctx = MagicMock()
+        mock_playwright_ctx.stop = AsyncMock()
 
-        with patch.object(evaluator, "_launch_browser", return_value=mock_browser):
+        with patch.object(evaluator, "_launch_browser", return_value=(mock_browser, mock_playwright_ctx)):
             with patch.object(evaluator, "_render_and_capture", side_effect=mock_render):
                 result = await evaluator.evaluate(
                     tool_calls=tool_calls,
@@ -421,8 +423,10 @@ class TestAggregateResultCounts:
 
         mock_browser = MagicMock()
         mock_browser.close = AsyncMock()
+        mock_playwright_ctx = MagicMock()
+        mock_playwright_ctx.stop = AsyncMock()
 
-        with patch.object(evaluator, "_launch_browser", return_value=mock_browser):
+        with patch.object(evaluator, "_launch_browser", return_value=(mock_browser, mock_playwright_ctx)):
             with patch.object(evaluator, "_render_and_capture", side_effect=mock_render):
                 with patch.object(evaluator, "_call_multimodal_judge", side_effect=mock_judge):
                     result = await evaluator.evaluate(

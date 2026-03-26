@@ -229,9 +229,12 @@ class VisualizationEvaluator:
 
         # Launch browser ONCE and reuse for all tool calls in this scenario.
         # This avoids N browser launches for N visualization tool calls.
+        # Returns (browser, playwright_ctx) tuple — each call owns its own
+        # context, safe for concurrent evaluation across parallel scenarios.
         browser = None
+        playwright_ctx = None
         try:
-            browser = await self._launch_browser()
+            browser, playwright_ctx = await self._launch_browser()
         except Exception as e:
             logger.warning(f"Failed to launch Playwright browser: {e}")
             error_results = [
@@ -302,9 +305,8 @@ class VisualizationEvaluator:
         finally:
             if browser:
                 await browser.close()
-            if hasattr(self, '_playwright_ctx') and self._playwright_ctx:
-                await self._playwright_ctx.stop()
-                self._playwright_ctx = None
+            if playwright_ctx:
+                await playwright_ctx.stop()
 
         # Aggregate
         passed = sum(1 for r in results if r.verdict == "pass")
@@ -329,11 +331,14 @@ class VisualizationEvaluator:
             skipped=skipped,
         )
 
-    async def _launch_browser(self) -> Any:
+    async def _launch_browser(self) -> Tuple[Any, Any]:
         """Launch a headless Playwright Chromium browser.
 
+        Returns a (browser, playwright_ctx) tuple so each caller owns its
+        own Playwright context — safe for concurrent evaluation calls.
+
         Returns:
-            Playwright Browser instance.
+            Tuple of (Browser, Playwright context).
 
         Raises:
             ImportError: If playwright is not installed.
@@ -341,9 +346,9 @@ class VisualizationEvaluator:
         """
         from playwright.async_api import async_playwright
 
-        self._playwright_ctx = await async_playwright().start()
-        browser = await self._playwright_ctx.chromium.launch(headless=True)
-        return browser
+        playwright_ctx = await async_playwright().start()
+        browser = await playwright_ctx.chromium.launch(headless=True)
+        return browser, playwright_ctx
 
     async def _render_and_capture(
         self,

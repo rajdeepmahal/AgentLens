@@ -787,11 +787,11 @@ class TestExecutor:
 
                 # Visual eval status override and reasoning merge:
                 # Text PASS + Visual PASS → PASS (no change)
-                # Text PASS + Visual FAIL → NEEDS_REVIEW
-                # Text FAIL + anything    → FAIL (text judge is authoritative on data)
+                # Text PASS + Visual FAIL/PARTIAL → NEEDS_REVIEW
+                # Text FAIL + anything → FAIL (text judge is authoritative on data)
                 visual_eval = result.get("visual_eval_result")
                 if visual_eval and hasattr(visual_eval, 'verdict'):
-                    if result["status"] == "passed" and visual_eval.verdict in ("fail", "error"):
+                    if result["status"] == "passed" and visual_eval.verdict in ("fail", "partial", "error"):
                         result["status"] = "needs_review"
                         logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
 
@@ -810,11 +810,10 @@ class TestExecutor:
                             for issue in vr.visual_issues:
                                 viz_section += f"  - {issue}\n"
                         existing = result.get("judge_reasoning", "") or ""
-                        # Insert before "3. VERDICT" if present, otherwise append
+                        # Insert before "3. VERDICT" — replace only FIRST occurrence
+                        # to avoid corrupting reasoning that mentions VERDICT elsewhere
                         if "3. VERDICT" in existing:
-                            existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT")
-                        elif "## 3. VERDICT" in existing:
-                            existing = existing.replace("## 3. VERDICT", f"{viz_section}\n## 4. VERDICT")
+                            existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT", 1)
                         else:
                             existing += viz_section
                         result["judge_reasoning"] = existing
@@ -1140,7 +1139,7 @@ class TestExecutor:
             # Visual eval status override and reasoning merge (same as _execute_scenarios)
             visual_eval = result.get("visual_eval_result")
             if visual_eval and hasattr(visual_eval, 'verdict'):
-                if result["status"] == "passed" and visual_eval.verdict in ("fail", "error"):
+                if result["status"] == "passed" and visual_eval.verdict in ("fail", "partial", "error"):
                     result["status"] = "needs_review"
                     logger.info(f"[VisualEval] Downgraded to needs_review: text judge passed but visual eval {visual_eval.verdict}")
 
@@ -1158,9 +1157,7 @@ class TestExecutor:
                             viz_section += f"  - {issue}\n"
                     existing = result.get("judge_reasoning", "") or ""
                     if "3. VERDICT" in existing:
-                        existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT")
-                    elif "## 3. VERDICT" in existing:
-                        existing = existing.replace("## 3. VERDICT", f"{viz_section}\n## 4. VERDICT")
+                        existing = existing.replace("3. VERDICT", f"{viz_section}\n4. VERDICT", 1)
                     else:
                         existing += viz_section
                     result["judge_reasoning"] = existing
