@@ -2079,10 +2079,11 @@ class TestExecutor:
                         jsonl_record.setdefault("failure_type", result.get("failure_type", ""))
                         jsonl_record.setdefault("error_message", result.get("error_message", ""))
                         jsonl_record["iteration"] = result.get("iteration", 1)
-                        # Ensure judge reasoning is preserved in the JSONL.
-                        # build_log_record() may capture None/empty reasoning even
-                        # when the judge provided reasoning via AssertionError.
-                        if not jsonl_record.get("reasoning") and result.get("judge_reasoning"):
+                        # Always use the merged judge_reasoning from result — it
+                        # includes visual eval reasoning (section 3) when present.
+                        # The log_record's reasoning is the raw text judge output
+                        # BEFORE visual eval merging.
+                        if result.get("judge_reasoning"):
                             jsonl_record["reasoning"] = result["judge_reasoning"]
                         # Remove internal webapp key before writing
                         jsonl_record.pop("_log_record", None)
