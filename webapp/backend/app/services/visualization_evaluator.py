@@ -129,17 +129,18 @@ After completing steps 1-4, determine the verdict based on your findings:
 </chain_of_thought>
 
 <output_rules>
-- Do NOT include a "STEP 5" or "VERDICT" section in the reasoning — the verdict goes in the JSON verdict field only
-- The reasoning field should contain ONLY your step 1-4 analysis bullets
-- Each bullet must start with ✓ or ✗
-- Do NOT write "Zero ✗ marks" or reference the count of marks — just provide the bullets
+- Do NOT include a "STEP 5" or "VERDICT" section in the reasoning
+- Do NOT prefix bullets with "STEP 1 —", "STEP 2 —", etc. — just describe the check directly
+- Each bullet must start with ✓ or ✗ followed by the check description
+- Good: "✓ Visualization renders — pie chart with 8 slices visible"
+- Bad: "✓ STEP 1 — Visualization renders — pie chart with 8 slices visible"
 - Keep the reasoning concise — one line per check
 </output_rules>
 
 Return ONLY valid JSON:
 {
   "verdict": "pass" | "fail" | "partial" | "error",
-  "reasoning": "Steps 1-4 analysis only — one bullet per check using ✓ or ✗ prefix. No verdict section.",
+  "reasoning": "One bullet per check using ✓ or ✗ prefix. No step numbers, no verdict section.",
   "visual_issues": ["list of specific rendering issues found, empty array if none"]
 }"""
 

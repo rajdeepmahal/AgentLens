@@ -811,13 +811,19 @@ class TestExecutor:
                         viz_section = "\n\n3. VISUAL RENDERING\n"
                         for vr in viz_results:
                             if vr.reasoning:
-                                # Strip any STEP 5 / VERDICT text the judge may have included
+                                # Strip STEP 5 / VERDICT text and "STEP N —" prefixes
+                                import re
                                 clean_reasoning = vr.reasoning
                                 for marker in ["STEP 5", "VERDICT"]:
                                     idx = clean_reasoning.upper().find(marker)
                                     if idx >= 0:
                                         clean_reasoning = clean_reasoning[:idx].rstrip()
-                                # Only include non-empty reasoning
+                                # Remove "STEP N —" prefixes from bullets
+                                clean_reasoning = re.sub(
+                                    r'(✓|✗)\s*STEP\s*\d+\s*[—–-]\s*',
+                                    r'\1 ',
+                                    clean_reasoning,
+                                )
                                 if clean_reasoning.strip():
                                     viz_section += f"{clean_reasoning.strip()}\n"
                             if vr.visual_issues:
@@ -1168,11 +1174,17 @@ class TestExecutor:
                     viz_section = "\n\n3. VISUAL RENDERING\n"
                     for vr in viz_results:
                         if vr.reasoning:
+                            import re
                             clean_reasoning = vr.reasoning
                             for marker in ["STEP 5", "VERDICT"]:
                                 idx = clean_reasoning.upper().find(marker)
                                 if idx >= 0:
                                     clean_reasoning = clean_reasoning[:idx].rstrip()
+                            clean_reasoning = re.sub(
+                                r'(✓|✗)\s*STEP\s*\d+\s*[—–-]\s*',
+                                r'\1 ',
+                                clean_reasoning,
+                            )
                             if clean_reasoning.strip():
                                 viz_section += f"{clean_reasoning.strip()}\n"
                         if vr.visual_issues:
