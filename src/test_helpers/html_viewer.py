@@ -600,6 +600,8 @@ class HTMLViewer:
                         "present_data_table", "PresentDataTable",
                         "present_chart", "PresentChart",
                         "present_kpis", "PresentKPIs", "present_kpi", "PresentKPI",
+                        "present_commentary", "PresentCommentary",
+                        "present_calendar", "PresentCalendar",
                     ):
                         presentation_tool_calls_raw.append({
                             "tool_name": tool_name,
@@ -3282,6 +3284,41 @@ class HTMLViewer:
                             new Chart(ctx, cjsConfig);
                         }} catch(e) {{ console.error('Chart render error:', e); }}
                     }}, 150);
+                    return t;
+                }}
+
+                // Commentary
+                if (toolName === 'present_commentary' || toolName === 'PresentCommentary') {{
+                    const title = escapeHtml(data.title || data.question || 'Commentary');
+                    const text = escapeHtml(data.commentary || data.text || data.content || '');
+                    let t = '<div style="' + wrapStyle + '">';
+                    t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
+                    t += '<div style="padding:16px;font-size:0.9rem;line-height:1.6;white-space:pre-wrap;">' + text + '</div></div>';
+                    return t;
+                }}
+
+                // Calendar
+                if (toolName === 'present_calendar' || toolName === 'PresentCalendar') {{
+                    const title = escapeHtml(data.title || 'Calendar');
+                    const events = data.events || [];
+                    let t = '<div style="' + wrapStyle + '">';
+                    t += '<h3 style="' + titleStyle + '">' + title + '</h3>';
+                    t += '<div style="padding:16px;">';
+                    if (events.length === 0) {{
+                        t += '<div style="font-size:0.85rem;opacity:0.7;">No events</div>';
+                    }} else {{
+                        events.forEach(ev => {{
+                            const evTitle = escapeHtml(ev.title || ev.name || '');
+                            const evDate = escapeHtml(ev.date || ev.start || '');
+                            const evDesc = escapeHtml(ev.description || '');
+                            t += '<div style="padding:8px 0;border-bottom:1px solid var(--md-sys-color-outline-variant,#CAC4D0);">';
+                            t += '<div style="font-weight:600;font-size:0.9rem;">' + evTitle + '</div>';
+                            t += '<div style="font-size:0.8rem;opacity:0.7;">' + evDate + '</div>';
+                            if (evDesc) t += '<div style="font-size:0.85rem;margin-top:4px;">' + evDesc + '</div>';
+                            t += '</div>';
+                        }});
+                    }}
+                    t += '</div></div>';
                     return t;
                 }}
             }} catch(e) {{

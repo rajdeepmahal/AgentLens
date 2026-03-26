@@ -17,6 +17,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.core.config import settings
 from app.services.progress_manager import progress_manager
 from src.test_helpers.tool_checker import ToolCheckError
 
@@ -545,7 +546,6 @@ class TestExecutor:
         llm_model = config.get("llm_model", "gpt-4o-mini")
         if "claude" in llm_model.lower():
             os.environ["ANTHROPIC_API_KEY"] = llm_api_key
-            os.environ["NORMALIZER_MODEL"] = "claude-haiku-4-5-20251001"
         else:
             os.environ["OPENAI_API_KEY"] = llm_api_key
 
@@ -749,6 +749,29 @@ class TestExecutor:
                     except Exception as e:
                         logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}", exc_info=True)
 
+                # Visual evaluation for visualization tool calls
+                if llm_api_key:
+                    log_record = result.get("_log_record")
+                    logger.info(f"[VisualEval] Checking for viz tools. log_record exists: {log_record is not None}, has tool_calls: {bool(log_record.get('tool_calls')) if log_record else False}")
+                    viz_tool_calls = self._extract_viz_tool_calls(log_record)
+                    logger.info(f"[VisualEval] Found {len(viz_tool_calls)} visualization tool calls")
+                    if viz_tool_calls:
+                        try:
+                            from app.services.visualization_evaluator import visualization_evaluator
+                            logger.info(f"[VisualEval] Starting visual evaluation for {[tc.get('function', {}).get('name') for tc in viz_tool_calls]}")
+                            visual_result = await visualization_evaluator.evaluate(
+                                tool_calls=viz_tool_calls,
+                                agent_response_text=agent_text or "",
+                                user_query=scenario.get("steps", [{}])[0].get("user", "") if scenario.get("steps") else "",
+                                judge_criteria=scenario.get("judge_criteria", []),
+                                llm_model=config.get("llm_model", "gpt-4o-mini"),
+                                llm_api_key=llm_api_key,
+                            )
+                            logger.info(f"[VisualEval] Result: verdict={visual_result.verdict}, total={visual_result.total_visualizations}")
+                            result["visual_eval_result"] = visual_result
+                        except Exception as e:
+                            logger.error(f"Visual evaluation failed: {e}", exc_info=True)
+
                 # Reclassify status before storing/broadcasting
                 self._reclassify_result(result)
 
@@ -799,6 +822,7 @@ class TestExecutor:
                     error_message=result.get("error_message"),
                     error_type=result.get("error_type"),
                     grounding_result=result.get("grounding_result"),
+                    visual_eval_result=result.get("visual_eval_result"),
                     judge_criteria=result.get("judge_criteria", []),
                     criteria_verdicts=_extract_criteria_verdicts(result),
                 )
@@ -809,6 +833,11 @@ class TestExecutor:
                 gr = result.get("grounding_result")
                 if gr:
                     grounding_verdict = gr.verdict
+
+                visual_eval_verdict = None
+                ve = result.get("visual_eval_result")
+                if ve:
+                    visual_eval_verdict = ve.verdict
 
                 await progress_manager.broadcast(run_id, {
                     "type": "scenario_completed",
@@ -823,6 +852,7 @@ class TestExecutor:
                     "completed_count": completed_count,
                     "total_scenarios": total,
                     "grounding_verdict": grounding_verdict,
+                    "visual_eval_verdict": visual_eval_verdict,
                 })
 
                 return result
@@ -1042,6 +1072,24 @@ class TestExecutor:
                 except Exception as e:
                     logger.error(f"Grounding evaluation failed for scenario {scenario.get('name')}: {e}", exc_info=True)
 
+            # Visual evaluation for visualization tool calls
+            if llm_api_key:
+                viz_tool_calls = self._extract_viz_tool_calls(result.get("_log_record"))
+                if viz_tool_calls:
+                    try:
+                        from app.services.visualization_evaluator import visualization_evaluator
+                        visual_result = await visualization_evaluator.evaluate(
+                            tool_calls=viz_tool_calls,
+                            agent_response_text=agent_text or "",
+                            user_query=scenario.get("steps", [{}])[0].get("user", "") if scenario.get("steps") else "",
+                            judge_criteria=scenario.get("judge_criteria", []),
+                            llm_model=config.get("llm_model", "gpt-4o-mini"),
+                            llm_api_key=llm_api_key,
+                        )
+                        result["visual_eval_result"] = visual_result
+                    except Exception as e:
+                        logger.error(f"Visual evaluation failed: {e}", exc_info=True)
+
             # Reclassify status
             self._reclassify_result(result)
 
@@ -1087,6 +1135,7 @@ class TestExecutor:
                 error_message=result.get("error_message"),
                 error_type=result.get("error_type"),
                 grounding_result=result.get("grounding_result"),
+                visual_eval_result=result.get("visual_eval_result"),
                 judge_criteria=result.get("judge_criteria", []),
                 criteria_verdicts=_extract_criteria_verdicts(result),
             )
@@ -1097,6 +1146,11 @@ class TestExecutor:
             gr = result.get("grounding_result")
             if gr:
                 grounding_verdict = gr.verdict
+
+            visual_eval_verdict = None
+            ve = result.get("visual_eval_result")
+            if ve:
+                visual_eval_verdict = ve.verdict
 
             await progress_manager.broadcast(run_id, {
                 "type": "scenario_completed",
@@ -1111,6 +1165,7 @@ class TestExecutor:
                 "completed_count": completed_count,
                 "total_scenarios": total,
                 "grounding_verdict": grounding_verdict,
+                "visual_eval_verdict": visual_eval_verdict,
             })
 
             results.append(result)
@@ -1841,6 +1896,28 @@ class TestExecutor:
                     logger.error(f"Failed to parse data dictionary: {e}")
 
         return gt_data, synonym_map
+
+    @staticmethod
+    def _extract_viz_tool_calls(log_record: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Extract visualization tool calls from a scenario log record.
+
+        Args:
+            log_record: The scenario log record containing tool_calls.
+
+        Returns:
+            List of tool call dicts whose function name is a visualization tool.
+        """
+        if not log_record:
+            return []
+        tool_calls_raw = log_record.get("tool_calls", [])
+        from app.services.visualization_evaluator import VIZ_TOOLS
+        viz_calls: List[Dict[str, Any]] = []
+        for tc in tool_calls_raw:
+            if isinstance(tc, dict):
+                name = tc.get("function", {}).get("name", "")
+                if name in VIZ_TOOLS:
+                    viz_calls.append(tc)
+        return viz_calls
 
     @staticmethod
     def _extract_agent_response_text(

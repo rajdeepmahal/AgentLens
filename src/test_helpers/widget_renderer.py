@@ -25,6 +25,10 @@ _TOOL_WIDGET_MAP: Dict[str, str] = {
     "PresentKPIs": "kpis",
     "present_kpi": "kpis",
     "PresentKPI": "kpis",
+    "present_commentary": "commentary",
+    "PresentCommentary": "commentary",
+    "present_calendar": "calendar",
+    "PresentCalendar": "calendar",
 }
 
 
@@ -347,6 +351,78 @@ def render_kpis(arguments_json: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Commentary renderer
+# ---------------------------------------------------------------------------
+
+def render_commentary(arguments_json: str) -> str:
+    """Render ``PresentCommentary`` arguments as a styled text block."""
+    try:
+        args = json.loads(arguments_json) if isinstance(arguments_json, str) else arguments_json
+    except Exception:
+        args = {}
+
+    title = _escape(args.get("title", args.get("question", "Commentary")))
+    text = _escape(args.get("commentary", args.get("text", args.get("content", ""))))
+
+    return (
+        f'<div style="{_WIDGET_WRAPPER_STYLE}">'
+        f'<h3 style="margin:0;padding:12px 16px;font-size:0.95rem;font-weight:600;'
+        f'background:var(--md-sys-color-primary, {_MD3_PRIMARY});color:#fff;">'
+        f'{title}</h3>'
+        f'<div style="padding:16px;font-size:0.9rem;line-height:1.6;'
+        f'white-space:pre-wrap;">{text}</div></div>'
+    )
+
+
+# ---------------------------------------------------------------------------
+# Calendar renderer
+# ---------------------------------------------------------------------------
+
+def render_calendar(arguments_json: str) -> str:
+    """Render ``PresentCalendar`` arguments as a styled event list."""
+    try:
+        args = json.loads(arguments_json) if isinstance(arguments_json, str) else arguments_json
+    except Exception:
+        args = {}
+
+    title = _escape(args.get("title", "Calendar"))
+    events = args.get("events", [])
+
+    html_parts = [
+        f'<div style="{_WIDGET_WRAPPER_STYLE}">',
+        f'<h3 style="margin:0;padding:12px 16px;font-size:0.95rem;font-weight:600;'
+        f'background:var(--md-sys-color-primary, {_MD3_PRIMARY});color:#fff;">'
+        f'{title}</h3>',
+        '<div style="padding:16px;">',
+    ]
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        ev_title = _escape(event.get("title", event.get("name", "")))
+        ev_date = _escape(event.get("date", event.get("start", "")))
+        ev_desc = _escape(event.get("description", ""))
+        html_parts.append(
+            f'<div style="padding:8px 0;border-bottom:1px solid '
+            f'var(--md-sys-color-outline-variant, {_MD3_OUTLINE_VARIANT});">'
+            f'<div style="font-weight:600;font-size:0.9rem;">{ev_title}</div>'
+            f'<div style="font-size:0.8rem;color:{_MD3_OUTLINE};">{ev_date}</div>'
+        )
+        if ev_desc:
+            html_parts.append(
+                f'<div style="font-size:0.85rem;margin-top:4px;">{ev_desc}</div>'
+            )
+        html_parts.append('</div>')
+
+    if not events:
+        html_parts.append(
+            f'<div style="font-size:0.85rem;color:{_MD3_OUTLINE};">No events</div>'
+        )
+
+    html_parts.append("</div></div>")
+    return "".join(html_parts)
+
+
+# ---------------------------------------------------------------------------
 # Dispatcher
 # ---------------------------------------------------------------------------
 
@@ -364,6 +440,8 @@ def render_widget(tool_name: str, arguments_json: str) -> Optional[str]:
         "data_table": render_data_table,
         "chart": render_chart,
         "kpis": render_kpis,
+        "commentary": render_commentary,
+        "calendar": render_calendar,
     }
     renderer = renderers.get(widget_type)
     if renderer is None:
@@ -375,6 +453,38 @@ def render_widget(tool_name: str, arguments_json: str) -> Optional[str]:
 # ---------------------------------------------------------------------------
 # Error placeholder
 # ---------------------------------------------------------------------------
+
+def render_standalone_page(tool_name: str, arguments_json: str) -> Optional[str]:
+    """Render a presentation tool call as a full standalone HTML page.
+
+    Calls :func:`render_widget` and wraps the resulting fragment in a
+    complete HTML document with inline styles suitable for headless
+    screenshot capture.  Returns ``None`` if *tool_name* is not a
+    recognised presentation tool.
+    """
+    fragment = render_widget(tool_name, arguments_json)
+    if fragment is None:
+        return None
+
+    html = (
+        "<!DOCTYPE html>"
+        "<html lang='en'>"
+        "<head>"
+        "<meta charset='UTF-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>"
+        "<style>"
+        "* { margin: 0; padding: 0; box-sizing: border-box; }"
+        f"body {{ font-family: {_FONT_FAMILY}; background: {_MD3_SURFACE_LIGHT}; "
+        f"color: {_MD3_ON_SURFACE}; padding: 24px; }}"
+        "</style>"
+        "</head>"
+        "<body>"
+        f"{fragment}"
+        "</body>"
+        "</html>"
+    )
+    return html
+
 
 def _render_error(widget_type: str, message: str) -> str:
     """Return a small error placeholder HTML block."""
