@@ -121,27 +121,25 @@ Assess the visual quality with attention to financial data presentation:
   (dollar signs, commas, M/B suffixes) or shown as raw numbers?
 - Write one bullet per observation: "✓ [aspect] — [detail]" or "✗ [aspect] — [issue]"
 
-STEP 5 — VERDICT
-Based on your analysis above:
-- Count the ✗ marks from steps 1-4
-- Zero ✗: verdict is "pass"
-- ✗ in step 1 (blank/broken): verdict is "error"
-- ✗ in step 2 (wrong chart type) or major ✗ in step 3 (missing data series,
-  missing columns, criteria not visually met): verdict is "fail"
-- Minor ✗ only (readability issues, missing legend but data visible): verdict is "partial"
+After completing steps 1-4, determine the verdict based on your findings:
+- All checks passed: verdict is "pass"
+- Blank/broken render in step 1: verdict is "error"
+- Wrong chart type or missing data series/columns: verdict is "fail"
+- Minor readability issues only: verdict is "partial"
 </chain_of_thought>
 
-<verdict_rules>
-- PASS: Visualization renders correctly, right type, all expected elements present, readable
-- FAIL: Wrong chart type, missing data series/columns, or criteria-specified elements not visible
-- PARTIAL: Renders but with significant issues (overlapping labels, missing legend, truncated data)
-- ERROR: Blank canvas, broken render, or infrastructure failure — NOT QAgent's fault
-</verdict_rules>
+<output_rules>
+- Do NOT include a "STEP 5" or "VERDICT" section in the reasoning — the verdict goes in the JSON verdict field only
+- The reasoning field should contain ONLY your step 1-4 analysis bullets
+- Each bullet must start with ✓ or ✗
+- Do NOT write "Zero ✗ marks" or reference the count of marks — just provide the bullets
+- Keep the reasoning concise — one line per check
+</output_rules>
 
 Return ONLY valid JSON:
 {
   "verdict": "pass" | "fail" | "partial" | "error",
-  "reasoning": "Your step-by-step analysis from above — one bullet per check using ✓ or ✗ prefix",
+  "reasoning": "Steps 1-4 analysis only — one bullet per check using ✓ or ✗ prefix. No verdict section.",
   "visual_issues": ["list of specific rendering issues found, empty array if none"]
 }"""
 
