@@ -264,8 +264,9 @@ function _convertHCtoChartJS(d){
   var bColors=colors.map(function(c){return c.replace('0.8)','1)');});
   if(hcType==='pie'){var s=series[0]||{data:[]};var lb=s.data.map(function(x){return x.name;});
     var vl=s.data.map(function(x){return x.y;});
+    var bg=s.data.map(function(x,i){return x.color||colors[i%colors.length];});
     return{type:'pie',data:{labels:lb,datasets:[{label:s.name||'',data:vl,
-      backgroundColor:lb.map(function(_,i){return colors[i%colors.length];}),borderWidth:1}]},
+      backgroundColor:bg,borderWidth:1}]},
       options:{responsive:true,plugins:{legend:{position:'bottom'}}}};
   }
   var isDual=yAxes.length>1;
