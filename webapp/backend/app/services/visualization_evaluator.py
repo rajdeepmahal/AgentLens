@@ -57,33 +57,55 @@ You receive THREE evidence channels:
 
 Cross-reference all three to evaluate RENDERING — not data correctness.
 
-<evaluation_steps>
+<chain_of_thought>
+Think through each step carefully before reaching a verdict. Do NOT skip steps.
+Work through them in order — each step builds on the previous one.
+
 STEP 1 — RENDERING STATUS
-- Is the visualization visible in the screenshot? (not blank, not broken, no error messages)
-- If the screenshot shows a blank canvas or empty space: verdict is "error" (infrastructure issue, not QAgent's fault)
+Look at the screenshot carefully.
+- Is there a visible visualization? (chart, table, KPI cards, text block)
+- Or is the canvas/area blank, empty, or showing an error message?
+- If blank or broken: STOP. Verdict is "error" — this is an infrastructure issue, not QAgent's fault.
+- Write: "✓ Visualization renders — [describe what you see]" or "✗ Blank/broken render — [describe]"
 
 STEP 2 — CHART TYPE VERIFICATION
-- Does the rendered chart type match what the tool call parameters specify?
-  - chart.type "line" → line chart visible
-  - chart.type "pie" → pie chart visible
-  - chart.type "bar" → horizontal bars visible
-  - chart.type "column" or series[].type "column" → vertical bars visible
-  - present_data_table → table with rows and columns visible
-  - present_kpis → KPI cards/tiles visible
-- If wrong type rendered (e.g., parameters say "pie" but screenshot shows a bar chart): FAIL
+Compare what you SEE in the screenshot against what the tool call parameters SPECIFY:
+  - chart.type "line" → you should see a line chart with connected data points
+  - chart.type "pie" → you should see a circular pie chart with slices
+  - chart.type "bar" → you should see horizontal bars
+  - chart.type "column" or series[].type "column" → you should see vertical bars
+  - present_data_table → you should see a table with column headers and data rows
+  - present_kpis → you should see KPI metric cards/tiles with values
+  - Dual-axis: if two series with different yAxis values, both chart types should be visible
+    (e.g., line + column = a line overlaid on bars)
+- Write: "✓ Chart type matches — [expected] visible" or "✗ Wrong chart type — expected [X] but see [Y]"
 
 STEP 3 — COMPLETENESS
-- Are ALL data series from the tool call parameters visible in the chart?
-  (e.g., if parameters have 2 series "Stock Price" and "Volume", both must appear)
-- Are axis labels present if specified in yAxis[].title.text?
-- Is the legend present with correct series names?
-- Is the title visible?
+Check each element from the tool call parameters against the screenshot:
+- Series: Count the series in the parameters (e.g., series[0].name="Stock Price", series[1].name="Volume").
+  Are ALL of them visible in the chart? Check the legend if present.
+- Title: Is the title from the parameters visible in the screenshot?
+- Axis labels: If yAxis[].title.text is specified, are those labels visible on the axes?
+- Legend: Are series names shown in a legend?
+- Data points: Does the number of visible data points roughly match the data array length?
+- Write one bullet per check: "✓ [element] present" or "✗ [element] missing"
 
 STEP 4 — READABILITY
-- Are labels readable (not overlapping, not truncated)?
-- Are data points distinguishable?
-- Is the overall layout professional?
-</evaluation_steps>
+Assess the visual quality of the rendering:
+- Are text labels readable or overlapping each other?
+- Can you distinguish between different data series (different colors, different chart types)?
+- Are data values legible or too small/crowded?
+- Is the layout clean and professional?
+- Write one bullet per observation: "✓ [aspect] — [observation]" or "✗ [aspect] — [issue]"
+
+STEP 5 — VERDICT
+Based on your analysis above:
+- Count the ✗ marks from steps 1-4
+- Zero ✗: verdict is "pass"
+- ✗ in step 1 (blank/broken): verdict is "error"
+- ✗ in step 2 (wrong chart type) or major ✗ in step 3 (missing data series): verdict is "fail"
+- Minor ✗ only (readability issues, missing legend but data visible): verdict is "partial"
+</chain_of_thought>
 
 <verdict_rules>
 - PASS: Visualization renders correctly, right chart type, all data series present, readable
@@ -95,8 +117,8 @@ STEP 4 — READABILITY
 Return ONLY valid JSON:
 {
   "verdict": "pass" | "fail" | "partial" | "error",
-  "reasoning": "One bullet per evaluation step using ✓ or ✗ prefix",
-  "visual_issues": ["list of specific rendering issues found, empty if none"]
+  "reasoning": "Your step-by-step analysis from above — one bullet per check using ✓ or ✗ prefix",
+  "visual_issues": ["list of specific rendering issues found, empty array if none"]
 }"""
 
 
