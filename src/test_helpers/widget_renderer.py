@@ -216,9 +216,54 @@ def render_chart(arguments_json: str) -> str:
         chart_config = data
 
     config_json = json.dumps(chart_config, ensure_ascii=False)
+    # Also keep the raw data for Highcharts→Chart.js conversion
+    raw_data_json = json.dumps(data, ensure_ascii=False)
+
     # Unique id per chart to avoid collisions
     import hashlib
     canvas_id = "chart_" + hashlib.md5(arguments_json.encode() if isinstance(arguments_json, str) else json.dumps(arguments_json).encode()).hexdigest()[:10]
+
+    # Highcharts→Chart.js conversion function (same as in html_viewer.py)
+    _CONVERT_FN = """
+function _convertHCtoChartJS(d){
+  var hcType=(d.chart&&d.chart.type)||'line';
+  var series=d.series||[];var cats=(d.xAxis&&d.xAxis.categories)||[];
+  var yAxes=Array.isArray(d.yAxis)?d.yAxis:d.yAxis?[d.yAxis]:[];
+  var colors=['rgba(99,102,241,0.8)','rgba(234,88,12,0.8)','rgba(16,185,129,0.8)',
+    'rgba(239,68,68,0.8)','rgba(168,85,247,0.8)','rgba(14,165,233,0.8)'];
+  var bColors=colors.map(function(c){return c.replace('0.8)','1)');});
+  if(hcType==='pie'){var s=series[0]||{data:[]};var lb=s.data.map(function(x){return x.name;});
+    var vl=s.data.map(function(x){return x.y;});
+    return{type:'pie',data:{labels:lb,datasets:[{label:s.name||'',data:vl,
+      backgroundColor:lb.map(function(_,i){return colors[i%colors.length];}),borderWidth:1}]},
+      options:{responsive:true,plugins:{legend:{position:'bottom'}}}};
+  }
+  var isDual=yAxes.length>1;
+  var uTypes={};series.forEach(function(s){var t=s.type||hcType;if(t==='column')t='bar';uTypes[t]=1;});
+  var typeKeys=Object.keys(uTypes);var baseType=typeKeys.length===1?typeKeys[0]:'bar';
+  if(hcType==='column')baseType='bar';
+  var datasets=series.map(function(s,i){var dsType=s.type||hcType;if(dsType==='column')dsType='bar';
+    var ds={label:s.name||'Series '+(i+1),
+      data:(s.data||[]).map(function(x){return typeof x==='object'&&x!==null?(x.y||x.value||x):x;}),
+      backgroundColor:s.color||colors[i%colors.length],borderColor:s.color||bColors[i%bColors.length],
+      borderWidth:dsType==='line'?2:1};
+    if(typeKeys.length>1)ds.type=dsType;
+    if(dsType==='line'){ds.fill=false;ds.tension=0.3;ds.pointRadius=3;}
+    if(isDual&&s.yAxis!==undefined)ds.yAxisID=s.yAxis===0?'y':'y1';
+    return ds;});
+  var scales={};
+  if(isDual){scales.y={type:'linear',position:'left',
+    title:{display:!!(yAxes[0]&&yAxes[0].title&&yAxes[0].title.text),text:(yAxes[0]&&yAxes[0].title&&yAxes[0].title.text)||''},
+    grid:{drawOnChartArea:true}};
+    scales.y1={type:'linear',position:'right',
+    title:{display:!!(yAxes[1]&&yAxes[1].title&&yAxes[1].title.text),text:(yAxes[1]&&yAxes[1].title&&yAxes[1].title.text)||''},
+    grid:{drawOnChartArea:false}};}
+  var opts={responsive:true,plugins:{legend:{position:'bottom'}}};
+  if(Object.keys(scales).length>0)opts.scales=scales;
+  if(hcType==='bar')opts.indexAxis='y';
+  return{type:baseType,data:{labels:cats,datasets:datasets},options:opts};
+}
+"""
 
     html = (
         f'<div style="{_WIDGET_WRAPPER_STYLE}">'
@@ -229,19 +274,24 @@ def render_chart(arguments_json: str) -> str:
         f'<canvas id="{canvas_id}" style="max-height:400px;width:100%;"></canvas>'
         f'</div></div>'
         f'<script>'
+        f'{_CONVERT_FN}'
         f'(function(){{'
         f'function initChart(){{'
         f'  if(typeof Chart==="undefined"){{setTimeout(initChart,200);return;}}'
         f'  var ctx=document.getElementById("{canvas_id}");'
         f'  if(!ctx)return;'
-        f'  new Chart(ctx,{config_json});'
+        f'  var rawData={raw_data_json};'
+        f'  var cfg={config_json};'
+        f'  if(rawData.series&&rawData.xAxis){{cfg=_convertHCtoChartJS(rawData);}}'
+        f'  new Chart(ctx,cfg);'
         f'}}'
-        f'if(!document.querySelector("script[src*=\\"chart.js\\"]")){{'
+        f'if(typeof Chart!=="undefined"){{initChart();}}'
+        f'else if(!document.querySelector("script[src*=\\"chart.js\\"]")){{'
         f'  var s=document.createElement("script");'
         f'  s.src="https://cdn.jsdelivr.net/npm/chart.js";'
         f'  s.onload=initChart;'
         f'  document.head.appendChild(s);'
-        f'}}else{{initChart();}}'
+        f'}}else{{setTimeout(initChart,200);}}'
         f'}})();'
         f'</script>'
     )
@@ -459,12 +509,26 @@ def render_standalone_page(tool_name: str, arguments_json: str) -> Optional[str]
 
     Calls :func:`render_widget` and wraps the resulting fragment in a
     complete HTML document with inline styles suitable for headless
-    screenshot capture.  Returns ``None`` if *tool_name* is not a
-    recognised presentation tool.
+    screenshot capture.
+
+    For chart widgets, Chart.js is bundled inline from a local copy
+    (``chart.min.js``) so the headless browser never needs CDN access.
+    Returns ``None`` if *tool_name* is not a recognised presentation tool.
     """
+    from pathlib import Path as _Path
+
     fragment = render_widget(tool_name, arguments_json)
     if fragment is None:
         return None
+
+    # For charts, inject Chart.js inline so headless Playwright
+    # doesn't depend on CDN connectivity.
+    chartjs_script = ""
+    widget_type = detect_widget_tool(tool_name)
+    if widget_type == "chart":
+        chartjs_path = _Path(__file__).parent / "chart.min.js"
+        if chartjs_path.exists():
+            chartjs_script = f"<script>{chartjs_path.read_text()}</script>"
 
     html = (
         "<!DOCTYPE html>"
@@ -472,6 +536,7 @@ def render_standalone_page(tool_name: str, arguments_json: str) -> Optional[str]
         "<head>"
         "<meta charset='UTF-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1.0'>"
+        f"{chartjs_script}"
         "<style>"
         "* { margin: 0; padding: 0; box-sizing: border-box; }"
         f"body {{ font-family: {_FONT_FAMILY}; background: {_MD3_SURFACE_LIGHT}; "
