@@ -1,6 +1,6 @@
 #!/bin/bash
 # AgentLens pre-push hook
-# Runs E2E tests before allowing push to prevent broken tests reaching the remote.
+# Runs ALL quality gates before allowing push — nothing broken reaches the remote.
 # Install: git config core.hooksPath .githooks
 
 set -e
@@ -13,7 +13,27 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 
 ERRORS=0
 
-# 1. E2E tests (requires both servers running or auto-started by Playwright)
+# 1. TypeScript compilation
+echo ""
+echo "▸ TypeScript compilation..."
+if (cd webapp/frontend && npx tsc --noEmit 2>&1); then
+  echo "  ✅ TypeScript: PASS"
+else
+  echo "  ❌ TypeScript: FAIL"
+  ERRORS=$((ERRORS + 1))
+fi
+
+# 2. Backend tests (full suite)
+echo ""
+echo "▸ Backend tests..."
+if (PYTHONPATH="$(pwd)" python3 -m pytest webapp/backend/tests/ -q --tb=line 2>&1 | tail -3); then
+  echo "  ✅ Backend tests: PASS"
+else
+  echo "  ❌ Backend tests: FAIL"
+  ERRORS=$((ERRORS + 1))
+fi
+
+# 3. E2E tests (requires both servers running or auto-started by Playwright)
 echo ""
 echo "▸ E2E tests..."
 if (cd webapp/frontend && npx playwright test --config=e2e/playwright.config.ts --reporter=line 2>&1 | tail -3); then
@@ -28,7 +48,7 @@ fi
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 if [ $ERRORS -gt 0 ]; then
-  echo "  ⛔ BLOCKED: E2E tests failed. Fix before pushing."
+  echo "  ⛔ BLOCKED: $ERRORS check(s) failed. Fix before pushing."
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   exit 1
 else
