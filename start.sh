@@ -52,8 +52,8 @@ if [ "$1" = "--debug" ]; then
     echo "Starting uvicorn server on port 8000 (debug mode: reload + verbose logging)..."
     uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug &
 else
-    echo "Starting uvicorn server on port 8000..."
-    uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+    echo "Starting uvicorn server on port 8000 (auto-reload on file changes)..."
+    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload &
 fi
 BACKEND_PID=$!
 
