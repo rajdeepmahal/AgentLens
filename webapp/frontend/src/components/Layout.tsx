@@ -4,6 +4,8 @@ import { Settings2, Moon, Sun, Workflow, HelpCircle, History } from 'lucide-reac
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
+import { useHealthCheck } from '../hooks/useHealthCheck';
+import DbHealthBanner from './DbHealthBanner';
 
 
 function Tooltip({ label, children }: { label: string; children: React.ReactNode }): JSX.Element {
@@ -24,6 +26,7 @@ function Tooltip({ label, children }: { label: string; children: React.ReactNode
 export default function Layout(): JSX.Element {
   const { toggle } = useConfigPanel();
   const { isRunActive } = useChat();
+  const health = useHealthCheck();
   const navigate = useNavigate();
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -43,7 +46,7 @@ export default function Layout(): JSX.Element {
   const disabledDuringRun = isRunActive ? 'opacity-40 cursor-not-allowed pointer-events-none' : '';
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen overflow-hidden">
       {/* Top bar */}
       <header className="flex-shrink-0 h-12 flex items-center justify-between px-4 border-b border-surface-200/60 dark:border-surface-700/50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm z-30">
         {/* Logo + app name */}
@@ -90,6 +93,8 @@ export default function Layout(): JSX.Element {
           </Tooltip>
         </div>
       </header>
+
+      <DbHealthBanner health={health} />
 
       {/* Main Content */}
       <main className="flex-1 min-w-0">

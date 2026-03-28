@@ -233,6 +233,11 @@ export const annotationsAPI = {
     request<AnnotationSummary>(`/runs/${runId}/annotations/summary`),
 };
 
+// Health API
+export const healthAPI = {
+  check: () => request<{ status: string; version: string; db: { ok: boolean; write_failures: number; error: string | null } }>('/health'),
+};
+
 // WebSocket connection
 export function connectWebSocket(runId: string, onMessage: (data: any) => void): WebSocket {
   const ws = new WebSocket(`${WS_BASE}/runs/${runId}`);

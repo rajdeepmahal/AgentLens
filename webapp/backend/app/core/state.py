@@ -225,6 +225,9 @@ class AppState:
         self._ground_truth: Dict[str, UploadedGroundTruth] = {}
         self._attachments: Dict[str, UploadedAttachment] = {}
         self._lock = asyncio.Lock()
+        # DB health tracking — incremented on any failed SQLite write
+        self.db_write_failures: int = 0
+        self.db_last_error: Optional[str] = None
     
     # Test Runs
     async def add_run(self, run: TestRun):
@@ -299,9 +302,17 @@ class AppState:
         try:
             from app.core.run_store import upsert_scenario_result
             await upsert_scenario_result(run_id, result_snapshot)
+            # Reset failure count on successful write
+            self.db_write_failures = 0
+            self.db_last_error = None
         except Exception as e:
             import logging
-            logging.getLogger(__name__).warning(f"Failed to persist scenario result {run_id}/{result.testrail_id} to DB: {e}")
+            self.db_write_failures += 1
+            self.db_last_error = str(e)
+            logging.getLogger(__name__).error(
+                f"DB write failed ({self.db_write_failures} consecutive) for "
+                f"scenario result {run_id}/{result.testrail_id}: {e}"
+            )
 
     async def get_scenario_result(
         self,

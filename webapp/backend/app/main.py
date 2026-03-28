@@ -112,7 +112,46 @@ app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plan
 app.include_router(annotations.router, prefix="/api/runs", tags=["Annotations"])
 
 
+def _check_db_write_health() -> tuple:
+    """Test DB read and write capability. Returns (ok: bool, error: str | None)."""
+    import sqlite3 as _sqlite3
+    from app.core.annotation_store import DB_PATH
+    try:
+        conn = _sqlite3.connect(DB_PATH, timeout=3.0)
+        # Read test
+        conn.execute("SELECT MAX(version) FROM schema_version").fetchone()
+        # Write test — acquire lock then immediately release (no data written)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.rollback()
+        conn.close()
+        return True, None
+    except Exception as e:
+        return False, str(e)
+
+
 @app.get("/api/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy", "version": "0.1.0"}
+    """Health check endpoint — includes a live DB write test."""
+    loop = asyncio.get_running_loop()
+    db_ok, db_error = await loop.run_in_executor(None, _check_db_write_health)
+
+    # Also surface accumulated write failures from run execution
+    write_failures = app_state.db_write_failures
+    last_error = app_state.db_last_error
+
+    if not db_ok or write_failures > 0:
+        status = "degraded"
+        error = db_error or last_error
+    else:
+        status = "healthy"
+        error = None
+
+    return {
+        "status": status,
+        "version": "0.1.0",
+        "db": {
+            "ok": db_ok and write_failures == 0,
+            "write_failures": write_failures,
+            "error": error,
+        },
+    }
