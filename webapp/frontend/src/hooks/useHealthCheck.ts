@@ -8,7 +8,7 @@ export interface HealthStatus {
   loading: boolean;
 }
 
-const POLL_INTERVAL_MS = 5 * 60_000; // 5 minutes — no need to hammer health on every tab
+const POLL_INTERVAL_MS = 10 * 60_000; // 10 minutes — no need to hammer health on every tab
 
 export function useHealthCheck(): HealthStatus {
   const [status, setStatus] = useState<HealthStatus>({
