@@ -952,7 +952,7 @@ class HTMLViewer:
         html.dark ::-webkit-scrollbar-thumb:hover {{ background: rgba(208,188,255,0.5); }}
 
         /* Inline formatted reasoning */
-        html.dark .reason-title {{ color: #CAC4D0 !important; }}
+        html.dark .reason-title {{ color: #66BB6A !important; }}
         html.dark .reason-link {{ color: #D0BCFF !important; }}
         html.dark .checkmark-pass {{ color: #A5D6A7 !important; }}
         html.dark .checkmark-fail {{ color: #EF9A9A !important; }}
@@ -2408,7 +2408,7 @@ class HTMLViewer:
         }}
 
         /* Inline reasoning helpers */
-        .reason-title {{ color: #374151; }}
+        .reason-title {{ color: #2E7D32; }}
         .reason-link {{ color: #4f46e5; }}
         .checkmark-pass {{ color: #2E7D32; }}
         .checkmark-fail {{ color: #B71C1C; }}
@@ -2766,7 +2766,7 @@ class HTMLViewer:
                     );
                     if (isHeading) {{
                         if (inSection) html += '</div>';
-                        html += `<div style="margin-top:10px;"><strong class="reason-title" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">${{escapeHtml(title)}}</strong><br/>`;
+                        html += `<div style="margin-top:10px;"><strong class="reason-title" style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">${{escapeHtml(title)}}</strong><br/>`;
                         inSection = true;
                         continue;
                     }}

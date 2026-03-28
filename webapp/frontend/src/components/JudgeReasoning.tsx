@@ -122,7 +122,7 @@ export default function JudgeReasoning({ text }: JudgeReasoningProps) {
       {sections.map((section, idx) => (
         <div key={idx}>
           {section.title && (
-            <h5 className="text-xs font-semibold text-surface-800 uppercase tracking-wider mb-1.5">
+            <h5 className="text-sm font-bold text-success-700 dark:text-success-400 uppercase tracking-wider mb-1.5">
               {section.title}
             </h5>
           )}
