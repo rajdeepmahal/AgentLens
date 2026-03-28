@@ -151,6 +151,11 @@ export interface TestRun {
   annotation_progress_percent?: number;
 }
 
+export interface PresentationToolCall {
+  tool_name: string;
+  arguments: string;
+}
+
 export interface ScenarioResult {
   id: string;
   testrail_id: number;
@@ -168,7 +173,9 @@ export interface ScenarioResult {
   grounding_result?: GroundingResult;
   judge_criteria?: string[];
   criteria_verdicts?: string[];
+  prompt?: string;
   agent_response?: string;
+  presentation_tool_calls?: PresentationToolCall[];
 }
 
 export interface TestRunDetail {

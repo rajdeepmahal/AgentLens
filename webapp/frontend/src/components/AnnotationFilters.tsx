@@ -32,7 +32,7 @@ export default function AnnotationFilters({
   counts,
 }: AnnotationFiltersProps): JSX.Element {
   return (
-    <div className="flex items-center gap-3 flex-wrap">
+    <div className="flex items-center gap-2 flex-wrap">
       {/* Segmented pill group */}
       <div className="flex items-center gap-1">
         <Filter className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 mr-1" />
@@ -45,7 +45,7 @@ export default function AnnotationFilters({
                 key={option.value}
                 onClick={() => onAnnotationFilterChange(option.value)}
                 className={`
-                  px-3 py-1.5 text-xs font-semibold rounded-md transition-colors
+                  px-2 py-1 text-2xs font-semibold rounded-md transition-colors whitespace-nowrap
                   ${isActive
                     ? 'bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-300 border border-primary-300 dark:border-primary-700 shadow-sm'
                     : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-700 border border-transparent'

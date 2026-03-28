@@ -148,8 +148,12 @@ export const runsAPI = {
   },
   
   cancel: (id: string) => request<any>(`/runs/${id}/cancel`, { method: 'POST' }),
-  
+
   delete: (id: string) => request<any>(`/runs/${id}`, { method: 'DELETE' }),
+
+  /** Builds the URL for the widget-html endpoint (used as iframe src, not a fetch). */
+  buildWidgetHtmlUrl: (runId: string, testrailId: number, iteration: number): string =>
+    `${API_BASE}/runs/${runId}/widget-html/${testrailId}/${iteration}`,
 };
 
 // Ground Truth API

@@ -854,6 +854,8 @@ class TestExecutor:
                 # fall back to raw log_record if needed
                 tool_calls_for_state = result.get("tool_calls") or []
 
+                presentation_tool_calls_for_state = TestExecutor._build_presentation_tool_calls(result.get("_log_record"))
+
                 # Extract prompt from scenario steps
                 steps = scenario.get("steps") or []
                 prompt_text = steps[0].get("user", "") if steps else ""
@@ -876,6 +878,7 @@ class TestExecutor:
                     visual_eval_result=result.get("visual_eval_result"),
                     judge_criteria=result.get("judge_criteria", []),
                     criteria_verdicts=_extract_criteria_verdicts(result),
+                    presentation_tool_calls=presentation_tool_calls_for_state,
                 )
                 await app_state.add_scenario_result(run_id, scenario_result)
 
@@ -1210,6 +1213,9 @@ class TestExecutor:
                 "error": ScenarioStatus.ERROR,
             }
             tool_calls_for_state = result.get("tool_calls") or []
+
+            presentation_tool_calls_for_state = TestExecutor._build_presentation_tool_calls(result.get("_log_record"))
+
             steps = scenario.get("steps") or []
             prompt_text = steps[0].get("user", "") if steps else ""
 
@@ -1231,6 +1237,7 @@ class TestExecutor:
                 visual_eval_result=result.get("visual_eval_result"),
                 judge_criteria=result.get("judge_criteria", []),
                 criteria_verdicts=_extract_criteria_verdicts(result),
+                presentation_tool_calls=presentation_tool_calls_for_state,
             )
             await app_state.add_scenario_result(run_id, scenario_result)
 
@@ -1994,23 +2001,38 @@ class TestExecutor:
     def _extract_viz_tool_calls(log_record: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Extract visualization tool calls from a scenario log record.
 
-        Args:
-            log_record: The scenario log record containing tool_calls.
-
-        Returns:
-            List of tool call dicts whose function name is a visualization tool.
+        Returns deduplicated raw tool call dicts (keyed by tool name + arguments)
+        whose function name matches a known visualization tool.
         """
         if not log_record:
             return []
-        tool_calls_raw = log_record.get("tool_calls", [])
         from app.services.visualization_evaluator import VIZ_TOOLS
-        viz_calls: List[Dict[str, Any]] = []
-        for tc in tool_calls_raw:
-            if isinstance(tc, dict):
-                name = tc.get("function", {}).get("name", "")
-                if name in VIZ_TOOLS:
-                    viz_calls.append(tc)
-        return viz_calls
+        seen: set = set()
+        result: List[Dict[str, Any]] = []
+        for tc in log_record.get("tool_calls", []):
+            if not isinstance(tc, dict):
+                continue
+            name = tc.get("function", {}).get("name", "")
+            if name not in VIZ_TOOLS:
+                continue
+            args = tc.get("function", {}).get("arguments", "{}")
+            key = (name, args if isinstance(args, str) else str(args))
+            if key not in seen:
+                seen.add(key)
+                result.append(tc)
+        return result
+
+    @staticmethod
+    def _build_presentation_tool_calls(log_record: Optional[Dict[str, Any]]) -> List[Any]:
+        """Extract and deduplicate viz tool calls as PresentationToolCall dataclasses."""
+        from app.core.state import PresentationToolCall
+        return [
+            PresentationToolCall(
+                tool_name=tc.get("function", {}).get("name", ""),
+                arguments=tc.get("function", {}).get("arguments", "{}"),
+            )
+            for tc in TestExecutor._extract_viz_tool_calls(log_record)
+        ]
 
     @staticmethod
     def _extract_agent_response_text(

@@ -114,6 +114,12 @@ class TestRunResponse(BaseModel):
     annotation_progress_percent: float = 0.0
 
 
+class PresentationToolCall(BaseModel):
+    """A visualization tool call with its arguments (for inline rendering)."""
+    tool_name: str
+    arguments: str  # JSON string
+
+
 class ScenarioResultResponse(BaseModel):
     """Individual scenario result."""
     id: str
@@ -132,7 +138,9 @@ class ScenarioResultResponse(BaseModel):
     grounding_result: Optional[GroundingResultResponse] = None
     judge_criteria: List[str] = []
     criteria_verdicts: List[str] = []
+    prompt: Optional[str] = None
     agent_response: Optional[str] = None
+    presentation_tool_calls: List[PresentationToolCall] = []
 
 
 class TestRunDetailResponse(BaseModel):

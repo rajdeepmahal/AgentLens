@@ -134,6 +134,7 @@ export default {
         'logo-entrance': 'logoEntrance 0.6s ease-out',
         'scan': 'scan 1.6s ease-in-out infinite',
         'typewriter': 'typewriter 0.05s steps(1) both',
+        'shake': 'shake 0.4s ease-in-out',
       },
       keyframes: {
         fadeIn: {
@@ -201,6 +202,13 @@ export default {
           '0%': { opacity: '0', transform: 'scale(0.5)' },
           '70%': { opacity: '1', transform: 'scale(1.1)' },
           '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        shake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%': { transform: 'translateX(-4px)' },
+          '40%': { transform: 'translateX(4px)' },
+          '60%': { transform: 'translateX(-3px)' },
+          '80%': { transform: 'translateX(3px)' },
         },
       },
       transitionTimingFunction: {

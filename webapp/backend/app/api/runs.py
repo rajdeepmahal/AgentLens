@@ -6,9 +6,38 @@ Handles test execution, status, and results.
 import asyncio
 import csv
 import io
+import json
+import os
+import sys
 import uuid
 from datetime import datetime
 from typing import List, Optional
+
+# Add the src/ directory to the path once at import time so widget_renderer
+# is available for the annotation iframe endpoint.  os.path.abspath resolves
+# the path relative to this file's real location, not the process cwd.
+_SRC_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../src"))
+if _SRC_PATH not in sys.path:
+    sys.path.insert(0, _SRC_PATH)
+
+try:
+    from test_helpers.widget_renderer import (  # type: ignore
+        render_widget,
+        detect_widget_tool,
+        _get_chartjs_inline,
+        _FONT_FAMILY,
+        _MD3_SURFACE_LIGHT,
+        _MD3_ON_SURFACE,
+    )
+    _WIDGET_RENDERER_AVAILABLE = True
+except ImportError:
+    _WIDGET_RENDERER_AVAILABLE = False
+    render_widget = None  # type: ignore[assignment]
+    detect_widget_tool = None  # type: ignore[assignment]
+    _get_chartjs_inline = None  # type: ignore[assignment]
+    _FONT_FAMILY = ""
+    _MD3_SURFACE_LIGHT = ""
+    _MD3_ON_SURFACE = ""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -720,5 +749,106 @@ def _result_to_response(result) -> ScenarioResultResponse:
         grounding_result=grounding_resp,
         judge_criteria=result.judge_criteria,
         criteria_verdicts=result.criteria_verdicts,
+        prompt=result.prompt,
         agent_response=result.raw_response,
+        presentation_tool_calls=[
+            {"tool_name": ptc.tool_name, "arguments": ptc.arguments}
+            for ptc in (result.presentation_tool_calls or [])
+        ],
+    )
+
+
+@router.get("/{run_id}/widget-html/{testrail_id}/{iteration}")
+async def get_widget_html(run_id: str, testrail_id: int, iteration: int):
+    """Render all visualization tool calls for a scenario as a single HTML page.
+
+    Used by the annotation panel to display charts/tables/KPIs inline inside
+    an iframe without requiring the annotator to switch to the Dashboard tab.
+    """
+    test_run = await app_state.get_run(run_id)
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+
+    result = test_run.results.get(f"{testrail_id}_{iteration}")
+    if not result:
+        raise HTTPException(status_code=404, detail="Scenario result not found")
+
+    if not _WIDGET_RENDERER_AVAILABLE:
+        raise HTTPException(status_code=500, detail="Widget renderer not available")
+
+    presentation_tool_calls = result.presentation_tool_calls or []
+    if not presentation_tool_calls:
+        raise HTTPException(status_code=404, detail="No visualization tool calls for this scenario")
+
+    # Collect all rendered fragments and determine if any chart needs Chart.js
+    fragments = []
+    needs_chartjs = False
+    for ptc in presentation_tool_calls:
+        tool_name = ptc.tool_name
+        # arguments is always a JSON string on PresentationToolCall, but guard
+        # against legacy dict values from pre-typed DB rows.
+        raw_args = ptc.arguments
+        arguments_json = raw_args if isinstance(raw_args, str) else json.dumps(raw_args)
+        fragment = render_widget(tool_name, arguments_json)
+        if fragment:
+            if detect_widget_tool(tool_name) == "chart":
+                needs_chartjs = True
+            fragments.append(fragment)
+
+    if not fragments:
+        raise HTTPException(status_code=404, detail="No renderable visualization tool calls")
+
+    chartjs_script = _get_chartjs_inline() if needs_chartjs else ""
+    body = "\n".join(fragments)
+
+    # Inline script that reports the page's rendered height to the parent frame
+    # via postMessage. Works across any origin — no contentDocument access needed.
+    # ResizeObserver handles async Chart.js canvas renders; the 300ms setTimeout
+    # is a belt-and-suspenders fallback for any post-load reflows.
+    resize_script = (
+        "<script>"
+        "(function(){"
+        "  function send(){"
+        "    window.parent.postMessage({"
+        "      type:'agentlens-widget-resize',"
+        "      height:document.body.scrollHeight"
+        "    },'*');"
+        "  }"
+        "  window.addEventListener('load',function(){send();setTimeout(send,300);});"
+        "  if(window.ResizeObserver){"
+        "    new ResizeObserver(send).observe(document.body);"
+        "  }"
+        "})();"
+        "</script>"
+    )
+
+    html = (
+        "<!DOCTYPE html>"
+        "<html lang='en'>"
+        "<head>"
+        "<meta charset='UTF-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>"
+        f"{chartjs_script}"
+        "<style>"
+        "* { margin: 0; padding: 0; box-sizing: border-box; }"
+        f"body {{ font-family: {_FONT_FAMILY}; background: {_MD3_SURFACE_LIGHT}; "
+        f"color: {_MD3_ON_SURFACE}; padding: 16px; display: flex; flex-direction: column; gap: 16px; }}"
+        "</style>"
+        "</head>"
+        "<body>"
+        f"{body}"
+        f"{resize_script}"
+        "</body>"
+        "</html>"
+    )
+
+    # CSP: permit only inline scripts/styles (Chart.js is bundled inline).
+    # Blocks all network requests from the embedded page, neutralising any
+    # XSS risk from unescaped tool call arguments.
+    csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';"
+
+    return Response(
+        content=html,
+        media_type="text/html",
+        headers={"Content-Security-Policy": csp},
     )

@@ -102,6 +102,13 @@ class ScenarioStatus(str, Enum):
 
 
 @dataclass
+class PresentationToolCall:
+    """A visualization tool call captured for inline rendering in the annotation panel."""
+    tool_name: str
+    arguments: str  # JSON string
+
+
+@dataclass
 class ScenarioResult:
     """Individual scenario result."""
     testrail_id: int
@@ -124,6 +131,7 @@ class ScenarioResult:
     visual_eval_result: Optional[Any] = None
     judge_criteria: List[str] = field(default_factory=list)
     criteria_verdicts: List[str] = field(default_factory=list)
+    presentation_tool_calls: List[PresentationToolCall] = field(default_factory=list)
 
 
 @dataclass

@@ -27,7 +27,7 @@ from app.core.annotation_store import DB_PATH, _get_connection, _init_lock
 
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="run-db")
 
-RUNS_SCHEMA_VERSION = 3  # annotations.db schema version after this migration
+RUNS_SCHEMA_VERSION = 4  # annotations.db schema version after this migration
 
 
 # ── Schema migration ──────────────────────────────────────────
@@ -155,8 +155,29 @@ def init_run_tables() -> None:
                 )
                 conn.commit()
                 logger.info("Run store schema migrated to v3 (added ground_truth_file_id, data_dictionary_file_id)")
+
+            # ── v3 → v4: add presentation_tool_calls column ──────────────
+            current_version = conn.execute(
+                "SELECT MAX(version) FROM schema_version"
+            ).fetchone()[0] or 0
+
+            if current_version < 4:
+                try:
+                    conn.execute(
+                        "ALTER TABLE scenario_results ADD COLUMN presentation_tool_calls TEXT"
+                    )
+                except sqlite3.OperationalError as e:
+                    if "duplicate column" not in str(e).lower():
+                        raise
+
+                conn.execute(
+                    "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?)",
+                    (4, datetime.utcnow().timestamp()),
+                )
+                conn.commit()
+                logger.info("Run store schema migrated to v4 (added presentation_tool_calls)")
             else:
-                logger.info("Run store tables already at schema v3+")
+                logger.info("Run store tables already at schema v4+")
 
         except sqlite3.DatabaseError as e:
             logger.error(f"Failed to create run schema: {e}")
@@ -298,6 +319,26 @@ def _grounding_result_from_json(text: Optional[str]) -> Any:
         return None
 
 
+def _presentation_tool_calls_from_json(text: Optional[str]) -> list:
+    """Deserialize JSON to a list of PresentationToolCall dataclasses."""
+    from app.core.state import PresentationToolCall
+    if not text:
+        return []
+    try:
+        items = json.loads(text)
+        return [
+            PresentationToolCall(
+                tool_name=item.get("tool_name", ""),
+                arguments=item.get("arguments", "{}"),
+            )
+            for item in items
+            if isinstance(item, dict)
+        ]
+    except Exception as e:
+        logger.warning(f"Failed to deserialize presentation_tool_calls: {e}")
+        return []
+
+
 # ── Row → dataclass converters ────────────────────────────────
 
 
@@ -378,6 +419,9 @@ def _row_to_scenario_result(row: sqlite3.Row) -> "Any":
         grounding_result=_grounding_result_from_json(row["grounding_result"]),
         judge_criteria=_from_json(row["judge_criteria"]) or [],
         criteria_verdicts=_from_json(row["criteria_verdicts"]) or [],
+        presentation_tool_calls=_presentation_tool_calls_from_json(
+            row["presentation_tool_calls"] if "presentation_tool_calls" in row.keys() else None
+        ),
         started_at=_from_ts(row["started_at"]),
         completed_at=_from_ts(row["completed_at"]),
     )
@@ -466,8 +510,8 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
                 judge_verdict, judge_reasoning, failure_type, duration_ms,
                 turn_count, tool_calls, raw_response, error_message, error_type,
                 grounding_result, judge_criteria, criteria_verdicts,
-                started_at, completed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                presentation_tool_calls, started_at, completed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(run_id, testrail_id, iteration) DO UPDATE SET
                 scenario_name = excluded.scenario_name,
                 prompt = excluded.prompt,
@@ -484,6 +528,7 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
                 grounding_result = excluded.grounding_result,
                 judge_criteria = excluded.judge_criteria,
                 criteria_verdicts = excluded.criteria_verdicts,
+                presentation_tool_calls = excluded.presentation_tool_calls,
                 started_at = excluded.started_at,
                 completed_at = excluded.completed_at
         """, (
@@ -505,6 +550,7 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
             _grounding_result_to_json(result.grounding_result),
             _to_json(result.judge_criteria or []),
             _to_json(result.criteria_verdicts or []),
+            json.dumps([{"tool_name": p.tool_name, "arguments": p.arguments} for p in (result.presentation_tool_calls or [])]),
             _ts(result.started_at),
             _ts(result.completed_at),
         ))

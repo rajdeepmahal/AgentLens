@@ -121,12 +121,12 @@ class TestSchemaMigration:
         conn.close()
         assert "scenario_results" in tables
 
-    def test_schema_version_set_to_3(self, tmp_db):
-        """When tables are initialized, then schema_version contains version 3."""
+    def test_schema_version_set_to_4(self, tmp_db):
+        """When tables are initialized, then schema_version contains version 4."""
         conn = sqlite3.connect(tmp_db)
         version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
         conn.close()
-        assert version == 3
+        assert version == 4
 
     def test_idempotent_init(self, tmp_db):
         """When init_run_tables is called twice, then no error is raised."""
