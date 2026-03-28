@@ -27,7 +27,7 @@ from app.core.annotation_store import DB_PATH, _get_connection, _init_lock
 
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="run-db")
 
-RUNS_SCHEMA_VERSION = 4  # annotations.db schema version after this migration
+RUNS_SCHEMA_VERSION = 6  # annotations.db schema version after this migration
 
 
 # ── Schema migration ──────────────────────────────────────────
@@ -176,8 +176,30 @@ def init_run_tables() -> None:
                 )
                 conn.commit()
                 logger.info("Run store schema migrated to v4 (added presentation_tool_calls)")
+
+            # ── v5 → v6: ensure presentation_tool_calls column exists ────────
+            # DBs that went through an intermediate migration may have a
+            # 'presentation_tools' column instead of 'presentation_tool_calls'.
+            # This migration adds the correct column if it is missing.
+            current_version = conn.execute(
+                "SELECT MAX(version) FROM schema_version"
+            ).fetchone()[0] or 0
+
+            if current_version < 6:
+                existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(scenario_results)").fetchall()}
+                if "presentation_tool_calls" not in existing_cols:
+                    conn.execute(
+                        "ALTER TABLE scenario_results ADD COLUMN presentation_tool_calls TEXT"
+                    )
+                    logger.info("v6: added missing presentation_tool_calls column")
+                conn.execute(
+                    "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?)",
+                    (6, datetime.utcnow().timestamp()),
+                )
+                conn.commit()
+                logger.info("Run store schema migrated to v6")
             else:
-                logger.info("Run store tables already at schema v4+")
+                logger.info("Run store tables already at schema v6+")
 
         except sqlite3.DatabaseError as e:
             logger.error(f"Failed to create run schema: {e}")
