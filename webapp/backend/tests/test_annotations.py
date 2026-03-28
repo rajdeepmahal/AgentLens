@@ -306,14 +306,15 @@ class TestCreateAnnotation:
             response = client.post("/api/runs/run-1/annotations", json=req)
         assert response.status_code == 422
 
-    def test_create_annotation_missing_annotator(self, client):
-        """Given empty annotator_name, When POST annotation, Then 422 returned."""
+    def test_create_annotation_empty_annotator_name_allowed(self, client):
+        """Given empty annotator_name, When POST annotation, Then 201 returned (name is optional)."""
         self._seed_run()
         req = _valid_annotation_request()
-        req["annotator_name"] = ""  # Empty — violates min_length=1
+        req["annotator_name"] = ""
         with patch("app.api.annotations.HUMAN_ANNOTATION_ENABLED", True):
             response = client.post("/api/runs/run-1/annotations", json=req)
-        assert response.status_code == 422
+        assert response.status_code == 201
+        assert response.json()["annotator_name"] == ""
 
     def test_create_annotation_cancelled_run(self, client):
         """Given run with status cancelled, When POST annotation, Then 400 returned."""

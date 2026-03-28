@@ -10,7 +10,7 @@ class CreateAnnotationRequest(BaseModel):
     criterion_index: int = Field(..., ge=0)
     human_verdict: Literal["agree", "override_pass", "override_fail"]
     notes: Optional[str] = Field(None, max_length=2000)
-    annotator_name: str = Field(..., min_length=1, max_length=100)
+    annotator_name: str = Field("", max_length=100)
 
 
 class AnnotationResponse(BaseModel):

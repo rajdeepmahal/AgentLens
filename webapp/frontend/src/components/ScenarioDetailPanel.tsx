@@ -258,7 +258,7 @@ export default function ScenarioDetailPanel({
             bgColor="bg-primary-50/60 dark:bg-primary-950/30"
             defaultOpen={true}
           >
-            <div className="px-3 py-2.5 bg-white dark:bg-surface-900/60">
+            <div className="px-3 py-2.5 bg-white dark:bg-surface-900/60 max-h-64 overflow-y-auto">
               <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed">
                 {scenario.prompt}
               </p>
