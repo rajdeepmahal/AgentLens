@@ -124,7 +124,12 @@ jobs:
         run: python -m pip install pip-audit
 
       - name: Audit Python dependencies (requirements.txt)
-        run: pip-audit -r webapp/backend/requirements.txt
+        run: |
+          pip-audit -r webapp/backend/requirements.txt \
+            --ignore-vuln CVE-2026-4539 \
+            --ignore-vuln PYSEC-2022-42969
+          # CVE-2026-4539: pygments (transitive via rich/litellm) — no fix version published yet
+          # PYSEC-2022-42969: py (transitive via retry/langwatch-scenario) — package abandoned, no fix exists
 
       - name: Audit Python dependencies (pyproject.toml)
         run: pip-audit .
