@@ -90,10 +90,18 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ### Get Running
 
+**macOS / Linux:**
 ```bash
 git clone https://github.com/q4mobile/AgentLens.git
 cd AgentLens
 ./start.sh
+```
+
+**Windows:**
+```cmd
+git clone https://github.com/q4mobile/AgentLens.git
+cd AgentLens
+start.bat
 ```
 
 That's it. The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
@@ -101,7 +109,11 @@ That's it. The script creates a virtual environment, installs all Python and Nod
 **Debug mode** — run with `--debug` for auto-reload on code changes and verbose logging:
 
 ```bash
+# macOS / Linux
 ./start.sh --debug
+
+# Windows
+start.bat --debug
 ```
 
 | Service | URL |
@@ -113,7 +125,7 @@ That's it. The script creates a virtual environment, installs all Python and Nod
 <details>
 <summary>Manual setup (alternative)</summary>
 
-**Install dependencies:**
+**macOS / Linux:**
 ```bash
 python3 -m venv webapp/backend/venv
 source webapp/backend/venv/bin/activate
@@ -122,14 +134,29 @@ pip install -r webapp/backend/requirements.txt
 cd webapp/frontend && npm install && cd ../..
 ```
 
+**Windows (PowerShell or CMD):**
+```cmd
+python -m venv webapp\backend\venv
+webapp\backend\venv\Scripts\activate
+pip install -r webapp\backend\requirements.txt
+
+cd webapp\frontend && npm install && cd ..\..
+```
+
 **Start servers** (two terminals):
 ```bash
-# Terminal 1 — Backend
+# Terminal 1 — Backend (macOS/Linux)
 cd webapp/backend
 source venv/bin/activate
 PYTHONPATH="$(pwd)/../.." uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-# Terminal 2 — Frontend
+# Terminal 1 — Backend (Windows)
+cd webapp\backend
+venv\Scripts\activate
+set PYTHONPATH=%cd%\..\..
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Terminal 2 — Frontend (all platforms)
 cd webapp/frontend
 npm run dev
 ```
@@ -347,7 +374,7 @@ AgentLens/
 │   │   │   ├── schemas/    # Pydantic request/response models
 │   │   │   │   └── annotations.py      # Annotation Pydantic models
 │   │   │   └── services/   # Test executor, token manager, CoT generator, validators
-│   │   └── tests/          # Backend test suite (1300+ tests)
+│   │   └── tests/          # Backend test suite (1800+ tests)
 │   └── frontend/
 │       └── src/
 │           ├── components/  # ChatBubble, ProgressTracker, PromptComposerModal, InlinePromptEditor, etc.
@@ -402,6 +429,14 @@ Supports multiple LLM providers via LiteLLM. API keys are entered at runtime in 
 1. Verify backend is running on port 8000
 2. Check browser console for WebSocket errors
 3. The Vite dev server proxies `/ws` to the backend automatically
+
+### Windows: `python3` not found
+
+Windows uses `python` instead of `python3`. Use `start.bat` which handles this automatically, or replace `python3` with `python` in manual commands.
+
+### Windows: `start.bat` won't run
+
+Right-click the file and select **Run as administrator**, or open CMD in the project directory and run `start.bat`. If you see execution policy errors in PowerShell, use CMD instead.
 
 ### npm permission errors (macOS)
 
