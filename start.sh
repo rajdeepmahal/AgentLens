@@ -12,6 +12,17 @@ FRONTEND_DIR="$PROJECT_ROOT/webapp/frontend"
 echo "🚀 Starting AgentLens"
 echo "================================================"
 
+# --- Root dependencies (uv sync) ---
+if command -v uv &> /dev/null; then
+    echo "📦 Installing root dependencies (uv sync)..."
+    cd "$PROJECT_ROOT"
+    uv sync
+else
+    echo "⚠️  'uv' not found — skipping root dependency sync."
+    echo "   Install uv: curl -LsSf https://astral.sh/uv/install.sh | sh"
+    echo "   Then re-run this script."
+fi
+
 # --- Kill any existing AgentLens processes ---
 EXISTING_BACKEND=$(pgrep -f "uvicorn app.main:app" 2>/dev/null || true)
 EXISTING_FRONTEND=$(pgrep -f "vite.*--port 3000\|vite serve" 2>/dev/null || true)

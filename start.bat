@@ -2,19 +2,15 @@
 REM AgentLens - One-command startup script for Windows
 REM First run: installs everything. Subsequent runs: just starts the servers.
 REM
-REM Usage:
-REM   start.bat            Start normally
-REM   start.bat --debug    Start with debug logging and verbose output
+REM Usage:  start.bat           Start normally
+REM         start.bat --debug   Start with debug logging
 
 setlocal enabledelayedexpansion
 
 set "PROJECT_ROOT=%~dp0"
-REM Remove trailing backslash for cleaner path joining
 if "%PROJECT_ROOT:~-1%"=="\" set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
 set "BACKEND_DIR=%PROJECT_ROOT%\webapp\backend"
 set "FRONTEND_DIR=%PROJECT_ROOT%\webapp\frontend"
-set "DEBUG_MODE=0"
-if "%1"=="--debug" set "DEBUG_MODE=1"
 
 echo.
 echo Starting AgentLens
@@ -23,42 +19,31 @@ echo ================================================
 REM --- Check prerequisites ---
 where python >nul 2>&1
 if %errorlevel% neq 0 (
-    echo.
     echo ERROR: Python is not installed or not on PATH.
-    echo.
     echo Install Python 3.11+ from https://www.python.org/downloads/
     echo IMPORTANT: Check "Add Python to PATH" during installation.
-    echo.
     pause
     exit /b 1
 )
 
 where node >nul 2>&1
 if %errorlevel% neq 0 (
-    echo.
     echo ERROR: Node.js is not installed or not on PATH.
-    echo.
     echo Install Node.js 18+ from https://nodejs.org/
-    echo.
     pause
     exit /b 1
 )
 
-REM Verify Python version is 3.11+
-for /f "tokens=2 delims= " %%v in ('python --version 2^>^&1') do set "PYVER=%%v"
-echo Found Python %PYVER%
-
-for /f "tokens=1 delims=." %%a in ("%PYVER%") do set "PYMAJOR=%%a"
-for /f "tokens=2 delims=." %%a in ("%PYVER%") do set "PYMINOR=%%a"
-if %PYMAJOR% lss 3 (
-    echo ERROR: Python 3.11+ required, found %PYVER%
-    pause
-    exit /b 1
-)
-if %PYMAJOR% equ 3 if %PYMINOR% lss 11 (
-    echo ERROR: Python 3.11+ required, found %PYVER%
-    pause
-    exit /b 1
+REM --- Root dependencies (uv sync) ---
+where uv >nul 2>&1
+if %errorlevel% equ 0 (
+    echo Installing root dependencies ^(uv sync^)...
+    cd /d "%PROJECT_ROOT%"
+    uv sync
+) else (
+    echo WARNING: 'uv' not found -- skipping root dependency sync.
+    echo    Install uv: powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+    echo    Then re-run this script.
 )
 
 REM --- Kill any existing AgentLens processes ---
@@ -75,7 +60,7 @@ REM ================================================================
 REM Backend Setup
 REM ================================================================
 echo.
-echo [1/4] Setting up backend...
+echo Backend ^(FastAPI^)...
 cd /d "%BACKEND_DIR%"
 if %errorlevel% neq 0 (
     echo ERROR: Backend directory not found: %BACKEND_DIR%
@@ -97,68 +82,65 @@ if not exist "venv\Scripts\activate.bat" (
 REM Activate virtual environment
 call venv\Scripts\activate.bat
 
-REM Check if requirements need installing
-set "HASH_FILE=venv\.requirements_installed"
+REM Only install if requirements changed or never installed
+set "HASH_FILE=venv\.requirements_hash"
 set "NEEDS_INSTALL=0"
-
 if not exist "%HASH_FILE%" (
     set "NEEDS_INSTALL=1"
 ) else (
-    REM Reinstall if requirements.txt is newer than our marker file
-    for %%A in (requirements.txt) do set "REQ_TIME=%%~tA"
-    for %%A in ("%HASH_FILE%") do set "HASH_TIME=%%~tA"
-    if "!REQ_TIME!" neq "!HASH_TIME!" set "NEEDS_INSTALL=1"
+    REM Use certutil to compute MD5 hash of requirements.txt
+    for /f "skip=1 tokens=*" %%h in ('certutil -hashfile requirements.txt MD5 2^>nul ^| findstr /v "hash"') do (
+        set "REQ_HASH=%%h"
+    )
+    set /p "SAVED_HASH=" < "%HASH_FILE%"
+    if "!REQ_HASH!" neq "!SAVED_HASH!" set "NEEDS_INSTALL=1"
 )
 
 if "!NEEDS_INSTALL!"=="1" (
-    echo Installing backend dependencies ^(this may take a few minutes on first run^)...
+    echo Installing backend dependencies...
     pip install -r requirements.txt -q
     if !errorlevel! neq 0 (
-        echo ERROR: pip install failed. Check the output above for details.
+        echo ERROR: pip install failed.
         pause
         exit /b 1
     )
-    echo installed > "%HASH_FILE%"
-    echo Backend dependencies installed.
+    REM Save hash
+    for /f "skip=1 tokens=*" %%h in ('certutil -hashfile requirements.txt MD5 2^>nul ^| findstr /v "hash"') do (
+        echo %%h> "%HASH_FILE%"
+    )
 ) else (
-    echo Backend dependencies up to date.
+    echo Dependencies up to date.
 )
 
-REM ================================================================
-REM Start Backend Server
-REM ================================================================
-echo.
-echo [2/4] Starting backend server...
-
-REM Write a small launcher script that the child cmd window will execute.
-REM This avoids the nested-quote problem with "start ... cmd /c ..."
-set "LAUNCHER=%BACKEND_DIR%\venv\.start_backend.bat"
+REM Start backend server via launcher script (avoids nested-quote issues)
+set "BACKEND_LAUNCHER=%BACKEND_DIR%\venv\.start_backend.bat"
 (
     echo @echo off
     echo title AgentLens Backend
     echo cd /d "%BACKEND_DIR%"
     echo call venv\Scripts\activate.bat
     echo set "PYTHONPATH=%PROJECT_ROOT%;%%PYTHONPATH%%"
-    if "!DEBUG_MODE!"=="1" (
+    if "%1"=="--debug" (
+        echo echo Starting uvicorn server on port 8000 ^(debug mode^)...
         echo uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
     ) else (
+        echo echo Starting uvicorn server on port 8000...
         echo uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     )
-) > "%LAUNCHER%"
+) > "%BACKEND_LAUNCHER%"
 
-start "AgentLens Backend" "%LAUNCHER%"
+start "AgentLens Backend" "%BACKEND_LAUNCHER%"
 
-REM Wait for backend to be ready before starting frontend
+REM Wait for backend to be ready
 echo Waiting for backend to be ready...
 set "READY=0"
-for /l %%i in (1,1,45) do (
+for /l %%i in (1,1,30) do (
     if "!READY!"=="0" (
         powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://localhost:8000/docs' -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop | Out-Null; exit 0 } catch { exit 1 }" >nul 2>&1
         if !errorlevel! equ 0 (
             echo Backend is ready.
             set "READY=1"
         ) else (
-            REM Show a dot for progress
             set /p "=." <nul
             timeout /t 1 /nobreak >nul
         )
@@ -166,16 +148,14 @@ for /l %%i in (1,1,45) do (
 )
 echo.
 if "!READY!"=="0" (
-    echo WARNING: Backend did not respond within 45 seconds.
-    echo The backend window may show errors. Check it for details.
-    echo Starting frontend anyway...
+    echo WARNING: Backend did not respond in time, starting frontend anyway...
 )
 
 REM ================================================================
 REM Frontend Setup
 REM ================================================================
 echo.
-echo [3/4] Setting up frontend...
+echo Frontend ^(React + Vite^)...
 cd /d "%FRONTEND_DIR%"
 if %errorlevel% neq 0 (
     echo ERROR: Frontend directory not found: %FRONTEND_DIR%
@@ -183,30 +163,37 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-REM Install npm dependencies if needed
-if not exist "node_modules\package.json" (
-    if not exist "node_modules" (
-        echo Installing frontend dependencies ^(this may take a minute^)...
-    ) else (
-        echo Reinstalling frontend dependencies...
+REM Only npm install if node_modules missing or package-lock changed
+set "LOCK_HASH_FILE=node_modules\.lock_hash"
+set "NEEDS_NPM=0"
+if not exist "node_modules" (
+    set "NEEDS_NPM=1"
+) else if not exist "%LOCK_HASH_FILE%" (
+    set "NEEDS_NPM=1"
+) else (
+    for /f "skip=1 tokens=*" %%h in ('certutil -hashfile package-lock.json MD5 2^>nul ^| findstr /v "hash"') do (
+        set "LOCK_HASH=%%h"
     )
+    set /p "SAVED_LOCK_HASH=" < "%LOCK_HASH_FILE%"
+    if "!LOCK_HASH!" neq "!SAVED_LOCK_HASH!" set "NEEDS_NPM=1"
+)
+
+if "!NEEDS_NPM!"=="1" (
+    echo Installing frontend dependencies...
     call npm install
     if !errorlevel! neq 0 (
-        echo ERROR: npm install failed. Check the output above for details.
+        echo ERROR: npm install failed.
         pause
         exit /b 1
     )
-    echo Frontend dependencies installed.
+    for /f "skip=1 tokens=*" %%h in ('certutil -hashfile package-lock.json MD5 2^>nul ^| findstr /v "hash"') do (
+        echo %%h> "%LOCK_HASH_FILE%"
+    )
 ) else (
-    echo Frontend dependencies up to date.
+    echo Dependencies up to date.
 )
 
-REM ================================================================
-REM Start Frontend Server
-REM ================================================================
-echo.
-echo [4/4] Starting frontend server...
-
+REM Start frontend via launcher script
 set "FE_LAUNCHER=%FRONTEND_DIR%\node_modules\.start_frontend.bat"
 (
     echo @echo off
@@ -215,29 +202,23 @@ set "FE_LAUNCHER=%FRONTEND_DIR%\node_modules\.start_frontend.bat"
     echo npm run dev
 ) > "%FE_LAUNCHER%"
 
+echo Starting Vite dev server on port 3000...
 start "AgentLens Frontend" "%FE_LAUNCHER%"
 
-REM Give Vite a moment to print its URL
-timeout /t 3 /nobreak >nul
+echo.
+echo ================================================
+echo AgentLens is running!
+echo.
+echo    Frontend: http://localhost:3000
+echo    Backend:  http://localhost:8000
+echo    API Docs: http://localhost:8000/docs
+echo.
+echo First time? Open a new terminal and run:
+echo    cd webapp\backend
+echo    venv\Scripts\activate
+echo    playwright install chromium
+echo.
+echo Press Ctrl+C to stop, or close the Backend/Frontend windows.
+echo ================================================
 
-echo.
-echo ================================================
-echo.
-echo   AgentLens is running!
-echo.
-echo   Frontend:  http://localhost:3000
-echo   Backend:   http://localhost:8000
-echo   API Docs:  http://localhost:8000/docs
-echo.
-echo   First time? Open a new terminal and run:
-echo     cd webapp\backend
-echo     venv\Scripts\activate
-echo     playwright install chromium
-echo.
-echo   To stop: close the Backend and Frontend windows,
-echo   or press Ctrl+C in each.
-echo.
-echo ================================================
-echo.
-echo This window can be closed safely.
 pause
