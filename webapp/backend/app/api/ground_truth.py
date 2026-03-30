@@ -100,6 +100,8 @@ async def _upload_and_parse(
         preview_rows=gt.preview_rows,
         uploaded_at=gt.uploaded_at.isoformat(),
         content_mode=getattr(result, 'content_mode', None),
+        quality_score=getattr(result, 'quality_score', None),
+        quality_issues=getattr(result, 'quality_issues', []),
     )
 
 
@@ -154,10 +156,10 @@ async def get_file(file_id: str):
 
 @router.delete("/files/{file_id}")
 async def delete_file(file_id: str):
-    """Delete a ground truth file."""
+    """Delete a ground truth file. Idempotent — returns 200 if already gone (e.g. after server restart)."""
     gt = await app_state.get_ground_truth(file_id)
     if not gt:
-        raise HTTPException(status_code=404, detail="Ground truth file not found")
+        return {"message": "File deleted successfully"}
 
     file_path = Path(gt.file_path)
     if file_path.exists():

@@ -273,6 +273,7 @@ def _grounding_result_to_json(gr: Any) -> Optional[str]:
                 "resolution_path": getattr(c, "resolution_path", None),
                 "explanation": getattr(c, "explanation", None),
                 "suggestions": getattr(c, "suggestions", None),
+                "sql_query": getattr(c, "sql_query", None),
             }
             for c in (gr.claims or [])
         ]
@@ -323,6 +324,7 @@ def _grounding_result_from_json(text: Optional[str]) -> Any:
                 resolution_path=c.get("resolution_path"),
                 explanation=c.get("explanation"),
                 suggestions=c.get("suggestions"),
+                sql_query=c.get("sql_query"),
             )
             for c in data.get("claims", [])
         ]

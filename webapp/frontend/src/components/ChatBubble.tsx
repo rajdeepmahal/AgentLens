@@ -216,17 +216,14 @@ function ScenariosBubble({
               </Tooltip>
               {FEATURE_FLAGS.GROUND_TRUTH_ENABLED && (
                 <Tooltip text={gtAvailable
-                  ? 'Extracts factual claims from the agent\'s response and verifies each one against your uploaded data files.'
-                  : 'Upload ground truth files in the Factual Grounding section to enable this mode.'}>
+                  ? 'Factual grounding is active — claims in the agent\'s response will be verified against your uploaded data files.'
+                  : 'Upload ground truth files in the Factual Grounding section to enable grounding.'}>
                   <button
-                    onClick={() => gtAvailable && setEvaluationMode('ground_truth')}
-                    disabled={isRunActive || !gtAvailable}
+                    disabled={isRunActive}
                     className={`font-f1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
-                      ${evaluationMode === 'ground_truth'
+                      ${gtAvailable
                         ? 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50'
-                        : gtAvailable
-                          ? 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
-                          : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600'
+                        : 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600'
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     &#128202; Ground Truth

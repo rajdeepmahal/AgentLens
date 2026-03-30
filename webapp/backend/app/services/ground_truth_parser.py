@@ -44,6 +44,10 @@ class ParseResult:
     # Table of contents / section headings (GT-023)
     sections: List[str] = field(default_factory=list)
 
+    # GT input quality signal (computed at upload time for structured data)
+    quality_score: Optional[float] = None    # 0-100; 100 = fully clean, structured data
+    quality_issues: List[str] = field(default_factory=list)  # human-readable issue descriptions
+
 
 class GroundTruthParser:
     """Parses ground truth data from various file formats."""
@@ -263,6 +267,35 @@ class GroundTruthParser:
                 wb.close()
             except Exception as exc:
                 logger.warning("Merged cell detection failed: %s", exc)
+
+        # GT-026: Some files have title/metadata rows before the real column headers.
+        # Scan the first 5 rows and use whichever produces the fewest unnamed columns.
+        # Only switch if a later row is strictly better than the default (header=0).
+        for sheet_name, df in list(all_sheets.items()):
+            if df.empty:
+                continue
+            best_df = df
+            best_unnamed = sum(1 for c in df.columns if str(c).startswith("Unnamed:"))
+            if best_unnamed == 0:
+                continue  # Already clean — no scan needed
+            for candidate_header in range(1, 6):
+                try:
+                    candidate = pd.read_excel(
+                        file_path, sheet_name=sheet_name,
+                        header=candidate_header, engine="openpyxl"
+                    )
+                    if candidate.empty:
+                        break
+                    candidate_unnamed = sum(1 for c in candidate.columns if str(c).startswith("Unnamed:"))
+                    if candidate_unnamed < best_unnamed:
+                        best_df = candidate
+                        best_unnamed = candidate_unnamed
+                    if best_unnamed == 0:
+                        break  # Perfect — stop scanning
+                except Exception:
+                    break
+            if best_df is not df:
+                all_sheets[sheet_name] = best_df
 
         # Filter out empty sheets
         non_empty_sheets = {
@@ -1045,6 +1078,108 @@ class GroundTruthParser:
         )
 
     @staticmethod
+    def _compute_quality(
+        rows: List[Dict[str, Any]], columns: List[str]
+    ) -> tuple:
+        """
+        Compute a quality score (0–100) and a list of human-readable issue
+        descriptions for a structured GT dataset.
+
+        Checks:
+          - Completeness: % of non-empty cells (empty data → unreliable grounding)
+          - Type consistency: columns mixing numeric and text values
+          - Unusual characters: cells with encoding artifacts
+          - Duplicate or unnamed column headers
+
+        Returns (quality_score: float, issues: List[str]).
+        This is purely advisory — it never affects grounding verdicts.
+        """
+        issues: List[str] = []
+
+        if not rows or not columns:
+            return 50.0, ["No structured data found"]
+
+        real_columns = [c for c in columns if not c.startswith("_")]
+        total_cells = len(rows) * max(len(real_columns), 1)
+        empty_cells = 0
+        mixed_type_cols: List[str] = []
+        unusual_char_cells = 0
+
+        seen_col_names: set = set()
+        dup_cols: List[str] = []
+
+        for col in real_columns:
+            # ── Duplicate column names ───────────────────────────
+            if col in seen_col_names and not col.startswith("Unnamed:"):
+                dup_cols.append(col)
+            seen_col_names.add(col)
+
+            # ── Unnamed column header ────────────────────────────
+            if col.startswith("Unnamed:"):
+                issues.append(f"Column at position has no header (shows as '{col}')")
+
+            col_values = [row.get(col) for row in rows]
+            non_empty = [
+                v for v in col_values
+                if v is not None and str(v).strip() not in ("", "nan", "NaN", "None")
+            ]
+            empty_cells += len(col_values) - len(non_empty)
+
+            # ── Type consistency ─────────────────────────────────
+            if len(non_empty) > 3:
+                numeric_count = 0
+                for v in non_empty:
+                    try:
+                        float(str(v).replace(",", "").replace("%", "").strip())
+                        numeric_count += 1
+                    except (ValueError, AttributeError):
+                        pass
+                text_count = len(non_empty) - numeric_count
+                # Flag only when both sides have multiple values (not ID/label cols)
+                if text_count > 1 and numeric_count > 1:
+                    mixed_type_cols.append(col)
+
+            # ── Unusual characters (encoding artifacts) ──────────
+            for v in non_empty:
+                v_str = str(v)
+                # Check for control characters or non-standard Unicode ranges
+                if re.search(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFD\uFFFE\uFFFF]', v_str):
+                    unusual_char_cells += 1
+
+        # ── Score computation ────────────────────────────────────
+        completeness = (1.0 - empty_cells / max(total_cells, 1)) * 100
+        score = completeness
+
+        if mixed_type_cols:
+            score -= min(10.0, len(mixed_type_cols) * 2.0)
+            sample = ", ".join(f'"{c}"' for c in mixed_type_cols[:3])
+            issues.append(
+                f"{len(mixed_type_cols)} column(s) mix numeric and text values "
+                f"(may indicate dirty data): {sample}"
+            )
+
+        unusual_ratio = unusual_char_cells / max(total_cells, 1)
+        if unusual_ratio > 0.005:
+            score -= 10.0
+            issues.append(
+                f"{unusual_char_cells} cell(s) contain encoding artifacts "
+                "(try re-saving as UTF-8)"
+            )
+
+        if completeness < 70.0:
+            issues.append(
+                f"Low completeness: only {completeness:.0f}% of cells have values "
+                "(sparse data may reduce grounding accuracy)"
+            )
+
+        if dup_cols:
+            score -= 10.0
+            sample = ", ".join(f'"{c}"' for c in dup_cols[:3])
+            issues.append(f"Duplicate column name(s): {sample}")
+
+        return round(max(0.0, min(100.0, score)), 1), issues
+
+    @staticmethod
     def _df_to_result(df) -> ParseResult:
         """Convert a pandas DataFrame to ParseResult."""
         df = df.where(df.notna(), None)
@@ -1055,6 +1190,7 @@ class GroundTruthParser:
         columns = list(df.columns.astype(str))
         rows = df.to_dict(orient="records")
         preview = rows[:3]
+        quality_score, quality_issues = GroundTruthParser._compute_quality(rows, columns)
         return ParseResult(
             rows=rows,
             columns=columns,
@@ -1062,6 +1198,8 @@ class GroundTruthParser:
             col_count=len(columns),
             preview_rows=preview,
             content_mode="structured",
+            quality_score=quality_score,
+            quality_issues=quality_issues,
         )
 
 

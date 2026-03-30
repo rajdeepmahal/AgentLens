@@ -160,10 +160,8 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
   const isSingleStructuredFile = datasetFiles.length === 1
     && (datasetFiles[0].file_type === 'csv' || datasetFiles[0].file_type === 'xlsx');
 
-  // Build header label
-  const headerLabel = datasetFiles.length > 0
-    ? `Ground Truth: ${datasetFiles.length === 1 ? datasetFiles[0].filename : `${datasetFiles.length} documents`}`
-    : 'Factual Grounding — Add Ground Truth';
+  // Build header label — fixed title, file count shown as a badge in the section header
+  const headerLabel = 'Factual Grounding';
 
   if (!FEATURE_FLAGS.GROUND_TRUTH_ENABLED) {
     return (

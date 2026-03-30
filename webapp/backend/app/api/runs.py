@@ -723,6 +723,11 @@ def _result_to_response(result) -> ScenarioResultResponse:
                     match_method=c.match_method,
                     source_document=c.source_document,
                     verdict=c.verdict,
+                    explanation=c.explanation,
+                    resolution_path=c.resolution_path,
+                    sql_query=c.sql_query,
+                    unmatched_reason=c.unmatched_reason,
+                    relevant_excerpt=c.relevant_excerpt,
                 )
                 for c in gr.claims
             ],

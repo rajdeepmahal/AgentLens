@@ -18,6 +18,8 @@ class GroundTruthUploadResponse(BaseModel):
     preview_rows: List[Dict[str, Any]]
     uploaded_at: str
     content_mode: Optional[str] = None
+    quality_score: Optional[float] = None    # 0-100 data quality signal for structured files
+    quality_issues: List[str] = []           # human-readable quality issue descriptions
 
 
 class GroundTruthFileListItem(BaseModel):
@@ -45,6 +47,11 @@ class GroundingClaimResponse(BaseModel):
     match_method: Optional[str] = None
     source_document: Optional[str] = None
     verdict: str  # pass, fail, unmatched
+    explanation: Optional[str] = None
+    resolution_path: Optional[str] = None
+    sql_query: Optional[str] = None
+    unmatched_reason: Optional[str] = None
+    relevant_excerpt: Optional[str] = None
 
 
 class GroundingResultResponse(BaseModel):

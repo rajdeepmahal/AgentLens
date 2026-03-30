@@ -32,6 +32,8 @@ export interface GroundingClaimResult {
   matched_row_index?: number | null;
   matched_column?: string | null;
   verdict: 'pass' | 'fail' | 'unmatched';
+  unmatched_reason?: 'attribute_not_resolved' | 'value_not_in_gt' | 'semantic_not_found' | 'all_paths_exhausted' | 'no_structured_gt' | null;
+  relevant_excerpt?: string | null;
 }
 
 export interface GroundingResult {

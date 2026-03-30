@@ -55,6 +55,9 @@ class GroundingClaimResult:
     resolution_path: Optional[str] = None    # how the match was resolved
     explanation: Optional[str] = None        # human-readable explanation
     suggestions: Optional[List[str]] = None  # "did you mean X?" for unmatched
+    sql_query: Optional[str] = None          # SQL query used for structured verification
+    unmatched_reason: Optional[str] = None   # why claim couldn't be verified: attribute_not_resolved | value_not_in_gt | semantic_not_found | all_paths_exhausted
+    relevant_excerpt: Optional[str] = None   # verbatim GT text cited by semantic verifier
 
 
 @dataclass
@@ -68,6 +71,8 @@ class GroundingResult:
     unmatched_claims: int = 0
     weighted_score: Optional[float] = None   # confidence-weighted score
     dedup_count: int = 0                     # how many duplicates were removed
+    extraction_coverage: Optional[float] = None  # ratio of verifiable sentences covered by extracted claims (0-1)
+    coverage_warning: Optional[str] = None       # set when extraction_coverage < 0.5 and ≥3 verifiable sentences
 
 
 @dataclass

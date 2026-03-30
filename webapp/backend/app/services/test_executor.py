@@ -672,11 +672,7 @@ class TestExecutor:
                 
                 start_time = datetime.utcnow()
                 
-                # In ground_truth mode, use trivial judge criteria to save LLM cost
                 original_criteria = None
-                if evaluation_mode == "ground_truth":
-                    original_criteria = scenario.get("judge_criteria")
-                    scenario["judge_criteria"] = ["Q must provide a response to the user's query"]
 
                 try:
                     # Execute the scenario using the existing framework
@@ -733,8 +729,8 @@ class TestExecutor:
                 if agent_text:
                     result["agent_response"] = agent_text
 
-                # Run grounded evaluation if GT data is available and mode requires it
-                if gt_data and llm_api_key and evaluation_mode == "ground_truth":
+                # Run grounded evaluation if GT data is available (additive — runs on top of judge)
+                if gt_data and llm_api_key:
                     try:
                         logger.info(f"Grounding check: gt_data keys={list(gt_data.keys())}, agent_text={'YES' if agent_text else 'NO'} (len={len(agent_text) if agent_text else 0})")
                         if agent_text:
@@ -783,15 +779,21 @@ class TestExecutor:
                 # Reclassify status before storing/broadcasting
                 self._reclassify_result(result)
 
-                # Mode-based status override
-                if evaluation_mode == "ground_truth" and result.get("grounding_result"):
+                # Combined Judge + Grounding rollup (GT is additive — runs on top of judge)
+                if result.get("grounding_result"):
                     gr = result["grounding_result"]
-                    if hasattr(gr, 'verdict'):
-                        if gr.verdict == "pass":
+                    if hasattr(gr, 'verdict') and gr.verdict != "no_claims":
+                        judge_status = result.get("status", "failed")
+                        if judge_status == "failed":
+                            pass  # judge failure is authoritative, keep failed
+                        elif judge_status == "needs_review":
+                            pass  # already needs review, keep
+                        elif gr.verdict == "pass":
                             result["status"] = "passed"
-                        elif gr.verdict in ("fail", "partial"):
+                        elif gr.verdict == "partial":
+                            result["status"] = "needs_review"
+                        elif gr.verdict == "fail":
                             result["status"] = "failed"
-                        # no_claims: keep judge status as fallback
 
                 # Visual eval status override and reasoning merge:
                 # Text PASS + Visual PASS → PASS (no change)
@@ -1023,11 +1025,7 @@ class TestExecutor:
 
             start_time = datetime.utcnow()
 
-            # In ground_truth mode, use trivial judge criteria to save LLM cost
             original_criteria = None
-            if evaluation_mode == "ground_truth":
-                original_criteria = scenario.get("judge_criteria")
-                scenario["judge_criteria"] = ["Q must provide a response to the user's query"]
 
             try:
                 # Override file_attachment with uploaded paths for every scenario
@@ -1111,8 +1109,8 @@ class TestExecutor:
             if agent_text:
                 result["agent_response"] = agent_text
 
-            # Grounding evaluation (same as isolated mode)
-            if gt_data and llm_api_key and evaluation_mode == "ground_truth":
+            # Grounding evaluation — additive, runs on top of judge whenever GT data is present
+            if gt_data and llm_api_key:
                 try:
                     if agent_text:
                         from app.services.grounded_evaluator import grounded_evaluator
@@ -1154,15 +1152,21 @@ class TestExecutor:
             # Reclassify status
             self._reclassify_result(result)
 
-            # Mode-based status override
-            if evaluation_mode == "ground_truth" and result.get("grounding_result"):
+            # Combined Judge + Grounding rollup (GT is additive — runs on top of judge)
+            if result.get("grounding_result"):
                 gr = result["grounding_result"]
-                if hasattr(gr, 'verdict'):
-                    if gr.verdict == "pass":
+                if hasattr(gr, 'verdict') and gr.verdict != "no_claims":
+                    judge_status = result.get("status", "failed")
+                    if judge_status == "failed":
+                        pass  # judge failure is authoritative, keep failed
+                    elif judge_status == "needs_review":
+                        pass  # already needs review, keep
+                    elif gr.verdict == "pass":
                         result["status"] = "passed"
-                    elif gr.verdict in ("fail", "partial"):
+                    elif gr.verdict == "partial":
+                        result["status"] = "needs_review"
+                    elif gr.verdict == "fail":
                         result["status"] = "failed"
-                    # no_claims: keep judge status as fallback
 
             # Visual eval status override and reasoning merge (same as _execute_scenarios)
             visual_eval = result.get("visual_eval_result")

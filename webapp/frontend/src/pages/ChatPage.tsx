@@ -47,23 +47,14 @@ export default function ChatPage(): JSX.Element {
   }, []);
 
   const handleGtClick = (): void => {
-    if (gtAvailable) {
-      setEvaluationMode('ground_truth');
-      setGtHint(false);
-    } else {
+    if (!gtAvailable) {
       setGtHint(true);
       if (gtHintTimer.current) clearTimeout(gtHintTimer.current);
       gtHintTimer.current = setTimeout(() => setGtHint(false), 3000);
     }
+    // GT is now additive — it runs alongside judge whenever GT files are uploaded.
+    // No mode switch needed; the button is purely a visual indicator of GT availability.
   };
-
-  useEffect(() => {
-    if (gtAvailable && evaluationMode === 'judge') {
-      setEvaluationMode('ground_truth');
-    } else if (!gtAvailable && evaluationMode === 'ground_truth') {
-      setEvaluationMode('judge');
-    }
-  }, [gtAvailable, evaluationMode, setEvaluationMode]);
 
   const handleInlinePromptsChange = useCallback((prompts: InlinePromptData[]): void => {
     setInlinePrompts(prompts);

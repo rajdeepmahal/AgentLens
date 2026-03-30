@@ -3,9 +3,9 @@ Tests for the evaluation_mode feature.
 
 Covers:
 - Schema validation (StartTestRunRequest defaults and accepted values)
-- Mode-based status override logic from TestExecutor._execute_scenarios
-- Judge criteria replacement in ground_truth mode
-- HTML export includes evaluation_mode
+- Combined Judge + Grounding rollup: GT is additive (runs regardless of mode
+  when GT files are present); judge failure is authoritative; partial → needs_review
+- GroundingResult dataclass construction
 """
 
 import sys
@@ -19,42 +19,32 @@ from app.schemas.runs import StartTestRunRequest, StartInlineRunRequest
 from app.core.state import GroundingResult, GroundingClaimResult
 
 
-# ── Helpers ──────────────────────────────────────────────────────
-# These replicate the mode-based status override logic from
-# TestExecutor._execute_scenarios without importing the full executor
-# (which has heavy dependencies).
+# ── Helper ────────────────────────────────────────────────────────
+# Replicates the rollup logic from test_executor.py lines 782–796.
+# Grounding is additive: it applies regardless of evaluation_mode when
+# grounding_result is present. Judge failure/needs_review is authoritative.
 
 
-def apply_mode_override(result: dict, evaluation_mode: str) -> None:
-    """Replicate the Mode-based status override from _execute_scenarios.
+def apply_grounding_rollup(result: dict) -> None:
+    """Replicate the combined Judge + Grounding rollup from _execute_scenarios.
 
-    See test_executor.py lines ~655-663 (isolated) and ~932-940 (shared).
+    See test_executor.py lines 782–796 (isolated path).
+    GT is additive — runs on top of judge verdict regardless of evaluation_mode.
+    Judge 'failed'/'needs_review' is authoritative and is never upgraded by grounding.
+    partial grounding → needs_review (not failed).
+    no_claims → judge verdict stands.
     """
-    if evaluation_mode == "ground_truth" and result.get("grounding_result"):
-        gr = result["grounding_result"]
-        if hasattr(gr, "verdict"):
-            if gr.verdict == "pass":
-                result["status"] = "passed"
-            elif gr.verdict in ("fail", "partial"):
-                result["status"] = "failed"
-            # no_claims: keep judge status as fallback
-
-    # Store evaluation_mode on results
-    result["evaluation_mode"] = evaluation_mode
-
-
-def apply_criteria_replacement(scenario: dict, evaluation_mode: str):
-    """Replicate the trivial judge criteria replacement from _execute_scenarios.
-
-    Returns the original criteria if replaced, else None.
-    """
-    original_criteria = None
-    if evaluation_mode == "ground_truth":
-        original_criteria = scenario.get("judge_criteria")
-        scenario["judge_criteria"] = [
-            "Q must provide a response to the user's query"
-        ]
-    return original_criteria
+    gr = result.get("grounding_result")
+    if gr and hasattr(gr, "verdict") and gr.verdict != "no_claims":
+        judge_status = result.get("status", "failed")
+        if judge_status in ("failed", "needs_review"):
+            pass  # authoritative — keep as-is
+        elif gr.verdict == "pass":
+            result["status"] = "passed"
+        elif gr.verdict == "partial":
+            result["status"] = "needs_review"
+        elif gr.verdict == "fail":
+            result["status"] = "failed"
 
 
 # ── Shared request kwargs ────────────────────────────────────────
@@ -99,11 +89,9 @@ class TestEvaluationModeSchema:
     def test_evaluation_mode_accepts_ground_truth(self):
         """Given a StartTestRunRequest with evaluation_mode='ground_truth',
         When the request is constructed,
-        Then evaluation_mode should be 'ground_truth'.
+        Then evaluation_mode should be 'ground_truth' (stored as a display tag).
         """
-        req = StartTestRunRequest(
-            **_BASE_KWARGS, evaluation_mode="ground_truth"
-        )
+        req = StartTestRunRequest(**_BASE_KWARGS, evaluation_mode="ground_truth")
         assert req.evaluation_mode == "ground_truth"
 
     def test_inline_request_default_evaluation_mode_is_judge(self):
@@ -114,268 +102,125 @@ class TestEvaluationModeSchema:
         req = StartInlineRunRequest(**_INLINE_BASE_KWARGS)
         assert req.evaluation_mode == "judge"
 
-    def test_inline_request_accepts_ground_truth(self):
-        """Given a StartInlineRunRequest with evaluation_mode='ground_truth',
-        When the request is constructed,
-        Then evaluation_mode should be 'ground_truth'.
-        """
-        req = StartInlineRunRequest(
-            **_INLINE_BASE_KWARGS, evaluation_mode="ground_truth"
-        )
-        assert req.evaluation_mode == "ground_truth"
+
+# ── Grounding Rollup Tests ───────────────────────────────────────
 
 
-# ── Mode-Based Status Override Tests ─────────────────────────────
+class TestGroundingRollup:
+    """Tests for the combined Judge + Grounding rollup logic.
 
+    GT is additive: grounding applies regardless of evaluation_mode when GT
+    data is present. Judge 'failed'/'needs_review' is authoritative.
+    """
 
-class TestGroundTruthModeStatusOverride:
-    """Tests for the mode-based status override logic in _execute_scenarios."""
-
-    def test_ground_truth_mode_passes_when_grounding_passes(self):
-        """Given evaluation_mode='ground_truth' and a grounding verdict of 'pass',
-        When the mode-based status override is applied,
-        Then the result status should be 'passed' regardless of the judge verdict.
+    def test_grounding_runs_in_judge_mode_when_gt_present(self):
+        """Given evaluation_mode='judge' and a passing grounding result,
+        When the grounding rollup is applied,
+        Then the status should be upgraded to 'passed' (GT is additive, not mode-gated).
         """
         result = {
-            "status": "failed",  # Judge said fail
-            "grounding_result": GroundingResult(
-                verdict="pass",
-                total_claims=3,
-                passed_claims=3,
-                failed_claims=0,
-                unmatched_claims=0,
-            ),
+            "status": "passed",
+            "grounding_result": GroundingResult(verdict="pass", total_claims=3, passed_claims=3),
         }
-        apply_mode_override(result, "ground_truth")
+        apply_grounding_rollup(result)
         assert result["status"] == "passed"
 
-    def test_ground_truth_mode_fails_when_grounding_fails(self):
-        """Given evaluation_mode='ground_truth' and a grounding verdict of 'fail',
-        When the mode-based status override is applied,
-        Then the result status should be 'failed'.
+    def test_partial_grounding_plus_passed_judge_yields_needs_review(self):
+        """Given a passed judge verdict and partial grounding,
+        When the rollup is applied,
+        Then the status should be 'needs_review' (not 'failed').
         """
         result = {
-            "status": "passed",  # Judge said pass
+            "status": "passed",
             "grounding_result": GroundingResult(
-                verdict="fail",
-                total_claims=3,
-                passed_claims=1,
-                failed_claims=2,
-                unmatched_claims=0,
+                verdict="partial", total_claims=4, passed_claims=2, failed_claims=1, unmatched_claims=1
             ),
         }
-        apply_mode_override(result, "ground_truth")
-        assert result["status"] == "failed"
-
-    def test_ground_truth_mode_fails_when_grounding_partial(self):
-        """Given evaluation_mode='ground_truth' and a grounding verdict of 'partial',
-        When the mode-based status override is applied,
-        Then the result status should be 'failed'.
-        """
-        result = {
-            "status": "passed",  # Judge said pass
-            "grounding_result": GroundingResult(
-                verdict="partial",
-                total_claims=4,
-                passed_claims=2,
-                failed_claims=1,
-                unmatched_claims=1,
-            ),
-        }
-        apply_mode_override(result, "ground_truth")
-        assert result["status"] == "failed"
-
-    def test_ground_truth_mode_keeps_judge_status_when_no_claims(self):
-        """Given evaluation_mode='ground_truth' and a grounding verdict of 'no_claims',
-        When the mode-based status override is applied,
-        Then the result status should remain the judge-derived status (fallback).
-        """
-        result = {
-            "status": "needs_review",  # Judge-derived status
-            "grounding_result": GroundingResult(
-                verdict="no_claims",
-                total_claims=0,
-                passed_claims=0,
-                failed_claims=0,
-                unmatched_claims=0,
-            ),
-        }
-        apply_mode_override(result, "ground_truth")
+        apply_grounding_rollup(result)
         assert result["status"] == "needs_review"
 
-    def test_ground_truth_mode_keeps_judge_status_when_no_grounding_result(self):
-        """Given evaluation_mode='ground_truth' but no grounding_result on the result,
-        When the mode-based status override is applied,
-        Then the result status should remain unchanged (no override).
-        """
-        result = {"status": "passed"}
-        apply_mode_override(result, "ground_truth")
-        assert result["status"] == "passed"
-
-
-class TestJudgeModeIgnoresGrounding:
-    """Tests verifying judge mode does not use grounding for status override."""
-
-    def test_judge_mode_ignores_grounding(self):
-        """Given evaluation_mode='judge' and a grounding result with verdict 'fail',
-        When the mode-based status override is applied,
-        Then the result status should remain 'passed' (judge verdict is authoritative).
+    def test_fail_grounding_plus_passed_judge_yields_failed(self):
+        """Given a passed judge verdict and a fail grounding result,
+        When the rollup is applied,
+        Then the status should be 'failed'.
         """
         result = {
-            "status": "passed",  # Judge said pass
+            "status": "passed",
             "grounding_result": GroundingResult(
-                verdict="fail",
-                total_claims=5,
-                passed_claims=1,
-                failed_claims=4,
-                unmatched_claims=0,
+                verdict="fail", total_claims=3, passed_claims=0, failed_claims=3
             ),
         }
-        apply_mode_override(result, "judge")
-        assert result["status"] == "passed"
-
-    def test_judge_mode_preserves_failed_status_with_passing_grounding(self):
-        """Given evaluation_mode='judge' and grounding verdict 'pass',
-        When the mode-based status override is applied,
-        Then the result status should remain 'failed' if the judge said fail.
-        """
-        result = {
-            "status": "failed",  # Judge said fail
-            "grounding_result": GroundingResult(
-                verdict="pass",
-                total_claims=3,
-                passed_claims=3,
-                failed_claims=0,
-                unmatched_claims=0,
-            ),
-        }
-        apply_mode_override(result, "judge")
+        apply_grounding_rollup(result)
         assert result["status"] == "failed"
 
-
-# ── Criteria Replacement Tests ───────────────────────────────────
-
-
-class TestJudgeCriteriaReplacement:
-    """Tests for trivial judge criteria replacement in ground_truth mode."""
-
-    def test_judge_criteria_replaced_in_ground_truth_mode(self):
-        """Given a scenario with custom judge_criteria and evaluation_mode='ground_truth',
-        When the criteria replacement logic is applied,
-        Then the scenario's judge_criteria should be replaced with the trivial criterion,
-        And the original criteria should be returned for later restoration.
+    def test_pass_grounding_plus_passed_judge_stays_passed(self):
+        """Given a passed judge verdict and a pass grounding result,
+        When the rollup is applied,
+        Then the status should remain 'passed'.
         """
-        scenario = {
-            "name": "Test scenario",
-            "judge_criteria": [
-                "Q must cite the correct CEO name",
-                "Q must provide the revenue figure within 1%",
-            ],
+        result = {
+            "status": "passed",
+            "grounding_result": GroundingResult(verdict="pass", total_claims=2, passed_claims=2),
         }
-        original_criteria = apply_criteria_replacement(scenario, "ground_truth")
+        apply_grounding_rollup(result)
+        assert result["status"] == "passed"
 
-        # Criteria should be replaced
-        assert scenario["judge_criteria"] == [
-            "Q must provide a response to the user's query"
-        ]
-        # Original criteria should be preserved for restoration
-        assert original_criteria == [
-            "Q must cite the correct CEO name",
-            "Q must provide the revenue figure within 1%",
-        ]
-
-    def test_judge_criteria_not_replaced_in_judge_mode(self):
-        """Given a scenario with custom judge_criteria and evaluation_mode='judge',
-        When the criteria replacement logic is applied,
-        Then the scenario's judge_criteria should remain unchanged.
+    def test_no_claims_grounding_judge_verdict_stands(self):
+        """Given a grounding result with no_claims,
+        When the rollup is applied,
+        Then the judge verdict should stand unchanged regardless of mode.
         """
-        original = [
-            "Q must cite the correct CEO name",
-            "Q must provide the revenue figure within 1%",
-        ]
-        scenario = {
-            "name": "Test scenario",
-            "judge_criteria": list(original),  # copy
+        result = {
+            "status": "needs_review",
+            "grounding_result": GroundingResult(verdict="no_claims"),
         }
-        returned = apply_criteria_replacement(scenario, "judge")
+        apply_grounding_rollup(result)
+        assert result["status"] == "needs_review"
 
-        assert scenario["judge_criteria"] == original
-        assert returned is None
-
-    def test_criteria_restoration_after_ground_truth_execution(self):
-        """Given a scenario whose criteria were replaced in ground_truth mode,
-        When the original criteria are restored after execution,
-        Then the scenario should have its original judge_criteria back.
+    def test_judge_failed_plus_passing_grounding_stays_failed(self):
+        """Given a failed judge verdict and a passing grounding result,
+        When the rollup is applied,
+        Then the status should remain 'failed' (judge failure is authoritative).
         """
-        scenario = {
-            "name": "Test scenario",
-            "judge_criteria": ["Q must answer accurately"],
+        result = {
+            "status": "failed",
+            "grounding_result": GroundingResult(verdict="pass", total_claims=3, passed_claims=3),
         }
-        original_criteria = apply_criteria_replacement(scenario, "ground_truth")
+        apply_grounding_rollup(result)
+        assert result["status"] == "failed"
 
-        # Simulate execution happened here...
+    def test_judge_needs_review_plus_any_grounding_stays_needs_review(self):
+        """Given a needs_review judge verdict and a passing grounding result,
+        When the rollup is applied,
+        Then the status should remain 'needs_review' (judge is authoritative).
+        """
+        result = {
+            "status": "needs_review",
+            "grounding_result": GroundingResult(verdict="pass", total_claims=3, passed_claims=3),
+        }
+        apply_grounding_rollup(result)
+        assert result["status"] == "needs_review"
 
-        # Restore original criteria (as the executor does)
-        if original_criteria is not None:
-            scenario["judge_criteria"] = original_criteria
-
-        assert scenario["judge_criteria"] == ["Q must answer accurately"]
-
-
-# ── Evaluation Mode on Result Dict ───────────────────────────────
-
-
-class TestEvaluationModeOnResult:
-    """Tests verifying evaluation_mode is stored on result dicts."""
-
-    def test_evaluation_mode_stored_on_result_judge(self):
-        """Given evaluation_mode='judge',
-        When the mode override logic runs,
-        Then the result dict should contain evaluation_mode='judge'.
+    def test_no_grounding_result_status_unchanged(self):
+        """Given a result with no grounding_result,
+        When the rollup is applied,
+        Then the status should remain unchanged.
         """
         result = {"status": "passed"}
-        apply_mode_override(result, "judge")
-        assert result["evaluation_mode"] == "judge"
-
-    def test_evaluation_mode_stored_on_result_ground_truth(self):
-        """Given evaluation_mode='ground_truth',
-        When the mode override logic runs,
-        Then the result dict should contain evaluation_mode='ground_truth'.
-        """
-        result = {"status": "passed"}
-        apply_mode_override(result, "ground_truth")
-        assert result["evaluation_mode"] == "ground_truth"
-
-    def test_html_export_includes_evaluation_mode(self):
-        """Given a result dict with evaluation_mode set,
-        When an HTML export JSONL record is built (mimicking _generate_html_export),
-        Then the JSONL record should include the evaluation_mode field.
-        """
-        # Simulate what _generate_html_export does (line ~1816):
-        # jsonl_record["evaluation_mode"] = result.get("evaluation_mode", "judge")
-        result_judge = {"evaluation_mode": "judge", "status": "passed"}
-        result_gt = {"evaluation_mode": "ground_truth", "status": "failed"}
-        result_default = {"status": "passed"}
-
-        jsonl_judge = {"evaluation_mode": result_judge.get("evaluation_mode", "judge")}
-        jsonl_gt = {"evaluation_mode": result_gt.get("evaluation_mode", "judge")}
-        jsonl_default = {"evaluation_mode": result_default.get("evaluation_mode", "judge")}
-
-        assert jsonl_judge["evaluation_mode"] == "judge"
-        assert jsonl_gt["evaluation_mode"] == "ground_truth"
-        assert jsonl_default["evaluation_mode"] == "judge"  # defaults to judge
+        apply_grounding_rollup(result)
+        assert result["status"] == "passed"
 
 
 # ── GroundingResult Dataclass Tests ──────────────────────────────
 
 
 class TestGroundingResultDataclass:
-    """Tests for GroundingResult construction used in mode override."""
+    """Tests for GroundingResult construction used in the rollup."""
 
     def test_grounding_result_has_verdict_attribute(self):
         """Given a GroundingResult instance,
         When hasattr is checked for 'verdict',
-        Then it should return True (needed for mode-based override).
+        Then it should return True (needed for rollup logic).
         """
         gr = GroundingResult(verdict="pass")
         assert hasattr(gr, "verdict")

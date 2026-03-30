@@ -303,8 +303,8 @@ class TestFullPipelineUnstructured:
              "unit": None, "period_context": None, "quote": "in Portland, Oregon"},
         ]})
         mock_semantic = json.dumps({"results": [
-            {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith"},
-            {"claim_index": 1, "verdict": "pass", "matched_gt_value": "Portland, Oregon"},
+            {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith", "relevant_excerpt": "founded by Jane Smith"},
+            {"claim_index": 1, "verdict": "pass", "matched_gt_value": "Portland, Oregon", "relevant_excerpt": "in Portland, Oregon"},
         ]})
 
         with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
@@ -331,7 +331,7 @@ class TestFullPipelineUnstructured:
              "unit": None, "period_context": None, "quote": "based in New York"},
         ]})
         mock_semantic = json.dumps({"results": [
-            {"claim_index": 0, "verdict": "fail", "matched_gt_value": "Portland, Oregon"},
+            {"claim_index": 0, "verdict": "fail", "matched_gt_value": "Portland, Oregon", "relevant_excerpt": "headquartered in Portland, Oregon"},
         ]})
 
         with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
@@ -373,7 +373,7 @@ class TestFullPipelineMixed:
         ]})
         # Semantic batch only receives the unmatched Founder claim (index 0 in the batch)
         mock_semantic = json.dumps({"results": [
-            {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith"},
+            {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith", "relevant_excerpt": "founded by Jane Smith"},
         ]})
 
         with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:

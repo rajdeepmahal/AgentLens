@@ -128,6 +128,7 @@ export default function ScenarioDetailPanel({
   const [iframeHeight, setIframeHeight] = useState(300);
 
   useEffect(() => {
+    setIframeHeight(300); // reset height whenever scenario/URL changes
     if (!widgetHtmlUrl) return;
     const handler = (event: MessageEvent): void => {
       if (

@@ -30,6 +30,11 @@ except ImportError:
     _GTIndexBuilder = None  # type: ignore[assignment]
     _ConfidenceScorer = None  # type: ignore[assignment]
 
+try:
+    from app.services.period_normalizer import period_match_score as _period_match_score
+except ImportError:
+    _period_match_score = None  # type: ignore[assignment]
+
 # NOTE: claim_verifiers imports GroundedEvaluator, so we must defer
 # its import to avoid a circular dependency. Imported lazily inside
 # _try_extended_verifiers() and _get_detect_unit_from_header().
@@ -165,11 +170,14 @@ Rules:
 - For categorical claims, match the substance not exact wording ("Tim Cook" matches "Timothy Donald Cook").
 - For dates, match within reasonable precision (year matches if day isn't in GT).
 - Be strict about factual accuracy but lenient about phrasing.
+- CRITICAL: For every "pass" or "fail" verdict you MUST provide a non-empty relevant_excerpt — copy
+  the verbatim sentence(s) from the ground truth that support or contradict the claim. If you cannot
+  find relevant text in the ground truth, use "unmatched" instead of guessing.
 
 Return ONLY valid JSON — an array with one result per claim (same order):
 {"results": [
-  {"claim_index": 0, "verdict": "pass"|"fail"|"unmatched", "matched_gt_value": <GT value or null>, "reasoning": "brief explanation"},
-  {"claim_index": 1, "verdict": "unmatched", "matched_gt_value": null, "reasoning": "..."},
+  {"claim_index": 0, "verdict": "pass"|"fail"|"unmatched", "matched_gt_value": <GT value or null>, "reasoning": "brief explanation", "relevant_excerpt": "verbatim text from GT, or null if unmatched"},
+  {"claim_index": 1, "verdict": "unmatched", "matched_gt_value": null, "reasoning": "...", "relevant_excerpt": null},
   ...
 ]}"""
 
@@ -216,6 +224,17 @@ class GroundedEvaluator:
         llm_api_key: str,
     ) -> GroundingResult:
         """Run the full grounding evaluation pipeline."""
+
+        # Auto-upgrade: if GT has BOTH structured rows and raw text, always run both
+        # paths so unmatched structured claims get a semantic fallback. This cannot
+        # cause regressions — it only adds a backstop for claims that would otherwise
+        # stay unmatched at the end of the pipeline.
+        if gt_rows and gt_raw_text and content_mode == "structured":
+            logger.info(
+                "content_mode auto-upgraded 'structured' → 'mixed': "
+                f"GT has {len(gt_rows)} rows AND {len(gt_raw_text)} chars raw text"
+            )
+            content_mode = "mixed"
 
         # Detect GT format for structured data
         is_pivoted, metric_col, value_col = self._detect_gt_format(gt_columns)
@@ -302,6 +321,12 @@ class GroundedEvaluator:
         if not claims_raw:
             return GroundingResult(verdict="no_claims")
 
+        # Compute extraction coverage before deduplication so the verifiable
+        # sentence count is compared against the full (pre-dedup) extraction.
+        extraction_coverage, coverage_warning = self._compute_extraction_coverage(
+            agent_response, claims_raw
+        )
+
         # ── New: Build column unit map from GT headers ────────────
         gt_column_units: Dict[str, Any] = {}
         _detect_unit = _get_detect_unit_from_header()
@@ -331,23 +356,50 @@ class GroundedEvaluator:
                 unique_claims.append(claim)
             claims_raw = unique_claims
 
-        # Evaluate each claim (structured first, then batch semantic)
+        # ── SQL verifier: build once, use for all claims ──────────
+        # Only for flat (non-pivoted) structured tables. Pivoted financial
+        # data stays on the existing attribute-resolution path.
+        sql_verifier = None
+        entity_context = None
+        if content_mode in ("structured", "mixed") and gt_rows and not is_pivoted:
+            try:
+                from app.services.gt_sql_verifier import GTSQLVerifier
+                sql_verifier = GTSQLVerifier(gt_rows, gt_columns)
+                entity_context = sql_verifier.detect_entity_context(user_query)
+                if entity_context:
+                    logger.info(
+                        f"SQL verifier: entity context detected — "
+                        f'{entity_context["col"]}="{entity_context["value"]}"'
+                    )
+                else:
+                    logger.info("SQL verifier: no entity context detected in user query")
+            except Exception as _sql_init_err:
+                logger.warning(f"GTSQLVerifier init failed (will use fuzzy path): {_sql_init_err}")
+                sql_verifier = None
+
+        # Evaluate each claim (SQL first, then structured fuzzy, then batch semantic)
         claim_results: List[GroundingClaimResult] = []
-        for claim in claims_raw:
-            result = await self._evaluate_claim(
-                claim=claim,
-                gt_rows=gt_rows,
-                gt_columns=gt_columns,
-                content_mode=content_mode,
-                synonym_map=synonym_map or {},
-                metric_resolution_map=metric_resolution_map,
-                tolerance=tolerance,
-                tolerance_mode=tolerance_mode,
-                is_pivoted=is_pivoted,
-                metric_col=metric_col,
-                value_col=value_col,
-            )
-            claim_results.append(result)
+        try:
+            for claim in claims_raw:
+                result = await self._evaluate_claim(
+                    claim=claim,
+                    gt_rows=gt_rows,
+                    gt_columns=gt_columns,
+                    content_mode=content_mode,
+                    synonym_map=synonym_map or {},
+                    metric_resolution_map=metric_resolution_map,
+                    tolerance=tolerance,
+                    tolerance_mode=tolerance_mode,
+                    is_pivoted=is_pivoted,
+                    metric_col=metric_col,
+                    value_col=value_col,
+                    sql_verifier=sql_verifier,
+                    entity_context=entity_context,
+                )
+                claim_results.append(result)
+        finally:
+            if sql_verifier is not None:
+                sql_verifier.close()
 
         # Batch semantic verification for unmatched claims (ONE LLM call)
         needs_semantic = (
@@ -372,9 +424,16 @@ class GroundedEvaluator:
                     claim_results[idx].matched_gt_value = sem_result.get("matched_gt_value")
                     claim_results[idx].verdict = sem_result["verdict"]
                     claim_results[idx].match_method = "semantic"
+                    if sem_result.get("relevant_excerpt"):
+                        claim_results[idx].relevant_excerpt = sem_result["relevant_excerpt"]
                     # Multi-doc provenance from semantic verification
                     if sem_result.get("source_document"):
                         claim_results[idx].source_document = sem_result["source_document"]
+
+        # Stamp final unmatched_reason on every still-unmatched claim
+        for cr in claim_results:
+            if cr.verdict == "unmatched" and cr.unmatched_reason is None:
+                cr.unmatched_reason = "semantic_not_found" if needs_semantic else "all_paths_exhausted"
 
         # ── New: Compute confidence scores for all claims ─────
         if _ConfidenceScorer is not None:
@@ -433,7 +492,76 @@ class GroundedEvaluator:
             unmatched_claims=unmatched,
             weighted_score=weighted_score,
             dedup_count=dedup_count,
+            extraction_coverage=extraction_coverage,
+            coverage_warning=coverage_warning,
         )
+
+    # ── Extraction coverage estimation ──────────────────────
+
+    @staticmethod
+    def _compute_extraction_coverage(
+        agent_response: str,
+        extracted_claims: List[Dict[str, Any]],
+    ) -> Tuple[float, Optional[str]]:
+        """
+        Estimate how thoroughly claims were extracted from the agent response.
+
+        Counts sentences that appear verifiable (contain numbers, currencies,
+        dates, or fiscal period references) and compares against the number of
+        extracted claims. A low ratio suggests the extraction may have missed
+        facts — the agent said more than we checked.
+
+        Returns (coverage_ratio 0-1, warning_message or None).
+        This is purely informational — it never affects claim verdicts.
+        """
+        if not agent_response or not extracted_claims:
+            return 1.0, None
+
+        # Split on sentence-ending punctuation
+        sentences = re.split(r'[.!?\n]+', agent_response)
+        sentences = [s.strip() for s in sentences if len(s.strip()) > 15]
+
+        if not sentences:
+            return 1.0, None
+
+        # Patterns that signal a verifiable fact.
+        # Note: no trailing \b after the unit group — % and currency symbols are
+        # non-word chars, so \b would fail at end-of-string or before whitespace.
+        _NUMERIC = re.compile(
+            r'\b\d+(?:[.,]\d+)?\s*(?:%|percent|million|billion|trillion|USD|EUR|GBP|CAD|bps)'
+            r'|\$[\d,]+',
+            re.IGNORECASE,
+        )
+        _DATE_PERIOD = re.compile(
+            r'\bQ[1-4]\b|\bFY\s*\d{2,4}\b|\bH[12]\s+\d{4}\b'
+            r'|\b20\d{2}\b|\b19\d{2}\b'
+            r'|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b',
+            re.IGNORECASE,
+        )
+        _LARGE_NUMBER = re.compile(r'\b\d[\d,]{4,}\b')
+
+        verifiable_count = 0
+        for sentence in sentences:
+            if _NUMERIC.search(sentence) or _DATE_PERIOD.search(sentence) or _LARGE_NUMBER.search(sentence):
+                verifiable_count += 1
+
+        if verifiable_count == 0:
+            return 1.0, None
+
+        n_claims = len(extracted_claims)
+        # Coverage: extracted claims / verifiable sentences (capped at 1.0)
+        coverage = min(1.0, n_claims / verifiable_count)
+
+        warning: Optional[str] = None
+        if coverage < 0.5 and verifiable_count >= 3:
+            warning = (
+                f"Low extraction coverage: {n_claims} claim(s) extracted for "
+                f"~{verifiable_count} verifiable sentence(s). "
+                "Some facts in the agent response may not have been checked."
+            )
+            logger.warning(warning)
+
+        return round(coverage, 3), warning
 
     # ── Claim extraction ─────────────────────────────────────
 
@@ -543,6 +671,8 @@ class GroundedEvaluator:
         is_pivoted: bool,
         metric_col: Optional[str],
         value_col: Optional[str],
+        sql_verifier: Optional[Any] = None,
+        entity_context: Optional[Dict[str, Any]] = None,
     ) -> GroundingClaimResult:
         """
         Evaluate a single claim using structured verification only.
@@ -580,6 +710,13 @@ class GroundedEvaluator:
             result.explanation = f"Claim '{attribute}' has no extracted value."
             return result
 
+        # Hedging-aware tolerance: claims using approximate language ("approximately",
+        # "roughly", "around", "estimated", etc.) are compared with a wider tolerance
+        # band to prevent false failures when the agent is correctly conveying
+        # a ballpark figure. Multiplier 2.5× gives enough room for genuine hedges
+        # without letting wild mismatches through.
+        effective_tolerance = tolerance * 2.5 if result.hedging else tolerance
+
         # Build GT field name list for suggestions
         if is_pivoted and metric_col:
             all_gt_field_names = sorted({
@@ -594,6 +731,23 @@ class GroundedEvaluator:
 
         resolution_steps: List[str] = []
 
+        # ── SQL fast-path (flat structured tables only) ────────────
+        # Runs before fuzzy matching. Returns None when it can't handle
+        # the claim — execution falls through to the existing path.
+        if sql_verifier is not None:
+            try:
+                sql_result = sql_verifier.verify(claim, entity_context)
+                if sql_result is not None:
+                    result.verdict = sql_result["verdict"]
+                    result.matched_gt_value = sql_result.get("matched_gt_value")
+                    result.match_method = sql_result["match_method"]
+                    result.explanation = sql_result.get("explanation", "")
+                    result.sql_query = sql_result.get("sql_query")
+                    result.resolution_path = f"sql_verify -> {sql_result['match_method']}"
+                    return result
+            except Exception as _sql_err:
+                logger.warning(f"SQL verifier error for claim '{attribute}': {_sql_err}")
+
         # Try structured verification (if we have tabular GT)
         if content_mode in ("structured", "mixed") and gt_rows:
             resolution_steps.append("structured_verify")
@@ -606,7 +760,7 @@ class GroundedEvaluator:
                 gt_columns=gt_columns,
                 synonym_map=synonym_map,
                 metric_resolution_map=metric_resolution_map,
-                tolerance=tolerance,
+                tolerance=effective_tolerance,
                 tolerance_mode=tolerance_mode,
                 is_pivoted=is_pivoted,
                 metric_col=metric_col,
@@ -679,7 +833,7 @@ class GroundedEvaluator:
                 gt_columns=gt_columns,
                 synonym_map=synonym_map or {},
                 metric_resolution_map=metric_resolution_map,
-                tolerance=tolerance,
+                tolerance=effective_tolerance,
                 tolerance_mode=tolerance_mode,
                 is_pivoted=is_pivoted,
                 metric_col=metric_col,
@@ -709,6 +863,31 @@ class GroundedEvaluator:
             else:
                 result.explanation = (
                     f"Claim '{attribute}' could not be matched to any ground truth field."
+                )
+
+        # Diagnose WHY a claim is unmatched so users can act on it.
+        # We distinguish attribute-resolution failure (wrong column name) from value-not-found
+        # (column resolved but value absent) — these require different fixes.
+        if result.verdict == "unmatched":
+            if not (content_mode in ("structured", "mixed") and gt_rows):
+                result.unmatched_reason = "no_structured_gt"
+            else:
+                # Quick re-check of attribute resolution to determine failure mode.
+                # _resolve_synonym is CPU-only and O(n_columns) — fast enough here.
+                if is_pivoted and metric_col:
+                    _metric_vals = list({
+                        str(row.get(metric_col, "")).strip()
+                        for row in gt_rows if row.get(metric_col)
+                    })
+                    _resolved = self._resolve_synonym(
+                        attribute, synonym_map, _metric_vals, metric_resolution_map
+                    )
+                else:
+                    _resolved = self._resolve_synonym(
+                        attribute, synonym_map, gt_columns, metric_resolution_map
+                    )
+                result.unmatched_reason = (
+                    "value_not_in_gt" if _resolved else "attribute_not_resolved"
                 )
 
         return result
@@ -1531,9 +1710,24 @@ class GroundedEvaluator:
                 verdict = item.get("verdict", "unmatched")
                 if verdict not in ("pass", "fail", "unmatched"):
                     verdict = "unmatched"
+
+                # Hallucination guard: a pass/fail verdict with no cited excerpt means the
+                # LLM couldn't actually find supporting text and is guessing. Downgrade to
+                # unmatched so it falls back to the "not found in GT" path rather than a
+                # fabricated confirmation.
+                relevant_excerpt = str(item.get("relevant_excerpt") or "").strip()
+                if verdict in ("pass", "fail") and not relevant_excerpt:
+                    logger.warning(
+                        f"Semantic claim {idx}: verdict='{verdict}' with no relevant_excerpt "
+                        f"— downgrading to 'unmatched' to prevent hallucination"
+                    )
+                    verdict = "unmatched"
+                    relevant_excerpt = ""
+
                 result_entry: Dict[str, Any] = {
                     "verdict": verdict,
                     "matched_gt_value": item.get("matched_gt_value"),
+                    "relevant_excerpt": relevant_excerpt or None,
                 }
                 # Multi-doc provenance: attach source_document
                 if use_rag and per_claim_source_docs and 0 <= idx < len(per_claim_source_docs):
@@ -2215,6 +2409,17 @@ class GroundedEvaluator:
             common_words = ctx_words & val_words
             if common_words:
                 score += 3 * len(common_words)
+
+            # ── Period normalization bonus ─────────────────────────
+            # When the claim's context string and a cell value both parse to
+            # the same normalized period (e.g., "Q2 FY25" == "Q2 2025"),
+            # grant a bonus so the right GT row wins the disambiguation race.
+            # This is purely additive — returns 0 when either side can't be
+            # parsed, so existing token-based scoring is unaffected.
+            if _period_match_score is not None:
+                period_bonus = _period_match_score(context, val_str)
+                if period_bonus > 0:
+                    score += period_bonus
 
         return score
 

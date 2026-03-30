@@ -286,7 +286,8 @@ class TestGroundTruthCRUD:
         assert "deleted" in response.json()["message"].lower()
         assert not real_file.exists()
 
-    def test_delete_missing_returns_404(self, client):
-        """When deleting a missing file, then 404 is returned."""
+    def test_delete_missing_returns_200(self, client):
+        """When deleting a missing file, then 200 is returned (idempotent — file already gone)."""
         response = client.delete("/api/ground-truth/files/nonexistent")
-        assert response.status_code == 404
+        assert response.status_code == 200
+        assert "deleted" in response.json()["message"].lower()

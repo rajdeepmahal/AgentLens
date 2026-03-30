@@ -675,7 +675,7 @@ class HTMLViewer:
 
         # Pre-compute conditional HTML blocks outside the main f-string
         # so that nested f-strings are not required (Python 3.11 compat).
-        show_grounding_stats = has_grounding and run_evaluation_mode == "ground_truth"
+        show_grounding_stats = has_grounding
         grounding_stats_html = (
             f'<div class="stat-card grounding-pass">'
             f'<div class="stat-label">GT Verified</div>'
@@ -1231,6 +1231,148 @@ class HTMLViewer:
             align-items: center;
             gap: 12px;
             margin-bottom: 8px;
+        }}
+
+        /* ── Grounding claims card UI ────────────────────────── */
+        .gc-header {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }}
+        .gc-stats {{
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }}
+        .gc-stat {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font: var(--md-sys-typescale-label-medium);
+            padding: 4px 10px;
+            border-radius: 20px;
+        }}
+        .gc-stat.pass {{ background: #E8F5E9; color: #2E7D32; }}
+        .gc-stat.fail {{ background: #FFEBEE; color: #C62828; }}
+        .gc-stat.unmatched {{ background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }}
+        html.dark .gc-stat.pass {{ background: #1B5E2033; color: #A5D6A7; }}
+        html.dark .gc-stat.fail {{ background: #B71C1C33; color: #EF9A9A; }}
+        html.dark .gc-stat.unmatched {{ background: rgba(255,255,255,0.06); color: var(--md-sys-color-on-surface-variant); }}
+
+        .gc-group-label {{
+            font: var(--md-sys-typescale-label-medium);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--md-sys-color-on-surface-variant);
+            margin: 16px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        }}
+
+        .gc-card {{
+            border-radius: 10px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-left-width: 4px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            background: var(--md-sys-color-surface);
+        }}
+        .gc-card.pass {{ border-left-color: #43A047; }}
+        .gc-card.fail {{ border-left-color: var(--md-sys-color-error); }}
+        .gc-card.partial {{ border-left-color: #FB8C00; }}
+        .gc-card.unmatched {{ border-left-color: var(--md-sys-color-outline); }}
+        html.dark .gc-card {{ background: var(--md-sys-color-surface-container); }}
+
+        .gc-card-top {{
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 14px 8px;
+        }}
+        .gc-claim-text {{
+            font: var(--md-sys-typescale-body-medium);
+            color: var(--md-sys-color-on-surface);
+            flex: 1;
+            line-height: 1.5;
+        }}
+        .gc-verdict-pill {{
+            flex-shrink: 0;
+            font: var(--md-sys-typescale-label-medium);
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }}
+        .gc-verdict-pill.pass {{ background: #E8F5E9; color: #2E7D32; }}
+        .gc-verdict-pill.fail {{ background: #FFEBEE; color: #C62828; }}
+        .gc-verdict-pill.partial {{ background: #FFF3E0; color: #E65100; }}
+        .gc-verdict-pill.unmatched {{ background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }}
+        html.dark .gc-verdict-pill.pass {{ background: #1B5E2033; color: #A5D6A7; }}
+        html.dark .gc-verdict-pill.fail {{ background: #B71C1C33; color: #EF9A9A; }}
+        html.dark .gc-verdict-pill.partial {{ background: #E6510033; color: #FFCC80; }}
+        html.dark .gc-verdict-pill.unmatched {{ background: rgba(255,255,255,0.06); color: var(--md-sys-color-on-surface-variant); }}
+
+        .gc-card-body {{
+            padding: 4px 14px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }}
+        .gc-row {{
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 4px 8px;
+            font: var(--md-sys-typescale-body-small);
+            align-items: baseline;
+        }}
+        .gc-label {{
+            font-weight: 500;
+            color: var(--md-sys-color-on-surface-variant);
+            white-space: nowrap;
+        }}
+        .gc-value {{
+            color: var(--md-sys-color-on-surface);
+            word-break: break-word;
+        }}
+        .gc-value.gt-value {{
+            font-weight: 500;
+        }}
+        .gc-method-chip {{
+            display: inline-block;
+            font: var(--md-sys-typescale-label-medium);
+            font-family: monospace;
+            background: var(--md-sys-color-surface-container-high);
+            color: var(--md-sys-color-on-surface-variant);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+        }}
+        .gc-sql {{
+            margin-top: 4px;
+            background: var(--md-sys-color-surface-container-highest);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--md-sys-color-on-surface-variant);
+            white-space: pre-wrap;
+            word-break: break-all;
+            border: 1px solid var(--md-sys-color-outline-variant);
+        }}
+        html.dark .gc-sql {{
+            background: rgba(0,0,0,0.3);
+            color: #A8B5C8;
+        }}
+        .gc-explanation {{
+            font: var(--md-sys-typescale-body-small);
+            color: var(--md-sys-color-on-surface-variant);
+            font-style: italic;
+            margin-top: 2px;
         }}
 
         /* Legend */
@@ -2969,10 +3111,7 @@ class HTMLViewer:
                         }}
                     </td>
                     <td class="cell-grounding">
-                        ${{evaluationMode === 'judge'
-                            ? '<span style="color: var(--md-sys-color-on-surface-variant); font-style: italic; display: block; text-align: center;">&mdash;</span>'
-                            : groundingHtml
-                        }}
+                        ${{groundingHtml}}
                     </td>
                     <td class="cell-actions">
                         <div class="action-buttons">
@@ -3435,50 +3574,124 @@ class HTMLViewer:
 
             title.textContent = `Factual Grounding — ${{row.testrail_id}}`;
 
-            const verdictClass = g.verdict === 'pass' ? 'pass' : g.verdict === 'fail' ? 'fail' : g.verdict === 'partial' ? 'partial' : 'no_claims';
-            const verdictLabel = g.verdict === 'no_claims' ? 'NO CLAIMS' : g.verdict.toUpperCase();
+            const claims = g.claims || [];
+            const passed  = claims.filter(c => c.verdict === 'pass');
+            const failed  = claims.filter(c => c.verdict === 'fail' || c.verdict === 'partial');
+            const unmatched = claims.filter(c => c.verdict === 'unmatched');
 
-            let html = `<div class="grounding-summary">`;
-            html += `<span class="grounding-badge ${{verdictClass}}">${{verdictLabel}}</span>`;
-            html += `<span>${{g.passed_claims}} of ${{g.total_claims}} claims passed</span>`;
-            html += `</div>`;
+            const overallClass = g.verdict === 'pass' ? 'pass'
+                : g.verdict === 'fail' ? 'fail'
+                : g.verdict === 'partial' ? 'partial'
+                : 'unmatched';
 
-            if (g.claims && g.claims.length > 0) {{
-                html += `<table class="grounding-claims-table">`;
-                html += `<thead><tr>
-                    <th>#</th>
-                    <th>Claim</th>
-                    <th>Type</th>
-                    <th>Extracted</th>
-                    <th>Ground Truth</th>
-                    <th>Delta</th>
-                    <th>Method</th>
-                    <th>Source</th>
-                    <th>Verdict</th>
-                </tr></thead><tbody>`;
+            // ── Header ──
+            let html = `<div class="gc-header">`;
+            html += `<span class="grounding-badge ${{overallClass}}">${{g.verdict === 'no_claims' ? 'NO CLAIMS' : g.verdict.toUpperCase()}}</span>`;
+            html += `<div class="gc-stats">`;
+            if (passed.length)    html += `<span class="gc-stat pass">✓ ${{passed.length}} Verified</span>`;
+            if (failed.length)    html += `<span class="gc-stat fail">✗ ${{failed.length}} Failed</span>`;
+            if (unmatched.length) html += `<span class="gc-stat unmatched">? ${{unmatched.length}} Unmatched</span>`;
+            html += `</div></div>`;
 
-                g.claims.forEach((claim, i) => {{
-                    const cv = claim.verdict || 'unmatched';
-                    const deltaStr = claim.delta != null
-                        ? (claim.delta_percent != null ? `${{claim.delta}} (${{claim.delta_percent}}%)` : String(claim.delta))
-                        : '—';
-                    const sourceDoc = claim.source_document ? escapeHtml(claim.source_document) : '—';
-                    html += `<tr class="claim-row ${{cv}}">
-                        <td>${{i + 1}}</td>
-                        <td title="${{escapeHtml(claim.claim_text)}}">${{escapeHtml(claim.claim_text)}}</td>
-                        <td>${{escapeHtml(claim.claim_type || '')}}</td>
-                        <td>${{escapeHtml(String(claim.extracted_value ?? ''))}}</td>
-                        <td>${{escapeHtml(String(claim.matched_gt_value ?? '—'))}}</td>
-                        <td>${{deltaStr}}</td>
-                        <td>${{escapeHtml(claim.match_method || '—')}}</td>
-                        <td style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant);">${{sourceDoc}}</td>
-                        <td><span class="claim-verdict ${{cv}}">${{cv.toUpperCase()}}</span></td>
-                    </tr>`;
-                }});
+            if (claims.length === 0) {{
+                html += `<p style="color:var(--md-sys-color-on-surface-variant);font-style:italic;">No claims were extracted from the agent response.</p>`;
+                body.innerHTML = html;
+                modal.classList.add('active');
+                return;
+            }}
 
-                html += `</tbody></table>`;
-            }} else {{
-                html += `<p style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">No claims extracted.</p>`;
+            // ── Helper: render one claim card ──
+            function renderCard(claim) {{
+                const cv = claim.verdict || 'unmatched';
+                const isSql = claim.match_method && claim.match_method.startsWith('sql_');
+
+                // Extracted value display
+                let extractedDisplay = '';
+                if (Array.isArray(claim.extracted_value)) {{
+                    extractedDisplay = claim.extracted_value.join(', ');
+                }} else if (claim.extracted_value != null) {{
+                    extractedDisplay = String(claim.extracted_value);
+                }}
+
+                // GT value display (truncate long values)
+                let gtDisplay = '—';
+                if (claim.matched_gt_value != null) {{
+                    const s = String(claim.matched_gt_value);
+                    gtDisplay = s.length > 120 ? s.slice(0, 120) + '…' : s;
+                }}
+
+                // Delta
+                let deltaHtml = '';
+                if (claim.delta != null) {{
+                    const pct = claim.delta_percent != null ? ` (${{claim.delta_percent}}%)` : '';
+                    deltaHtml = `<div class="gc-row">
+                        <span class="gc-label">Delta</span>
+                        <span class="gc-value">${{escapeHtml(String(claim.delta))}}${{escapeHtml(pct)}}</span>
+                    </div>`;
+                }}
+
+                // Method chip + source
+                let methodHtml = claim.match_method
+                    ? `<span class="gc-method-chip">${{escapeHtml(claim.match_method)}}</span>`
+                    : '';
+                if (claim.source_document) {{
+                    methodHtml += ` <span style="font-size:11px;color:var(--md-sys-color-on-surface-variant);">· ${{escapeHtml(claim.source_document)}}</span>`;
+                }}
+                if (isSql) {{
+                    methodHtml = `<span class="gc-method-chip" style="background:#E8F5FF;color:#1565C0;">SQL</span> ` + methodHtml;
+                }}
+
+                // SQL query block
+                const sqlHtml = (isSql && claim.sql_query)
+                    ? `<div class="gc-sql">${{escapeHtml(claim.sql_query)}}</div>`
+                    : '';
+
+                // Explanation (strip the SQL part from explanation if present)
+                let explanationText = claim.explanation || '';
+                const sqlSepIdx = explanationText.indexOf('\n\nSQL:');
+                if (sqlSepIdx !== -1) explanationText = explanationText.slice(0, sqlSepIdx);
+                const explanationHtml = explanationText
+                    ? `<div class="gc-explanation">${{escapeHtml(explanationText)}}</div>`
+                    : '';
+
+                return `
+                <div class="gc-card ${{cv}}">
+                    <div class="gc-card-top">
+                        <div class="gc-claim-text">${{escapeHtml(claim.claim_text || '')}}</div>
+                        <span class="gc-verdict-pill ${{cv}}">${{cv === 'unmatched' ? '?' : cv === 'pass' ? '✓' : '✗'}} ${{cv.toUpperCase()}}</span>
+                    </div>
+                    <div class="gc-card-body">
+                        ${{extractedDisplay ? `<div class="gc-row">
+                            <span class="gc-label">Agent said</span>
+                            <span class="gc-value">${{escapeHtml(extractedDisplay)}}</span>
+                        </div>` : ''}}
+                        ${{gtDisplay !== '—' ? `<div class="gc-row">
+                            <span class="gc-label">Ground truth</span>
+                            <span class="gc-value gt-value">${{escapeHtml(gtDisplay)}}</span>
+                        </div>` : ''}}
+                        ${{deltaHtml}}
+                        ${{methodHtml ? `<div class="gc-row">
+                            <span class="gc-label">Verified by</span>
+                            <span class="gc-value">${{methodHtml}}</span>
+                        </div>` : ''}}
+                        ${{sqlHtml}}
+                        ${{explanationHtml}}
+                    </div>
+                </div>`;
+            }}
+
+            // ── Render groups ──
+            if (passed.length > 0) {{
+                html += `<div class="gc-group-label">✓ Verified (${{passed.length}})</div>`;
+                passed.forEach(c => {{ html += renderCard(c); }});
+            }}
+            if (failed.length > 0) {{
+                html += `<div class="gc-group-label">✗ Failed (${{failed.length}})</div>`;
+                failed.forEach(c => {{ html += renderCard(c); }});
+            }}
+            if (unmatched.length > 0) {{
+                html += `<div class="gc-group-label">? Unmatched — GT has no data for these (${{unmatched.length}})</div>`;
+                unmatched.forEach(c => {{ html += renderCard(c); }});
             }}
 
             body.innerHTML = html;
