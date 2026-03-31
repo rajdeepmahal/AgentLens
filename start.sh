@@ -67,11 +67,6 @@ else
     echo "Dependencies up to date."
 fi
 
-# Ensure Playwright Chromium is installed (even if deps were cached)
-if command -v playwright &> /dev/null; then
-    playwright install chromium > /dev/null 2>&1 || true
-fi
-
 if [ "$1" = "--debug" ]; then
     echo "Starting uvicorn server on port 8000 (debug mode: reload + verbose logging)..."
     uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug &

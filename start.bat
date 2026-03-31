@@ -121,12 +121,6 @@ if "!NEEDS_INSTALL!"=="1" (
     echo Dependencies up to date.
 )
 
-REM Ensure Playwright Chromium is installed (even if deps were cached)
-where playwright >nul 2>&1
-if %errorlevel% equ 0 (
-    playwright install chromium >nul 2>&1
-)
-
 REM Start backend server via launcher script (avoids nested-quote issues)
 set "BACKEND_LAUNCHER=%BACKEND_DIR%\venv\.start_backend.bat"
 (
