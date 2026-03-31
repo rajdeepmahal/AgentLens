@@ -60,9 +60,16 @@ HASH_FILE="venv/.requirements_hash"
 if [ ! -f "$HASH_FILE" ] || [ "$REQUIREMENTS_HASH" != "$(cat "$HASH_FILE")" ]; then
     echo "Installing backend dependencies..."
     pip install -r requirements.txt -q
+    echo "Installing Playwright Chromium browser..."
+    playwright install chromium > /dev/null 2>&1 || true
     echo "$REQUIREMENTS_HASH" > "$HASH_FILE"
 else
     echo "Dependencies up to date."
+fi
+
+# Ensure Playwright Chromium is installed (even if deps were cached)
+if command -v playwright &> /dev/null; then
+    playwright install chromium > /dev/null 2>&1 || true
 fi
 
 if [ "$1" = "--debug" ]; then

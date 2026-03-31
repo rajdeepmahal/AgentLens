@@ -110,12 +110,21 @@ if "!NEEDS_INSTALL!"=="1" (
         pause
         exit /b 1
     )
+    REM Install Playwright Chromium for token fetching
+    echo Installing Playwright Chromium browser...
+    playwright install chromium >nul 2>&1
     REM Save hash
     for /f "skip=1 tokens=*" %%h in ('certutil -hashfile requirements.txt MD5 2^>nul ^| findstr /v "hash"') do (
         echo %%h> "%HASH_FILE%"
     )
 ) else (
     echo Dependencies up to date.
+)
+
+REM Ensure Playwright Chromium is installed (even if deps were cached)
+where playwright >nul 2>&1
+if %errorlevel% equ 0 (
+    playwright install chromium >nul 2>&1
 )
 
 REM Start backend server via launcher script (avoids nested-quote issues)
