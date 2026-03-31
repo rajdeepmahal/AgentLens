@@ -13,14 +13,20 @@ echo "🚀 Starting AgentLens"
 echo "================================================"
 
 # --- Root dependencies (uv sync) ---
+if ! command -v uv &> /dev/null; then
+    echo "📦 'uv' not found — installing automatically..."
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    # Add uv to PATH for current session
+    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+    if ! command -v uv &> /dev/null; then
+        echo "⚠️  uv installation failed — skipping root dependency sync."
+        echo "   Install manually: curl -LsSf https://astral.sh/uv/install.sh | sh"
+    fi
+fi
 if command -v uv &> /dev/null; then
     echo "📦 Installing root dependencies (uv sync)..."
     cd "$PROJECT_ROOT"
     uv sync
-else
-    echo "⚠️  'uv' not found — skipping root dependency sync."
-    echo "   Install uv: curl -LsSf https://astral.sh/uv/install.sh | sh"
-    echo "   Then re-run this script."
 fi
 
 # --- Kill any existing AgentLens processes ---

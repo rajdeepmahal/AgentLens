@@ -36,14 +36,20 @@ if %errorlevel% neq 0 (
 
 REM --- Root dependencies (uv sync) ---
 where uv >nul 2>&1
+if %errorlevel% neq 0 (
+    echo 'uv' not found -- installing automatically...
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    REM Refresh PATH so uv is available in this session
+    set "PATH=%USERPROFILE%\.local\bin;%USERPROFILE%\.cargo\bin;%PATH%"
+)
+where uv >nul 2>&1
 if %errorlevel% equ 0 (
     echo Installing root dependencies ^(uv sync^)...
     cd /d "%PROJECT_ROOT%"
     uv sync
 ) else (
-    echo WARNING: 'uv' not found -- skipping root dependency sync.
-    echo    Install uv: powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
-    echo    Then re-run this script.
+    echo WARNING: uv installation failed -- skipping root dependency sync.
+    echo    Install manually: powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 )
 
 REM --- Kill any existing AgentLens processes ---
