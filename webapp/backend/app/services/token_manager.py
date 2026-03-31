@@ -212,6 +212,10 @@ class TokenManager:
     ) -> Optional[str]:
         """Synchronous token fetch for thread pool execution."""
         try:
+            import sys
+            if sys.platform == "win32":
+                asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+
             from playwright.sync_api import sync_playwright, expect
 
             logger.info(f"Starting browser automation to fetch token from {base_url}...")
