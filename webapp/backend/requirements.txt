@@ -27,9 +27,13 @@ pandas>=2.0.0
 openpyxl>=3.1.0
 pdfplumber>=0.10.0
 python-docx>=1.0.0
+python-pptx>=0.6.21
 PyMuPDF>=1.24.0
 pytesseract>=0.3.10  # also requires system Tesseract: brew install tesseract (macOS) / apt-get install tesseract-ocr (Linux)
 Pillow>=10.0.0
+beautifulsoup4>=4.12.0
+striprtf>=0.0.26
+charset-normalizer>=3.0.0
 
 # Test framework (for scenario execution from webapp)
 langwatch-scenario==0.7.21
@@ -41,3 +45,6 @@ litellm==1.82.0
 
 # Retry logic (required by litellm, not always resolved as transitive dep on Windows)
 tenacity>=8.0.0
+
+# OpenAI SDK (used by scenario framework for chat completion types)
+openai>=1.0.0
