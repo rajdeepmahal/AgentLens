@@ -14,7 +14,7 @@ class HTTPTimeout:
     """HTTP timeout constants in seconds"""
 
     # API request timeouts
-    DEFAULT_API = 120.0          # Default timeout for QAgent/EDS API calls
+    DEFAULT_API = 300.0          # Default timeout for QAgent/EDS API calls (5 min for complex multi-tool scenarios)
     API_AVAILABILITY_CHECK = 10.0  # Quick health check timeout
 
     # File upload timeouts

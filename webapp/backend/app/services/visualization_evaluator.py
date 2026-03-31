@@ -41,6 +41,8 @@ VIZ_TOOLS = {
     "PresentCommentary",
     "present_calendar",
     "PresentCalendar",
+    "present_widget_builder",
+    "PresentWidgetBuilder",
 }
 
 # ── Judge prompt ───────────────────────────────────────────────

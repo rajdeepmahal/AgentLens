@@ -661,7 +661,18 @@ class HTMLViewer:
             if r.get("grounding") and r["grounding"].get("verdict") in ("fail", "partial")
         )
 
+        # Detect if any scenario used present_widget_builder
+        has_widget_builder = any(
+            "present_widget_builder" in r.get("tooling_result", {}).get("tools_called", [])
+            or "PresentWidgetBuilder" in r.get("tooling_result", {}).get("tools_called", [])
+            for r in rows_data
+        )
+
         rows_json = json.dumps(rows_data, ensure_ascii=False)
+        # Escape characters that are valid in JSON but break inline <script> tags:
+        # - backticks would start JS template literals
+        # - </script> would prematurely close the script tag
+        rows_json = rows_json.replace("`", "\\`").replace("</", "<\\/")
 
         # Determine run-level evaluation mode
         eval_modes = set(r.get("evaluation_mode", "judge") for r in rows_data)
@@ -2716,6 +2727,9 @@ class HTMLViewer:
         </div>
     </section>
 
+    {'<!-- Widget Builder Note -->' if has_widget_builder else ''}
+    {'<section class="env-container"><div class="env-card" style="border-left: 4px solid #F59E0B; padding: 16px 20px;"><div style="display: flex; align-items: flex-start; gap: 12px;"><span class="material-icons" style="color: #F59E0B; font-size: 22px; margin-top: 1px;">info</span><div><div style="font: var(--md-sys-typescale-title-medium); margin-bottom: 4px;">Widget Builder Scenarios</div><div style="font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant);">Some scenarios in this run used <strong>present_widget_builder</strong>, which generates a reusable prompt template rather than rendering data directly. These scenarios will show a short confirmation message in the Q-Agent Output column instead of tables or charts. The actual visualization is rendered separately by the Q4 Platform frontend and cannot be captured here.</div></div></div></div></section>' if has_widget_builder else ''}
+
     <!-- Results Table -->
     <section class="table-container">
         <div class="table-scroll">
@@ -3648,7 +3662,7 @@ class HTMLViewer:
 
                 // Explanation (strip the SQL part from explanation if present)
                 let explanationText = claim.explanation || '';
-                const sqlSepIdx = explanationText.indexOf('\n\nSQL:');
+                const sqlSepIdx = explanationText.indexOf('\\n\\nSQL:');
                 if (sqlSepIdx !== -1) explanationText = explanationText.slice(0, sqlSepIdx);
                 const explanationHtml = explanationText
                     ? `<div class="gc-explanation">${{escapeHtml(explanationText)}}</div>`

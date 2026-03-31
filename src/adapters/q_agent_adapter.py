@@ -346,8 +346,20 @@ class QAgent(scenario.AgentAdapter):
                     "message": error_msg,
                 },
             }
+        except httpx.ReadTimeout:
+            timeout_val = self._client_timeout
+            error_msg = f"QAgent request timed out after {timeout_val}s. The prompt may require too many tool calls for the current timeout."
+            logger.error(error_msg)
+            return {
+                "role": "assistant",
+                "content": f"Error: {error_msg}",
+                "error": {
+                    "type": "timeout",
+                    "message": error_msg,
+                },
+            }
         except Exception as e:
-            error_msg = f"Unexpected error: {str(e)}"
+            error_msg = f"Unexpected error ({type(e).__name__}): {str(e) or 'no details'}"
             logger.error(error_msg, exc_info=True)
             return {
                 "role": "assistant",
