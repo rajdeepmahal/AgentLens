@@ -49,7 +49,7 @@ if %errorlevel% equ 0 (
     uv sync
 ) else (
     echo WARNING: uv installation failed -- skipping root dependency sync.
-    echo    Install manually: powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+    echo    Install manually: powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
 )
 
 REM --- Kill any existing AgentLens processes ---
