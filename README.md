@@ -83,12 +83,42 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ## Quick Start
 
-### Prerequisites
+### Option 1: Docker (Recommended)
 
-- **Python 3.11+**
-- **Node.js 18+**
+The easiest way to run AgentLens. All dependencies (Python, Node, Tesseract, Playwright) are handled inside containers — nothing to install on your machine except Docker.
 
-### Get Running
+**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS or Windows)
+
+**First-time setup:**
+```bash
+git clone https://github.com/q4mobile/AgentLens.git
+cd AgentLens
+
+# 1. Create your .env file with JFrog credentials (for Python packages)
+cp .env.example .env
+# 2. Edit .env — add your JFrog user and token
+#    (Get your token from JFrog UI → "Set Me Up" → pypi-capital-connect-platform-virtual → pip)
+
+# 3. Start everything
+docker compose up
+```
+
+First build takes ~3-5 minutes (downloads base images, installs all dependencies). Subsequent starts take seconds.
+
+**Daily usage:**
+```bash
+docker compose up        # start
+docker compose down      # stop
+docker compose up --build  # rebuild after requirements.txt or package.json changes
+```
+
+Hot-reload is enabled — edit code on your machine and changes appear instantly in the running containers.
+
+> **Important:** Make sure no existing AgentLens processes are running on ports 3000/8000 before starting Docker. If you previously used `start.sh` or `start.bat`, stop those processes first.
+
+### Option 2: Bare Metal
+
+If you prefer running without Docker, use the startup scripts directly. Requires Python 3.11+ and Node.js 18+ installed on your machine.
 
 **macOS / Linux:**
 ```bash
@@ -104,7 +134,7 @@ cd AgentLens
 start.bat
 ```
 
-That's it. The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
+The script creates a virtual environment, installs all Python and Node dependencies, and starts both servers.
 
 **Debug mode** — run with `--debug` for auto-reload on code changes and verbose logging:
 
@@ -115,6 +145,8 @@ That's it. The script creates a virtual environment, installs all Python and Nod
 # Windows
 start.bat --debug
 ```
+
+### Services
 
 | Service | URL |
 |---------|-----|

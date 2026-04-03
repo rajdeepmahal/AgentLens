@@ -7,8 +7,9 @@ services:
   backend:
     build:
       context: ./webapp/backend
-      secrets:
-        - pipconf
+      args:
+        - JFROG_USER=${JFROG_USER}
+        - JFROG_TOKEN=${JFROG_TOKEN}
     ports:
       - "8000:8000"
     volumes:
@@ -56,10 +57,3 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-
-# Build secrets — mounts host files during build only, NOT baked into images.
-# ~/.pip/pip.conf routes pip installs through company JFrog (requires auth token).
-# npm uses a committed .npmrc in the frontend dir (JFrog npm allows anonymous reads).
-secrets:
-  pipconf:
-    file: ~/.pip/pip.conf
