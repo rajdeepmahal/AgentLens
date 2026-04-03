@@ -16,8 +16,11 @@ services:
       # Bind-mount source code for hot-reload
       - ./webapp/backend/app:/app/app
       - ./webapp/backend/requirements.txt:/app/requirements.txt
-      # Persistent data (SQLite DB + uploads) lives on host
+      # Persistent data (SQLite DB + uploads) lives on host.
+      # Mounted at both paths because annotation_store.py resolves DB_PATH
+      # via relative ../.. from app/core/, which lands at /webapp_data/ in Docker.
       - ./webapp_data:/app/webapp_data
+      - ./webapp_data:/webapp_data
       # Config files
       - ./config:/app/config
       # Root src/ directory (used by test executor for scenario framework)
@@ -36,7 +39,10 @@ services:
       start_period: 15s
 
   frontend:
-    build: ./webapp/frontend
+    build:
+      context: ./webapp/frontend
+      args:
+        - JFROG_NPM_TOKEN=${JFROG_NPM_TOKEN}
     ports:
       - "3000:3000"
     volumes:

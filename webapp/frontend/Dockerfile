@@ -6,10 +6,12 @@ FROM node:20-slim
 
 WORKDIR /app
 
-# Install dependencies — .npmrc routes installs through company JFrog registry.
-# JFrog npm allows anonymous reads, so no auth token needed.
+# Install dependencies through company JFrog registry.
+# .npmrc has the registry URL; JFROG_NPM_TOKEN is passed from .env via docker-compose.
+ARG JFROG_NPM_TOKEN
 COPY package*.json .npmrc ./
-RUN npm install
+RUN npm config set //artifacts.platform.q4inc.com/artifactory/api/npm/npm-capital-connect-platform-virtual/:_authToken ${JFROG_NPM_TOKEN} \
+    && npm install
 
 EXPOSE 3000
 

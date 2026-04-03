@@ -94,10 +94,10 @@ The easiest way to run AgentLens. All dependencies (Python, Node, Tesseract, Pla
 git clone https://github.com/q4mobile/AgentLens.git
 cd AgentLens
 
-# 1. Create your .env file with JFrog credentials (for Python packages)
+# 1. Create your .env file with JFrog credentials
 cp .env.example .env
-# 2. Edit .env — add your JFrog user and token
-#    (Get your token from JFrog UI → "Set Me Up" → pypi-capital-connect-platform-virtual → pip)
+# 2. Edit .env — add your JFrog tokens for npm and pip
+#    (Get tokens from JFrog UI → "Set Me Up" → select the repo → copy token)
 
 # 3. Start everything
 docker compose up
