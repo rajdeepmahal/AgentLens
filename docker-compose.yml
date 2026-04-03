@@ -1,0 +1,62 @@
+# AgentLens — Local Development
+# Usage: docker compose up
+# First run builds images (~3-5 min). Subsequent runs start in seconds.
+# Hot-reload enabled: edit code on your machine, changes appear instantly.
+
+services:
+  backend:
+    build: ./webapp/backend
+    ports:
+      - "8000:8000"
+    volumes:
+      # Bind-mount source code for hot-reload
+      - ./webapp/backend/app:/app/app
+      - ./webapp/backend/requirements.txt:/app/requirements.txt
+      # Persistent data (SQLite DB + uploads) lives on host
+      - ./webapp_data:/app/webapp_data
+      # Config files
+      - ./config:/app/config
+      # Root src/ directory (used by test executor for scenario framework)
+      - ./src:/app/src
+    tty: true
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app:/app/src
+      - DATABASE_URL=sqlite+aiosqlite:///./webapp_data/qagent_eval.db
+      - UPLOAD_DIR=./webapp_data/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./webapp/frontend
+      secrets:
+        - npmrc
+    ports:
+      - "3000:3000"
+    volumes:
+      # Bind-mount source code for Vite HMR
+      - ./webapp/frontend/src:/app/src
+      - ./webapp/frontend/public:/app/public
+      - ./webapp/frontend/index.html:/app/index.html
+      - ./webapp/frontend/vite.config.ts:/app/vite.config.ts
+      - ./webapp/frontend/tailwind.config.js:/app/tailwind.config.js
+      - ./webapp/frontend/postcss.config.js:/app/postcss.config.js
+      - ./webapp/frontend/tsconfig.json:/app/tsconfig.json
+      - ./webapp/frontend/tsconfig.app.json:/app/tsconfig.app.json
+      - ./webapp/frontend/tsconfig.node.json:/app/tsconfig.node.json
+      # Do NOT mount node_modules — container has its own Linux-native copy
+    environment:
+      # Tell Vite to proxy API calls to the backend container (not 127.0.0.1)
+      - VITE_API_TARGET=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+secrets:
+  npmrc:
+    file: ~/.npmrc
