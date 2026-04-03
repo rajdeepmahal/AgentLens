@@ -57,6 +57,8 @@ services:
       backend:
         condition: service_healthy
 
+# Build secrets — mounts host files during build only, NOT baked into images.
+# ~/.npmrc contains the JFrog registry URL + auth token for npm package scanning.
 secrets:
   npmrc:
     file: ~/.npmrc
