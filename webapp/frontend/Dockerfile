@@ -6,12 +6,10 @@ FROM node:20-slim
 
 WORKDIR /app
 
-# Install dependencies first (cached unless package*.json changes)
-COPY package*.json .
-
-# Mount the host's .npmrc as a build secret to route installs through
-# the company JFrog registry (security scanning). NOT baked into the image.
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install
+# Install dependencies — .npmrc routes installs through company JFrog registry.
+# JFrog npm allows anonymous reads, so no auth token needed.
+COPY package*.json .npmrc ./
+RUN npm install
 
 EXPOSE 3000
 

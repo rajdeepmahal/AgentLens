@@ -15,8 +15,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Install Python dependencies (cached unless requirements.txt changes)
+# Mount pip.conf as a build secret to route installs through company JFrog
+# registry for supply chain security scanning. NOT baked into the image.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=secret,id=pipconf,target=/root/.pip/pip.conf \
+    pip install --no-cache-dir -r requirements.txt
 
 # Install Playwright Chromium with its OS-level dependencies
 # --with-deps handles libnss3, libatk, etc. automatically

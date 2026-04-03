@@ -5,7 +5,10 @@
 
 services:
   backend:
-    build: ./webapp/backend
+    build:
+      context: ./webapp/backend
+      secrets:
+        - pipconf
     ports:
       - "8000:8000"
     volumes:
@@ -32,10 +35,7 @@ services:
       start_period: 15s
 
   frontend:
-    build:
-      context: ./webapp/frontend
-      secrets:
-        - npmrc
+    build: ./webapp/frontend
     ports:
       - "3000:3000"
     volumes:
@@ -58,7 +58,8 @@ services:
         condition: service_healthy
 
 # Build secrets — mounts host files during build only, NOT baked into images.
-# ~/.npmrc contains the JFrog registry URL + auth token for npm package scanning.
+# ~/.pip/pip.conf routes pip installs through company JFrog (requires auth token).
+# npm uses a committed .npmrc in the frontend dir (JFrog npm allows anonymous reads).
 secrets:
-  npmrc:
-    file: ~/.npmrc
+  pipconf:
+    file: ~/.pip/pip.conf
