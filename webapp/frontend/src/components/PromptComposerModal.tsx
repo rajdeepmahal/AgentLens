@@ -60,6 +60,23 @@ export default function PromptComposerModal({
   const { isOpen: isConfigOpen } = useConfigPanel();
   const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
   const isIsolated = conversationMode === 'isolated';
+
+  // Accent color scheme based on mode — matches the modal border color
+  const accent = mode === 'build_agents' ? {
+    border: 'border-primary-300 dark:border-primary-700',
+    bg: 'bg-primary-50 dark:bg-primary-950/50',
+    text: 'text-primary-600 dark:text-primary-400',
+    textBold: 'text-primary-700 dark:text-primary-300',
+    hover: 'hover:text-primary-800 dark:hover:text-primary-200',
+    btnBg: 'bg-primary-600 hover:bg-primary-700',
+  } : {
+    border: 'border-warning-300 dark:border-warning-700',
+    bg: 'bg-warning-50 dark:bg-warning-950/50',
+    text: 'text-warning-600 dark:text-warning-400',
+    textBold: 'text-warning-700 dark:text-warning-300',
+    hover: 'hover:text-warning-800 dark:hover:text-warning-200',
+    btnBg: 'bg-warning-600 hover:bg-warning-700',
+  };
   const [runCount, setRunCount] = useState(1);
 
   // Close on Escape key — but not while the config panel is open above us
@@ -120,7 +137,7 @@ export default function PromptComposerModal({
                   disabled={isRunActive}
                   className={`font-f1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors border
                     ${evaluationMode === 'judge'
-                      ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+                      ? `${accent.border} ${accent.text} ${accent.bg}`
                       : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
@@ -178,16 +195,16 @@ export default function PromptComposerModal({
             {/* Parallel workers — only in isolated mode */}
             {isIsolated && (
               <Tooltip text="Parallel workers: 1–4 concurrent requests">
-                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
-                  <Cpu className="w-3 h-3 text-primary-600 dark:text-primary-400" />
-                  <span data-testid="parallel-workers-value" className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+                <div className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border ${accent.border} ${accent.bg}`}>
+                  <Cpu className={`w-3 h-3 ${accent.text}`} />
+                  <span data-testid="parallel-workers-value" className={`text-xs font-bold ${accent.textBold} w-4 text-center select-none`}>
                     {parallelWorkers}
                   </span>
                   <div className="flex flex-col">
                     <button
                       onClick={() => onParallelWorkersChange(Math.min(4, parallelWorkers + 1))}
                       disabled={isRunActive || parallelWorkers >= 4}
-                      className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      className={`p-0 leading-none ${accent.text} ${accent.hover} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                       aria-label="Increase parallel workers"
                     >
                       <ChevronUp className="w-3 h-3" />
@@ -195,7 +212,7 @@ export default function PromptComposerModal({
                     <button
                       onClick={() => onParallelWorkersChange(Math.max(1, parallelWorkers - 1))}
                       disabled={isRunActive || parallelWorkers <= 1}
-                      className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      className={`p-0 leading-none ${accent.text} ${accent.hover} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                       aria-label="Decrease parallel workers"
                     >
                       <ChevronDown className="w-3 h-3" />
@@ -240,7 +257,7 @@ export default function PromptComposerModal({
               onClick={() => onRun(isIsolated ? runCount : 1)}
               disabled={isRunActive || !runReady}
               title={mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
-              className="p-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className={`p-2.5 rounded-lg ${accent.btnBg} text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               <Play className="w-5 h-5" />
             </button>
