@@ -4,9 +4,11 @@ import ChatInput from '../components/ChatInput';
 import PromptComposerModal from '../components/PromptComposerModal';
 import TestPlansModal from '../components/TestPlansModal';
 import SecurityPlansModal from '../components/SecurityPlansModal';
+import AgentTemplateModal from '../components/AgentTemplateModal';
 import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
+import type { AgentTemplate } from '../data/agentTemplates';
 import type { InlinePromptData } from '../types';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
 type ComposerMode = 'inline' | 'build_agents' | null;
@@ -35,6 +37,7 @@ export default function ChatPage(): JSX.Element {
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
   const [testPlansOpen, setTestPlansOpen] = useState(false);
   const [securityPlansOpen, setSecurityPlansOpen] = useState(false);
+  const [agentTemplatePickerOpen, setAgentTemplatePickerOpen] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
@@ -114,7 +117,7 @@ export default function ChatPage(): JSX.Element {
           <ChatInput
             onSendFile={handleSendFile}
             onSwitchToInline={() => { setComposerError(null); setComposerMode('inline'); }}
-            onSwitchToAgentBuilder={() => { setComposerError(null); setComposerMode('build_agents'); }}
+            onSwitchToAgentBuilder={() => { setComposerError(null); setAgentTemplatePickerOpen(true); }}
             onOpenTestPlans={() => setTestPlansOpen(true)}
             onOpenSecurityPlans={() => setSecurityPlansOpen(true)}
             disabled={isRunActive}
@@ -181,6 +184,51 @@ export default function ChatPage(): JSX.Element {
             }
           }}
           onClose={() => setTestPlansOpen(false)}
+        />
+      )}
+
+      {/* Agent Template picker — opens before Build Agents editor */}
+      {agentTemplatePickerOpen && (
+        <AgentTemplateModal
+          onSelect={(template: AgentTemplate) => {
+            // Single click — load one template and open editor
+            const newPrompt: InlinePromptData = {
+              id: crypto.randomUUID(),
+              prompt: template.prompt,
+              criteria: [''],
+              expectedTool: '',
+              attachmentId: null,
+              attachmentName: null,
+              attachmentIds: [],
+              attachmentNames: [],
+              promptLocked: true,
+            };
+            sessionStorage.setItem('qagent_agent_prompts', JSON.stringify([newPrompt]));
+            setInlinePrompts([newPrompt]);
+            setAgentTemplatePickerOpen(false);
+            setComposerMode('build_agents');
+            setComposerKey(k => k + 1);
+          }}
+          onSelectMultiple={(templates: AgentTemplate[]) => {
+            // Multi-select — load all selected templates and open editor
+            const newPrompts: InlinePromptData[] = templates.map(t => ({
+              id: crypto.randomUUID(),
+              prompt: t.prompt,
+              criteria: [''],
+              expectedTool: '',
+              attachmentId: null,
+              attachmentName: null,
+              attachmentIds: [],
+              attachmentNames: [],
+              promptLocked: true,
+            }));
+            sessionStorage.setItem('qagent_agent_prompts', JSON.stringify(newPrompts));
+            setInlinePrompts(newPrompts);
+            setAgentTemplatePickerOpen(false);
+            setComposerMode('build_agents');
+            setComposerKey(k => k + 1);
+          }}
+          onClose={() => setAgentTemplatePickerOpen(false)}
         />
       )}
 

@@ -157,6 +157,7 @@ export default function AgentTemplateModal({ onSelect, onSelectMultiple, onClose
               return (
                 <button
                   key={template.id}
+                  data-testid={`template-card-${template.id}`}
                   onClick={() => multiMode ? toggleTemplate(template.id) : onSelect(template)}
                   className={`text-left p-4 rounded-xl border transition-colors group relative
                     ${multiMode && isSelected

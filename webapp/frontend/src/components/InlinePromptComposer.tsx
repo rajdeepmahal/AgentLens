@@ -178,26 +178,30 @@ export default function InlinePromptComposer({
         if (showAgentTemplate) {
           return (
             <div className="flex-shrink-0 flex items-center gap-2 py-2">
-              <button
-                onClick={addPrompt}
-                disabled={disabled}
-                className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
-                  disabled:opacity-40 disabled:cursor-not-allowed
-                  text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add Agent
-              </button>
-              <button
-                onClick={() => setBulkTemplateModalOpen(true)}
-                disabled={disabled}
-                className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
-                  disabled:opacity-40 disabled:cursor-not-allowed
-                  text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
-              >
-                <LayoutTemplate className="w-3.5 h-3.5" />
-                Load Templates
-              </button>
+              {!allLocked && (
+                <>
+                  <button
+                    onClick={addPrompt}
+                    disabled={disabled}
+                    className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                      disabled:opacity-40 disabled:cursor-not-allowed
+                      text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Agent
+                  </button>
+                  <button
+                    onClick={() => setBulkTemplateModalOpen(true)}
+                    disabled={disabled}
+                    className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                      disabled:opacity-40 disabled:cursor-not-allowed
+                      text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+                  >
+                    <LayoutTemplate className="w-3.5 h-3.5" />
+                    Load Templates
+                  </button>
+                </>
+              )}
               {prompts.length > 1 && (
                 <span className="ml-auto flex items-center gap-2 text-xs pr-2">
                   <span className="text-surface-500 dark:text-surface-400">

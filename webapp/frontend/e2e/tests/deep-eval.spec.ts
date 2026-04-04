@@ -22,8 +22,13 @@ test.describe('Deep Eval Toggle', () => {
     expect(classesOff).not.toContain('border-pink');
   });
 
-  test('should show Deep Eval in Test Agents modal too', async ({ landingPage, testAgentsModal }) => {
+  test('should show Deep Eval in Test Agents modal too', async ({ landingPage, testAgentsModal, page }) => {
     await landingPage.openTestAgents();
+    // Template picker opens first — select a template then Load to get to the editor
+    const templatePicker = page.getByRole('dialog', { name: 'Agent Template picker' });
+    await templatePicker.waitFor({ state: 'visible' });
+    await templatePicker.getByTestId(/^template-card-/).first().click();
+    await templatePicker.getByRole('button', { name: 'Load', exact: true }).click();
     await testAgentsModal.waitForVisible();
 
     const deepEvalBtn = testAgentsModal.dialog.getByRole('button', { name: /Deep Eval/ });
