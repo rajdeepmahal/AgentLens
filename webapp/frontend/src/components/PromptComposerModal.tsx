@@ -86,9 +86,17 @@ export default function PromptComposerModal({
       />
 
       {/* Modal panel */}
-      <div className="relative z-10 w-full max-w-6xl max-h-[85vh] flex flex-col rounded-2xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-2xl">
+      <div className={`relative z-10 w-full max-w-6xl max-h-[85vh] flex flex-col rounded-2xl border bg-white dark:bg-surface-900 shadow-2xl ${
+        mode === 'build_agents'
+          ? 'border-primary-200 dark:border-primary-800'
+          : 'border-warning-200 dark:border-warning-800'
+      }`}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-surface-200 dark:border-surface-700 flex-shrink-0 rounded-t-2xl">
+        <div className={`flex items-center justify-between px-6 py-4 border-b flex-shrink-0 rounded-t-2xl ${
+          mode === 'build_agents'
+            ? 'border-primary-200 dark:border-primary-800'
+            : 'border-warning-200 dark:border-warning-800'
+        }`}>
           <span
             className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100"
             style={{ transform: 'scaleY(1.15)', transformOrigin: 'center', display: 'inline-block' }}

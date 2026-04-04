@@ -110,9 +110,9 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
       />
 
       {/* Modal panel */}
-      <div className="relative z-10 w-full max-w-4xl max-h-[80vh] flex flex-col rounded-2xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-2xl">
+      <div className="relative z-10 w-full max-w-4xl max-h-[80vh] flex flex-col rounded-2xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-surface-900 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-surface-700 rounded-t-2xl">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-teal-200 dark:border-teal-800 rounded-t-2xl">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-primary-600 dark:text-primary-400" />
             <h2 className="text-sm font-semibold text-surface-900 dark:text-surface-100">
@@ -133,7 +133,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
 
         {/* Category tabs — only show after plans are loaded */}
         {!loadingList && categories.length > 0 && (
-          <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-surface-200 dark:border-surface-700">
+          <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-teal-200 dark:border-teal-800">
             {tabs.map((tab) => (
               <button
                 key={tab}
