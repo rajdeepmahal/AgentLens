@@ -240,7 +240,7 @@ function ScenariosBubble({
                     ${!FEATURE_FLAGS.DEEP_EVAL_ENABLED || evaluationMode !== 'judge'
                       ? 'border-surface-200/50 dark:border-surface-700/50 text-surface-300 dark:text-surface-600 cursor-not-allowed'
                       : deepEval
-                        ? 'border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50'
+                        ? 'border-pink-300 dark:border-pink-700 text-pink-600 dark:text-pink-300 bg-pink-50 dark:bg-pink-950/50'
                         : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
