@@ -49,7 +49,11 @@ jobs:
           node-version: '18'
 
       - name: Install dependencies
-        run: cd webapp/frontend && npm install
+        run: |
+          echo "//artifacts.platform.q4inc.com/artifactory/api/npm/npm-capital-connect-platform-virtual/:_authToken=${JFROG_NPM_TOKEN}" >> webapp/frontend/.npmrc
+          cd webapp/frontend && npm install
+        env:
+          JFROG_NPM_TOKEN: ${{ secrets.JFROG_NPM_TOKEN }}
 
       - name: Lint
         run: cd webapp/frontend && npm run lint
@@ -88,7 +92,11 @@ jobs:
           pip install -e .
 
       - name: Install frontend dependencies
-        run: cd webapp/frontend && npm install
+        run: |
+          echo "//artifacts.platform.q4inc.com/artifactory/api/npm/npm-capital-connect-platform-virtual/:_authToken=${JFROG_NPM_TOKEN}" >> webapp/frontend/.npmrc
+          cd webapp/frontend && npm install
+        env:
+          JFROG_NPM_TOKEN: ${{ secrets.JFROG_NPM_TOKEN }}
 
       - name: Install Playwright browsers
         run: cd webapp/frontend && npx playwright install --with-deps chromium
@@ -127,9 +135,12 @@ jobs:
         run: |
           pip-audit -r webapp/backend/requirements.txt \
             --ignore-vuln CVE-2026-4539 \
-            --ignore-vuln PYSEC-2022-42969
+            --ignore-vuln PYSEC-2022-42969 \
+            --ignore-vuln CVE-2026-35029 \
+            --ignore-vuln CVE-2026-35030
           # CVE-2026-4539: pygments (transitive via rich/litellm) — no fix version published yet
           # PYSEC-2022-42969: py (transitive via retry/langwatch-scenario) — package abandoned, no fix exists
+          # CVE-2026-35029, CVE-2026-35030: litellm 1.82.0 — pinned to avoid supply-chain-attacked 1.82.7/1.82.8, fix in 1.83.0 but not yet vetted
 
       - name: Audit Python dependencies (pyproject.toml)
         run: pip-audit .
