@@ -116,7 +116,8 @@ export default function InlinePromptEditor({
   const [toolSearchOpen, setToolSearchOpen] = useState(false);
   const [toolSearchQuery, setToolSearchQuery] = useState('');
   const toolSearchRef = useRef<HTMLDivElement>(null);
-  const toolMatches = toolSearchOpen ? searchTools(toolSearchQuery) : [];
+  const selectedToolNames = new Set((prompt.expectedTool || '').split(',').map(t => t.trim()).filter(Boolean));
+  const toolMatches = toolSearchOpen ? searchTools(toolSearchQuery).filter(t => !selectedToolNames.has(t.name)) : [];
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -357,9 +358,14 @@ export default function InlinePromptEditor({
                   key={tool.name}
                   type="button"
                   onClick={() => {
-                    updateExpectedTool(tool.name);
-                    setToolSearchOpen(false);
+                    // Append to existing tools (comma-separated), skip if already present
+                    const existing = prompt.expectedTool?.split(',').map(t => t.trim()).filter(Boolean) ?? [];
+                    if (!existing.includes(tool.name)) {
+                      existing.push(tool.name);
+                    }
+                    updateExpectedTool(existing.join(', '));
                     setToolSearchQuery('');
+                    // Keep dropdown open so user can add more tools
                   }}
                   className="w-full text-left px-3 py-1.5 text-sm hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors flex items-center justify-between gap-2"
                 >
