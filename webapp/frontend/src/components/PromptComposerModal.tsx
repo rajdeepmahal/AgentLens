@@ -97,12 +97,19 @@ export default function PromptComposerModal({
             ? 'border-primary-200 dark:border-primary-800'
             : 'border-warning-200 dark:border-warning-800'
         }`}>
-          <span
-            className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100"
-            style={{ transform: 'scaleY(1.15)', transformOrigin: 'center', display: 'inline-block' }}
-          >
-            {title}
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100"
+              style={{ transform: 'scaleY(1.15)', transformOrigin: 'center', display: 'inline-block' }}
+            >
+              {title}
+            </span>
+            <span className="text-xs text-surface-400 dark:text-surface-500">
+              {mode === 'build_agents'
+                ? 'Build and test agent conversations'
+                : 'Write prompts and judge criteria'}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             {/* Evaluation mode toggle */}
             <div className="flex items-center gap-2 mr-3">
