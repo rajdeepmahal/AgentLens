@@ -7,6 +7,7 @@ import type {
   RunCompletedEvent,
   InlinePromptData,
   EvaluationMode,
+  SecurityTarget,
 } from '../types';
 import type { ConfigFormData } from '../components/ConfigForm';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
@@ -32,6 +33,7 @@ interface ChatState {
   handleGroundTruthChange: (config: GroundTruthConfig | null) => void;
   handleAttachmentChange: (config: AttachmentConfig | null) => void;
   handleInlineRun: (prompts: InlinePromptData[], groundTruth: GroundTruthConfig | null, endpointMode?: 'chats' | 'conversation', toolGroups?: string[]) => Promise<true | string>;
+  handleSecurityRun: (targets: SecurityTarget[], runsPerTarget: number) => Promise<true | string>;
   handleRerun: (completedMessageId: string) => Promise<void>;
   clearMessages: () => void;
   removeMessage: (id: string) => void;
@@ -459,6 +461,72 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [isRunActive, openConfig, addMessage]);
 
+  const handleSecurityRun = useCallback(async (targets: SecurityTarget[], runsPerTarget: number): Promise<true | string> => {
+    if (isRunActive || targets.length === 0) return 'No targets selected';
+
+    const emptyFieldId = findFirstEmptyField();
+    if (emptyFieldId) {
+      focusConfigField(emptyFieldId);
+      return 'Required config fields are missing';
+    }
+
+    const c = configRef.current!;
+    setIsRunActive(true);
+
+    try {
+      const result = await runsAPI.startSecurity({
+        target_ids: targets.map(t => t.id),
+        runs_per_target: runsPerTarget,
+        password: c.password,
+        llm_api_key: c.llm_api_key,
+        environment: c.environment,
+        base_url: c.base_url,
+        api_url: c.api_url,
+        user_email: c.user_email,
+        organization_id: c.organization_id,
+        user_id_q4: c.user_id_q4,
+        organization_name: c.organization_name,
+        symbol: c.symbol,
+        exchange: c.exchange,
+        q4_security_id: c.q4_security_id,
+        llm_model: c.llm_model,
+        q_agent_version: c.q_agent_version,
+        organization_metadata: c.organization_name ? {
+          company_name: c.organization_name,
+          ...(c.symbol ? { ticker: c.symbol } : {}),
+          ...(c.exchange ? { exchange: c.exchange } : {}),
+        } : undefined,
+      });
+
+      const totalScenarios = targets.length * runsPerTarget;
+      sessionStorage.setItem('qagent_active_run', result.id);
+      sessionStorage.setItem('qagent_active_run_total', String(totalScenarios));
+
+      addMessage({
+        id: String(nextId++),
+        timestamp: Date.now(),
+        type: 'system_running',
+        runId: result.id,
+        totalScenarios,
+      });
+
+      return true;
+    } catch (err) {
+      setIsRunActive(false);
+      const errorText = err instanceof APIError ? err.message : 'Failed to start security run';
+      addMessage({
+        id: String(nextId++),
+        timestamp: Date.now(),
+        type: 'system_validation_error',
+        filename: 'Security Test',
+        errorText,
+        errors: [{ scenario_index: 0, message: errorText }],
+        warnings: [],
+      });
+      return errorText;
+    }
+  }, [isRunActive, openConfig, addMessage]);
+
   const handleRunComplete = useCallback((results: RunCompletedEvent) => {
     sessionStorage.removeItem('qagent_active_run');
     sessionStorage.removeItem('qagent_active_run_total');
@@ -534,6 +602,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handleGroundTruthChange,
       handleAttachmentChange,
       handleInlineRun,
+      handleSecurityRun,
       handleRerun,
       clearMessages,
       removeMessage,

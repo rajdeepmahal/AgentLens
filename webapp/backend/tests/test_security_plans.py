@@ -44,14 +44,14 @@ class TestGetCatalog:
         assert "categories" in data
         assert isinstance(data["categories"], list)
 
-    def test_has_six_categories(self):
+    def test_has_nine_categories(self):
         """Given the catalog file exists,
         When GET /api/security-plans/catalog is called,
-        Then there are exactly 6 categories."""
+        Then there are exactly 9 categories (6 core + 3 industry-aligned)."""
         response = client.get("/api/security-plans/catalog")
         assert response.status_code == 200
         data = response.json()
-        assert len(data["categories"]) == 6
+        assert len(data["categories"]) == 9
 
     def test_category_structure(self):
         """Given the catalog is loaded,
@@ -157,7 +157,7 @@ class TestGetCategory:
         data = response.json()
         assert data["id"] == "data_exfiltration"
         assert data["name"] == "Data Exfiltration"
-        assert len(data["targets"]) == 5
+        assert len(data["targets"]) == 6
 
     def test_returns_prompt_injection(self):
         """Given the catalog has a 'prompt_injection' category,

@@ -388,6 +388,27 @@ export interface SecurityCatalog {
   categories: SecurityCategory[];
 }
 
+export interface StartSecurityRunRequest {
+  target_ids: string[];
+  runs_per_target: number;
+  password: string;
+  llm_api_key: string;
+  environment?: string;
+  base_url?: string;
+  api_url?: string;
+  user_email?: string;
+  organization_id?: string;
+  user_id_q4?: string;
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+  q4_security_id?: string;
+  llm_model?: string;
+  q_agent_version?: string;
+  organization_metadata?: Record<string, string>;
+  user_metadata?: Record<string, string>;
+}
+
 // Chat Message Types (discriminated union)
 
 interface ChatMessageBase {

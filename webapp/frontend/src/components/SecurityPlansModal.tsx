@@ -95,7 +95,8 @@ export default function SecurityPlansModal({ onClose, onRun }: SecurityPlansModa
   const handleRun = (): void => {
     if (selectedTargets.length === 0) return;
     onRun?.(selectedTargets, runsPerTarget);
-    onClose();
+    // Do NOT call onClose() here — ChatPage controls modal closing
+    // based on whether the API call succeeded or config is missing.
   };
 
   return createPortal(

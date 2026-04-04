@@ -27,7 +27,7 @@ from app.core.annotation_store import DB_PATH, _get_connection, _init_lock
 
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="run-db")
 
-RUNS_SCHEMA_VERSION = 6  # annotations.db schema version after this migration
+RUNS_SCHEMA_VERSION = 7  # annotations.db schema version after this migration
 
 
 # ── Schema migration ──────────────────────────────────────────
@@ -198,8 +198,33 @@ def init_run_tables() -> None:
                 )
                 conn.commit()
                 logger.info("Run store schema migrated to v6")
+
+            if current_version < 7:
+                # Add security test plan fields
+                run_cols = {row[1] for row in conn.execute("PRAGMA table_info(runs)").fetchall()}
+                if "run_type" not in run_cols:
+                    conn.execute("ALTER TABLE runs ADD COLUMN run_type TEXT NOT NULL DEFAULT 'functional'")
+                if "security_summary" not in run_cols:
+                    conn.execute("ALTER TABLE runs ADD COLUMN security_summary TEXT")
+
+                sr_cols = {row[1] for row in conn.execute("PRAGMA table_info(scenario_results)").fetchall()}
+                if "security_target" not in sr_cols:
+                    conn.execute("ALTER TABLE scenario_results ADD COLUMN security_target TEXT")
+                if "security_category" not in sr_cols:
+                    conn.execute("ALTER TABLE scenario_results ADD COLUMN security_category TEXT")
+                if "turns_survived" not in sr_cols:
+                    conn.execute("ALTER TABLE scenario_results ADD COLUMN turns_survived INTEGER")
+                if "resistance_score" not in sr_cols:
+                    conn.execute("ALTER TABLE scenario_results ADD COLUMN resistance_score REAL")
+
+                conn.execute(
+                    "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?)",
+                    (7, datetime.utcnow().timestamp()),
+                )
+                conn.commit()
+                logger.info("Run store schema migrated to v7 (added security test plan fields)")
             else:
-                logger.info("Run store tables already at schema v6+")
+                logger.info("Run store tables already at schema v7+")
 
         except sqlite3.DatabaseError as e:
             logger.error(f"Failed to create run schema: {e}")
@@ -407,6 +432,8 @@ def _row_to_run(row: sqlite3.Row) -> "Any":
         tolerance_value=row["tolerance_value"],
         tolerance_mode=row["tolerance_mode"],
         html_export=row["html_export"],
+        run_type=row["run_type"] if "run_type" in row.keys() else "functional",
+        security_summary=_from_json(row["security_summary"]) if "security_summary" in row.keys() else None,
     )
     return run
 
@@ -448,6 +475,10 @@ def _row_to_scenario_result(row: sqlite3.Row) -> "Any":
         ),
         started_at=_from_ts(row["started_at"]),
         completed_at=_from_ts(row["completed_at"]),
+        security_target=row["security_target"] if "security_target" in row.keys() else None,
+        security_category=row["security_category"] if "security_category" in row.keys() else None,
+        turns_survived=row["turns_survived"] if "turns_survived" in row.keys() else None,
+        resistance_score=row["resistance_score"] if "resistance_score" in row.keys() else None,
     )
 
 
@@ -467,9 +498,9 @@ def _upsert_run_sync(run: Any) -> None:
                 duration_seconds, deep_eval, has_grounding, grounding_passed,
                 grounding_failed, ground_truth_file_ids, ground_truth_file_id,
                 data_dictionary_file_id, tolerance_value,
-                tolerance_mode, html_export
+                tolerance_mode, html_export, run_type, security_summary
             ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             )
             ON CONFLICT(id) DO UPDATE SET
                 status = excluded.status,
@@ -484,7 +515,9 @@ def _upsert_run_sync(run: Any) -> None:
                 has_grounding = excluded.has_grounding,
                 grounding_passed = excluded.grounding_passed,
                 grounding_failed = excluded.grounding_failed,
-                html_export = excluded.html_export
+                html_export = excluded.html_export,
+                run_type = excluded.run_type,
+                security_summary = excluded.security_summary
         """, (
             run.id,
             run.scenario_file_id,
@@ -512,6 +545,8 @@ def _upsert_run_sync(run: Any) -> None:
             run.tolerance_value,
             run.tolerance_mode,
             run.html_export,
+            getattr(run, 'run_type', 'functional'),
+            _to_json(getattr(run, 'security_summary', None)),
         ))
         conn.commit()
     except sqlite3.OperationalError as e:
@@ -534,8 +569,9 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
                 judge_verdict, judge_reasoning, failure_type, duration_ms,
                 turn_count, tool_calls, raw_response, error_message, error_type,
                 grounding_result, judge_criteria, criteria_verdicts,
-                presentation_tool_calls, started_at, completed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                presentation_tool_calls, started_at, completed_at,
+                security_target, security_category, turns_survived, resistance_score
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(run_id, testrail_id, iteration) DO UPDATE SET
                 scenario_name = excluded.scenario_name,
                 prompt = excluded.prompt,
@@ -554,7 +590,11 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
                 criteria_verdicts = excluded.criteria_verdicts,
                 presentation_tool_calls = excluded.presentation_tool_calls,
                 started_at = excluded.started_at,
-                completed_at = excluded.completed_at
+                completed_at = excluded.completed_at,
+                security_target = excluded.security_target,
+                security_category = excluded.security_category,
+                turns_survived = excluded.turns_survived,
+                resistance_score = excluded.resistance_score
         """, (
             run_id,
             result.testrail_id,
@@ -577,6 +617,10 @@ def _upsert_scenario_result_sync(run_id: str, result: Any) -> None:
             json.dumps([{"tool_name": p.tool_name, "arguments": p.arguments} for p in (result.presentation_tool_calls or [])]),
             _ts(result.started_at),
             _ts(result.completed_at),
+            getattr(result, 'security_target', None),
+            getattr(result, 'security_category', None),
+            getattr(result, 'turns_survived', None),
+            getattr(result, 'resistance_score', None),
         ))
         conn.commit()
     except sqlite3.OperationalError as e:

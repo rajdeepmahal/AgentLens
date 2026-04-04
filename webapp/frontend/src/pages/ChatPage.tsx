@@ -22,6 +22,7 @@ export default function ChatPage(): JSX.Element {
     handleRunComplete,
     handleConfigChange,
     handleInlineRun,
+    handleSecurityRun,
     removeMessage,
     config,
     evaluationMode,
@@ -180,6 +181,12 @@ export default function ChatPage(): JSX.Element {
       {FEATURE_FLAGS.SECURITY_TEST_PLANS_ENABLED && securityPlansOpen && (
         <SecurityPlansModal
           onClose={() => setSecurityPlansOpen(false)}
+          onRun={async (targets, runsPerTarget) => {
+            const result = await handleSecurityRun(targets, runsPerTarget);
+            if (result === true) {
+              setSecurityPlansOpen(false);
+            }
+          }}
         />
       )}
 

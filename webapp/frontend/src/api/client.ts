@@ -6,6 +6,7 @@
 import type {
   StartTestRunRequest,
   StartInlineRunRequest,
+  StartSecurityRunRequest,
   TestRun,
   TestRunDetail,
   Annotation,
@@ -121,6 +122,11 @@ export const runsAPI = {
   }),
 
   startInline: (data: StartInlineRunRequest) => request<TestRun>('/runs/start-inline', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  startSecurity: (data: StartSecurityRunRequest) => request<TestRun>('/runs/security', {
     method: 'POST',
     body: JSON.stringify(data),
   }),

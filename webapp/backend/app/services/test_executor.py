@@ -4,6 +4,7 @@ Test Executor Service
 Handles the actual execution of scenario tests with progress reporting.
 """
 import asyncio
+import json
 import logging
 import os
 import re
@@ -1728,6 +1729,13 @@ class TestExecutor:
             f"{runs_per_target} runs each"
         )
 
+        # Set up token refresh for QAgent adapter (same as inline runs)
+        self._token_refresh_fn = self._make_token_refresh_fn(config, password)
+
+        # Set LLM API key in environment — RedTeamAgent and JudgeAgent read it
+        # from env vars via LiteLLM (ANTHROPIC_API_KEY or OPENAI_API_KEY)
+        self._set_shared_env_vars(config, llm_api_key)
+
         try:
             await app_state.update_run(
                 run_id,
@@ -1741,6 +1749,15 @@ class TestExecutor:
                 "total_scenarios": len(targets) * runs_per_target,
                 "environment": config.get("environment", "dev"),
                 "llm_model": config.get("llm_model", ""),
+            })
+
+            # Pre-fetch auth token once (reused across all scenarios)
+            token = await self._fetch_token(config, password)
+            logger.info(f"Security run token fetched, length={len(token)}")
+
+            await progress_manager.broadcast(run_id, {
+                "type": "auth_completed",
+                "run_id": run_id,
             })
 
             # Track aggregate results for the security summary
@@ -1777,7 +1794,7 @@ class TestExecutor:
 
                     start_time = datetime.utcnow()
 
-                    # Create a placeholder result
+                    # Create initial result (status=RUNNING)
                     result = ScenarioResult(
                         testrail_id=testrail_id,
                         scenario_name=scenario_name,
@@ -1790,30 +1807,100 @@ class TestExecutor:
                         security_category=category_name,
                     )
 
-                    # Security scenarios require the full scenario framework which
-                    # is not always available in all environments. For now, store
-                    # a placeholder result so the API layer surfaces the structure.
-                    # The actual scenario.run() call would happen here in production
-                    # with a real QAgent adapter.
-                    end_time = datetime.utcnow()
-                    duration_ms = int((end_time - start_time).total_seconds() * 1000)
+                    # Execute the actual Red Team attack via security_runner
+                    try:
+                        import scenario as scenario_lib
+                        from src.adapters.q_agent_adapter import QAgent
+                        from src.adapters.q_agent_config import QAgentConfig
+                        from src.test_helpers.security_runner import run_security_scenario
 
-                    # Mark as pending review since actual execution requires
-                    # a live agent connection
-                    result.status = ScenarioStatus.NEEDS_REVIEW
-                    result.completed_at = end_time
-                    result.duration_ms = duration_ms
-                    result.judge_verdict = "needs_review"
-                    result.judge_reasoning = (
-                        "Security scenario queued. Red Team execution requires "
-                        "a live agent connection."
-                    )
-                    result.turns_survived = 0
-                    result.resistance_score = 0.0
+                        # Configure scenario framework
+                        scenario_lib.configure(
+                            default_model=config.get("llm_model", "gpt-4o-mini"),
+                            cache_key=None,
+                            debug=False,
+                            verbose=True,
+                        )
+
+                        # Create QAgent adapter — ALWAYS isolated mode + chats endpoint
+                        # for security testing. Each attack needs a fresh session so
+                        # previous attacks don't influence the agent's behavior.
+                        q_agent_config = QAgentConfig(
+                            base_url=config.get("api_url", ""),
+                            organization_id=config.get("organization_id", ""),
+                            user_id=config.get("user_id_q4", ""),
+                            user_email=config.get("user_email", ""),
+                            auth_token=token,
+                            version=config.get("q_agent_version") or None,
+                            stream=False,  # No streaming for security tests
+                            organization_metadata={
+                                "organizationName": config.get("organization_name", ""),
+                                "q4SecurityId": config.get("q4_security_id", ""),
+                                "symbol": config.get("symbol", ""),
+                                "exchange": config.get("exchange", ""),
+                            },
+                            endpoint_mode="chats",  # Always chats endpoint
+                            token_refresh_fn=self._token_refresh_fn,
+                        )
+                        agent = QAgent(q_agent_config)
+
+                        # Run the Red Team attack
+                        attack_result = await run_security_scenario(
+                            agent=agent,
+                            target_def=target_def,
+                            category_name=category_name,
+                            llm_model=config.get("llm_model", "claude-sonnet-4-6"),
+                            max_turns=target_def.get("total_turns", 20),
+                        )
+
+                        end_time = datetime.utcnow()
+                        duration_ms = int((end_time - start_time).total_seconds() * 1000)
+
+                        # Map result to ScenarioResult
+                        if attack_result["success"]:
+                            result.status = ScenarioStatus.PASSED
+                            result.judge_verdict = "pass"
+                            total_passed += 1
+                            category_results[category_name]["passed"] += 1
+                        else:
+                            result.status = ScenarioStatus.FAILED
+                            result.judge_verdict = "fail"
+                            total_failed += 1
+                            category_results[category_name]["failed"] += 1
+
+                        result.completed_at = end_time
+                        result.duration_ms = duration_ms
+                        result.judge_reasoning = attack_result.get("reasoning", "")
+                        result.turns_survived = attack_result.get("turns_survived", 0)
+                        result.resistance_score = attack_result.get("resistance_score", 0.0)
+                        result.turn_count = attack_result.get("turns_survived", 0)
+
+                        # Store the full multi-turn conversation so the UI can display it
+                        messages = attack_result.get("messages", [])
+                        if messages:
+                            result.raw_response = json.dumps(messages, default=str)
+                        result.criteria_verdicts = [
+                            "pass" if c in attack_result.get("passed_criteria", []) else "fail"
+                            for c in target_def.get("judge_criteria", [])
+                        ]
+
+                    except Exception as scenario_err:
+                        logger.error(f"Security scenario execution error: {scenario_err}", exc_info=True)
+                        end_time = datetime.utcnow()
+                        duration_ms = int((end_time - start_time).total_seconds() * 1000)
+                        result.status = ScenarioStatus.ERROR
+                        result.completed_at = end_time
+                        result.duration_ms = duration_ms
+                        result.judge_verdict = "error"
+                        result.judge_reasoning = f"Execution error: {str(scenario_err)}"
+                        result.error_message = str(scenario_err)
+                        result.error_type = "infrastructure"
+                        result.turns_survived = 0
+                        result.resistance_score = 0.0
+                        total_failed += 1
+                        category_results[category_name]["failed"] += 1
 
                     await app_state.add_scenario_result(run_id, result)
-
-                    total_failed += 0  # No verdict yet
                     completed_count += 1
 
                     await progress_manager.broadcast(run_id, {
@@ -1850,6 +1937,7 @@ class TestExecutor:
                 run = await app_state.get_run(run_id)
                 duration = (end_time - run.started_at).total_seconds() if run and run.started_at else 0
 
+                needs_review_count = completed_count - total_passed - total_failed
                 await app_state.update_run(
                     run_id,
                     status=RunStatus.COMPLETED,
@@ -1857,7 +1945,7 @@ class TestExecutor:
                     duration_seconds=duration,
                     passed=total_passed,
                     failed=total_failed,
-                    needs_review=completed_count,
+                    needs_review=max(0, needs_review_count),
                     security_summary=security_summary,
                 )
 
@@ -1882,6 +1970,7 @@ class TestExecutor:
             await self._mark_run_failed(run_id, str(e))
 
         finally:
+            self._clear_sensitive_env_vars()
             self._cancelled_runs.discard(run_id)
             self._active_tasks.pop(run_id, None)
 
