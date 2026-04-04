@@ -15,5 +15,5 @@ export const FEATURE_FLAGS = {
   /** Human Annotation: Per-criterion annotation and override of AI verdicts */
   HUMAN_ANNOTATION_ENABLED: false,
   /** Security Test Plans: Red Team adversarial testing via LangWatch RedTeamAgent */
-  SECURITY_TEST_PLANS_ENABLED: true,
+  SECURITY_TEST_PLANS_ENABLED: false,
 } as const;
