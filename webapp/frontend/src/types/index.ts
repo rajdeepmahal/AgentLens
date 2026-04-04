@@ -366,6 +366,28 @@ export interface InlinePromptData {
   promptLocked?: boolean;
 }
 
+// Security Test Plans
+export interface SecurityTarget {
+  id: string;
+  name: string;
+  target: string;
+  total_turns: number;
+  recommended_runs: number;
+  judge_criteria: string[];
+}
+
+export interface SecurityCategory {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  targets: SecurityTarget[];
+}
+
+export interface SecurityCatalog {
+  categories: SecurityCategory[];
+}
+
 // Chat Message Types (discriminated union)
 
 interface ChatMessageBase {

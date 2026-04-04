@@ -222,6 +222,11 @@ export default function RunHistory(): JSX.Element {
                             <span className="text-sm font-semibold text-surface-900 dark:text-surface-100 truncate">
                               {run.environment.toUpperCase()}
                             </span>
+                            {(run as TestRun & { run_type?: string }).run_type === 'security' && (
+                              <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-danger-100 dark:bg-danger-900 text-danger-600 dark:text-danger-400">
+                                Security
+                              </span>
+                            )}
                             <span className="text-xs text-surface-400 dark:text-surface-500">
                               {run.llm_model}
                             </span>

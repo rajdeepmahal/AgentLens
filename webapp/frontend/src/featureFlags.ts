@@ -14,4 +14,6 @@ export const FEATURE_FLAGS = {
   DEEP_EVAL_ENABLED: true,
   /** Human Annotation: Per-criterion annotation and override of AI verdicts */
   HUMAN_ANNOTATION_ENABLED: false,
+  /** Security Test Plans: Red-team attack testing against the agent */
+  SECURITY_TEST_PLANS_ENABLED: false,
 } as const;

@@ -3,8 +3,10 @@ import ChatFeed from '../components/ChatFeed';
 import ChatInput from '../components/ChatInput';
 import PromptComposerModal from '../components/PromptComposerModal';
 import TestPlansModal from '../components/TestPlansModal';
+import SecurityPlansModal from '../components/SecurityPlansModal';
 import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
+import { FEATURE_FLAGS } from '../featureFlags';
 import type { InlinePromptData } from '../types';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
 type ComposerMode = 'inline' | 'build_agents' | null;
@@ -31,6 +33,7 @@ export default function ChatPage(): JSX.Element {
 
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
   const [testPlansOpen, setTestPlansOpen] = useState(false);
+  const [securityPlansOpen, setSecurityPlansOpen] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
@@ -107,6 +110,7 @@ export default function ChatPage(): JSX.Element {
             onSwitchToInline={() => { setComposerError(null); setComposerMode('inline'); }}
             onSwitchToAgentBuilder={() => { setComposerError(null); setComposerMode('build_agents'); }}
             onOpenTestPlans={() => setTestPlansOpen(true)}
+            onOpenSecurityPlans={() => setSecurityPlansOpen(true)}
             disabled={isRunActive}
           />
         </div>
@@ -169,6 +173,13 @@ export default function ChatPage(): JSX.Element {
             }
           }}
           onClose={() => setTestPlansOpen(false)}
+        />
+      )}
+
+      {/* Security Plans modal */}
+      {FEATURE_FLAGS.SECURITY_TEST_PLANS_ENABLED && securityPlansOpen && (
+        <SecurityPlansModal
+          onClose={() => setSecurityPlansOpen(false)}
         />
       )}
 
