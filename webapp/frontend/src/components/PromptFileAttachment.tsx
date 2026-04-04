@@ -2,11 +2,20 @@ import { useRef, useState } from 'react';
 import { Paperclip, FileCheck, X, Loader2 } from 'lucide-react';
 import { attachmentsAPI } from '../api/client';
 
+type AccentColor = 'primary' | 'warning' | 'teal';
+
+const ATTACH_COLORS: Record<AccentColor, { border: string; text: string; bg: string; hoverBg: string; hoverBorder: string }> = {
+  primary: { border: 'border-primary-300 dark:border-primary-700', text: 'text-primary-600 dark:text-primary-400', bg: 'bg-primary-50/50 dark:bg-primary-950/30', hoverBg: 'hover:bg-primary-100 dark:hover:bg-primary-900/50', hoverBorder: 'hover:border-primary-400 dark:hover:border-primary-600' },
+  warning: { border: 'border-warning-300 dark:border-warning-700', text: 'text-warning-600 dark:text-warning-400', bg: 'bg-warning-50/50 dark:bg-warning-950/30', hoverBg: 'hover:bg-warning-100 dark:hover:bg-warning-900/50', hoverBorder: 'hover:border-warning-400 dark:hover:border-warning-600' },
+  teal: { border: 'border-teal-300 dark:border-teal-700', text: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50/50 dark:bg-teal-950/30', hoverBg: 'hover:bg-teal-100 dark:hover:bg-teal-900/50', hoverBorder: 'hover:border-teal-400 dark:hover:border-teal-600' },
+};
+
 interface PromptFileAttachmentProps {
   attachmentIds: string[];
   attachmentNames: string[];
   onChange: (ids: string[], names: string[]) => void;
   disabled?: boolean;
+  accentColor?: AccentColor;
 }
 
 function formatSize(bytes: number): string {
@@ -20,7 +29,9 @@ export default function PromptFileAttachment({
   attachmentNames,
   onChange,
   disabled = false,
+  accentColor = 'primary',
 }: PromptFileAttachmentProps): JSX.Element {
+  const colors = ATTACH_COLORS[accentColor];
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,13 +121,13 @@ export default function PromptFileAttachment({
       <button
         onClick={() => inputRef.current?.click()}
         disabled={disabled || uploading}
-        className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg
-          border border-dashed border-primary-300 dark:border-primary-700
-          text-primary-600 dark:text-primary-400
-          bg-primary-50/50 dark:bg-primary-950/30
-          hover:bg-primary-100 dark:hover:bg-primary-900/50
-          hover:border-primary-400 dark:hover:border-primary-600
-          transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg
+          border border-dashed ${colors.border}
+          ${colors.text}
+          ${colors.bg}
+          ${colors.hoverBg}
+          ${colors.hoverBorder}
+          transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
       >
         {uploading ? (
           <>

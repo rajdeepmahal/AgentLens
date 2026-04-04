@@ -327,6 +327,7 @@ export default function InlinePromptEditor({
         attachmentNames={prompt.attachmentNames}
         onChange={updateAttachments}
         disabled={disabled}
+        accentColor={accentColor}
       />
 
       {/* Unscripted Conversation Toggle */}
