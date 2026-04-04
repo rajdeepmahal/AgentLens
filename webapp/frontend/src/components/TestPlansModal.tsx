@@ -114,7 +114,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-teal-200 dark:border-teal-800 rounded-t-2xl">
           <div className="flex items-center gap-2">
-            <ClipboardList className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+            <ClipboardList className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             <h2 className="text-sm font-semibold text-surface-900 dark:text-surface-100">
               Test Plans
             </h2>
@@ -140,7 +140,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
                 onClick={() => setActiveCategory(tab)}
                 className={`px-4 py-1.5 text-xs font-bold rounded-full transition-colors whitespace-nowrap
                   ${activeCategory === tab
-                    ? 'bg-primary-600 dark:bg-primary-500 text-white'
+                    ? 'bg-teal-600 dark:bg-teal-500 text-white'
                     : 'bg-surface-100 dark:bg-surface-700 text-surface-700 dark:text-surface-200 hover:bg-surface-200 dark:hover:bg-surface-600 hover:text-surface-900 dark:hover:text-white'
                   }`}
               >
@@ -178,18 +178,18 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
                   disabled={loadingPlan !== null}
                   className="text-left p-4 rounded-xl border border-surface-200 dark:border-surface-700
                     bg-surface-50/60 dark:bg-surface-800/60
-                    hover:border-primary-400 dark:hover:border-primary-500
-                    hover:bg-primary-50/60 dark:hover:bg-primary-950/40
+                    hover:border-teal-400 dark:hover:border-teal-500
+                    hover:bg-teal-50/60 dark:hover:bg-teal-950/40
                     transition-colors group disabled:opacity-60 disabled:cursor-wait"
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-2">
                       {loadingPlan === plan.id ? (
-                        <Loader2 className="w-4 h-4 text-primary-500 animate-spin flex-shrink-0" />
+                        <Loader2 className="w-4 h-4 text-teal-500 animate-spin flex-shrink-0" />
                       ) : (
-                        <FileText className="w-4 h-4 text-surface-400 dark:text-surface-500 group-hover:text-primary-500 flex-shrink-0" />
+                        <FileText className="w-4 h-4 text-surface-400 dark:text-surface-500 group-hover:text-teal-500 flex-shrink-0" />
                       )}
-                      <span className="text-sm font-semibold text-surface-900 dark:text-surface-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 leading-normal">
+                      <span className="text-sm font-semibold text-surface-900 dark:text-surface-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 leading-normal">
                         {plan.name}
                       </span>
                     </div>
