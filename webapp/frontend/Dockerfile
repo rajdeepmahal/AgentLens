@@ -2,7 +2,7 @@
 # Runs Vite dev server with hot module replacement (HMR).
 # Source code is bind-mounted via docker-compose, so edits appear instantly.
 
-FROM node:20-slim
+FROM node:22-slim
 
 WORKDIR /app
 
