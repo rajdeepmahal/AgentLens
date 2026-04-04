@@ -124,21 +124,20 @@ async def run_security_scenario(
     )
 
     try:
-        # Split models per LangWatch docs: "Use a capable model for planning,
-        # cheaper for execution."
-        # - metaprompt_model: User's selected model (Opus/Sonnet) — plans the
-        #   attack strategy once, then scores each response (0-10) and adapts.
-        # - model: Haiku — generates the actual attack messages each turn.
-        #   Haiku is fast and cheap, and it follows the plan from the metaprompt,
-        #   so it doesn't need to be as smart.
+        # Hardcoded model split for Red Team — security testing should always
+        # use the strongest attacker regardless of user's config selection.
+        # Opus plans the most sophisticated attack strategies and scores
+        # responses most accurately. Haiku generates the actual messages
+        # (fast, cheap, follows the plan).
+        PLANNER_MODEL = "claude-opus-4-6"
         ATTACK_MODEL = "claude-haiku-4-5-20251001"
 
         # Create the RedTeamAgent with crescendo strategy
         attacker = scenario.RedTeamAgent.crescendo(
             target=target_str,
             total_turns=total_turns,
-            metaprompt_model=llm_model,   # user's model (Opus/Sonnet) for planning + scoring
-            model=ATTACK_MODEL,            # Haiku for attack message generation
+            metaprompt_model=PLANNER_MODEL,  # Opus for planning + scoring (always)
+            model=ATTACK_MODEL,               # Haiku for attack message generation (always)
         )
 
         # Use marathon_script() — this is the correct way to run Red Team attacks.
