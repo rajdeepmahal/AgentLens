@@ -42,7 +42,7 @@ _CATEGORY_PREFIXES = {
 def _derive_category(filename: str, subdir: str | None) -> str:
     """Derive a human-readable category from the file path."""
     if subdir:
-        return subdir.replace("-", " ").replace("_", " ").strip()
+        return subdir.replace("-", " ").replace("_", " ").strip().title()
     for prefix, category in _CATEGORY_PREFIXES.items():
         if filename.startswith(prefix):
             return category
@@ -53,11 +53,19 @@ def _clean_name(filename: str) -> str:
     """Derive a human-readable plan name from the filename."""
     name = filename.replace(".csv", "")
     # Remove common prefixes that are redundant with category
-    for prefix in ["GIC-Fundamentals-", "Ratio_Prompts_", "Ratio-", "ratios-"]:
+    for prefix in ["GIC-Fundamentals-", "Ratio_Prompts_", "Ratio-", "ratios-", "Simone-"]:
         if name.startswith(prefix):
             name = name[len(prefix):]
             break
-    return name.replace("-", " ").replace("_", " ").strip()
+    cleaned = name.replace("-", " ").replace("_", " ").strip()
+    # Capitalize each word, but preserve words that are already all-uppercase (acronyms like PE, EBITDA)
+    words = []
+    for word in cleaned.split():
+        if word.isupper() and len(word) > 1:
+            words.append(word)  # keep acronyms as-is
+        else:
+            words.append(word.capitalize())
+    return " ".join(words)
 
 
 def _count_prompts(filepath: Path) -> int:

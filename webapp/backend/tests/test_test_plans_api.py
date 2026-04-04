@@ -55,17 +55,17 @@ class TestDeriveCategory:
     def test_subdir_takes_precedence(self):
         """Given a subdirectory name, When _derive_category is called,
         Then it returns the subdirectory name with separators replaced by spaces."""
-        assert _derive_category("golden-prompts.csv", "fundamentals") == "fundamentals"
+        assert _derive_category("golden-prompts.csv", "fundamentals") == "Fundamentals"
 
     def test_subdir_with_hyphens(self):
         """Given a subdirectory with hyphens, When _derive_category is called,
         Then hyphens are replaced with spaces."""
-        assert _derive_category("test.csv", "master-prompts") == "master prompts"
+        assert _derive_category("test.csv", "master-prompts") == "Master Prompts"
 
     def test_subdir_with_underscores(self):
         """Given a subdirectory with underscores, When _derive_category is called,
         Then underscores are replaced with spaces."""
-        assert _derive_category("test.csv", "my_plans") == "my plans"
+        assert _derive_category("test.csv", "my_plans") == "My Plans"
 
     def test_prefix_gic(self):
         """Given a filename starting with 'GIC-', When no subdirectory,
@@ -122,19 +122,19 @@ class TestCleanName:
         """Given a filename starting with 'ratios-', When _clean_name is called,
         Then the prefix is stripped."""
         result = _clean_name("ratios-nvidia.csv")
-        assert result == "nvidia"
+        assert result == "Nvidia"
 
     def test_replaces_hyphens_and_underscores(self):
         """Given a filename with hyphens and underscores, When _clean_name is called,
         Then both are replaced with spaces."""
         result = _clean_name("my-test_plan.csv")
-        assert result == "my test plan"
+        assert result == "My Test Plan"
 
     def test_no_matching_prefix(self):
         """Given a filename with no recognized prefix, When _clean_name is called,
         Then only .csv is stripped and separators become spaces."""
         result = _clean_name("basicmetrics.csv")
-        assert result == "basicmetrics"
+        assert result == "Basicmetrics"
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -170,8 +170,8 @@ class TestListTestPlans:
         assert response.status_code == 200
         data = response.json()
         categories = {p["category"] for p in data["plans"]}
-        assert "fundamentals" in categories
-        assert "master prompts" in categories
+        assert "Fundamentals" in categories
+        assert "Master Prompts" in categories
 
     def test_empty_directory_returns_empty_list(self):
         """Given the test plans directory is empty,
