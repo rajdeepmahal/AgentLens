@@ -86,6 +86,14 @@ class StartInlineRunRequest(RunConfigBase):
     inline_scenarios: List[InlineScenario] = Field(..., min_length=1, max_length=50)
 
 
+class StartSecurityRunRequest(RunConfigBase):
+    """Request to start a security (Red Team) test run."""
+    target_ids: List[str] = Field(..., min_length=1, description="List of target IDs from the security catalog")
+    runs_per_target: int = Field(5, ge=1, le=20, description="Number of attack runs per target")
+    organization_metadata: Optional[dict] = Field(None, description="Optional organization context for the agent")
+    user_metadata: Optional[dict] = Field(None, description="Optional user context for the agent")
+
+
 class TestRunResponse(BaseModel):
     """Test run summary response."""
     id: str
@@ -106,6 +114,8 @@ class TestRunResponse(BaseModel):
     grounding_passed: int = 0
     grounding_failed: int = 0
     deep_eval: bool = False
+    run_type: str = "functional"
+    security_summary: Optional[dict] = None
     # Annotation summary (present when HUMAN_ANNOTATION_ENABLED)
     total_annotations: int = 0
     total_criteria: int = 0
@@ -141,12 +151,19 @@ class ScenarioResultResponse(BaseModel):
     prompt: Optional[str] = None
     agent_response: Optional[str] = None
     presentation_tool_calls: List[PresentationToolCall] = []
+    # Security testing fields
+    security_target: Optional[str] = None
+    security_category: Optional[str] = None
+    turns_survived: Optional[int] = None
+    resistance_score: Optional[float] = None
 
 
 class TestRunDetailResponse(BaseModel):
     """Detailed test run with all results."""
     run: TestRunResponse
     results: List[ScenarioResultResponse]
+    run_type: str = "functional"
+    security_summary: Optional[dict] = None
 
 
 # WebSocket event types

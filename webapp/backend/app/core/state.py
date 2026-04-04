@@ -138,6 +138,12 @@ class ScenarioResult:
     criteria_verdicts: List[str] = field(default_factory=list)
     presentation_tool_calls: List[PresentationToolCall] = field(default_factory=list)
 
+    # Security testing fields
+    security_target: Optional[str] = None
+    security_category: Optional[str] = None
+    turns_survived: Optional[int] = None
+    resistance_score: Optional[float] = None
+
 
 @dataclass
 class Annotation:
@@ -193,6 +199,9 @@ class TestRun:
     tolerance_value: float = 1.0
     tolerance_mode: str = "percent"  # "percent" or "absolute"
 
+    # Run type: "functional" (default) or "security"
+    run_type: str = "functional"
+
     # Deep Eval (Auto-CoT)
     deep_eval: bool = False
 
@@ -200,6 +209,9 @@ class TestRun:
     has_grounding: bool = False
     grounding_passed: int = 0
     grounding_failed: int = 0
+
+    # Security summary (for security runs)
+    security_summary: Optional[Dict] = None
 
     # Export data (HTML content)
     html_export: Optional[str] = None
