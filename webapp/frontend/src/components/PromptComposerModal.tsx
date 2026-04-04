@@ -72,7 +72,7 @@ export default function PromptComposerModal({
     text: 'text-teal-600 dark:text-teal-400',
     textBold: 'text-teal-700 dark:text-teal-300',
     hover: 'hover:text-teal-800 dark:hover:text-teal-200',
-    btnBg: 'bg-teal-600 hover:bg-teal-700',
+    btnBg: 'bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-300/30 dark:shadow-teal-900/30',
   } : mode === 'build_agents' ? {
     border: 'border-primary-300 dark:border-primary-700',
     borderOuter: 'border-primary-200 dark:border-primary-800',
@@ -80,7 +80,7 @@ export default function PromptComposerModal({
     text: 'text-primary-600 dark:text-primary-400',
     textBold: 'text-primary-700 dark:text-primary-300',
     hover: 'hover:text-primary-800 dark:hover:text-primary-200',
-    btnBg: 'bg-primary-600 hover:bg-primary-700',
+    btnBg: 'bg-primary-600 hover:bg-primary-700 shadow-md shadow-primary-300/30 dark:shadow-primary-900/30',
   } : {
     border: 'border-warning-300 dark:border-warning-700',
     borderOuter: 'border-warning-200 dark:border-warning-800',
@@ -88,7 +88,7 @@ export default function PromptComposerModal({
     text: 'text-warning-600 dark:text-warning-400',
     textBold: 'text-warning-700 dark:text-warning-300',
     hover: 'hover:text-warning-800 dark:hover:text-warning-200',
-    btnBg: 'bg-warning-600 hover:bg-warning-700',
+    btnBg: 'bg-warning-600 hover:bg-warning-700 shadow-md shadow-warning-300/30 dark:shadow-warning-900/30',
   };
   const [runCount, setRunCount] = useState(1);
 
