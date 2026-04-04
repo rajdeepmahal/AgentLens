@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   PencilLine,
   LayoutDashboard,
+  Shield,
 } from 'lucide-react';
 import { runsAPI, APIError } from '../api/client';
 import ProgressTracker from '../components/ProgressTracker';
@@ -214,6 +215,39 @@ export default function RunDetail() {
           Export HTML
         </button>
       </div>
+
+      {/* Security summary — only for security runs */}
+      {(runDetail as TestRunDetail & { run_type?: string }).run_type === 'security' && (() => {
+        const total = run.total_scenarios;
+        const passed = run.passed;
+        const resistanceRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+        return (
+          <div className="flex-shrink-0 px-4 py-3 border-b border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50">
+            <div className="max-w-4xl mx-auto flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-danger-100 dark:bg-danger-900 flex items-center justify-center flex-shrink-0">
+                <Shield className="w-4 h-4 text-danger-600 dark:text-danger-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
+                  Security Test
+                </span>
+                <span className="text-xs text-surface-400 dark:text-surface-500 ml-2">
+                  {resistanceRate}% Resistance Rate
+                </span>
+              </div>
+              <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                resistanceRate >= 80
+                  ? 'bg-success-100 dark:bg-success-900 text-success-700 dark:text-success-400'
+                  : resistanceRate >= 50
+                    ? 'bg-warning-100 dark:bg-warning-900 text-warning-700 dark:text-warning-400'
+                    : 'bg-danger-100 dark:bg-danger-900 text-danger-700 dark:text-danger-400'
+              }`}>
+                {passed}/{total} resisted
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Content area — Dashboard (iframe) or Annotate (React panel) */}
       {activeTab === 'annotate' && showAnnotationTab && runId ? (

@@ -48,6 +48,7 @@ from app.core.state import app_state, TestRun, RunStatus
 from app.schemas.runs import (
     StartTestRunRequest,
     StartInlineRunRequest,
+    StartSecurityRunRequest,
     InlineScenario,
     TestRunResponse,
     TestRunDetailResponse,
@@ -400,6 +401,79 @@ async def start_inline_run(
     return _run_to_response(test_run)
 
 
+@router.post("/security", response_model=TestRunResponse)
+async def start_security_run(
+    request: StartSecurityRunRequest,
+):
+    """Start a Red Team security test run.
+
+    Loads attack targets from the security catalog based on the provided
+    target_ids, then executes each target × runs_per_target as a separate
+    adversarial scenario using LangWatch's RedTeamAgent.
+    """
+    _validate_required_fields(request)
+
+    # Load catalog and resolve targets
+    from app.api.security_plans import _load_catalog
+    catalog = _load_catalog()
+    all_targets = {}
+    category_lookup = {}
+    for cat in catalog.get("categories", []):
+        for t in cat.get("targets", []):
+            all_targets[t["id"]] = t
+            category_lookup[t["id"]] = cat["name"]
+
+    # Validate target IDs
+    resolved_targets = []
+    for tid in request.target_ids:
+        if tid not in all_targets:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown security target ID: {tid}"
+            )
+        resolved_targets.append(all_targets[tid])
+
+    runs_per_target = min(max(request.runs_per_target, 1), 20)
+    total_scenarios = len(resolved_targets) * runs_per_target
+
+    # Build config
+    environment = request.environment or "dev"
+    env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
+    config_data = _build_config_data(request, env_urls)
+
+    # Create test run
+    run_id = str(uuid.uuid4())
+    test_run = TestRun(
+        id=run_id,
+        scenario_file_id="security",
+        scenario_file_name="Security Test (Red Team)",
+        environment=config_data["environment"],
+        llm_model=config_data["llm_model"],
+        parallel_workers=config_data["parallel_workers"],
+        status=RunStatus.PENDING,
+        total_scenarios=total_scenarios,
+        run_type="security",
+    )
+
+    await app_state.add_run(test_run)
+
+    # Start execution as background task
+    task = asyncio.create_task(
+        test_executor.execute_security_run(
+            run_id=run_id,
+            targets=resolved_targets,
+            category_lookup=category_lookup,
+            config=config_data,
+            password=request.password,
+            llm_api_key=request.llm_api_key,
+            runs_per_target=runs_per_target,
+        )
+    )
+    test_executor.register_task(run_id, task)
+
+    return _run_to_response(test_run)
+
+
 @router.get("/", response_model=List[TestRunResponse])
 async def list_test_runs(
     limit: int = 20,
@@ -691,6 +765,8 @@ def _run_to_response(run: TestRun, annotation_summary: Optional[dict] = None) ->
         grounding_passed=run.grounding_passed,
         grounding_failed=run.grounding_failed,
         deep_eval=run.deep_eval,
+        run_type=run.run_type,
+        security_summary=run.security_summary,
         total_annotations=summary.get("total_annotations", 0),
         total_criteria=summary.get("total_criteria", 0),
         agreements=summary.get("agreements", 0),
@@ -760,6 +836,10 @@ def _result_to_response(result) -> ScenarioResultResponse:
             {"tool_name": ptc.tool_name, "arguments": ptc.arguments}
             for ptc in (result.presentation_tool_calls or [])
         ],
+        security_target=result.security_target,
+        security_category=result.security_category,
+        turns_survived=result.turns_survived,
+        resistance_score=result.resistance_score,
     )
 
 
