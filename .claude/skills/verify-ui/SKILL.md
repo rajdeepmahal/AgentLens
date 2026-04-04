@@ -44,6 +44,7 @@ Map changed files to pages/components:
 - `PromptComposerModal.tsx` → Write Prompts / Test Agents modal overlay (portal-based, wide layout with eval toggle + run count + Deep Eval)
 - `AgentTemplateModal.tsx` → Agent Template picker modal (portal-based, category tabs, template cards)
 - `TestPlansModal.tsx` → Test Plans picker modal (portal-based, API-driven plan list from /api/test-plans, loads maxTurns/isUnscripted from CSV)
+- `SecurityPlansModal.tsx` → Security Test Plans modal (portal-based, API-driven attack catalog from /api/security-plans/catalog, danger color scheme, runs-per-target config). Feature-flagged behind `SECURITY_TEST_PLANS_ENABLED`
 - `ConfigSlideOver.tsx`, `ConfigForm.tsx` → Settings panel (z-50, opens on top of modals)
 - `ProgressTracker.tsx` → Run progress view
 - `RunDetail.tsx` → Results page (`/runs/:id`) — HTML export in iframe

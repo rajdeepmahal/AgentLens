@@ -21,7 +21,7 @@ Major new features MUST be built behind a feature flag in `webapp/frontend/src/f
 
 ### Rules
 
-- **Add a flag** for significant new features (e.g., `GROUND_TRUTH_ENABLED`, `GOOGLE_AUTH_ENABLED`, `VERSION_BADGE_ENABLED`)
+- **Add a flag** for significant new features (e.g., `GROUND_TRUTH_ENABLED`, `SECURITY_TEST_PLANS_ENABLED`, `GOOGLE_AUTH_ENABLED`)
 - **Default to `false`** during development — features ship hidden
 - **Gate all user-visible UI** (buttons, sections, pages, toggle controls) behind the flag
 - **Non-UI code** (types, API clients, state management, backend endpoints) does NOT need gating
