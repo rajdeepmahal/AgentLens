@@ -153,6 +153,7 @@ export default function ChatPage(): JSX.Element {
           storageKey={openedFromTestPlans ? 'qagent_testplan_prompts' : undefined}
           deepEval={deepEval}
           onDeepEvalChange={setDeepEval}
+          fromTestPlans={openedFromTestPlans}
         />
       )}
 

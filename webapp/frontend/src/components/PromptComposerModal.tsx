@@ -31,6 +31,8 @@ interface PromptComposerModalProps {
   storageKey?: string;
   deepEval?: boolean;
   onDeepEvalChange?: (enabled: boolean) => void;
+  /** When true, uses teal accent (opened from Test Plans) */
+  fromTestPlans?: boolean;
 }
 
 export default function PromptComposerModal({
@@ -56,14 +58,24 @@ export default function PromptComposerModal({
   storageKey: storageKeyProp,
   deepEval = false,
   onDeepEvalChange,
+  fromTestPlans = false,
 }: PromptComposerModalProps): JSX.Element {
   const { isOpen: isConfigOpen } = useConfigPanel();
-  const title = mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
+  const title = fromTestPlans ? 'Test Plans' : mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
   const isIsolated = conversationMode === 'isolated';
 
-  // Accent color scheme based on mode — matches the modal border color
-  const accent = mode === 'build_agents' ? {
+  // Accent color scheme — matches the modal border color
+  const accent = fromTestPlans ? {
+    border: 'border-teal-300 dark:border-teal-700',
+    borderOuter: 'border-teal-200 dark:border-teal-800',
+    bg: 'bg-teal-50 dark:bg-teal-950/50',
+    text: 'text-teal-600 dark:text-teal-400',
+    textBold: 'text-teal-700 dark:text-teal-300',
+    hover: 'hover:text-teal-800 dark:hover:text-teal-200',
+    btnBg: 'bg-teal-600 hover:bg-teal-700',
+  } : mode === 'build_agents' ? {
     border: 'border-primary-300 dark:border-primary-700',
+    borderOuter: 'border-primary-200 dark:border-primary-800',
     bg: 'bg-primary-50 dark:bg-primary-950/50',
     text: 'text-primary-600 dark:text-primary-400',
     textBold: 'text-primary-700 dark:text-primary-300',
@@ -71,6 +83,7 @@ export default function PromptComposerModal({
     btnBg: 'bg-primary-600 hover:bg-primary-700',
   } : {
     border: 'border-warning-300 dark:border-warning-700',
+    borderOuter: 'border-warning-200 dark:border-warning-800',
     bg: 'bg-warning-50 dark:bg-warning-950/50',
     text: 'text-warning-600 dark:text-warning-400',
     textBold: 'text-warning-700 dark:text-warning-300',
@@ -103,17 +116,9 @@ export default function PromptComposerModal({
       />
 
       {/* Modal panel */}
-      <div className={`relative z-10 w-full max-w-6xl max-h-[85vh] flex flex-col rounded-2xl border bg-white dark:bg-surface-900 shadow-2xl ${
-        mode === 'build_agents'
-          ? 'border-primary-200 dark:border-primary-800'
-          : 'border-warning-200 dark:border-warning-800'
-      }`}>
+      <div className={`relative z-10 w-full max-w-6xl max-h-[85vh] flex flex-col rounded-2xl border bg-white dark:bg-surface-900 shadow-2xl ${accent.borderOuter}`}>
         {/* Header */}
-        <div className={`flex items-center justify-between px-6 py-4 border-b flex-shrink-0 rounded-t-2xl ${
-          mode === 'build_agents'
-            ? 'border-primary-200 dark:border-primary-800'
-            : 'border-warning-200 dark:border-warning-800'
-        }`}>
+        <div className={`flex items-center justify-between px-6 py-4 border-b flex-shrink-0 rounded-t-2xl ${accent.borderOuter}`}>
           <div className="flex items-center gap-2">
             <span
               className="font-f1-wide text-sm font-bold text-surface-800 dark:text-surface-100"
@@ -122,9 +127,11 @@ export default function PromptComposerModal({
               {title}
             </span>
             <span className="text-xs text-surface-400 dark:text-surface-500">
-              {mode === 'build_agents'
-                ? 'Test preloaded agents'
-                : 'Test custom prompts with judge criteria'}
+              {fromTestPlans
+                ? 'Test preloaded plans'
+                : mode === 'build_agents'
+                  ? 'Test preloaded agents'
+                  : 'Test custom prompts with judge criteria'}
             </span>
           </div>
           <div className="flex items-center gap-2">
