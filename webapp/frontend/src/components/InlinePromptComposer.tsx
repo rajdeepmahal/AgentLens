@@ -1,8 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, LayoutTemplate } from 'lucide-react';
 import InlinePromptEditor from './InlinePromptEditor';
+import AgentTemplateModal from './AgentTemplateModal';
 import GroundTruthUpload, { GroundTruthConfig } from './GroundTruthUpload';
 import { attachmentsAPI } from '../api/client';
+import type { AgentTemplate } from '../data/agentTemplates';
 import type { InlinePromptData } from '../types';
 
 const SESSION_KEY = 'qagent_inline_prompts';
@@ -137,8 +139,38 @@ export default function InlinePromptComposer({
     });
   };
 
+  const [bulkTemplateModalOpen, setBulkTemplateModalOpen] = useState(false);
+
+  const handleBulkTemplateSelect = (templates: AgentTemplate[]): void => {
+    const newPrompts: InlinePromptData[] = templates.map(t => ({
+      id: crypto.randomUUID(),
+      prompt: t.prompt,
+      criteria: [''],
+      expectedTool: '',
+      attachmentId: null,
+      attachmentName: null,
+      attachmentIds: [],
+      attachmentNames: [],
+      promptLocked: true,
+    }));
+    setPrompts(prev => {
+      // Remove empty prompts before appending
+      const nonEmpty = prev.filter(p => p.prompt.trim().length > 0);
+      return [...nonEmpty, ...newPrompts];
+    });
+  };
+
   return (
     <div className="flex-1 min-h-0 flex flex-col">
+      {/* Bulk template modal */}
+      {bulkTemplateModalOpen && (
+        <AgentTemplateModal
+          onSelect={() => {}}
+          onSelectMultiple={handleBulkTemplateSelect}
+          onClose={() => setBulkTemplateModalOpen(false)}
+        />
+      )}
+
       {/* Actions bar */}
       {(() => {
         const allLocked = prompts.length > 0 && prompts.every(p => p.promptLocked);
@@ -156,6 +188,26 @@ export default function InlinePromptComposer({
                 <Plus className="w-3.5 h-3.5" />
                 Add Agent
               </button>
+              <button
+                onClick={() => setBulkTemplateModalOpen(true)}
+                disabled={disabled}
+                className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                  disabled:opacity-40 disabled:cursor-not-allowed
+                  text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+              >
+                <LayoutTemplate className="w-3.5 h-3.5" />
+                Load Templates
+              </button>
+              {prompts.length > 1 && (
+                <span className="ml-auto flex items-center gap-2 text-xs pr-2">
+                  <span className="text-surface-500 dark:text-surface-400">
+                    {prompts.filter(p => p.selected !== false).length}/{prompts.length} selected
+                  </span>
+                  <button type="button" onClick={() => prompts.forEach((p, i) => handlePromptChange(i, { ...p, selected: true }))} disabled={disabled} className="font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors disabled:opacity-50">Select All</button>
+                  <span className="text-surface-300 dark:text-surface-600">|</span>
+                  <button type="button" onClick={() => prompts.forEach((p, i) => handlePromptChange(i, { ...p, selected: false }))} disabled={disabled} className="font-medium text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 transition-colors disabled:opacity-50">Clear</button>
+                </span>
+              )}
             </div>
           );
         }
