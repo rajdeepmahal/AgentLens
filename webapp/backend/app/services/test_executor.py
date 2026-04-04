@@ -1735,6 +1735,10 @@ class TestExecutor:
         # Set LLM API key in environment — RedTeamAgent and JudgeAgent read it
         # from env vars via LiteLLM (ANTHROPIC_API_KEY or OPENAI_API_KEY)
         self._set_shared_env_vars(config, llm_api_key)
+        # Security runs ALWAYS use Anthropic models (Opus for planning, Haiku
+        # for attack generation), so ANTHROPIC_API_KEY must be set regardless
+        # of the user's config model selection.
+        os.environ["ANTHROPIC_API_KEY"] = llm_api_key
 
         try:
             await app_state.update_run(
