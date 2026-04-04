@@ -62,6 +62,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const configRef = useRef<ConfigFormData | null>(null);
   // Store last inline run params so rerun can replay them
   const lastInlineRunRef = useRef<{ prompts: InlinePromptData[]; groundTruth: GroundTruthConfig | null; endpointMode?: 'chats' | 'conversation'; toolGroups?: string[] } | null>(null);
+  const lastSecurityRunRef = useRef<{ targets: SecurityTarget[]; runsPerTarget: number } | null>(null);
   const { open: openConfig } = useConfigPanel();
 
   // Keep refs in sync
@@ -498,6 +499,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         } : undefined,
       });
 
+      // Save params so rerun can replay this security run
+      lastSecurityRunRef.current = { targets, runsPerTarget };
       const totalScenarios = targets.length * runsPerTarget;
       sessionStorage.setItem('qagent_active_run', result.id);
       sessionStorage.setItem('qagent_active_run_total', String(totalScenarios));
@@ -577,6 +580,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (scenariosMessageId) {
       // File-based run: unfreeze scenarios and trigger handleRun
       handleRun(scenariosMessageId);
+    } else if (lastSecurityRunRef.current) {
+      // Security run: replay with saved targets and runs per target
+      const { targets, runsPerTarget } = lastSecurityRunRef.current;
+      await handleSecurityRun(targets, runsPerTarget);
     } else if (lastInlineRunRef.current) {
       // Inline run: replay with saved prompts and ground truth.
       // handleInlineRun displays its own errors in the chat feed,
@@ -584,7 +591,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const { prompts, groundTruth, endpointMode, toolGroups } = lastInlineRunRef.current;
       await handleInlineRun(prompts, groundTruth, endpointMode, toolGroups);
     }
-  }, [isRunActive, handleRun, handleInlineRun, addMessage]);
+  }, [isRunActive, handleRun, handleInlineRun, handleSecurityRun, addMessage]);
 
   return (
     <ChatContext.Provider value={{
