@@ -325,30 +325,58 @@ export default function InlinePromptEditor({
           <span className="text-surface-400 dark:text-surface-500 font-normal normal-case">(optional)</span>
         </label>
         <div ref={toolSearchRef} className="relative">
+          {/* Selected tools as chips */}
+          {selectedToolNames.size > 0 && (
+            <div className="flex flex-wrap gap-1 mb-1.5">
+              {[...selectedToolNames].map((toolName) => (
+                <span
+                  key={toolName}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md ${ac.stepperBg} ${ac.link} border ${ac.stepperBorder}`}
+                >
+                  {toolName}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const remaining = [...selectedToolNames].filter(t => t !== toolName);
+                      updateExpectedTool(remaining.join(', '));
+                    }}
+                    disabled={disabled}
+                    className="hover:opacity-70 transition-opacity disabled:opacity-50"
+                    aria-label={`Remove ${toolName}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {/* Search input */}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-surface-400 dark:text-surface-500 pointer-events-none" />
             <input
               type="text"
-              value={toolSearchOpen ? toolSearchQuery : prompt.expectedTool}
-              onChange={(e) => {
-                if (toolSearchOpen) {
-                  setToolSearchQuery(e.target.value);
-                } else {
-                  updateExpectedTool(e.target.value);
-                }
-              }}
-              onFocus={() => {
-                setToolSearchOpen(true);
-                setToolSearchQuery(prompt.expectedTool || '');
-              }}
+              value={toolSearchQuery}
+              onChange={(e) => setToolSearchQuery(e.target.value)}
+              onFocus={() => setToolSearchOpen(true)}
               disabled={disabled}
-              placeholder="Search tools or type manually..."
+              placeholder={selectedToolNames.size > 0 ? "Add another tool..." : "Search tools or type manually..."}
               className={`w-full pl-8 pr-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
                 bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
                 placeholder:text-surface-400 dark:placeholder:text-surface-500
                 focus:ring-2 ${ac.focus}
                 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
               aria-label={`Expected tool for prompt ${index + 1}`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && toolSearchQuery.trim()) {
+                  e.preventDefault();
+                  const existing = [...selectedToolNames];
+                  if (!existing.includes(toolSearchQuery.trim())) {
+                    existing.push(toolSearchQuery.trim());
+                  }
+                  updateExpectedTool(existing.join(', '));
+                  setToolSearchQuery('');
+                }
+              }}
             />
           </div>
           {toolSearchOpen && toolMatches.length > 0 && (
