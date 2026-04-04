@@ -106,8 +106,8 @@ export default function PromptComposerModal({
             </span>
             <span className="text-xs text-surface-400 dark:text-surface-500">
               {mode === 'build_agents'
-                ? 'Build and test agent conversations'
-                : 'Write prompts and judge criteria'}
+                ? 'Test preloaded agents'
+                : 'Test custom prompts with judge criteria'}
             </span>
           </div>
           <div className="flex items-center gap-2">

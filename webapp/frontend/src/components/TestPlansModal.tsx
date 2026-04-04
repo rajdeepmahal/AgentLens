@@ -119,7 +119,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
               Test Plans
             </h2>
             <span className="text-xs text-surface-400 dark:text-surface-500">
-              Select a plan to load its prompts
+              Test preloaded plans
             </span>
           </div>
           <button
