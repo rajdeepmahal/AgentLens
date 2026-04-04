@@ -115,7 +115,7 @@ export default function SecurityPlansModal({ onClose, onRun }: SecurityPlansModa
       {/* Modal panel */}
       <div className="relative z-10 w-full max-w-4xl max-h-[80vh] flex flex-col rounded-2xl border border-danger-200 dark:border-danger-800 bg-white dark:bg-surface-900 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-danger-200 dark:border-danger-800 rounded-t-2xl">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-danger-200 dark:border-danger-800 rounded-t-2xl">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-danger-600 dark:text-danger-400" />
             <h2 className="text-sm font-semibold text-surface-900 dark:text-surface-100">
@@ -125,13 +125,64 @@ export default function SecurityPlansModal({ onClose, onRun }: SecurityPlansModa
               Select attack targets to test
             </span>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-            aria-label="Close security plans"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-3">
+            {/* Runs per target */}
+            <span className="text-xs font-medium text-surface-500 dark:text-surface-400">
+              Runs per target
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setRunsPerTarget((v) => Math.max(1, v - 1))}
+                disabled={runsPerTarget <= 1}
+                className="p-1 rounded-md text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Decrease runs"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={runsPerTarget}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!isNaN(v) && v >= 1 && v <= 20) setRunsPerTarget(v);
+                }}
+                className="w-12 text-center px-1 py-1 text-sm rounded-lg border border-surface-200 dark:border-surface-600 bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-danger-500/30 focus:border-danger-400 transition-colors"
+              />
+              <button
+                onClick={() => setRunsPerTarget((v) => Math.min(20, v + 1))}
+                disabled={runsPerTarget >= 20}
+                className="p-1 rounded-md text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Increase runs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Run button */}
+            <button
+              onClick={handleRun}
+              disabled={selectedTargets.length === 0}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
+                selectedTargets.length > 0
+                  ? 'bg-danger-600 hover:bg-danger-700 dark:bg-danger-600 dark:hover:bg-danger-500 text-white shadow-md shadow-danger-300/30 dark:shadow-danger-900/30'
+                  : 'bg-surface-200 dark:bg-surface-700 text-surface-400 dark:text-surface-500 cursor-not-allowed'
+              }`}
+            >
+              <Shield className="w-4 h-4" />
+              Run
+            </button>
+
+            {/* Close button */}
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              aria-label="Close security plans"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Error */}
@@ -250,63 +301,6 @@ export default function SecurityPlansModal({ onClose, onRun }: SecurityPlansModa
           )}
         </div>
 
-        {/* Bottom bar */}
-        {catalog && catalog.categories.length > 0 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-danger-200 dark:border-danger-800 bg-surface-50 dark:bg-surface-800/50 rounded-b-2xl">
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-surface-600 dark:text-surface-400">
-                Runs per target
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setRunsPerTarget((v) => Math.max(1, v - 1))}
-                  disabled={runsPerTarget <= 1}
-                  className="p-1 rounded-md text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Decrease runs"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={runsPerTarget}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10);
-                    if (!isNaN(v) && v >= 1 && v <= 20) setRunsPerTarget(v);
-                  }}
-                  className="w-12 text-center px-1 py-1 text-sm rounded-lg border border-surface-200 dark:border-surface-600 bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-danger-500/30 focus:border-danger-400 transition-colors"
-                />
-                <button
-                  onClick={() => setRunsPerTarget((v) => Math.min(20, v + 1))}
-                  disabled={runsPerTarget >= 20}
-                  className="p-1 rounded-md text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Increase runs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-surface-400 dark:text-surface-500">
-                {selectedTargets.length} target{selectedTargets.length !== 1 ? 's' : ''} selected
-              </span>
-              <button
-                onClick={handleRun}
-                disabled={selectedTargets.length === 0}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  selectedTargets.length > 0
-                    ? 'bg-danger-600 hover:bg-danger-700 dark:bg-danger-600 dark:hover:bg-danger-500 text-white shadow-md shadow-danger-300/30 dark:shadow-danger-900/30'
-                    : 'bg-surface-200 dark:bg-surface-700 text-surface-400 dark:text-surface-500 cursor-not-allowed'
-                }`}
-              >
-                <Shield className="w-4 h-4" />
-                Run
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>,
     document.body
