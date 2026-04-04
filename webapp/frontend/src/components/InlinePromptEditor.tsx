@@ -254,10 +254,17 @@ export default function InlinePromptEditor({
   const hasCriteria = prompt.criteria.some(c => c.trim().length > 0);
 
   return (
-    <div data-testid={`prompt-card-${index}`} className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
+    <div data-testid={`prompt-card-${index}`} className={`bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3 transition-opacity ${prompt.selected === false ? 'opacity-40' : ''}`}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <label className={`font-f1 flex items-center gap-1.5 text-xs font-semibold ${ac.label} uppercase tracking-wide`}>
+          <input
+            type="checkbox"
+            checked={prompt.selected !== false}
+            onChange={() => onChange(index, { ...prompt, selected: prompt.selected === false ? true : false })}
+            disabled={disabled}
+            className={`w-3.5 h-3.5 rounded border-surface-300 dark:border-surface-600 ${ac.link} focus:ring-0 cursor-pointer`}
+          />
           <MessageSquareText className="w-3 h-3" />
           Prompt
           {prompt.promptLocked && <Lock className="w-2.5 h-2.5 text-danger-500 dark:text-danger-400" />}
@@ -408,6 +415,10 @@ export default function InlinePromptEditor({
 
       {/* File Attachment — hidden in Build Agents mode (pre-built agents don't use file attachments) */}
       {!showAgentTemplate && (
+        <>
+        {prompt.requiresAttachment && (!prompt.attachmentIds || prompt.attachmentIds.length === 0) && (
+          <p className="text-xs text-danger-600 dark:text-danger-400 font-medium">This prompt requires a file attachment to run</p>
+        )}
         <PromptFileAttachment
           attachmentIds={prompt.attachmentIds}
           attachmentNames={prompt.attachmentNames}
@@ -415,6 +426,7 @@ export default function InlinePromptEditor({
           disabled={disabled}
           accentColor={accentColor}
         />
+        </>
       )}
 
       {/* Unscripted Conversation Toggle — hidden in Build Agents mode (agents are already multi-turn) */}

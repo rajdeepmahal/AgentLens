@@ -139,10 +139,9 @@ export default function InlinePromptComposer({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      {/* Actions bar — hidden when all prompts are locked (Test Plan) */}
+      {/* Actions bar */}
       {(() => {
         const allLocked = prompts.length > 0 && prompts.every(p => p.promptLocked);
-        if (allLocked && !showAgentTemplate) return null;
 
         if (showAgentTemplate) {
           return (
@@ -163,20 +162,54 @@ export default function InlinePromptComposer({
 
         return (
           <div className="flex-shrink-0 flex items-center gap-2 py-2">
-            <button
-              onClick={addPrompt}
-              disabled={disabled || prompts.length >= 100}
-              className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
-                disabled:opacity-40 disabled:cursor-not-allowed
-                text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Prompt
-            </button>
+            {!allLocked && (
+              <button
+                onClick={addPrompt}
+                disabled={disabled || prompts.length >= 100}
+                className="flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors
+                  disabled:opacity-40 disabled:cursor-not-allowed
+                  text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Prompt
+              </button>
+            )}
 
-            <span className="ml-auto text-xs font-medium text-amber-600 dark:text-amber-400 pr-2">
-              {prompts.length}/100 prompts
-            </span>
+            <div className={`${allLocked ? '' : 'ml-auto'} flex items-center gap-3 pr-2`}>
+              {prompts.length > 1 && (
+                <span className="flex items-center gap-2 text-xs">
+                  <span className="text-surface-500 dark:text-surface-400">
+                    {prompts.filter(p => p.selected !== false).length}/{prompts.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = prompts.map(p => ({ ...p, selected: true }));
+                      updated.forEach((p, i) => handlePromptChange(i, p));
+                    }}
+                    disabled={disabled}
+                    className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors disabled:opacity-50"
+                  >
+                    Select All
+                  </button>
+                  <span className="text-surface-300 dark:text-surface-600">|</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = prompts.map(p => ({ ...p, selected: false }));
+                      updated.forEach((p, i) => handlePromptChange(i, p));
+                    }}
+                    disabled={disabled}
+                    className="text-xs font-medium text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 transition-colors disabled:opacity-50"
+                  >
+                    Clear
+                  </button>
+                </span>
+              )}
+              <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                {prompts.length}/100 prompts
+              </span>
+            </div>
           </div>
         );
       })()}

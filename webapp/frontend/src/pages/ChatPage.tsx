@@ -66,7 +66,7 @@ export default function ChatPage(): JSX.Element {
 
   const handleRunFromModal = async (runCount: number): Promise<void> => {
     const validPrompts = inlinePrompts.filter(
-      p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
+      p => p.selected !== false && p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
     );
     if (validPrompts.length === 0) return;
     setComposerError(null);
@@ -87,9 +87,14 @@ export default function ChatPage(): JSX.Element {
     }
   };
 
-  const inlineReady = inlinePrompts.some(
+  const selectedPrompts = inlinePrompts.filter(p => p.selected !== false);
+  const hasValidPrompt = selectedPrompts.some(
     p => p.prompt.trim().length > 0 && p.criteria.some(c => c.trim().length > 0)
   );
+  const hasMissingAttachments = selectedPrompts.some(
+    p => p.requiresAttachment && (!p.attachmentIds || p.attachmentIds.length === 0)
+  );
+  const inlineReady = hasValidPrompt && !hasMissingAttachments;
 
   return (
     <div className="flex flex-col h-[calc(100vh-3rem)] animate-fade-in">
@@ -135,6 +140,7 @@ export default function ChatPage(): JSX.Element {
             }
           }}
           runReady={inlineReady}
+          missingAttachmentCount={selectedPrompts.filter(p => p.requiresAttachment && (!p.attachmentIds || p.attachmentIds.length === 0)).length}
           isRunActive={isRunActive}
           llmModel={config?.llm_model}
           llmApiKey={config?.llm_api_key}

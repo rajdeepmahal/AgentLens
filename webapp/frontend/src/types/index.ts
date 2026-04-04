@@ -380,6 +380,10 @@ export interface InlinePromptData {
   isUnscripted?: boolean;
   /** When true, prompt text is read-only (loaded from a test plan or agent template) */
   promptLocked?: boolean;
+  /** When true, this prompt requires a file attachment to run */
+  requiresAttachment?: boolean;
+  /** Whether this prompt is selected for running (default true) */
+  selected?: boolean;
 }
 
 // Security Test Plans

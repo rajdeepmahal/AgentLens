@@ -33,6 +33,8 @@ interface PromptComposerModalProps {
   onDeepEvalChange?: (enabled: boolean) => void;
   /** When true, uses teal accent (opened from Test Plans) */
   fromTestPlans?: boolean;
+  /** Number of prompts that require file attachments but don't have any */
+  missingAttachmentCount?: number;
 }
 
 export default function PromptComposerModal({
@@ -59,6 +61,7 @@ export default function PromptComposerModal({
   deepEval = false,
   onDeepEvalChange,
   fromTestPlans = false,
+  missingAttachmentCount = 0,
 }: PromptComposerModalProps): JSX.Element {
   const { isOpen: isConfigOpen } = useConfigPanel();
   const title = fromTestPlans ? 'Test Plans' : mode === 'build_agents' ? 'Test Agents' : 'Write Prompts';
@@ -263,7 +266,7 @@ export default function PromptComposerModal({
             <button
               onClick={() => onRun(isIsolated ? runCount : 1)}
               disabled={isRunActive || !runReady}
-              title={fromTestPlans ? 'Run test plans' : mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
+              title={missingAttachmentCount > 0 ? `${missingAttachmentCount} prompt(s) need file attachments` : fromTestPlans ? 'Run test plans' : mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
               className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl ${accent.btnBg} text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               {fromTestPlans ? <ClipboardList className="w-4 h-4" /> : mode === 'build_agents' ? <Blocks className="w-4 h-4" /> : <PenLine className="w-4 h-4" />}
@@ -285,6 +288,14 @@ export default function PromptComposerModal({
             </button>
           </div>
         </div>
+
+        {/* Missing attachment banner */}
+        {missingAttachmentCount > 0 && (
+          <div className="mx-6 mt-3 px-4 py-2 rounded-lg bg-danger-50 dark:bg-danger-950 border border-danger-200 dark:border-danger-800 text-xs text-danger-700 dark:text-danger-300 flex items-center gap-2">
+            <span className="text-danger-500 flex-shrink-0">&#9888;</span>
+            <span>{missingAttachmentCount} prompt{missingAttachmentCount !== 1 ? 's' : ''} require{missingAttachmentCount === 1 ? 's' : ''} a file attachment before running. Scroll down to attach files.</span>
+          </div>
+        )}
 
         {/* Validation error banner */}
         {errorMessage && (

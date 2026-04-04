@@ -171,6 +171,9 @@ async def get_test_plan(filename: str):
             }
             if max_turns_raw and max_turns_raw.isdigit() and int(max_turns_raw) > 0:
                 prompt_entry["maxTurns"] = int(max_turns_raw)
+            file_path_raw = row.get("FilePath", "").strip()
+            if file_path_raw and file_path_raw.lower() not in ("", "n", "no", "false", "0"):
+                prompt_entry["requiresAttachment"] = True
             if unscripted_raw in ("true", "yes", "y", "1"):
                 prompt_entry["isUnscripted"] = True
             prompts.append(prompt_entry)

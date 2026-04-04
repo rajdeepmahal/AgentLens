@@ -242,6 +242,21 @@ class TestGetTestPlan:
             assert isinstance(prompt["criteria"], list)
             assert len(prompt["criteria"]) >= 1
 
+    def test_requires_attachment_flag(self):
+        """Given the Master Prompts CSV has a prompt with FilePath=Y,
+        When GET /api/test-plans/master-prompts/Master-Prompts.csv is called,
+        Then that prompt has requiresAttachment=True and others do not."""
+        response = client.get("/api/test-plans/master-prompts/Master-Prompts.csv")
+        assert response.status_code == 200
+        data = response.json()
+        prompts_with_attachment = [p for p in data["prompts"] if p.get("requiresAttachment")]
+        prompts_without = [p for p in data["prompts"] if not p.get("requiresAttachment")]
+        assert len(prompts_with_attachment) >= 1, "At least one prompt should require an attachment"
+        assert len(prompts_without) >= 1, "Most prompts should not require an attachment"
+        # The attachment prompt mentions 'attached file'
+        for p in prompts_with_attachment:
+            assert "attach" in p["prompt"].lower() or "file" in p["prompt"].lower()
+
     def test_404_for_nonexistent_file(self):
         """Given a filename that does not exist,
         When GET /api/test-plans/{filename} is called,
