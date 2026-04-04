@@ -53,7 +53,7 @@ def _clean_name(filename: str) -> str:
     """Derive a human-readable plan name from the filename."""
     name = filename.replace(".csv", "")
     # Remove common prefixes that are redundant with category
-    for prefix in ["GIC-Fundamentals-", "Ratio_Prompts_", "Ratio-", "ratios-", "Simone-"]:
+    for prefix in ["GIC-Fundamentals-", "Ratio_Prompts_", "Ratio-", "ratios-"]:
         if name.startswith(prefix):
             name = name[len(prefix):]
             break

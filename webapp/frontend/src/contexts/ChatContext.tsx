@@ -472,6 +472,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
 
     const c = configRef.current!;
+
+    // Security runs require an Anthropic API key (Opus + Haiku are hardcoded)
+    if (!c.llm_api_key?.startsWith('sk-ant-')) {
+      return 'Security tests require an Anthropic API key (starts with sk-ant-). The Red Team uses Claude Opus and Haiku.';
+    }
+
+    // Clear stale validation errors from previous runs
+    setMessages(prev => prev.filter(m => m.type !== 'system_validation_error'));
     setIsRunActive(true);
 
     try {
