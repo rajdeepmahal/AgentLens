@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate, Lock, RefreshCw, ChevronUp, ChevronDown } from 'lucide-react';
+import { X, Plus, Sparkles, Loader2, Wrench, MessageSquareText, Scale, LayoutTemplate, Lock, RefreshCw, ChevronUp, ChevronDown, Search } from 'lucide-react';
+import { searchTools } from '../data/qagentTools';
 import PromptFileAttachment from './PromptFileAttachment';
 import AgentTemplateModal from './AgentTemplateModal';
 import type { AgentTemplate } from '../data/agentTemplates';
@@ -112,6 +113,10 @@ export default function InlinePromptEditor({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [toolSearchOpen, setToolSearchOpen] = useState(false);
+  const [toolSearchQuery, setToolSearchQuery] = useState('');
+  const toolSearchRef = useRef<HTMLDivElement>(null);
+  const toolMatches = toolSearchOpen ? searchTools(toolSearchQuery) : [];
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -122,6 +127,18 @@ export default function InlinePromptEditor({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [prompt.prompt]);
+
+  // Close tool search dropdown on click outside
+  useEffect(() => {
+    if (!toolSearchOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (toolSearchRef.current && !toolSearchRef.current.contains(e.target as Node)) {
+        setToolSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [toolSearchOpen]);
 
   const canSuggest = !!(llmModel && llmApiKey && prompt.prompt.trim().length >= 10);
 
@@ -306,19 +323,53 @@ export default function InlinePromptEditor({
           Expected Tool
           <span className="text-surface-400 dark:text-surface-500 font-normal normal-case">(optional)</span>
         </label>
-        <input
-          type="text"
-          value={prompt.expectedTool}
-          onChange={(e) => updateExpectedTool(e.target.value)}
-          disabled={disabled}
-          placeholder="e.g., get_institutional_ownership_aggregate, search_institutions"
-          className={`w-full px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
-            bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
-            placeholder:text-surface-400 dark:placeholder:text-surface-500
-            focus:ring-2 ${ac.focus}
-            transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
-          aria-label={`Expected tool for prompt ${index + 1}`}
-        />
+        <div ref={toolSearchRef} className="relative">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-surface-400 dark:text-surface-500 pointer-events-none" />
+            <input
+              type="text"
+              value={toolSearchOpen ? toolSearchQuery : prompt.expectedTool}
+              onChange={(e) => {
+                if (toolSearchOpen) {
+                  setToolSearchQuery(e.target.value);
+                } else {
+                  updateExpectedTool(e.target.value);
+                }
+              }}
+              onFocus={() => {
+                setToolSearchOpen(true);
+                setToolSearchQuery(prompt.expectedTool || '');
+              }}
+              disabled={disabled}
+              placeholder="Search tools or type manually..."
+              className={`w-full pl-8 pr-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
+                bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
+                placeholder:text-surface-400 dark:placeholder:text-surface-500
+                focus:ring-2 ${ac.focus}
+                transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
+              aria-label={`Expected tool for prompt ${index + 1}`}
+            />
+          </div>
+          {toolSearchOpen && toolMatches.length > 0 && (
+            <div className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 shadow-lg">
+              {toolMatches.slice(0, 20).map((tool) => (
+                <button
+                  key={tool.name}
+                  type="button"
+                  onClick={() => {
+                    updateExpectedTool(tool.name);
+                    setToolSearchOpen(false);
+                    setToolSearchQuery('');
+                  }}
+                  className="w-full text-left px-3 py-1.5 text-sm hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors flex items-center justify-between gap-2"
+                >
+                  <span className="text-surface-900 dark:text-surface-100 truncate">{tool.name}</span>
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-500 dark:text-surface-400 flex-shrink-0">{tool.category}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* File Attachment — hidden in Build Agents mode (pre-built agents don't use file attachments) */}
