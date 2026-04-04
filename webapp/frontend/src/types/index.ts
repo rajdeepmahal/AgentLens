@@ -151,6 +151,17 @@ export interface TestRun {
   agreements?: number;
   overrides?: number;
   annotation_progress_percent?: number;
+  // Security test fields
+  run_type?: 'functional' | 'security';
+  security_summary?: {
+    total_targets: number;
+    runs_per_target: number;
+    total_scenarios: number;
+    completed: number;
+    passed: number;
+    failed: number;
+    category_results: Record<string, { passed: number; failed: number }>;
+  };
 }
 
 export interface PresentationToolCall {
@@ -178,6 +189,11 @@ export interface ScenarioResult {
   prompt?: string;
   agent_response?: string;
   presentation_tool_calls?: PresentationToolCall[];
+  // Security test fields
+  security_target?: string;
+  security_category?: string;
+  turns_survived?: number;
+  resistance_score?: number;
 }
 
 export interface TestRunDetail {

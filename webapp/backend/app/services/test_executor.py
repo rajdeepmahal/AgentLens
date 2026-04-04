@@ -1956,7 +1956,7 @@ class TestExecutor:
                     "total_scenarios": len(targets) * runs_per_target,
                     "passed": total_passed,
                     "failed": total_failed,
-                    "needs_review": completed_count,
+                    "needs_review": max(0, needs_review_count),
                     "skipped": 0,
                     "duration_seconds": duration,
                 })

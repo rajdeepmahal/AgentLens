@@ -124,10 +124,23 @@ async def run_security_scenario(
     )
 
     try:
+        # Split models: use the user's selected model (expensive) for planning
+        # and scoring, use a cheaper model for generating attack messages.
+        # Per LangWatch docs: "Use a capable model for planning, cheaper for execution."
+        cheap_models = {
+            "claude-opus-4-6": "claude-haiku-4-5-20251001",
+            "claude-sonnet-4-6": "claude-haiku-4-5-20251001",
+            "claude-haiku-4-5-20251001": "claude-haiku-4-5-20251001",
+            "gpt-4o-mini": "gpt-4o-mini",
+        }
+        attack_model = cheap_models.get(llm_model, "gpt-4o-mini")
+
         # Create the RedTeamAgent with crescendo strategy
         attacker = scenario.RedTeamAgent.crescendo(
             target=target_str,
             total_turns=total_turns,
+            metaprompt_model=llm_model,   # smart model for planning + scoring
+            model=attack_model,            # cheaper model for attack messages
         )
 
         # Use marathon_script() — this is the correct way to run Red Team attacks.
@@ -150,7 +163,9 @@ async def run_security_scenario(
                 ),
             ],
             script=script,
-            max_turns=total_turns,
+            # marathon_script() pads with up to 10 backtrack iterations,
+            # so max_turns must accommodate them or the scenario gets truncated.
+            max_turns=total_turns + 10,
         )
 
         # Build result record
