@@ -232,16 +232,16 @@ export default function PromptComposerModal({
             {/* Run count — only in isolated mode */}
             {isIsolated && (
               <Tooltip text="Run count: 1–10 times per scenario">
-                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-success-300 dark:border-success-700 bg-success-50 dark:bg-success-950/50">
-                  <Repeat className="w-3 h-3 text-success-600 dark:text-success-400" />
-                  <span data-testid="run-count-value" className="text-xs font-bold text-success-700 dark:text-success-300 w-4 text-center select-none">
+                <div className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border ${accent.border} ${accent.bg}`}>
+                  <Repeat className={`w-3 h-3 ${accent.text}`} />
+                  <span data-testid="run-count-value" className={`text-xs font-bold ${accent.textBold} w-4 text-center select-none`}>
                     {runCount}
                   </span>
                   <div className="flex flex-col">
                     <button
                       onClick={() => setRunCount(prev => Math.min(10, prev + 1))}
                       disabled={isRunActive || runCount >= 10}
-                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      className={`p-0 leading-none ${accent.text} ${accent.hover} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                       aria-label="Increase run count"
                     >
                       <ChevronUp className="w-3 h-3" />
@@ -249,7 +249,7 @@ export default function PromptComposerModal({
                     <button
                       onClick={() => setRunCount(prev => Math.max(1, prev - 1))}
                       disabled={isRunActive || runCount <= 1}
-                      className="p-0 leading-none text-success-600 dark:text-success-400 hover:text-success-800 dark:hover:text-success-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      className={`p-0 leading-none ${accent.text} ${accent.hover} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                       aria-label="Decrease run count"
                     >
                       <ChevronDown className="w-3 h-3" />
