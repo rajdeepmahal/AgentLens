@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations
+from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans
 from app.core.config import settings
 from app.core.state import app_state
 
@@ -110,6 +110,7 @@ app.include_router(attachments.router, prefix="/api/attachments", tags=["Attachm
 app.include_router(suggest_criteria.router, prefix="/api/suggest-criteria", tags=["Suggest Criteria"])
 app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plans"])
 app.include_router(annotations.router, prefix="/api/runs", tags=["Annotations"])
+app.include_router(security_plans.router, prefix="/api/security-plans", tags=["Security Plans"])
 
 
 def _check_db_write_health() -> tuple:
