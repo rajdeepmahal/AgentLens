@@ -84,7 +84,8 @@ export class PromptCard {
 
   async isUnscriptedActive(): Promise<boolean> {
     const classes = await this.unscriptedButton.getAttribute('class') ?? '';
-    return classes.includes('border-primary-300') || classes.includes('bg-primary-50');
+    // Active state uses the modal's accent color (primary, warning, or teal)
+    return classes.includes('border-primary-300') || classes.includes('border-warning-300') || classes.includes('border-teal-300');
   }
 
   // ── Max Turns ──

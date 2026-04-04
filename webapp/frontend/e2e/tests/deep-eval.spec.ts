@@ -14,12 +14,12 @@ test.describe('Deep Eval Toggle', () => {
     // Toggle ON
     await writePromptsModal.clickDeepEval();
     const classesOn = await writePromptsModal.deepEvalButton.getAttribute('class') ?? '';
-    expect(classesOn).toContain('border-amber');
+    expect(classesOn).toContain('border-pink');
 
     // Toggle OFF
     await writePromptsModal.clickDeepEval();
     const classesOff = await writePromptsModal.deepEvalButton.getAttribute('class') ?? '';
-    expect(classesOff).not.toContain('border-amber');
+    expect(classesOff).not.toContain('border-pink');
   });
 
   test('should show Deep Eval in Test Agents modal too', async ({ landingPage, testAgentsModal }) => {

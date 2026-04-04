@@ -10,7 +10,9 @@ export class WritePromptsModal {
 
   constructor(page: Page) {
     this.page = page;
-    this.dialog = page.getByRole('dialog', { name: 'Write Prompts' });
+    // Matches PromptComposerModal's aria-label which is the title:
+    // "Write Prompts", "Test Plans" (exact, not "Test Plans picker"), or "Test Agents"
+    this.dialog = page.getByRole('dialog', { name: /^Write Prompts$|^Test Plans$|^Test Agents$/ });
   }
 
   // ── Visibility ──
@@ -48,7 +50,7 @@ export class WritePromptsModal {
   }
 
   get runButton(): Locator {
-    return this.dialog.getByRole('button', { name: /Run prompts|Test agents/ });
+    return this.dialog.getByRole('button', { name: /^Run$|Run prompts|Test agents/ });
   }
 
   async isRunDisabled(): Promise<boolean> {
