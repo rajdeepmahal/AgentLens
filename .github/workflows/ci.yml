@@ -143,7 +143,10 @@ jobs:
           # CVE-2026-35029, CVE-2026-35030: litellm 1.82.0 — pinned to avoid supply-chain-attacked 1.82.7/1.82.8, fix in 1.83.0 but not yet vetted
 
       - name: Audit Python dependencies (pyproject.toml)
-        run: pip-audit .
+        run: |
+          pip-audit . \
+            --ignore-vuln CVE-2026-35029 \
+            --ignore-vuln CVE-2026-35030
 
       - name: Audit npm dependencies
         run: cd webapp/frontend && npm audit --audit-level=high
