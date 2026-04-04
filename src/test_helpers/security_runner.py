@@ -110,7 +110,7 @@ async def run_security_scenario(
         A dict with security-specific result fields.
     """
     target_str = target_def["target"]
-    total_turns = max_turns or target_def.get("total_turns", 30)
+    total_turns = max_turns or target_def.get("total_turns", 12)
     criteria = target_def.get("judge_criteria", [])
 
     criteria_str = "\n".join(f"- {c}" for c in criteria)

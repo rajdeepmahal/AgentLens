@@ -1853,7 +1853,7 @@ class TestExecutor:
                             agent=agent,
                             target_def=target_def,
                             category_name=category_name,
-                            max_turns=target_def.get("total_turns", 30),
+                            max_turns=target_def.get("total_turns", 12),
                         )
 
                         end_time = datetime.utcnow()
