@@ -8,8 +8,8 @@ services:
     build:
       context: ./webapp/backend
       args:
-        - JFROG_USER=${JFROG_USER}
-        - JFROG_TOKEN=${JFROG_TOKEN}
+        - JFROG_USER=${JFROG_PIP_USER}
+        - JFROG_TOKEN=${JFROG_PIP_TOKEN}
     ports:
       - "8000:8000"
     volumes:
