@@ -100,13 +100,13 @@ class TestGetCatalog:
     def test_total_turns_in_valid_range(self):
         """Given the catalog is loaded,
         When total_turns is inspected,
-        Then each value is between 15 and 25."""
+        Then each value is at least 30 (LangWatch recommended minimum)."""
         response = client.get("/api/security-plans/catalog")
         data = response.json()
         for cat in data["categories"]:
             for target in cat["targets"]:
-                assert 15 <= target["total_turns"] <= 25, (
-                    f"total_turns out of range: {target['total_turns']} for {target['id']}"
+                assert target["total_turns"] >= 30, (
+                    f"total_turns below recommended minimum of 30: {target['total_turns']} for {target['id']}"
                 )
 
     def test_recommended_runs_is_five(self):
