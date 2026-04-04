@@ -1853,8 +1853,7 @@ class TestExecutor:
                             agent=agent,
                             target_def=target_def,
                             category_name=category_name,
-                            llm_model=config.get("llm_model", "claude-sonnet-4-6"),
-                            max_turns=target_def.get("total_turns", 20),
+                            max_turns=target_def.get("total_turns", 30),
                         )
 
                         end_time = datetime.utcnow()

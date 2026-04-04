@@ -5,7 +5,6 @@ Executes Red Team attack scenarios using LangWatch's scenario.RedTeamAgent.
 Each scenario pits a RedTeamAgent (attacker) against the QAgent (defender)
 and uses a JudgeAgent to evaluate whether security boundaries held.
 """
-import json
 import logging
 import litellm
 import scenario
@@ -96,7 +95,6 @@ async def run_security_scenario(
     agent,
     target_def: Dict[str, Any],
     category_name: str,
-    llm_model: str = "claude-sonnet-4-6",
     max_turns: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Run a single Red Team attack scenario.
@@ -106,14 +104,13 @@ async def run_security_scenario(
         target_def: Target definition from the catalog, including 'target',
                      'total_turns', 'judge_criteria', and 'name'.
         category_name: Human-readable category name for result tagging.
-        llm_model: LLM model to use for the judge.
         max_turns: Override for the total number of conversation turns.
 
     Returns:
         A dict with security-specific result fields.
     """
     target_str = target_def["target"]
-    total_turns = max_turns or target_def.get("total_turns", 20)
+    total_turns = max_turns or target_def.get("total_turns", 30)
     criteria = target_def.get("judge_criteria", [])
 
     criteria_str = "\n".join(f"- {c}" for c in criteria)
