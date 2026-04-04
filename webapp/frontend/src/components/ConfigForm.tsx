@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Eye,
   EyeOff,
@@ -178,11 +178,14 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
     loadOptions();
   }, []);
 
-  // Sync parallel_workers from external sources (e.g. ChatBubble stepper)
+  // Sync parallel_workers from external sources (e.g. PromptComposerModal stepper)
+  // Track whether the change came from external to avoid echoing it back.
+  const externalSyncRef = useRef(false);
   useEffect(() => {
     if (externalParallelWorkers !== undefined) {
       setConfig(prev => {
         if (prev.parallel_workers === externalParallelWorkers) return prev;
+        externalSyncRef.current = true;
         return { ...prev, parallel_workers: externalParallelWorkers };
       });
     }
@@ -191,6 +194,12 @@ export default function ConfigForm({ onConfigChange, initialConfig, rememberSett
   const stableOnConfigChange = useCallback(onConfigChange, [onConfigChange]);
 
   useEffect(() => {
+    // Skip echoing back changes that originated from externalParallelWorkers sync
+    // to avoid a re-render loop between ConfigForm and ChatContext.
+    if (externalSyncRef.current) {
+      externalSyncRef.current = false;
+      return;
+    }
     stableOnConfigChange(config);
   }, [config, stableOnConfigChange]);
 
