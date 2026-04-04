@@ -40,6 +40,7 @@ export default function ChatPage(): JSX.Element {
   const [agentTemplatePickerOpen, setAgentTemplatePickerOpen] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
+  const [openedFromTemplates, setOpenedFromTemplates] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
@@ -140,6 +141,9 @@ export default function ChatPage(): JSX.Element {
             if (openedFromTestPlans) {
               setOpenedFromTestPlans(false);
               setTestPlansOpen(true);
+            } else if (openedFromTemplates) {
+              setOpenedFromTemplates(false);
+              setAgentTemplatePickerOpen(true);
             }
           }}
           runReady={inlineReady}
@@ -206,6 +210,7 @@ export default function ChatPage(): JSX.Element {
             sessionStorage.setItem('qagent_agent_prompts', JSON.stringify([newPrompt]));
             setInlinePrompts([newPrompt]);
             setAgentTemplatePickerOpen(false);
+            setOpenedFromTemplates(true);
             setComposerMode('build_agents');
             setComposerKey(k => k + 1);
           }}
@@ -225,6 +230,7 @@ export default function ChatPage(): JSX.Element {
             sessionStorage.setItem('qagent_agent_prompts', JSON.stringify(newPrompts));
             setInlinePrompts(newPrompts);
             setAgentTemplatePickerOpen(false);
+            setOpenedFromTemplates(true);
             setComposerMode('build_agents');
             setComposerKey(k => k + 1);
           }}
