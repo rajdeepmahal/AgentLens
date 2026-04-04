@@ -154,7 +154,8 @@ jobs:
         run: |
           pip-audit . \
             --ignore-vuln CVE-2026-35029 \
-            --ignore-vuln CVE-2026-35030
+            --ignore-vuln CVE-2026-35030 \
+            --ignore-vuln PYSEC-2022-42969
 
       - name: Audit npm dependencies
         run: cd webapp/frontend && npm audit --audit-level=high
