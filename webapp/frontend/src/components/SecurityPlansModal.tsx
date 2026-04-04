@@ -302,7 +302,7 @@ export default function SecurityPlansModal({ onClose, onRun }: SecurityPlansModa
                 }`}
               >
                 <Shield className="w-4 h-4" />
-                Run Security Test
+                Run
               </button>
             </div>
           </div>

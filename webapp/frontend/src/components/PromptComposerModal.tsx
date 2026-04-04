@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Play, Repeat, ChevronUp, ChevronDown, Cpu, Sparkles } from 'lucide-react';
+import { X, Repeat, ChevronUp, ChevronDown, Cpu, Sparkles, PenLine, Blocks, ClipboardList } from 'lucide-react';
 import InlinePromptComposer from './InlinePromptComposer';
 import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
@@ -263,10 +263,11 @@ export default function PromptComposerModal({
             <button
               onClick={() => onRun(isIsolated ? runCount : 1)}
               disabled={isRunActive || !runReady}
-              title={mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
-              className={`p-2.5 rounded-lg ${accent.btnBg} text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
+              title={fromTestPlans ? 'Run test plans' : mode === 'build_agents' ? 'Test agents' : 'Run prompts'}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl ${accent.btnBg} text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
             >
-              <Play className="w-5 h-5" />
+              {fromTestPlans ? <ClipboardList className="w-4 h-4" /> : mode === 'build_agents' ? <Blocks className="w-4 h-4" /> : <PenLine className="w-4 h-4" />}
+              Run
             </button>
 
             {/* Close button */}
