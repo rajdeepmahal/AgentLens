@@ -321,17 +321,19 @@ export default function InlinePromptEditor({
         />
       </div>
 
-      {/* File Attachment */}
-      <PromptFileAttachment
-        attachmentIds={prompt.attachmentIds}
-        attachmentNames={prompt.attachmentNames}
-        onChange={updateAttachments}
-        disabled={disabled}
-        accentColor={accentColor}
-      />
+      {/* File Attachment — hidden in Build Agents mode (pre-built agents don't use file attachments) */}
+      {!showAgentTemplate && (
+        <PromptFileAttachment
+          attachmentIds={prompt.attachmentIds}
+          attachmentNames={prompt.attachmentNames}
+          onChange={updateAttachments}
+          disabled={disabled}
+          accentColor={accentColor}
+        />
+      )}
 
-      {/* Unscripted Conversation Toggle */}
-      <div className="flex items-center gap-3">
+      {/* Unscripted Conversation Toggle — hidden in Build Agents mode (agents are already multi-turn) */}
+      {!showAgentTemplate && <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => onChange(index, { ...prompt, isUnscripted: !prompt.isUnscripted, ...(!prompt.isUnscripted && !prompt.maxTurns ? { maxTurns: 5 } : {}) })}
@@ -376,7 +378,7 @@ export default function InlinePromptEditor({
             <span className="text-[10px] text-surface-400 dark:text-surface-500">AI user simulator drives the conversation</span>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Judge Criteria */}
       <div className="space-y-1.5">
