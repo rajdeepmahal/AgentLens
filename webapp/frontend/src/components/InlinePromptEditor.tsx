@@ -353,7 +353,7 @@ export default function InlinePromptEditor({
           </div>
           {toolSearchOpen && toolMatches.length > 0 && (
             <div className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 shadow-lg">
-              {toolMatches.slice(0, 20).map((tool) => (
+              {toolMatches.map((tool) => (
                 <button
                   key={tool.name}
                   type="button"
