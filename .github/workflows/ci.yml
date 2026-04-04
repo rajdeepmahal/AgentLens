@@ -31,12 +31,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r webapp/backend/requirements.txt \
-            --index-url "https://rajdeep.mahal%40q4inc.com:${JFROG_PIP_TOKEN}@artifacts.platform.q4inc.com/artifactory/api/pypi/pypi-capital-connect-platform-virtual/simple"
-          pip install -e . \
-            --index-url "https://rajdeep.mahal%40q4inc.com:${JFROG_PIP_TOKEN}@artifacts.platform.q4inc.com/artifactory/api/pypi/pypi-capital-connect-platform-virtual/simple"
-        env:
-          JFROG_PIP_TOKEN: ${{ secrets.JFROG_PIP_TOKEN }}
+          pip install -r webapp/backend/requirements.txt
+          pip install -e .
+          # TODO: Route through JFrog once pypi-capital-connect-platform-virtual
+          # is configured as a remote proxy for pypi.org (currently returns 404
+          # for packages not yet cached). Secrets JFROG_PIP_TOKEN is ready.
 
       - name: Run backend tests
         run: |
@@ -92,12 +91,8 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r webapp/backend/requirements.txt \
-            --index-url "https://rajdeep.mahal%40q4inc.com:${JFROG_PIP_TOKEN}@artifacts.platform.q4inc.com/artifactory/api/pypi/pypi-capital-connect-platform-virtual/simple"
-          pip install -e . \
-            --index-url "https://rajdeep.mahal%40q4inc.com:${JFROG_PIP_TOKEN}@artifacts.platform.q4inc.com/artifactory/api/pypi/pypi-capital-connect-platform-virtual/simple"
-        env:
-          JFROG_PIP_TOKEN: ${{ secrets.JFROG_PIP_TOKEN }}
+          pip install -r webapp/backend/requirements.txt
+          pip install -e .
 
       - name: Install frontend dependencies
         run: |
