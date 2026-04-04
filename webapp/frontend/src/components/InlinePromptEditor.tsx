@@ -11,6 +11,55 @@ interface OrgContext {
   exchange?: string;
 }
 
+export type AccentColor = 'primary' | 'warning' | 'teal';
+
+// Tailwind class maps for each accent color
+const ACCENT_CLASSES: Record<AccentColor, {
+  label: string;
+  link: string;
+  linkHover: string;
+  focus: string;
+  toggleActive: string;
+  stepperBorder: string;
+  stepperBg: string;
+  stepperText: string;
+  stepperBtn: string;
+}> = {
+  primary: {
+    label: 'text-primary-700 dark:text-primary-500/80',
+    link: 'text-primary-600 dark:text-primary-400',
+    linkHover: 'hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950',
+    focus: 'focus:ring-primary-500/30 focus:border-primary-400',
+    toggleActive: 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50',
+    stepperBorder: 'border-primary-300 dark:border-primary-700',
+    stepperBg: 'bg-primary-50 dark:bg-primary-950/50',
+    stepperText: 'text-primary-700 dark:text-primary-300',
+    stepperBtn: 'text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200',
+  },
+  warning: {
+    label: 'text-warning-700 dark:text-warning-500/80',
+    link: 'text-warning-600 dark:text-warning-400',
+    linkHover: 'hover:text-warning-700 dark:hover:text-warning-300 hover:bg-warning-50 dark:hover:bg-warning-950',
+    focus: 'focus:ring-warning-500/30 focus:border-warning-400',
+    toggleActive: 'border-warning-300 dark:border-warning-700 text-warning-600 dark:text-warning-300 bg-warning-50 dark:bg-warning-950/50',
+    stepperBorder: 'border-warning-300 dark:border-warning-700',
+    stepperBg: 'bg-warning-50 dark:bg-warning-950/50',
+    stepperText: 'text-warning-700 dark:text-warning-300',
+    stepperBtn: 'text-warning-600 dark:text-warning-400 hover:text-warning-800 dark:hover:text-warning-200',
+  },
+  teal: {
+    label: 'text-teal-700 dark:text-teal-500/80',
+    link: 'text-teal-600 dark:text-teal-400',
+    linkHover: 'hover:text-teal-700 dark:hover:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950',
+    focus: 'focus:ring-teal-500/30 focus:border-teal-400',
+    toggleActive: 'border-teal-300 dark:border-teal-700 text-teal-600 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50',
+    stepperBorder: 'border-teal-300 dark:border-teal-700',
+    stepperBg: 'bg-teal-50 dark:bg-teal-950/50',
+    stepperText: 'text-teal-700 dark:text-teal-300',
+    stepperBtn: 'text-teal-600 dark:text-teal-400 hover:text-teal-800 dark:hover:text-teal-200',
+  },
+};
+
 interface InlinePromptEditorProps {
   prompt: InlinePromptData;
   index: number;
@@ -22,6 +71,7 @@ interface InlinePromptEditorProps {
   llmApiKey?: string;
   showAgentTemplate?: boolean;
   orgContext?: OrgContext;
+  accentColor?: AccentColor;
 }
 
 async function fetchSuggestions(prompt: string, model: string, apiKey: string, existingCriteria: string[], orgContext?: OrgContext): Promise<string[]> {
@@ -54,7 +104,9 @@ export default function InlinePromptEditor({
   llmApiKey,
   showAgentTemplate = false,
   orgContext,
+  accentColor = 'warning',
 }: InlinePromptEditorProps): JSX.Element {
+  const ac = ACCENT_CLASSES[accentColor];
   const newCriterionRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -187,7 +239,7 @@ export default function InlinePromptEditor({
     <div data-testid={`prompt-card-${index}`} className="bg-white/85 dark:bg-surface-800/85 backdrop-blur-sm rounded-xl border border-surface-200/60 dark:border-surface-700/60 shadow-soft px-3 py-3 space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
+        <label className={`font-f1 flex items-center gap-1.5 text-xs font-semibold ${ac.label} uppercase tracking-wide`}>
           <MessageSquareText className="w-3 h-3" />
           Prompt
           {prompt.promptLocked && <Lock className="w-2.5 h-2.5 text-danger-500 dark:text-danger-400" />}
@@ -197,11 +249,10 @@ export default function InlinePromptEditor({
             <button
               onClick={() => setTemplateModalOpen(true)}
               disabled={disabled}
-              className="flex items-center gap-1 text-xs font-medium text-primary-600 dark:text-primary-400
-                hover:text-primary-700 dark:hover:text-primary-300
-                hover:bg-primary-50 dark:hover:bg-primary-950
+              className={`flex items-center gap-1 text-xs font-medium ${ac.link}
+                ${ac.linkHover}
                 px-2 py-1 rounded transition-colors
-                disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled:opacity-50 disabled:cursor-not-allowed`}
               aria-label="Open agent template picker"
             >
               <LayoutTemplate className="w-3 h-3" />
@@ -239,7 +290,7 @@ export default function InlinePromptEditor({
         placeholder="Type your prompt here..."
         rows={3}
         className={`w-full px-3 py-2 text-sm rounded-lg border bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 resize-none overflow-hidden
-          ${prompt.promptLocked ? 'cursor-default opacity-75' : 'focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400'} transition-colors
+          ${prompt.promptLocked ? 'cursor-default opacity-75' : `focus:ring-2 ${ac.focus}`} transition-colors
           ${promptError ? 'border-danger-300 dark:border-danger-500' : 'border-surface-200 dark:border-surface-600'}
           disabled:opacity-50 disabled:cursor-not-allowed`}
         aria-label={`Prompt ${index + 1} text`}
@@ -250,7 +301,7 @@ export default function InlinePromptEditor({
 
       {/* Expected Tool (optional) */}
       <div className="space-y-1">
-        <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
+        <label className={`font-f1 flex items-center gap-1.5 text-xs font-semibold ${ac.label} uppercase tracking-wide`}>
           <Wrench className="w-3 h-3" />
           Expected Tool
           <span className="text-surface-400 dark:text-surface-500 font-normal normal-case">(optional)</span>
@@ -261,11 +312,11 @@ export default function InlinePromptEditor({
           onChange={(e) => updateExpectedTool(e.target.value)}
           disabled={disabled}
           placeholder="e.g., get_institutional_ownership_aggregate, search_institutions"
-          className="w-full px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
+          className={`w-full px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
             bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
             placeholder:text-surface-400 dark:placeholder:text-surface-500
-            focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400
-            transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            focus:ring-2 ${ac.focus}
+            transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
           aria-label={`Expected tool for prompt ${index + 1}`}
         />
       </div>
@@ -286,7 +337,7 @@ export default function InlinePromptEditor({
           disabled={disabled}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors border
             ${prompt.isUnscripted
-              ? 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50'
+              ? ac.toggleActive
               : 'border-surface-200 dark:border-surface-600 text-surface-400 dark:text-surface-500 hover:text-surface-600 dark:hover:text-surface-300'
             } disabled:opacity-50 disabled:cursor-not-allowed`}
         >
@@ -296,8 +347,8 @@ export default function InlinePromptEditor({
         {prompt.isUnscripted && (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-surface-500 dark:text-surface-400">Max Turns</span>
-            <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/50">
-              <span data-testid={`max-turns-value-${index}`} className="text-xs font-bold text-primary-700 dark:text-primary-300 w-4 text-center select-none">
+            <div className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border ${ac.stepperBorder} ${ac.stepperBg}`}>
+              <span data-testid={`max-turns-value-${index}`} className={`text-xs font-bold ${ac.stepperText} w-4 text-center select-none`}>
                 {prompt.maxTurns ?? 5}
               </span>
               <div className="flex flex-col">
@@ -305,7 +356,7 @@ export default function InlinePromptEditor({
                   type="button"
                   onClick={() => onChange(index, { ...prompt, maxTurns: Math.min(20, (prompt.maxTurns ?? 5) + 1) })}
                   disabled={disabled || (prompt.maxTurns ?? 5) >= 20}
-                  className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  className={`p-0 leading-none ${ac.stepperBtn} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                   aria-label="Increase max turns"
                 >
                   <ChevronUp className="w-3 h-3" />
@@ -314,7 +365,7 @@ export default function InlinePromptEditor({
                   type="button"
                   onClick={() => onChange(index, { ...prompt, maxTurns: Math.max(2, (prompt.maxTurns ?? 5) - 1) })}
                   disabled={disabled || (prompt.maxTurns ?? 5) <= 2}
-                  className="p-0 leading-none text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  className={`p-0 leading-none ${ac.stepperBtn} disabled:opacity-30 disabled:cursor-not-allowed transition-colors`}
                   aria-label="Decrease max turns"
                 >
                   <ChevronDown className="w-3 h-3" />
@@ -329,7 +380,7 @@ export default function InlinePromptEditor({
       {/* Judge Criteria */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="font-f1 flex items-center gap-1.5 text-xs font-semibold text-warning-700 dark:text-warning-500/80 uppercase tracking-wide">
+          <label className={`font-f1 flex items-center gap-1.5 text-xs font-semibold ${ac.label} uppercase tracking-wide`}>
             <Scale className="w-3 h-3" />
             Judge Criteria
           </label>
@@ -362,11 +413,11 @@ export default function InlinePromptEditor({
               onKeyDown={(e) => handleCriterionKeyDown(e, ci)}
               disabled={disabled}
               placeholder="e.g., Q must include a numeric value"
-              className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
+              className={`flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600
                 bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
                 placeholder:text-surface-400 dark:placeholder:text-surface-500
-                focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400
-                transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                focus:ring-2 ${ac.focus}
+                transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
               aria-label={`Criterion ${ci + 1} for prompt ${index + 1}`}
             />
             {prompt.criteria.length > 1 && (
@@ -422,9 +473,9 @@ export default function InlinePromptEditor({
         <button
           onClick={addCriterion}
           disabled={disabled}
-          className="flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300
-            font-medium px-1 py-0.5 rounded hover:bg-primary-50 dark:hover:bg-primary-950 transition-colors
-            disabled:opacity-50 disabled:cursor-not-allowed"
+          className={`flex items-center gap-1 text-xs ${ac.link} ${ac.linkHover}
+            font-medium px-1 py-0.5 rounded transition-colors
+            disabled:opacity-50 disabled:cursor-not-allowed`}
         >
           <Plus className="w-3 h-3" />
           Add Criterion

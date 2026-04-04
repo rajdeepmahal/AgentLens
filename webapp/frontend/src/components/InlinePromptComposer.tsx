@@ -41,6 +41,7 @@ interface InlinePromptComposerProps {
   storageKey?: string;
   showAgentTemplate?: boolean;
   orgContext?: OrgContext;
+  accentColor?: 'primary' | 'warning' | 'teal';
 }
 
 export default function InlinePromptComposer({
@@ -53,6 +54,7 @@ export default function InlinePromptComposer({
   storageKey,
   showAgentTemplate = false,
   orgContext,
+  accentColor,
 }: InlinePromptComposerProps): JSX.Element {
   // endpointMode is passed through to the parent via callbacks for MVP;
   // no internal behavior change needed.
@@ -195,6 +197,7 @@ export default function InlinePromptComposer({
               llmApiKey={llmApiKey}
               showAgentTemplate={showAgentTemplate}
               orgContext={orgContext}
+              accentColor={accentColor}
             />
           ))}
 

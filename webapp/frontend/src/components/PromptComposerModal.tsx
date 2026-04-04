@@ -305,6 +305,7 @@ export default function PromptComposerModal({
             storageKey={mode === 'build_agents' ? 'qagent_agent_prompts' : storageKeyProp}
             showAgentTemplate={mode === 'build_agents'}
             orgContext={orgContext}
+            accentColor={fromTestPlans ? 'teal' : mode === 'build_agents' ? 'primary' : 'warning'}
           />
         </div>
       </div>
