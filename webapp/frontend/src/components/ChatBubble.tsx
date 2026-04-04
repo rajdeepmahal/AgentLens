@@ -317,7 +317,7 @@ function ScenariosBubble({
               }}
               disabled={selectedIds.size === 0 || isRunActive || attachmentMissing}
               title={`Run ${selectedIds.size} scenario${selectedIds.size !== 1 ? 's' : ''}${runCount > 1 ? ` x ${runCount}` : ''}`}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-success-600 hover:bg-success-700 text-white shadow-md shadow-success-300/30 dark:shadow-success-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Play className="w-3.5 h-3.5" />
               Run
