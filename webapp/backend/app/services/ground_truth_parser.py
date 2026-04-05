@@ -17,6 +17,7 @@ structured. If it's predominantly prose, it's unstructured. Some files
 import csv
 import json
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -59,35 +60,57 @@ class GroundTruthParser:
     }
 
     def parse(self, file_path: str, filename: str) -> ParseResult:
-        """Parse a ground truth file, auto-detecting content type."""
+        """Parse a ground truth file, auto-detecting content type.
+
+        Returns a ParseResult even for edge cases (empty files, corrupt files,
+        unsupported formats) — never crashes on valid user input.
+        """
         ext = Path(filename).suffix.lower()
 
-        if ext == ".csv":
-            return self._parse_csv(file_path)
-        elif ext == ".xlsx":
-            return self._parse_xlsx(file_path)
-        elif ext == ".pdf":
-            return self._parse_pdf(file_path)
-        elif ext == ".docx":
-            return self._parse_docx(file_path)
-        elif ext == ".txt":
+        # Check for zero-byte files
+        try:
+            if os.path.getsize(file_path) == 0:
+                logger.warning("Empty file (0 bytes): %s", filename)
+                return ParseResult(content_mode="unstructured", raw_text="")
+        except OSError:
+            return ParseResult(content_mode="unstructured", raw_text="")
+
+        parsers = {
+            ".csv": self._parse_csv,
+            ".xlsx": self._parse_xlsx,
+            ".pdf": self._parse_pdf,
+            ".docx": self._parse_docx,
+            ".txt": self._parse_txt,
+            ".json": lambda fp: self._parse_json(fp, ".json"),
+            ".jsonl": lambda fp: self._parse_json(fp, ".jsonl"),
+            ".html": self._parse_html,
+            ".htm": self._parse_html,
+            ".md": self._parse_markdown,
+            ".parquet": self._parse_parquet,
+            ".pptx": self._parse_pptx,
+            ".rtf": self._parse_rtf,
+            ".xml": self._parse_xml,
+        }
+
+        parser_fn = parsers.get(ext)
+        if parser_fn is None:
+            logger.warning("Unsupported file type '%s' for %s — treating as plain text", ext, filename)
             return self._parse_txt(file_path)
-        elif ext in (".json", ".jsonl"):
-            return self._parse_json(file_path, ext)
-        elif ext in (".html", ".htm"):
-            return self._parse_html(file_path)
-        elif ext == ".md":
-            return self._parse_markdown(file_path)
-        elif ext == ".parquet":
-            return self._parse_parquet(file_path)
-        elif ext == ".pptx":
-            return self._parse_pptx(file_path)
-        elif ext == ".rtf":
-            return self._parse_rtf(file_path)
-        elif ext == ".xml":
-            return self._parse_xml(file_path)
-        else:
-            raise ValueError(f"Unsupported file type: {ext}")
+
+        try:
+            return parser_fn(file_path)
+        except Exception as e:
+            # If the format-specific parser crashes (corrupt file, wrong extension, etc.),
+            # fall back to plain text extraction rather than crashing the upload.
+            logger.warning(
+                "Parser for %s failed on %s (%s: %s) — falling back to plain text",
+                ext, filename, type(e).__name__, str(e)[:200],
+            )
+            try:
+                return self._parse_txt(file_path)
+            except Exception:
+                # Even plain text failed — return empty result
+                return ParseResult(content_mode="unstructured", raw_text="")
 
     def parse_data_dictionary(
         self, file_path: str, filename: str
@@ -185,14 +208,30 @@ class GroundTruthParser:
     # ── Format-specific parsers ──────────────────────────────
 
     def _parse_csv(self, file_path: str) -> ParseResult:
-        """CSV is always structured. Uses encoding detection (GT-020)."""
+        """CSV is always structured. Uses encoding detection (GT-020).
+
+        Uses keep_default_na=False to prevent pandas from silently converting
+        financial placeholders like 'N/A', 'NA', '#N/A' to NaN.
+        Uses csv.Sniffer for delimiter detection so semicolon/pipe CSVs parse correctly.
+        """
         import pandas as pd
 
         encoding = self._detect_encoding(file_path)
+
+        # Detect delimiter from first 8KB (handles semicolon, pipe, tab CSVs)
+        sep = ","
         try:
-            df = pd.read_csv(file_path, encoding=encoding)
+            with open(file_path, "r", encoding=encoding, errors="replace") as f:
+                sample = f.read(8192)
+            dialect = csv.Sniffer().sniff(sample, delimiters=",\t|;")
+            sep = dialect.delimiter
+        except (csv.Error, Exception):
+            pass
+
+        try:
+            df = pd.read_csv(file_path, encoding=encoding, sep=sep, keep_default_na=False)
         except (UnicodeDecodeError, LookupError):
-            df = pd.read_csv(file_path, encoding="utf-8", errors="replace")
+            df = pd.read_csv(file_path, encoding="utf-8", errors="replace", sep=sep, keep_default_na=False)
 
         result = self._df_to_result(df)
         result.content_mode = "structured"
@@ -242,7 +281,7 @@ class GroundTruthParser:
             pass
 
         all_sheets: Dict[str, Any] = pd.read_excel(
-            file_path, sheet_name=None, **engine_kwargs
+            file_path, sheet_name=None, keep_default_na=False, **engine_kwargs
         )
 
         # GT-021: Merged cell handling — forward-fill columns that had merges
@@ -282,7 +321,8 @@ class GroundTruthParser:
                 try:
                     candidate = pd.read_excel(
                         file_path, sheet_name=sheet_name,
-                        header=candidate_header, engine="openpyxl"
+                        header=candidate_header, engine="openpyxl",
+                        keep_default_na=False,
                     )
                     if candidate.empty:
                         break
@@ -946,12 +986,17 @@ class GroundTruthParser:
     def _parse_xml(self, file_path: str) -> ParseResult:
         """
         XML: find repeating elements → structured, or extract text → unstructured.
+        Uses defusedxml to prevent entity expansion attacks (Billion Laughs, XXE).
         """
-        import xml.etree.ElementTree as ET
+        try:
+            import defusedxml.ElementTree as ET
+        except ImportError:
+            import xml.etree.ElementTree as ET
+            logger.warning("defusedxml not installed — XML parsing is vulnerable to entity attacks")
 
         try:
             tree = ET.parse(file_path)
-        except ET.ParseError as exc:
+        except Exception as exc:
             logger.warning("XML parse error in %s: %s", file_path, exc)
             with open(file_path, "r", encoding="utf-8", errors="replace") as f:
                 return ParseResult(content_mode="unstructured", raw_text=f.read().strip())

@@ -261,12 +261,12 @@ export default function GroundTruthUpload({ visible, defaultExpanded = false, on
               step={0.1}
               value={toleranceValue}
               onChange={(e) => handleToleranceChange(parseFloat(e.target.value) || 0)}
-              className="w-20 px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+              className="w-20 px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-teal-400 focus:border-teal-400"
             />
             <select
               value={toleranceMode}
               onChange={(e) => handleModeChange(e.target.value as 'absolute' | 'percent')}
-              className="px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-primary-400 focus:border-primary-400"
+              className="px-2 py-1.5 text-sm border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-1 focus:ring-teal-400 focus:border-teal-400"
             >
               <option value="percent">%</option>
               <option value="absolute">Absolute</option>
@@ -319,17 +319,17 @@ function DropZone({
       className={`
         relative rounded-lg border-2 border-dashed py-4 px-4 text-center transition-all duration-200 cursor-pointer
         ${isUploading
-          ? 'border-primary-400 bg-primary-50/50 dark:bg-primary-950/50'
+          ? 'border-teal-400 bg-teal-50/50 dark:bg-teal-950/50'
           : isDragging
-            ? 'border-primary-400 bg-primary-50/80 dark:bg-primary-950/80'
-            : 'border-surface-200 dark:border-surface-600 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-950/30'
+            ? 'border-teal-400 bg-teal-50/80 dark:bg-teal-950/80'
+            : 'border-surface-200 dark:border-surface-600 hover:border-teal-300 dark:hover:border-teal-600 hover:bg-teal-50/30 dark:hover:bg-teal-950/30'
         }
       `}
     >
       {isUploading ? (
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+            <Loader2 className="w-4 h-4 animate-spin text-teal-500" />
             <span className="text-sm text-surface-600 dark:text-surface-300 font-medium">
               Uploading {uploadProgress.completed + (uploadProgress.completed < uploadProgress.total ? 1 : 0)} of {uploadProgress.total}...
             </span>
@@ -337,7 +337,7 @@ function DropZone({
           {uploadProgress.total > 1 && (
             <div className="w-full max-w-48 h-1.5 bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
               <div
-                className="h-full bg-primary-500 rounded-full transition-all duration-300"
+                className="h-full bg-teal-500 rounded-full transition-all duration-300"
                 style={{ width: `${Math.round((uploadProgress.completed / uploadProgress.total) * 100)}%` }}
               />
             </div>

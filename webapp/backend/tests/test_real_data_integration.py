@@ -1601,7 +1601,8 @@ class TestCellNormalization:
         v.close()
         assert result is not None
         assert result["verdict"] == "pass"
-        assert result["matched_gt_value"] == "10000.0"
+        # With keep_default_na=False, integer cells are preserved as int (not float)
+        assert str(result["matched_gt_value"]) in ("10000", "10000.0")
 
     def test_elie_mekanna_shares_via_surname_entity(self, alfen_xlsx):
         """

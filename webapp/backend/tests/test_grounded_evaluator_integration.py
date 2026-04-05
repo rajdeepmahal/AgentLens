@@ -659,8 +659,9 @@ class TestGroundTruthParser:
         assert "Profit" in syn_map
         assert "Net income" in syn_map["Profit"]
 
-    def test_unsupported_extension_raises(self):
+    def test_unsupported_extension_falls_back(self):
+        """Given an unsupported extension, When parsed, Then falls back gracefully."""
         from app.services.ground_truth_parser import GroundTruthParser
         parser = GroundTruthParser()
-        with pytest.raises(ValueError, match="Unsupported"):
-            parser.parse("/fake/path", "data.xyz")
+        result = parser.parse("/fake/path", "data.xyz")
+        assert result.content_mode == "unstructured"

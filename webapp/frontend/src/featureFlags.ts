@@ -7,7 +7,7 @@
 
 export const FEATURE_FLAGS = {
   /** Ground Truth / Factual Grounding evaluation mode */
-  GROUND_TRUTH_ENABLED: false,
+  GROUND_TRUTH_ENABLED: true,
   /** Animated "How It Works" architecture page */
   HOW_IT_WORKS_ENABLED: true,
   /** Deep Eval: Auto-CoT evaluation sub-steps for improved judge accuracy */
