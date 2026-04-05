@@ -317,10 +317,19 @@ def _enrich_from_agent(
         return
 
     # ── E2E latency ──
+    # In single-session sequential runs, the adapter accumulates ALL per-turn
+    # latencies across scenarios.  We track how many we've already consumed
+    # (via _latency_cursor) and only assign the NEW entries for THIS scenario.
     adapter_latencies = getattr(agent, "e2e_latencies", [])
     if adapter_latencies and not log_record.get("e2e_latencies_ms"):
-        log_record["e2e_latencies_ms"] = adapter_latencies
-        log_record["e2e_latency_total_ms"] = sum(adapter_latencies)
+        cursor = getattr(agent, "_latency_cursor", None)
+        if not isinstance(cursor, int):
+            cursor = 0
+        scenario_latencies = adapter_latencies[cursor:]
+        agent._latency_cursor = len(adapter_latencies)
+
+        log_record["e2e_latencies_ms"] = scenario_latencies
+        log_record["e2e_latency_total_ms"] = sum(scenario_latencies)
 
     adapter_auth_retries = getattr(agent, "auth_retry_count", 0)
     if adapter_auth_retries and not log_record.get("auth_retry_count"):

@@ -26,8 +26,18 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# Attribute keywords that signal a count claim
-_COUNT_KEYWORDS = {"count", "number", "total", "how many", "quantity", "# of", "#of", "amount of"}
+# Attribute keywords that signal a count claim.
+_COUNT_KEYWORDS = {"count", "number of", "how many", "quantity", "# of", "#of", "total", "amount of"}
+
+# Financial metric keywords — when an attribute contains one of these alongside
+# a count keyword (e.g., "Total Revenue"), it's a dollar amount, NOT a row count.
+_FINANCIAL_METRIC_WORDS = {
+    "revenue", "income", "profit", "loss", "margin", "earnings", "sales",
+    "cost", "expense", "ebitda", "ebit", "assets", "liabilities", "equity",
+    "debt", "cash", "capex", "opex", "dividend", "yield", "return",
+    "growth", "rate", "ratio", "price", "value", "market cap", "guidance",
+    "backlog", "bookings", "arpu", "gmv", "arr", "mrr", "fcf",
+}
 
 # Columns that are always high-cardinality and should not be used for entity detection
 _SKIP_ENTITY_COLS = {"email", "e-mail", "url", "website", "phone", "mobile", "fax", "notes", "comments"}
@@ -206,6 +216,19 @@ class GTSQLVerifier:
             cursor = self.conn.execute(sql_display)
 
         actual = cursor.fetchone()[0]
+
+        # Sanity check: if the claimed value is absurdly different from the row count
+        # (e.g., $57 billion vs 4 rows), this is not a count claim — defer to other
+        # verifiers. A genuine count mismatch shouldn't differ by more than 100x.
+        if actual > 0 and claimed_int > 0:
+            ratio = max(claimed_int, actual) / max(min(claimed_int, actual), 1)
+            if ratio > 100:
+                logger.info(
+                    f"SQL count sanity check failed: claimed={claimed_int}, "
+                    f"actual={actual}, ratio={ratio:.0f}x — deferring to other verifiers"
+                )
+                return None
+
         verdict = "pass" if claimed_int == actual else "fail"
 
         if verdict == "fail":
@@ -641,7 +664,12 @@ class GTSQLVerifier:
     @staticmethod
     def _is_count_attribute(attribute: str) -> bool:
         attr_lower = attribute.lower()
-        return any(kw in attr_lower for kw in _COUNT_KEYWORDS)
+        has_count_keyword = any(kw in attr_lower for kw in _COUNT_KEYWORDS)
+        if not has_count_keyword:
+            return False
+        # Exclude financial metrics: "Total Revenue" is a dollar amount, not a row count
+        has_financial_word = any(fw in attr_lower for fw in _FINANCIAL_METRIC_WORDS)
+        return not has_financial_word
 
     @staticmethod
     def _esc(col: str) -> str:

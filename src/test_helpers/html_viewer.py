@@ -3027,20 +3027,23 @@ class HTMLViewer:
                     : 'cell-tool-errors';
 
                 // Format E2E latency display
+                // Shows per-scenario latency: total time for this scenario's turns only.
+                // For single-turn scenarios: just the one latency value.
+                // For multi-turn scenarios within this scenario: total + turn count.
                 let latencyHtml = '';
                 if (row.e2e_latency_total_ms !== null && row.e2e_latency_total_ms !== undefined) {{
                     const totalMs = row.e2e_latency_total_ms;
                     const latencies = row.e2e_latencies_ms || [];
                     const turnCount = latencies.length;
-                    
+
                     // Format total latency (use seconds if >= 1000ms)
                     let totalDisplay;
                     if (totalMs >= 1000) {{
-                        totalDisplay = (totalMs / 1000).toFixed(2) + 's';
+                        totalDisplay = (totalMs / 1000).toFixed(1) + 's';
                     }} else {{
                         totalDisplay = Math.round(totalMs) + 'ms';
                     }}
-                    
+
                     // Determine latency color based on thresholds
                     // Green: < 5s, Yellow: 5-15s, Red: > 15s
                     let latencyClass = 'latency-good';
@@ -3049,22 +3052,13 @@ class HTMLViewer:
                     }} else if (totalMs >= 5000) {{
                         latencyClass = 'latency-moderate';
                     }}
-                    
+
                     latencyHtml = `<div class="latency-display ${{latencyClass}}">`;
                     latencyHtml += `<span class="latency-total">${{totalDisplay}}</span>`;
-                    
-                    // Show average and per-turn breakdown for multi-turn scenarios
+
+                    // For multi-turn scenarios, show turn count as subtitle (no full breakdown)
                     if (turnCount > 1) {{
-                        const avgMs = totalMs / turnCount;
-                        const avgDisplay = avgMs >= 1000 ? (avgMs / 1000).toFixed(2) + 's' : Math.round(avgMs) + 'ms';
-                        latencyHtml += `<span class="latency-avg">avg: ${{avgDisplay}}/turn</span>`;
                         latencyHtml += `<span class="latency-turns">${{turnCount}} turns</span>`;
-                        latencyHtml += `<div class="latency-breakdown">`;
-                        latencies.forEach((ms, i) => {{
-                            const turnDisplay = ms >= 1000 ? (ms / 1000).toFixed(2) + 's' : Math.round(ms) + 'ms';
-                            latencyHtml += `<span class="latency-turn">T${{i + 1}}: ${{turnDisplay}}</span>`;
-                        }});
-                        latencyHtml += `</div>`;
                     }}
                     latencyHtml += `</div>`;
                 }} else {{
