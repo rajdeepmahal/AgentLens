@@ -23,6 +23,7 @@ graph TB
             SugAPI["/api/suggest-criteria"]
             TPAPI["/api/test-plans"]
             AnnAPI["/api/annotations"]
+            SecAPI["/api/security-plans"]
             WS["WebSocket /ws/runs/{id}"]
         end
 
@@ -34,6 +35,7 @@ graph TB
             GEV2[Grounded Evaluator]
             PM[Progress Manager]
             TM[Token Manager]
+            SecR["Security Runner<br/>(Red Team)"]
         end
 
         subgraph State["State (In-Memory + SQLite)"]
@@ -165,6 +167,7 @@ AgentLens/
 │       ├── scenario_logger.py     # JSONL logging
 │       ├── reasoning_normalizer.py# LLM-powered reasoning formatter
 │       ├── tool_checker.py        # Tool call verification
+│       ├── security_runner.py     # Red Team security scenario execution
 │       ├── html_viewer.py         # HTML report generator (MD3)
 │       └── widget_renderer.py     # Renders charts, tables, KPIs as HTML widgets
 │
@@ -179,6 +182,7 @@ AgentLens/
 │   │   │   │   ├── suggest_criteria.py # AI criteria generation
 │   │   │   │   ├── test_plans.py # Test plans list and load endpoints
 │   │   │   │   ├── annotations.py# Human annotation CRUD
+│   │   │   │   ├── security_plans.py # Security plans catalog API
 │   │   │   │   └── websocket.py  # Real-time progress
 │   │   │   ├── core/              # App configuration and state
 │   │   │   │   ├── config.py            # LLM model config, app settings
@@ -201,6 +205,8 @@ AgentLens/
 │   │   │       ├── progress_manager.py   # WebSocket progress broadcasting
 │   │   │       ├── token_manager.py      # Q4 Platform auth token management
 │   │   │       └── cot_generator.py      # Deep Eval: Auto-CoT evaluation sub-step generation
+│   │   ├── security_plans/        # Security attack catalog
+│   │   │   └── catalog.json      # Attack catalog (9 categories, 49 targets)
 │   │   ├── tests/                 # Backend test suite
 │   │   │   ├── test_annotations.py       # Annotation API tests
 │   │   │   ├── test_run_store.py         # Run store persistence tests
@@ -236,6 +242,7 @@ AgentLens/
 │           │   ├── AnnotationAgreementSummary.tsx # Annotation agreement summary display
 │           │   ├── AnnotationProgressBar.tsx # Annotation progress indicator
 │           │   ├── CriterionVerdictRow.tsx # Individual criterion verdict with annotation controls
+│           │   ├── SecurityPlansModal.tsx  # Security test plans modal with attack catalog
 │           │   └── Layout.tsx             # Top bar with branding, How It Works, Help, dark mode toggle
 │           ├── components/flow/   # React Flow custom nodes/edges (HowItWorksPage)
 │           │   ├── AnimatedEdge.tsx       # Animated edge with emoji labels
@@ -244,7 +251,8 @@ AgentLens/
 │           │   ├── PlatformNode.tsx       # AgentLens Engine shell container
 │           │   └── UserNode.tsx           # User avatar node
 │           ├── data/              # Static data definitions
-│           │   └── agentTemplates.ts    # 23 agent template definitions (4 categories)
+│           │   ├── agentTemplates.ts    # 23 agent template definitions (4 categories)
+│           │   └── qagentTools.ts       # QAgent tool catalog (56 tools, 8 categories)
 │           ├── contexts/          # React context providers
 │           │   ├── ChatContext.tsx        # Chat state, run orchestration, inline run support
 │           │   └── ConfigPanelContext.tsx # Settings panel open/close state
@@ -306,6 +314,7 @@ The scenario execution engine:
 | `scenario_logger.py` | Writes structured JSONL records for each scenario result |
 | `reasoning_normalizer.py` | LLM-powered formatter for judge reasoning output |
 | `tool_checker.py` | Verifies expected tool calls were made |
+| `security_runner.py` | Executes Red Team scenarios using RedTeamAgent.crescendo() |
 | `html_viewer.py` | Generates standalone Material Design 3 HTML dashboard |
 | `widget_renderer.py` | Renders charts, tables, and KPIs as standalone HTML widgets using Chart.js |
 
@@ -333,6 +342,7 @@ FastAPI application that orchestrates everything:
 | `api/suggest_criteria.py` | AI-powered judge criteria generation for inline prompts |
 | `api/test_plans.py` | List and load pre-built test plan CSVs from the test_plans directory |
 | `api/annotations.py` | Human annotation CRUD — create, list, delete, and summary endpoints |
+| `api/security_plans.py` | API router for security attack catalog |
 | `api/websocket.py` | WebSocket endpoint for real-time progress |
 | `core/run_store.py` | SQLite persistence for TestRun and ScenarioResult (write-through cache) |
 | `core/annotation_store.py` | SQLite persistence for human annotations |
@@ -369,6 +379,7 @@ React SPA with chat-style interface:
 | `RunHistory.tsx` | Run history page with day grouping |
 | `AnnotationPanel.tsx` | Per-criterion annotation sidebar |
 | `CriterionVerdictRow.tsx` | Individual criterion verdict with annotation controls |
+| `SecurityPlansModal.tsx` | Modal for selecting Red Team attack targets |
 | `ChatContext.tsx` | React context — chat state, run orchestration, inline run support |
 | `ConfigPanelContext.tsx` | React context — settings panel open/close state |
 

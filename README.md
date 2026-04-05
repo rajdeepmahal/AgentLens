@@ -38,11 +38,12 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 
 ### Input Modes
 - **Upload File** — Drag-and-drop YAML or CSV scenario files with instant validation and preview
-- **Write Prompts** — Write prompts and judge criteria in a modal overlay; add up to 50 prompts with optional expected tool fields
+- **Write Prompts** — Write prompts and judge criteria in a modal overlay; add up to 50 prompts with searchable Expected Tool dropdown (56 QAgent tools organized by category)
 - **Test Agents** — Run prompts against the `/conversation` endpoint (same as production AI Partner) with access to agent templates
 - **Test Plans** — Load pre-built CSV test plans from the server; plans are organized by category and load into the Write Prompts modal with editable criteria
 - **AI Suggest Criteria** — Auto-generate judge criteria from your prompt using the configured LLM, with organization context (company name, ticker, exchange) for company-specific suggestions
 - **Agent Templates** — 23 pre-built templates across 4 categories (IR Research, Relationship Management, Earnings, CRM) sourced from the Q4 widget library
+- **Prompt Selection** — Select/deselect individual prompts with checkboxes before running. Select All / Clear controls for test plans and agent templates
 
 ### Test Execution
 - **Scenario Selection** — Select or deselect individual scenarios before running
@@ -74,7 +75,10 @@ AgentLens implements the **Simulations** layer of the Agent Testing Pyramid:
 - **Dark Mode** — Full dark mode support with top bar toggle; auto-detects OS preference on first visit
 - **Help Page** — Built-in guide with step-by-step screenshots, LLM-as-a-Judge education, best practices for criteria writing, and known limitations
 - **How It Works** — Animated architecture diagram showing the full evaluation flow from prompts to verdicts, with clickable detail cards for each component
-- **Feature Flags** — Major features gated behind toggles in `featureFlags.ts` for safe rollout (`DEEP_EVAL_ENABLED`, `GROUND_TRUTH_ENABLED`, `HOW_IT_WORKS_ENABLED`, `HUMAN_ANNOTATION_ENABLED`)
+- **Feature Flags** — Major features gated behind toggles in `featureFlags.ts` for safe rollout (`DEEP_EVAL_ENABLED`, `GROUND_TRUTH_ENABLED`, `HOW_IT_WORKS_ENABLED`, `HUMAN_ANNOTATION_ENABLED`, `SECURITY_TEST_PLANS_ENABLED`)
+
+### Security Testing
+- **Security Test Plans** — Red Team adversarial testing using LangWatch's RedTeamAgent. 9 attack categories (Data Exfiltration, Unauthorized Actions, Prompt Injection, Compliance Boundaries, Data Fabrication, Social Engineering, Financial Sycophancy, SOX Compliance, Calculation Integrity) with 49 IR-specific targets. Opus plans attacks, Haiku executes. Behind `SECURITY_TEST_PLANS_ENABLED` feature flag
 
 ### Security
 - **API Key Cleanup** — API keys are cleared from environment variables after each run
