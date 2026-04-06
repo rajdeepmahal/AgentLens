@@ -13,7 +13,7 @@ import asyncio
 import os
 import sys
 from typing import Any, Dict, List, Optional
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, MagicMock
 
 import pytest
 
@@ -78,15 +78,14 @@ async def _run_pipeline(
 ) -> GroundingResult:
     """Run evaluate() with mocked LLM calls but real everything else."""
 
-    async def mock_extract(*args, **kwargs):
-        return mock_claims
-
     async def mock_semantic(*args, **kwargs):
         if mock_semantic_results is not None:
             return mock_semantic_results
         return [None] * 100  # Default: no semantic matches
 
-    with patch.object(evaluator, '_extract_claims', side_effect=mock_extract):
+    verifiable_count = max(1, len(mock_claims)) if mock_claims else 0
+
+    with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(mock_claims, verifiable_count)):
         with patch.object(evaluator, '_verify_semantic_batch', side_effect=mock_semantic):
             return await evaluator.evaluate(
                 agent_response=agent_response,

@@ -5,10 +5,16 @@ AgentLens Web Application
 """
 import asyncio
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+# Unique ID generated once per server process.  The frontend compares this
+# against a cached value to detect backend restarts and clear stale
+# sessionStorage references (uploaded ground truth files, attachments, etc.).
+BOOT_ID: str = str(uuid.uuid4())
 
 from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans
 from app.core.config import settings
@@ -150,6 +156,7 @@ async def health_check():
     return {
         "status": status,
         "version": "0.1.0",
+        "boot_id": BOOT_ID,
         "db": {
             "ok": db_ok and write_failures == 0,
             "write_failures": write_failures,

@@ -610,6 +610,50 @@ class TestCountRobustness:
         assert result is not None
         assert "under" in result["explanation"]
 
+    def test_financial_metrics_not_treated_as_count(self, fund_verifier):
+        """Financial metric attributes like 'Total Revenue' must NOT route to COUNT(*)."""
+        financial_attrs = [
+            "Total Revenue",
+            "total income",
+            "total profit",
+            "total sales",
+            "total earnings",
+            "total assets",
+            "Total Gross Margin",
+            "revenue growth rate",
+            "total cash",
+        ]
+        for attr in financial_attrs:
+            claim = {"claim_type": "numeric", "attribute": attr, "value": 57000000000}
+            result = fund_verifier.verify(claim, None)
+            # Should NOT return a sql_count result
+            if result is not None:
+                assert result["match_method"] != "sql_count", \
+                    f"Financial attr '{attr}' incorrectly routed to sql_count"
+
+    def test_count_sanity_check_rejects_absurd_mismatch(self):
+        """When claimed value is >100x the row count, defer instead of failing."""
+        rows = [{"item": "A"}, {"item": "B"}, {"item": "C"}, {"item": "D"}]
+        v = GTSQLVerifier(rows, ["item"])
+        # Claiming 57 billion when there are 4 rows — should return None (defer)
+        claim = {"claim_type": "numeric", "attribute": "count", "value": 57000000000}
+        result = v.verify(claim, None)
+        v.close()
+        # Sanity check should cause it to return None, not a fail with GT value 4
+        assert result is None, \
+            f"Expected None (defer) for absurd mismatch, got {result}"
+
+    def test_count_sanity_check_allows_reasonable_mismatch(self):
+        """A claimed count of 5 vs actual 4 is a reasonable mismatch — should still fail."""
+        rows = [{"item": "A"}, {"item": "B"}, {"item": "C"}, {"item": "D"}]
+        v = GTSQLVerifier(rows, ["item"])
+        claim = {"claim_type": "numeric", "attribute": "count", "value": 5}
+        result = v.verify(claim, None)
+        v.close()
+        assert result is not None
+        assert result["verdict"] == "fail"
+        assert result["matched_gt_value"] == 4
+
 
 # ═══════════════════════════════════════════════════════════════
 # 11. LIST CLAIM ROBUSTNESS

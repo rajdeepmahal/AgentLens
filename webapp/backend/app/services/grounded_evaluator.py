@@ -133,6 +133,10 @@ Rules:
   - Set "hedging" to true if the claim uses approximate language ("approximately", "about", "roughly", "around", "nearly", "estimated").
   - Set "context_qualifier" to the accounting/reporting context if applicable: "GAAP", "non-GAAP", "adjusted", "pro forma", "as reported", "organic", "normalized", or null.
   - Do NOT extract meta-commentary, hedging, or opinions — only stated facts.
+  - Do NOT extract document metadata, PDF headers, table of contents entries, page numbers,
+    filenames, stock ticker symbols, or boilerplate text (e.g., "NasdaqGS:NVDA", "CALL PARTICIPANTS 2",
+    "PRESENTATION 3", "QUESTION AND ANSWER 9"). Only extract substantive factual claims from the
+    agent's actual answer to the user's question.
   - If there are NO verifiable claims, return {"claims": []}.
 
 Return ONLY valid JSON:
@@ -208,6 +212,9 @@ class GroundedEvaluator:
     For unstructured GT: extract claims → LLM semantic verification against raw text.
     For mixed GT: try structured first, fall back to semantic for unmatched.
     """
+
+    def __init__(self):
+        pass
 
     async def evaluate(
         self,
@@ -312,11 +319,18 @@ class GroundedEvaluator:
         else:
             logger.info("Skipping resolution map (no GT metrics or no synonym map)")
 
-        # Extract claims
-        claims_raw = await self._extract_claims(
-            agent_response, user_query, llm_model, llm_api_key,
-            "\n".join(gt_context_parts),
+        # Extract claims via multi-stage pipeline (Claimify methodology)
+        from app.services.claim_extractor import ClaimExtractor
+        extractor = ClaimExtractor()
+        claims_raw, verifiable_sentence_count = await extractor.extract(
+            agent_response=agent_response,
+            user_query=user_query,
+            llm_model=llm_model,
+            llm_api_key=llm_api_key,
+            gt_context="\n".join(gt_context_parts),
         )
+        # Safety net: filter document artifacts (PDF headers, tickers, TOC)
+        claims_raw = self._filter_junk_claims(claims_raw)
 
         if not claims_raw:
             return GroundingResult(verdict="no_claims")
@@ -324,7 +338,7 @@ class GroundedEvaluator:
         # Compute extraction coverage before deduplication so the verifiable
         # sentence count is compared against the full (pre-dedup) extraction.
         extraction_coverage, coverage_warning = self._compute_extraction_coverage(
-            agent_response, claims_raw
+            agent_response, claims_raw, verifiable_sentence_count
         )
 
         # ── New: Build column unit map from GT headers ────────────
@@ -359,9 +373,27 @@ class GroundedEvaluator:
         # ── SQL verifier: build once, use for all claims ──────────
         # Only for flat (non-pivoted) structured tables. Pivoted financial
         # data stays on the existing attribute-resolution path.
+        # Quality gate: skip SQL when structured data is clearly PDF/DOCX noise
+        # (e.g., table of contents extracted as a "table"). Signs of junk:
+        # - Column names containing newlines (PDF formatting artifacts)
+        # - Mostly empty/unnamed columns
+        # - Very few rows with very large raw text (prose document with noise tables)
         sql_verifier = None
         entity_context = None
-        if content_mode in ("structured", "mixed") and gt_rows and not is_pivoted:
+        gt_rows_are_meaningful = bool(gt_rows)
+        if gt_rows and gt_columns:
+            empty_cols = sum(1 for c in gt_columns if not c.strip())
+            newline_cols = sum(1 for c in gt_columns if "\n" in c)
+            has_junk_columns = (empty_cols > len(gt_columns) / 2) or (newline_cols > 0)
+            text_dominates = gt_raw_text and len(gt_raw_text) > len(gt_rows) * 5000
+            if has_junk_columns or (text_dominates and len(gt_rows) <= 10):
+                gt_rows_are_meaningful = False
+                logger.info(
+                    "SQL verifier SKIPPED: GT rows appear to be PDF/document noise "
+                    f"(empty_cols={empty_cols}/{len(gt_columns)}, newline_cols={newline_cols}, "
+                    f"rows={len(gt_rows)}, text_len={len(gt_raw_text) if gt_raw_text else 0})"
+                )
+        if content_mode in ("structured", "mixed") and gt_rows_are_meaningful and not is_pivoted:
             try:
                 from app.services.gt_sql_verifier import GTSQLVerifier
                 sql_verifier = GTSQLVerifier(gt_rows, gt_columns)
@@ -377,15 +409,29 @@ class GroundedEvaluator:
                 logger.warning(f"GTSQLVerifier init failed (will use fuzzy path): {_sql_init_err}")
                 sql_verifier = None
 
+        # When GT rows are noise (PDF artifacts), downgrade content_mode to "unstructured"
+        # so claims skip structured verification and go straight to semantic batch.
+        effective_content_mode = content_mode
+        effective_gt_rows = gt_rows
+        effective_gt_columns = gt_columns
+        if not gt_rows_are_meaningful and gt_raw_text:
+            effective_content_mode = "unstructured"
+            effective_gt_rows = []
+            effective_gt_columns = []
+            logger.info(
+                "Downgraded content_mode to 'unstructured' — "
+                "GT rows are noise, semantic verification will handle all claims"
+            )
+
         # Evaluate each claim (SQL first, then structured fuzzy, then batch semantic)
         claim_results: List[GroundingClaimResult] = []
         try:
             for claim in claims_raw:
                 result = await self._evaluate_claim(
                     claim=claim,
-                    gt_rows=gt_rows,
-                    gt_columns=gt_columns,
-                    content_mode=content_mode,
+                    gt_rows=effective_gt_rows,
+                    gt_columns=effective_gt_columns,
+                    content_mode=effective_content_mode,
                     synonym_map=synonym_map or {},
                     metric_resolution_map=metric_resolution_map,
                     tolerance=tolerance,
@@ -404,7 +450,7 @@ class GroundedEvaluator:
         # Batch semantic verification for unmatched claims (ONE LLM call)
         needs_semantic = (
             gt_raw_text
-            and content_mode in ("unstructured", "mixed")
+            and effective_content_mode in ("unstructured", "mixed")
             and any(r.verdict == "unmatched" for r in claim_results)
         )
         if needs_semantic:
@@ -418,12 +464,28 @@ class GroundedEvaluator:
                 unmatched_claims, gt_raw_text, llm_model, llm_api_key,
             )
 
-            # Apply semantic results back
+            # Apply semantic results back — overwrite ALL stale fields from the
+            # structured step that failed before semantic took over.
             for idx, sem_result in zip(unmatched_indices, semantic_results):
                 if sem_result:
                     claim_results[idx].matched_gt_value = sem_result.get("matched_gt_value")
                     claim_results[idx].verdict = sem_result["verdict"]
                     claim_results[idx].match_method = "semantic"
+                    # Update explanation and resolution_path to reflect the FINAL
+                    # verification step, not the failed intermediate one.
+                    sem_explanation = sem_result.get("explanation", "")
+                    if sem_explanation:
+                        claim_results[idx].explanation = sem_explanation
+                    else:
+                        gt_val = sem_result.get("matched_gt_value", "")
+                        claim_results[idx].explanation = (
+                            f"Verified against ground truth document via semantic comparison."
+                            + (f" Matched: \"{gt_val}\"" if gt_val else "")
+                        )
+                    prev_path = claim_results[idx].resolution_path or ""
+                    claim_results[idx].resolution_path = (
+                        f"{prev_path} -> semantic" if prev_path else "semantic"
+                    )
                     if sem_result.get("relevant_excerpt"):
                         claim_results[idx].relevant_excerpt = sem_result["relevant_excerpt"]
                     # Multi-doc provenance from semantic verification
@@ -502,20 +564,37 @@ class GroundedEvaluator:
     def _compute_extraction_coverage(
         agent_response: str,
         extracted_claims: List[Dict[str, Any]],
+        verifiable_sentence_count: Optional[int] = None,
     ) -> Tuple[float, Optional[str]]:
         """
         Estimate how thoroughly claims were extracted from the agent response.
 
-        Counts sentences that appear verifiable (contain numbers, currencies,
-        dates, or fiscal period references) and compares against the number of
-        extracted claims. A low ratio suggests the extraction may have missed
-        facts — the agent said more than we checked.
+        When verifiable_sentence_count is provided (from the Claimify pipeline),
+        it is used directly as the denominator. Otherwise, falls back to the
+        regex heuristic that counts sentences containing numbers, currencies,
+        dates, or fiscal period references.
 
         Returns (coverage_ratio 0-1, warning_message or None).
         This is purely informational — it never affects claim verdicts.
         """
         if not agent_response or not extracted_claims:
             return 1.0, None
+
+        # If the Claimify pipeline provided a verifiable sentence count, use it
+        if verifiable_sentence_count is not None:
+            if verifiable_sentence_count == 0:
+                return 1.0, None
+            n_claims = len(extracted_claims)
+            coverage = min(1.0, n_claims / verifiable_sentence_count)
+            warning: Optional[str] = None
+            if coverage < 0.5 and verifiable_sentence_count >= 3:
+                warning = (
+                    f"Low extraction coverage: {n_claims} claim(s) extracted for "
+                    f"~{verifiable_sentence_count} verifiable sentence(s). "
+                    "Some facts in the agent response may not have been checked."
+                )
+                logger.warning(warning)
+            return round(coverage, 3), warning
 
         # Split on sentence-ending punctuation
         sentences = re.split(r'[.!?\n]+', agent_response)
@@ -591,11 +670,56 @@ class GroundedEvaluator:
                 )
 
             parsed = json.loads(result)
-            return parsed.get("claims", [])
+            claims = parsed.get("claims", [])
+            # Post-extraction filter: remove junk claims from PDF/document artifacts
+            claims = self._filter_junk_claims(claims)
+            return claims
 
         except Exception as e:
             logger.error(f"Claim extraction failed: {e}")
             return []
+
+    @staticmethod
+    def _filter_junk_claims(claims: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Remove claims that are clearly document metadata, not factual assertions.
+
+        Catches PDF headers, TOC entries, filenames, ticker symbols, etc.
+        that the LLM extraction sometimes picks up as "claims".
+        """
+        _JUNK_PATTERNS = [
+            # PDF table of contents entries
+            r"^CALL PARTICIPANTS",
+            r"^PRESENTATION\s+\d",
+            r"^QUESTION AND ANSWER\s+\d",
+            # Stock tickers as standalone claims
+            r"^NasdaqGS:",
+            r"^NYSE:",
+            # Filenames
+            r"\.pdf$",
+            r"\.docx?$",
+            r"\.xlsx?$",
+            # Page numbers
+            r"^Page\s+\d+\s+of\s+\d+$",
+        ]
+        import re
+        filtered = []
+        for claim in claims:
+            quote = str(claim.get("quote", "")).strip()
+            attr = str(claim.get("attribute", "")).strip()
+            val = str(claim.get("value", "")).strip()
+            # Check against junk patterns
+            is_junk = False
+            for pattern in _JUNK_PATTERNS:
+                if re.search(pattern, quote, re.IGNORECASE) or \
+                   re.search(pattern, val, re.IGNORECASE) or \
+                   re.search(pattern, attr, re.IGNORECASE):
+                    is_junk = True
+                    break
+            if is_junk:
+                logger.info(f"Filtered junk claim: attr='{attr}', value='{val[:50]}'")
+                continue
+            filtered.append(claim)
+        return filtered
 
     # ── Metric resolution map (one LLM call per run) ───────
 
@@ -1728,6 +1852,7 @@ class GroundedEvaluator:
                     "verdict": verdict,
                     "matched_gt_value": item.get("matched_gt_value"),
                     "relevant_excerpt": relevant_excerpt or None,
+                    "explanation": item.get("reasoning") or None,
                 }
                 # Multi-doc provenance: attach source_document
                 if use_rag and per_claim_source_docs and 0 <= idx < len(per_claim_source_docs):

@@ -191,6 +191,79 @@ class TestEnrichFromAgent:
 
         assert record == {"status": "PASSED"}
 
+    def test_shared_session_latency_cursor_isolates_per_scenario(self):
+        """
+        Given a shared agent accumulating latencies across 3 sequential scenarios,
+        When _enrich_from_agent is called after each scenario,
+        Then each record gets only the NEW latencies from that scenario.
+
+        This simulates single-session sequential runs where one QAgent adapter
+        is reused across multiple prompts.
+        """
+        # Use a simple object instead of MagicMock (MagicMock auto-creates attrs)
+        class FakeAgent:
+            def __init__(self):
+                self.e2e_latencies = []
+                self.auth_retry_count = 0
+                self.raw_api_responses = []
+                self.raw_api_response = None
+
+        agent = FakeAgent()
+
+        # Scenario 1: agent responds in 1 turn (21000ms)
+        agent.e2e_latencies = [21000.0]
+        record1 = {}
+        _enrich_from_agent(record1, agent)
+        assert record1["e2e_latencies_ms"] == [21000.0]
+        assert record1["e2e_latency_total_ms"] == 21000.0
+
+        # Scenario 2: agent responds in 1 turn (9600ms) — cumulative list grows
+        agent.e2e_latencies = [21000.0, 9600.0]
+        record2 = {}
+        _enrich_from_agent(record2, agent)
+        assert record2["e2e_latencies_ms"] == [9600.0], \
+            f"Scenario 2 should only get its own latency, got {record2['e2e_latencies_ms']}"
+        assert record2["e2e_latency_total_ms"] == 9600.0
+
+        # Scenario 3: agent responds in 2 turns (8600ms + 5000ms)
+        agent.e2e_latencies = [21000.0, 9600.0, 8600.0, 5000.0]
+        record3 = {}
+        _enrich_from_agent(record3, agent)
+        assert record3["e2e_latencies_ms"] == [8600.0, 5000.0], \
+            f"Scenario 3 should get its 2 turns, got {record3['e2e_latencies_ms']}"
+        assert record3["e2e_latency_total_ms"] == 13600.0
+
+    def test_multi_session_latency_unaffected_by_cursor(self):
+        """
+        Given a fresh agent per scenario (multi-session mode),
+        When _enrich_from_agent is called,
+        Then the full latency list is assigned (no cursor interference).
+
+        This verifies the cursor change doesn't break multi-session runs.
+        """
+        class FakeAgent:
+            def __init__(self):
+                self.e2e_latencies = []
+                self.auth_retry_count = 0
+                self.raw_api_responses = []
+                self.raw_api_response = None
+
+        # Scenario 1: fresh agent with 2-turn conversation
+        agent1 = FakeAgent()
+        agent1.e2e_latencies = [150.0, 200.0]
+        record1 = {}
+        _enrich_from_agent(record1, agent1)
+        assert record1["e2e_latencies_ms"] == [150.0, 200.0]
+        assert record1["e2e_latency_total_ms"] == 350.0
+
+        # Scenario 2: different fresh agent with 3-turn conversation
+        agent2 = FakeAgent()
+        agent2.e2e_latencies = [100.0, 120.0, 130.0]
+        record2 = {}
+        _enrich_from_agent(record2, agent2)
+        assert record2["e2e_latencies_ms"] == [100.0, 120.0, 130.0]
+        assert record2["e2e_latency_total_ms"] == 350.0
+
 
 # ═══════════════════════════════════════════════════════════════
 # 2. _parse_tool_check_error

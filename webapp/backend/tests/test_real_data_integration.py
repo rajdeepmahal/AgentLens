@@ -462,8 +462,7 @@ class TestFullPipelineBulkCSV:
         ]
 
         evaluator = GroundedEvaluator()
-        with patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = self._make_extraction_response(extracted_claims)
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="Who are the attendees for the Q1 Earnings Call and is it virtual?",
@@ -508,8 +507,7 @@ class TestFullPipelineBulkCSV:
         ]
 
         evaluator = GroundedEvaluator()
-        with patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = self._make_extraction_response(extracted_claims)
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="Who are the attendees for the Q1 Earnings Call and is it virtual?",
@@ -570,8 +568,7 @@ class TestFullPipelineAlfenXLSX:
         ]
 
         evaluator = GroundedEvaluator()
-        with patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = self._make_extraction_response(extracted_claims)
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="What is Pascal Boeuf email address, institution, and country?",
@@ -613,8 +610,7 @@ class TestFullPipelineAlfenXLSX:
         ]
 
         evaluator = GroundedEvaluator()
-        with patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = self._make_extraction_response(extracted_claims)
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))):
             result = await evaluator.evaluate(
                 agent_response="Pascal Boeuf email is p.boeuf@acme.com and he is from Switzerland.",
                 user_query="What is Pascal Boeuf email and country?",
@@ -1259,19 +1255,9 @@ class TestUnstructuredGTJefferies:
         })
 
         evaluator = GroundedEvaluator()
-        call_responses = [
-            json.dumps({"claims": extracted_claims}),
-            semantic_verify_response,
-        ]
-        call_idx = 0
 
-        async def mock_llm(*args, **kwargs):
-            nonlocal call_idx
-            resp = call_responses[min(call_idx, len(call_responses) - 1)]
-            call_idx += 1
-            return resp
-
-        with patch.object(evaluator, "_call_anthropic", side_effect=mock_llm):
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))), \
+             patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock, return_value=semantic_verify_response):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="Who is attending the 1:00 PM meeting on Tuesday November 18?",
@@ -1366,20 +1352,9 @@ class TestUnstructuredGTWordDoc:
         })
 
         evaluator = GroundedEvaluator()
-        call_idx = 0
-        responses = [
-            json.dumps({"claims": extracted_claims}),
-            semantic_verify_response,
-            semantic_verify_response,
-        ]
 
-        async def mock_llm(*args, **kwargs):
-            nonlocal call_idx
-            resp = responses[min(call_idx, len(responses) - 1)]
-            call_idx += 1
-            return resp
-
-        with patch.object(evaluator, "_call_anthropic", side_effect=mock_llm):
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))), \
+             patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock, return_value=semantic_verify_response):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="What concern did Sarah Jenkins raise?",
@@ -1429,19 +1404,9 @@ class TestUnstructuredGTWordDoc:
         })
 
         evaluator = GroundedEvaluator()
-        call_idx = 0
-        responses = [
-            json.dumps({"claims": extracted_claims}),
-            semantic_fail_response,
-        ]
 
-        async def mock_llm(*args, **kwargs):
-            nonlocal call_idx
-            resp = responses[min(call_idx, len(responses) - 1)]
-            call_idx += 1
-            return resp
-
-        with patch.object(evaluator, "_call_anthropic", side_effect=mock_llm):
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(extracted_claims, len(extracted_claims))), \
+             patch.object(evaluator, "_call_anthropic", new_callable=AsyncMock, return_value=semantic_fail_response):
             result = await evaluator.evaluate(
                 agent_response=agent_response,
                 user_query="What did Elara Finch recommend and what was the timeline?",
@@ -1601,7 +1566,8 @@ class TestCellNormalization:
         v.close()
         assert result is not None
         assert result["verdict"] == "pass"
-        assert result["matched_gt_value"] == "10000.0"
+        # With keep_default_na=False, integer cells are preserved as int (not float)
+        assert str(result["matched_gt_value"]) in ("10000", "10000.0")
 
     def test_elie_mekanna_shares_via_surname_entity(self, alfen_xlsx):
         """
