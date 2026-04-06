@@ -3608,17 +3608,50 @@ class HTMLViewer:
                 return;
             }}
 
+            // ── Helper: format large numbers for human display ──
+            function formatClaimValue(value, unit) {{
+                if (value == null) return '';
+                if (Array.isArray(value)) return value.join(', ');
+
+                const num = Number(value);
+                if (isNaN(num) || !isFinite(num)) return String(value);
+
+                const absNum = Math.abs(num);
+                const sign = num < 0 ? '-' : '';
+                const isCurrency = unit && /^(USD|EUR|GBP|CAD|AUD|JPY|INR|CHF)$/i.test(unit);
+                const currencySymbol = isCurrency ? '$' : '';
+
+                let formatted;
+                if (absNum >= 1e12) {{
+                    formatted = (absNum / 1e12).toFixed(absNum % 1e12 === 0 ? 0 : 1) + 'T';
+                }} else if (absNum >= 1e9) {{
+                    formatted = (absNum / 1e9).toFixed(absNum % 1e9 === 0 ? 0 : 1) + 'B';
+                }} else if (absNum >= 1e6) {{
+                    formatted = (absNum / 1e6).toFixed(absNum % 1e6 === 0 ? 0 : 1) + 'M';
+                }} else if (absNum >= 1e3 && isCurrency) {{
+                    formatted = absNum.toLocaleString();
+                }} else {{
+                    // Small numbers or percentages — show as-is
+                    const unitSuffix = unit && !isCurrency ? (unit === '%' || unit === 'bps' ? unit : ' ' + unit) : '';
+                    return String(value) + unitSuffix;
+                }}
+
+                if (isCurrency) {{
+                    return sign + currencySymbol + formatted;
+                }}
+                const unitSuffix = unit ? (unit === '%' || unit === 'bps' ? unit : ' ' + unit) : '';
+                return sign + formatted + unitSuffix;
+            }}
+
             // ── Helper: render one claim card ──
             function renderCard(claim) {{
                 const cv = claim.verdict || 'unmatched';
                 const isSql = claim.match_method && claim.match_method.startsWith('sql_');
 
-                // Extracted value display
+                // Extracted value display — human-readable
                 let extractedDisplay = '';
-                if (Array.isArray(claim.extracted_value)) {{
-                    extractedDisplay = claim.extracted_value.join(', ');
-                }} else if (claim.extracted_value != null) {{
-                    extractedDisplay = String(claim.extracted_value);
+                if (claim.extracted_value != null) {{
+                    extractedDisplay = formatClaimValue(claim.extracted_value, claim.unit);
                 }}
 
                 // GT value display (truncate long values)
