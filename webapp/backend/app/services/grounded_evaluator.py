@@ -213,6 +213,9 @@ class GroundedEvaluator:
     For mixed GT: try structured first, fall back to semantic for unmatched.
     """
 
+    def __init__(self):
+        pass
+
     async def evaluate(
         self,
         agent_response: str,
@@ -316,11 +319,18 @@ class GroundedEvaluator:
         else:
             logger.info("Skipping resolution map (no GT metrics or no synonym map)")
 
-        # Extract claims
-        claims_raw = await self._extract_claims(
-            agent_response, user_query, llm_model, llm_api_key,
-            "\n".join(gt_context_parts),
+        # Extract claims via multi-stage pipeline (Claimify methodology)
+        from app.services.claim_extractor import ClaimExtractor
+        extractor = ClaimExtractor()
+        claims_raw, verifiable_sentence_count = await extractor.extract(
+            agent_response=agent_response,
+            user_query=user_query,
+            llm_model=llm_model,
+            llm_api_key=llm_api_key,
+            gt_context="\n".join(gt_context_parts),
         )
+        # Safety net: filter document artifacts (PDF headers, tickers, TOC)
+        claims_raw = self._filter_junk_claims(claims_raw)
 
         if not claims_raw:
             return GroundingResult(verdict="no_claims")
@@ -328,7 +338,7 @@ class GroundedEvaluator:
         # Compute extraction coverage before deduplication so the verifiable
         # sentence count is compared against the full (pre-dedup) extraction.
         extraction_coverage, coverage_warning = self._compute_extraction_coverage(
-            agent_response, claims_raw
+            agent_response, claims_raw, verifiable_sentence_count
         )
 
         # ── New: Build column unit map from GT headers ────────────
@@ -554,20 +564,37 @@ class GroundedEvaluator:
     def _compute_extraction_coverage(
         agent_response: str,
         extracted_claims: List[Dict[str, Any]],
+        verifiable_sentence_count: Optional[int] = None,
     ) -> Tuple[float, Optional[str]]:
         """
         Estimate how thoroughly claims were extracted from the agent response.
 
-        Counts sentences that appear verifiable (contain numbers, currencies,
-        dates, or fiscal period references) and compares against the number of
-        extracted claims. A low ratio suggests the extraction may have missed
-        facts — the agent said more than we checked.
+        When verifiable_sentence_count is provided (from the Claimify pipeline),
+        it is used directly as the denominator. Otherwise, falls back to the
+        regex heuristic that counts sentences containing numbers, currencies,
+        dates, or fiscal period references.
 
         Returns (coverage_ratio 0-1, warning_message or None).
         This is purely informational — it never affects claim verdicts.
         """
         if not agent_response or not extracted_claims:
             return 1.0, None
+
+        # If the Claimify pipeline provided a verifiable sentence count, use it
+        if verifiable_sentence_count is not None:
+            if verifiable_sentence_count == 0:
+                return 1.0, None
+            n_claims = len(extracted_claims)
+            coverage = min(1.0, n_claims / verifiable_sentence_count)
+            warning: Optional[str] = None
+            if coverage < 0.5 and verifiable_sentence_count >= 3:
+                warning = (
+                    f"Low extraction coverage: {n_claims} claim(s) extracted for "
+                    f"~{verifiable_sentence_count} verifiable sentence(s). "
+                    "Some facts in the agent response may not have been checked."
+                )
+                logger.warning(warning)
+            return round(coverage, 3), warning
 
         # Split on sentence-ending punctuation
         sentences = re.split(r'[.!?\n]+', agent_response)

@@ -15,9 +15,17 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.services.grounded_evaluator import GroundedEvaluator, GroundingResult
+from app.services.claim_extractor import ClaimExtractor
 
 
 evaluator = GroundedEvaluator()
+
+
+def _parse_claims_json(claims_json_str):
+    """Parse a JSON string of claims and return (claims_list, verifiable_sentence_count)."""
+    parsed = json.loads(claims_json_str)
+    claims = parsed.get("claims", [])
+    return (claims, max(1, len(claims)))
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -77,18 +85,17 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_correct_claim_passes(self):
         """Agent states correct value → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Satisfaction Score", "value": 4.5,
              "unit": None, "period_context": "2025", "quote": "score is 4.5"},
-        ]})
+        ]
         mock_resolution = json.dumps({
             "Customer Satisfaction": "Satisfaction Score",
             "Avg Response Time": "Response Time",
         })
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            # First call: resolution map, Second call: claim extraction
-            mock_llm.side_effect = [mock_resolution, mock_claims]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_resolution) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="The satisfaction score is 4.5 for 2025.",
@@ -106,14 +113,14 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_wrong_value_fails(self):
         """Agent states wrong value → FAIL."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Satisfaction Score", "value": 9.9,
              "unit": None, "period_context": "2025", "quote": "score is 9.9"},
-        ]})
+        ]
         mock_resolution = json.dumps({"Customer Satisfaction": "Satisfaction Score"})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.side_effect = [mock_resolution, mock_claims]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_resolution) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="The satisfaction score is 9.9.",
@@ -130,14 +137,14 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_synonym_resolves_through_dictionary(self):
         """Agent uses synonym 'CSAT' → resolves through dictionary → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "CSAT", "value": 4.2,
              "unit": None, "period_context": "2024", "quote": "CSAT is 4.2"},
-        ]})
+        ]
         mock_resolution = json.dumps({"Customer Satisfaction": "Satisfaction Score"})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.side_effect = [mock_resolution, mock_claims]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_resolution) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="The CSAT is 4.2 for 2024.",
@@ -153,16 +160,16 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_context_selects_correct_period(self):
         """'2024' context picks year=2024 row, '2025' picks year=2025 row."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Response Time", "value": 120,
              "unit": "ms", "period_context": "2024", "quote": "120ms in 2024"},
             {"claim_type": "numeric", "attribute": "Response Time", "value": 95,
              "unit": "ms", "period_context": "2025", "quote": "95ms in 2025"},
-        ]})
+        ]
         mock_resolution = json.dumps({"Avg Response Time": "Response Time"})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.side_effect = [mock_resolution, mock_claims]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 2)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_resolution) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="Response time was 120ms in 2024 and 95ms in 2025.",
@@ -179,11 +186,10 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_no_claims_extracted(self):
         """Agent response has no verifiable claims → no_claims verdict."""
-        mock_claims = json.dumps({"claims": []})
         mock_resolution = json.dumps({})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.side_effect = [mock_resolution, mock_claims]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=([], 0)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_resolution) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="I'm not sure about that. Let me check.",
@@ -199,15 +205,13 @@ class TestFullPipelineStructuredPivoted:
     @pytest.mark.asyncio
     async def test_metadata_claim_verified(self):
         """Agent claims region='West' → metadata column match → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "categorical", "attribute": "Region", "value": "West",
              "unit": None, "period_context": None, "quote": "in the West region"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            # synonym_map={} is falsy → no resolution map call, only claim extraction
-            mock_llm.return_value = mock_claims
-
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
+            # synonym_map={} is falsy → no resolution map call
             result = await evaluator.evaluate(
                 agent_response="The score in the West region is 4.5.",
                 user_query="Tell me about West region.",
@@ -236,13 +240,12 @@ class TestFullPipelineStructuredFlat:
     @pytest.mark.asyncio
     async def test_flat_column_match(self):
         """Agent says 'revenue is 5M' → matches 'revenue' column → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "revenue", "value": 5000000,
              "unit": "$", "period_context": None, "quote": "revenue is $5M"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             result = await evaluator.evaluate(
                 agent_response="Acme's revenue is $5M.",
@@ -259,13 +262,12 @@ class TestFullPipelineStructuredFlat:
     @pytest.mark.asyncio
     async def test_flat_string_match(self):
         """Agent says 'founded in 1998' → matches 'founded' column → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "categorical", "attribute": "founded", "value": "1998",
              "unit": None, "period_context": None, "quote": "founded in 1998"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             result = await evaluator.evaluate(
                 agent_response="Acme was founded in 1998.",
@@ -296,20 +298,19 @@ class TestFullPipelineUnstructured:
     @pytest.mark.asyncio
     async def test_semantic_verification_pass(self):
         """Claims verified against raw text → PASS."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "categorical", "attribute": "Founder", "value": "Jane Smith",
              "unit": None, "period_context": None, "quote": "founded by Jane Smith"},
             {"claim_type": "categorical", "attribute": "Headquarters", "value": "Portland, Oregon",
              "unit": None, "period_context": None, "quote": "in Portland, Oregon"},
-        ]})
+        ]
         mock_semantic = json.dumps({"results": [
             {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith", "relevant_excerpt": "founded by Jane Smith"},
             {"claim_index": 1, "verdict": "pass", "matched_gt_value": "Portland, Oregon", "relevant_excerpt": "in Portland, Oregon"},
         ]})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            # Call 1: claim extraction, Call 2: semantic batch verification
-            mock_llm.side_effect = [mock_claims, mock_semantic]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 2)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_semantic) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="The company was founded by Jane Smith in Portland, Oregon.",
@@ -326,16 +327,16 @@ class TestFullPipelineUnstructured:
     @pytest.mark.asyncio
     async def test_semantic_verification_fail(self):
         """Agent states wrong fact → semantic verification → FAIL."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "categorical", "attribute": "Headquarters", "value": "New York",
              "unit": None, "period_context": None, "quote": "based in New York"},
-        ]})
+        ]
         mock_semantic = json.dumps({"results": [
             {"claim_index": 0, "verdict": "fail", "matched_gt_value": "Portland, Oregon", "relevant_excerpt": "headquartered in Portland, Oregon"},
         ]})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.side_effect = [mock_claims, mock_semantic]
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_semantic) as mock_llm:
 
             result = await evaluator.evaluate(
                 agent_response="The company is based in New York.",
@@ -365,21 +366,21 @@ class TestFullPipelineMixed:
     @pytest.mark.asyncio
     async def test_structured_matched_then_semantic_fallback(self):
         """Headcount matches table, Founder falls back to semantic."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Headcount", "value": 150,
              "unit": None, "period_context": None, "quote": "150 employees"},
             {"claim_type": "categorical", "attribute": "Founder", "value": "Jane Smith",
              "unit": None, "period_context": None, "quote": "founded by Jane Smith"},
-        ]})
+        ]
         # Semantic batch only receives the unmatched Founder claim (index 0 in the batch)
         mock_semantic = json.dumps({"results": [
             {"claim_index": 0, "verdict": "pass", "matched_gt_value": "Jane Smith", "relevant_excerpt": "founded by Jane Smith"},
         ]})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 2)) as mock_extract, \
+             patch.object(evaluator, "_call_openai", new_callable=AsyncMock, return_value=mock_semantic) as mock_llm:
             # synonym_map={} is falsy → no resolution map call
-            # Call 1: claim extraction, Call 2: semantic batch for unmatched claims
-            mock_llm.side_effect = [mock_claims, mock_semantic]
+            # _call_openai only called for semantic batch for unmatched claims
 
             result = await evaluator.evaluate(
                 agent_response="There are 150 employees. Founded by Jane Smith.",
@@ -409,13 +410,12 @@ class TestNoDictionary:
 
     @pytest.mark.asyncio
     async def test_exact_match_no_dict(self):
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Customer Score", "value": 92,
              "unit": None, "period_context": None, "quote": "score is 92"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             result = await evaluator.evaluate(
                 agent_response="The customer score is 92.",
@@ -431,13 +431,12 @@ class TestNoDictionary:
     @pytest.mark.asyncio
     async def test_unresolvable_synonym_no_dict(self):
         """Without dictionary, 'CSAT' can't resolve to 'Customer Score'."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "CSAT", "value": 92,
              "unit": None, "period_context": None, "quote": "CSAT is 92"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             result = await evaluator.evaluate(
                 agent_response="The CSAT is 92.",
@@ -462,13 +461,12 @@ class TestToleranceModes:
     GT_COLS = list(GT_ROWS[0].keys())
 
     async def _run(self, value, tolerance, mode):
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Score", "value": value,
              "unit": None, "period_context": None, "quote": f"score is {value}"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             return await evaluator.evaluate(
                 agent_response=f"The score is {value}.",
@@ -514,13 +512,12 @@ class TestEdgeCases:
     @pytest.mark.asyncio
     async def test_empty_gt_rows(self):
         """Empty GT data → all claims unmatched."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Score", "value": 42,
              "unit": None, "period_context": None, "quote": "42"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 1)):
 
             result = await evaluator.evaluate(
                 agent_response="The score is 42.",
@@ -536,10 +533,8 @@ class TestEdgeCases:
     @pytest.mark.asyncio
     async def test_empty_agent_response(self):
         """Agent says nothing verifiable → no_claims."""
-        mock_claims = json.dumps({"claims": []})
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=([], 0)):
 
             result = await evaluator.evaluate(
                 agent_response="I don't have that information.",
@@ -556,15 +551,14 @@ class TestEdgeCases:
     @pytest.mark.asyncio
     async def test_mixed_pass_and_fail(self):
         """Some claims pass, some fail → partial verdict."""
-        mock_claims = json.dumps({"claims": [
+        claims_list = [
             {"claim_type": "numeric", "attribute": "Score", "value": 100,
              "unit": None, "period_context": None, "quote": "100"},
             {"claim_type": "numeric", "attribute": "Score", "value": 999,
              "unit": None, "period_context": None, "quote": "999"},
-        ]})
+        ]
 
-        with patch.object(evaluator, "_call_openai", new_callable=AsyncMock) as mock_llm:
-            mock_llm.return_value = mock_claims
+        with patch("app.services.claim_extractor.ClaimExtractor.extract", new_callable=AsyncMock, return_value=(claims_list, 2)):
 
             result = await evaluator.evaluate(
                 agent_response="Score is 100. Wait actually 999.",

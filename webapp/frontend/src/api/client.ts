@@ -265,3 +265,55 @@ export function connectWebSocket(runId: string, onMessage: (data: any) => void):
 }
 
 export { APIError };
+
+// ---------------------------------------------------------------------------
+// Boot-ID staleness guard
+// ---------------------------------------------------------------------------
+// The backend generates a unique boot_id each time it starts.  If the frontend
+// still has sessionStorage entries from a previous backend session, those file
+// IDs (ground truth, attachments) are invalid — the backend's in-memory store
+// was wiped on restart.  This function detects the mismatch and clears the
+// stale keys so the UI doesn't show phantom files.
+//
+// Must run BEFORE React mounts (called from main.tsx) so that useState
+// initialisers in GroundTruthUpload / InlinePromptComposer read clean state.
+// ---------------------------------------------------------------------------
+
+const BOOT_ID_KEY = 'agentlens_backend_boot_id';
+
+/** SessionStorage keys that reference backend-held files or active runs. */
+const STALE_SESSION_KEYS = [
+  'qagent_gt_files',            // ground truth file metadata
+  'qagent_inline_prompts',      // may embed attachment file IDs
+  'qagent_testplan_prompts',    // test plan prompts with possible attachments
+  'qagent_agent_prompts',       // agent prompts with possible attachments
+  'qagent_active_run',          // run ID from a previous server session
+  'qagent_active_run_total',    // total count for a now-stale run
+];
+
+export async function clearStaleSessionOnRestart(): Promise<void> {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    if (!res.ok) return;                       // backend not reachable — leave state as-is
+    const data = await res.json();
+    const serverBootId: string | undefined = data.boot_id;
+    if (!serverBootId) return;                 // old backend without boot_id support
+
+    const cachedBootId = sessionStorage.getItem(BOOT_ID_KEY);
+
+    if (cachedBootId && cachedBootId !== serverBootId) {
+      // Backend restarted — purge all file-referencing keys
+      for (const key of STALE_SESSION_KEYS) {
+        sessionStorage.removeItem(key);
+      }
+      console.info(
+        '[AgentLens] Backend restarted (boot_id changed) — cleared stale session data',
+      );
+    }
+
+    // Always store the latest boot_id
+    sessionStorage.setItem(BOOT_ID_KEY, serverBootId);
+  } catch {
+    // Network error — backend probably not running yet; leave state alone
+  }
+}

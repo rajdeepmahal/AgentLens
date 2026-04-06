@@ -140,3 +140,30 @@ class TestLifespan:
             response = client.get("/api/health")
             assert response.status_code == 200
             assert response.json()["status"] == "healthy"
+
+    def test_health_returns_boot_id(self):
+        """Given the server is running,
+        when /api/health is called,
+        then the response contains a valid UUID boot_id."""
+        import uuid
+        from fastapi.testclient import TestClient
+        from app.main import app
+
+        with TestClient(app) as client:
+            response = client.get("/api/health")
+            data = response.json()
+            assert "boot_id" in data, "boot_id field missing from health response"
+            # Validate it's a proper UUID string
+            uuid.UUID(data["boot_id"])
+
+    def test_boot_id_is_stable_across_requests(self):
+        """Given the server is running,
+        when /api/health is called multiple times,
+        then the boot_id remains the same (no regeneration per request)."""
+        from fastapi.testclient import TestClient
+        from app.main import app
+
+        with TestClient(app) as client:
+            r1 = client.get("/api/health").json()["boot_id"]
+            r2 = client.get("/api/health").json()["boot_id"]
+            assert r1 == r2, "boot_id should be stable within the same server process"
