@@ -384,6 +384,8 @@ export interface InlinePromptData {
   requiresAttachment?: boolean;
   /** Whether this prompt is selected for running (default true) */
   selected?: boolean;
+  /** True if this prompt's criteria came from a saved DB override (not CSV baseline) */
+  hasOverride?: boolean;
 }
 
 // Security Test Plans

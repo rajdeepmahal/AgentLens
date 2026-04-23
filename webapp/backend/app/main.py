@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # sessionStorage references (uploaded ground truth files, attachments, etc.).
 BOOT_ID: str = str(uuid.uuid4())
 
-from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans
+from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans, criteria_overrides
 from app.core.config import settings
 from app.core.state import app_state
 
@@ -59,8 +59,10 @@ async def lifespan(app: FastAPI):
     # Initialize SQLite annotation store (schema v1) and run store (schema v2)
     from app.core.annotation_store import init_db
     from app.core.run_store import init_run_tables, load_recent_runs_sync
+    from app.core.criteria_store import init_criteria_table
     init_db()
     init_run_tables()
+    init_criteria_table()
 
     # Restore last 30 runs from SQLite into memory
     try:
@@ -115,6 +117,7 @@ app.include_router(ground_truth.router, prefix="/api/ground-truth", tags=["Groun
 app.include_router(attachments.router, prefix="/api/attachments", tags=["Attachments"])
 app.include_router(suggest_criteria.router, prefix="/api/suggest-criteria", tags=["Suggest Criteria"])
 app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plans"])
+app.include_router(criteria_overrides.router, prefix="/api/criteria-overrides", tags=["Criteria Overrides"])
 app.include_router(annotations.router, prefix="/api/runs", tags=["Annotations"])
 app.include_router(security_plans.router, prefix="/api/security-plans", tags=["Security Plans"])
 

@@ -12,6 +12,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+from app.core.criteria_store import get_overrides, prompt_hash
+
 router = APIRouter()
 
 TEMPLATE_PATH = Path(__file__).parent.parent / "static" / "agentlens-template.csv"
@@ -137,6 +139,8 @@ async def get_test_plan(filename: str):
     """Load a test plan CSV and return its prompts with criteria.
 
     Supports both flat filenames and subdirectory paths (e.g., "fundamentals/golden-prompts.csv").
+    Merges any saved criteria overrides from the database on top of the CSV
+    baseline so all users see the latest shared criteria.
     """
     # Sanitize to prevent path traversal (including symlink attacks)
     safe_path = Path(filename)
@@ -148,6 +152,9 @@ async def get_test_plan(filename: str):
     if not filepath.exists() or not filepath.suffix == ".csv":
         raise HTTPException(status_code=404, detail=f"Test plan not found: {filename}")
 
+    # Fetch saved overrides from DB (prompt_hash → [criteria])
+    overrides = await get_overrides(filename)
+
     prompts = []
     with open(filepath, "r", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -155,6 +162,7 @@ async def get_test_plan(filename: str):
             prompt_text = row.get("Prompt", "").strip()
             if not prompt_text:
                 continue
+            # CSV baseline criteria
             criteria = []
             for i in range(1, 5):
                 c = row.get(f"Judge-Criteria-{i}", "").strip()
@@ -162,12 +170,24 @@ async def get_test_plan(filename: str):
                     criteria.append(c)
             if not criteria:
                 criteria = [""]
+
+            # Merge DB override if one exists for this prompt
+            ph = prompt_hash(prompt_text)
+            has_override = ph in overrides
+            override_tool = ""
+            if has_override:
+                override = overrides[ph]
+                criteria = override["criteria"]
+                override_tool = override.get("expected_tool", "")
+
             max_turns_raw = row.get("Max-Turns", "").strip()
             unscripted_raw = row.get("Unscripted", "").strip().lower()
+            expected_tool = override_tool if has_override and override_tool else row.get("Expected-Tool", "").strip()
             prompt_entry: dict = {
                 "prompt": prompt_text,
                 "criteria": criteria,
-                "expectedTool": row.get("Expected-Tool", "").strip(),
+                "expectedTool": expected_tool,
+                "hasOverride": has_override,
             }
             if max_turns_raw and max_turns_raw.isdigit() and int(max_turns_raw) > 0:
                 prompt_entry["maxTurns"] = int(max_turns_raw)

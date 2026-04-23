@@ -13,6 +13,13 @@ import type { InlinePromptData } from '../types';
 import type { GroundTruthConfig } from '../components/GroundTruthUpload';
 type ComposerMode = 'inline' | 'build_agents' | null;
 
+async function promptHash(text: string): Promise<string> {
+  const normalized = text.trim().toLowerCase();
+  const encoded = new TextEncoder().encode(normalized);
+  const buf = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 export default function ChatPage(): JSX.Element {
   const {
     messages,
@@ -40,6 +47,7 @@ export default function ChatPage(): JSX.Element {
   const [agentTemplatePickerOpen, setAgentTemplatePickerOpen] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
+  const [testPlanFilename, setTestPlanFilename] = useState<string | null>(null);
   const [openedFromTemplates, setOpenedFromTemplates] = useState(false);
   const [inlinePrompts, setInlinePrompts] = useState<InlinePromptData[]>([]);
   const [inlineGroundTruth, setInlineGroundTruth] = useState<GroundTruthConfig | null>(null);
@@ -138,6 +146,7 @@ export default function ChatPage(): JSX.Element {
           errorMessage={composerError}
           onClose={() => {
             setComposerMode(null);
+            setTestPlanFilename(null);
             if (openedFromTestPlans) {
               setOpenedFromTestPlans(false);
               setTestPlansOpen(true);
@@ -167,18 +176,20 @@ export default function ChatPage(): JSX.Element {
           deepEval={deepEval}
           onDeepEvalChange={setDeepEval}
           fromTestPlans={openedFromTestPlans}
+          testPlanFilename={testPlanFilename}
         />
       )}
 
       {/* Test Plans modal */}
       {testPlansOpen && (
         <TestPlansModal
-          onSelect={(prompts) => {
+          onSelect={(prompts, filename) => {
             // Write to a SEPARATE key so test plan data never leaks into Write Prompts
             sessionStorage.setItem('qagent_testplan_prompts', JSON.stringify(prompts));
             setInlinePrompts(prompts);
             setTestPlansOpen(false);
             setOpenedFromTestPlans(true);
+            setTestPlanFilename(filename);
             if (composerMode) {
               // Composer already open — bump key to force remount so it
               // re-reads the new prompts from sessionStorage
@@ -194,43 +205,65 @@ export default function ChatPage(): JSX.Element {
       {/* Agent Template picker — opens before Build Agents editor */}
       {agentTemplatePickerOpen && (
         <AgentTemplateModal
-          onSelect={(template: AgentTemplate) => {
-            // Single click — load one template and open editor
+          onSelect={async (template: AgentTemplate) => {
+            // Single click — load one template, fetch saved criteria, open editor
+            const key = '__agent_templates__';
+            let overrides: Record<string, { criteria: string[]; expected_tool?: string }> = {};
+            try {
+              const resp = await fetch(`/api/criteria-overrides/${encodeURIComponent(key)}`);
+              if (resp.ok) overrides = (await resp.json()).overrides || {};
+            } catch { /* ignore — fresh criteria */ }
+            const hash = await promptHash(template.prompt);
+            const ov = overrides[hash];
             const newPrompt: InlinePromptData = {
               id: crypto.randomUUID(),
               prompt: template.prompt,
-              criteria: [''],
-              expectedTool: '',
+              criteria: ov?.criteria || [''],
+              expectedTool: ov?.expected_tool || '',
               attachmentId: null,
               attachmentName: null,
               attachmentIds: [],
               attachmentNames: [],
               promptLocked: true,
+              hasOverride: !!ov,
             };
             sessionStorage.setItem('qagent_agent_prompts', JSON.stringify([newPrompt]));
             setInlinePrompts([newPrompt]);
             setAgentTemplatePickerOpen(false);
             setOpenedFromTemplates(true);
+            setTestPlanFilename(key);
             setComposerMode('build_agents');
             setComposerKey(k => k + 1);
           }}
-          onSelectMultiple={(templates: AgentTemplate[]) => {
-            // Multi-select — load all selected templates and open editor
-            const newPrompts: InlinePromptData[] = templates.map(t => ({
-              id: crypto.randomUUID(),
-              prompt: t.prompt,
-              criteria: [''],
-              expectedTool: '',
-              attachmentId: null,
-              attachmentName: null,
-              attachmentIds: [],
-              attachmentNames: [],
-              promptLocked: true,
+          onSelectMultiple={async (templates: AgentTemplate[]) => {
+            // Multi-select — load all selected templates, fetch saved criteria, open editor
+            const key = '__agent_templates__';
+            let overrides: Record<string, { criteria: string[]; expected_tool?: string }> = {};
+            try {
+              const resp = await fetch(`/api/criteria-overrides/${encodeURIComponent(key)}`);
+              if (resp.ok) overrides = (await resp.json()).overrides || {};
+            } catch { /* ignore */ }
+            const newPrompts: InlinePromptData[] = await Promise.all(templates.map(async t => {
+              const hash = await promptHash(t.prompt);
+              const ov = overrides[hash];
+              return {
+                id: crypto.randomUUID(),
+                prompt: t.prompt,
+                criteria: ov?.criteria || [''],
+                expectedTool: ov?.expected_tool || '',
+                attachmentId: null,
+                attachmentName: null,
+                attachmentIds: [],
+                attachmentNames: [],
+                promptLocked: true,
+                hasOverride: !!ov,
+              };
             }));
             sessionStorage.setItem('qagent_agent_prompts', JSON.stringify(newPrompts));
             setInlinePrompts(newPrompts);
             setAgentTemplatePickerOpen(false);
             setOpenedFromTemplates(true);
+            setTestPlanFilename(key);
             setComposerMode('build_agents');
             setComposerKey(k => k + 1);
           }}

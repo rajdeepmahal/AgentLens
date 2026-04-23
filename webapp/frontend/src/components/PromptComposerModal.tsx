@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Repeat, ChevronUp, ChevronDown, Cpu, Sparkles, PenLine, Blocks, ClipboardList } from 'lucide-react';
+import { X, Repeat, ChevronUp, ChevronDown, Cpu, Sparkles, PenLine, Blocks, ClipboardList, Save, Loader2 } from 'lucide-react';
 import InlinePromptComposer from './InlinePromptComposer';
 import Tooltip from './Tooltip';
 import type { InlinePromptData, EvaluationMode } from '../types';
@@ -33,6 +33,8 @@ interface PromptComposerModalProps {
   onDeepEvalChange?: (enabled: boolean) => void;
   /** When true, uses teal accent (opened from Test Plans) */
   fromTestPlans?: boolean;
+  /** The filename of the loaded test plan (used for saving criteria overrides) */
+  testPlanFilename?: string | null;
   /** Number of prompts that require file attachments but don't have any */
   missingAttachmentCount?: number;
 }
@@ -61,6 +63,7 @@ export default function PromptComposerModal({
   deepEval = false,
   onDeepEvalChange,
   fromTestPlans = false,
+  testPlanFilename = null,
   missingAttachmentCount = 0,
 }: PromptComposerModalProps): JSX.Element {
   const { isOpen: isConfigOpen } = useConfigPanel();
@@ -94,6 +97,86 @@ export default function PromptComposerModal({
     btnBg: 'bg-warning-600 hover:bg-warning-700 shadow-md shadow-warning-300/30 dark:shadow-warning-900/30',
   };
   const [runCount, setRunCount] = useState(1);
+  // Track latest prompts + original criteria snapshot for dirty detection
+  const promptsRef = useRef<InlinePromptData[]>([]);
+  const originalCriteriaRef = useRef<Map<string, string>>(new Map());
+  const wrappedOnPromptsChange = useCallback((prompts: InlinePromptData[]) => {
+    promptsRef.current = prompts;
+    // Snapshot original criteria + expectedTool on first load (empty map = not yet captured)
+    if (originalCriteriaRef.current.size === 0 && prompts.length > 0) {
+      const snap = new Map<string, string>();
+      prompts.forEach(p => snap.set(p.id, JSON.stringify({ c: p.criteria, t: p.expectedTool })));
+      originalCriteriaRef.current = snap;
+    }
+    onPromptsChange(prompts);
+  }, [onPromptsChange]);
+  const [savingCriteria, setSavingCriteria] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  // Save criteria overrides for test plan prompts — only sends dirty ones
+  const handleSaveCriteria = async (prompts: InlinePromptData[]) => {
+    if (!testPlanFilename || !prompts.length) return;
+    setSavingCriteria(true);
+    setSaveMessage(null);
+    try {
+      // Filter to only prompts whose criteria or expectedTool changed since load
+      const dirtyPrompts = prompts.filter(p => {
+        if (!p.prompt.trim()) return false;
+        const original = originalCriteriaRef.current.get(p.id);
+        const current = JSON.stringify({ c: p.criteria, t: p.expectedTool });
+        return original !== current;
+      });
+
+      if (!dirtyPrompts.length) {
+        setSaveMessage('No changes to save');
+        setTimeout(() => setSaveMessage(null), 3000);
+        setSavingCriteria(false);
+        return;
+      }
+
+      // Compute SHA-256 hashes and build payload for dirty prompts only.
+      // Include ALL dirty prompts even if criteria are empty — an empty
+      // criteria array means the user intentionally cleared them.
+      const overrides = await Promise.all(
+        dirtyPrompts.map(async (p) => {
+          const normalized = p.prompt.trim().toLowerCase();
+          const encoded = new TextEncoder().encode(normalized);
+          const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+          const hashHex = Array.from(new Uint8Array(hashBuffer))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+          const filtered = p.criteria.filter(c => c.trim());
+          return {
+            prompt_hash: hashHex,
+            prompt_text: p.prompt.trim(),
+            // If all criteria cleared, save [""] so the backend accepts it
+            // (Pydantic requires min_length=1 on the list). This matches
+            // the CSV baseline for "no criteria".
+            criteria: filtered.length > 0 ? filtered : [''],
+            expected_tool: p.expectedTool?.trim() || '',
+            updated_by: '',
+          };
+        })
+      );
+      const resp = await fetch(`/api/criteria-overrides/${encodeURIComponent(testPlanFilename)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ overrides }),
+      });
+      if (!resp.ok) throw new Error(`Save failed: ${resp.statusText}`);
+      const data = await resp.json();
+      setSaveMessage(`Saved criteria for ${data.saved} prompt${data.saved !== 1 ? 's' : ''}`);
+      // Update snapshot so saved changes are no longer considered dirty
+      dirtyPrompts.forEach(p => {
+        originalCriteriaRef.current.set(p.id, JSON.stringify({ c: p.criteria, t: p.expectedTool }));
+      });
+      setTimeout(() => setSaveMessage(null), 3000);
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : 'Save failed');
+    } finally {
+      setSavingCriteria(false);
+    }
+  };
 
   // Close on Escape key — but not while the config panel is open above us
   useEffect(() => {
@@ -307,8 +390,34 @@ export default function PromptComposerModal({
 
         {/* Body — prompt composer */}
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 rounded-b-2xl">
+          {/* Save Criteria bar — for test plans and agent templates, sits above the prompt list */}
+          {(fromTestPlans || mode === 'build_agents') && testPlanFilename && (
+            <div className="flex items-center justify-end gap-3 mb-3 px-3 py-1">
+              {saveMessage && (
+                <span className={`text-xs font-medium ${saveMessage.includes('fail') ? 'text-danger-600 dark:text-danger-400' : accent.textBold}`}>
+                  {saveMessage}
+                </span>
+              )}
+              <button
+                onClick={() => handleSaveCriteria(promptsRef.current)}
+                disabled={savingCriteria || isRunActive}
+                title="Save judge criteria for this test plan so all team members see them"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border flex-shrink-0
+                  ${accent.border} ${accent.text} ${accent.bg}
+                  hover:opacity-80 transition-all
+                  disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                {savingCriteria ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Save className="w-3 h-3" />
+                )}
+                {savingCriteria ? 'Saving...' : 'Save Criteria'}
+              </button>
+            </div>
+          )}
           <InlinePromptComposer
-            onPromptsChange={onPromptsChange}
+            onPromptsChange={wrappedOnPromptsChange}
             onGroundTruthChange={onGroundTruthChange}
             disabled={isRunActive}
             llmModel={llmModel}

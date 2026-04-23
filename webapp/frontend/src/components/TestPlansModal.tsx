@@ -12,7 +12,7 @@ interface TestPlan {
 }
 
 interface TestPlansModalProps {
-  onSelect: (prompts: InlinePromptData[]) => void;
+  onSelect: (prompts: InlinePromptData[], filename: string) => void;
   onClose: () => void;
 }
 
@@ -75,7 +75,7 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
       const resp = await fetch(`/api/test-plans/${encodeURIComponent(plan.filename)}`);
       if (!resp.ok) throw new Error(`Failed to load plan: ${resp.statusText}`);
       const data = await resp.json();
-      const prompts: InlinePromptData[] = data.prompts.map((p: { prompt: string; criteria: string[]; expectedTool: string; maxTurns?: number; isUnscripted?: boolean; requiresAttachment?: boolean }) => ({
+      const prompts: InlinePromptData[] = data.prompts.map((p: { prompt: string; criteria: string[]; expectedTool: string; maxTurns?: number; isUnscripted?: boolean; requiresAttachment?: boolean; hasOverride?: boolean }) => ({
         id: crypto.randomUUID(),
         prompt: p.prompt,
         criteria: p.criteria.length > 0 ? p.criteria : [''],
@@ -88,8 +88,9 @@ export default function TestPlansModal({ onSelect, onClose }: TestPlansModalProp
         ...(p.maxTurns ? { maxTurns: p.maxTurns } : {}),
         ...(p.isUnscripted ? { isUnscripted: true } : {}),
         ...(p.requiresAttachment ? { requiresAttachment: true } : {}),
+        ...(p.hasOverride ? { hasOverride: true } : {}),
       }));
-      onSelect(prompts);
+      onSelect(prompts, data.filename);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load test plan');
     } finally {
