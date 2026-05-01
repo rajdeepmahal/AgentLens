@@ -14,6 +14,7 @@ import {
 import { runsAPI, APIError } from '../api/client';
 import ProgressTracker from '../components/ProgressTracker';
 import AnnotationPanel from '../components/AnnotationPanel';
+import MemoryRunBody from '../components/MemoryRunBody';
 import { FEATURE_FLAGS } from '../featureFlags';
 import type { TestRunDetail } from '../types';
 
@@ -207,13 +208,18 @@ export default function RunDetail() {
           <FileSpreadsheet className="w-4 h-4" />
           Export CSV
         </button>
-        <button
-          onClick={() => runsAPI.exportHtml(run.id)}
-          className="font-f1 inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
-        >
-          <Download className="w-4 h-4" />
-          Export HTML
-        </button>
+        {/* HTML export only exists for functional/security runs (the iframe
+            dashboard format). Memory runs have their own React dashboard
+            and no html_export field, so the button would 400 — hide it. */}
+        {runDetail.run.run_type !== 'memory' && (
+          <button
+            onClick={() => runsAPI.exportHtml(run.id)}
+            className="font-f1 inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl transition-colors border border-success-300 dark:border-success-700 text-success-600 dark:text-success-300 bg-success-50 dark:bg-success-950/50 hover:bg-success-100 dark:hover:bg-success-900/50"
+          >
+            <Download className="w-4 h-4" />
+            Export HTML
+          </button>
+        )}
       </div>
 
       {/* Security summary — only for security runs */}
@@ -249,8 +255,18 @@ export default function RunDetail() {
         );
       })()}
 
-      {/* Content area — Dashboard (iframe) or Annotate (React panel) */}
-      {activeTab === 'annotate' && showAnnotationTab && runId ? (
+      {/* Content area — branches on run_type:
+          - memory  → MemoryRunBody (timeline + axes + memory snapshot)
+          - other   → Annotate panel OR HTML dashboard iframe (existing flow)
+
+          Note: run_type lives on runDetail.run, NOT at the top level of
+          runDetail. The TestRunDetailResponse schema declares run_type at
+          both levels, but the backend only populates it on .run, so the
+          top-level field is always its default "functional" — checking it
+          there silently never matches for memory runs. */}
+      {runDetail.run.run_type === 'memory' && runId ? (
+        <MemoryRunBody runId={runId} />
+      ) : activeTab === 'annotate' && showAnnotationTab && runId ? (
         <AnnotationPanel
           runId={runId}
           results={runDetail.results}

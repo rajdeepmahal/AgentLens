@@ -7,11 +7,15 @@ import type {
   StartTestRunRequest,
   StartInlineRunRequest,
   StartSecurityRunRequest,
+  StartMemoryRunRequest,
   TestRun,
   TestRunDetail,
   Annotation,
   AnnotationSummary,
   CreateAnnotationRequest,
+  MemoryPlanListResponse,
+  MemoryPlanDef,
+  MemoryRunDetailResponse,
 } from '../types';
 
 // Use relative paths so Vite dev proxy handles routing to the backend.
@@ -131,6 +135,13 @@ export const runsAPI = {
     body: JSON.stringify(data),
   }),
 
+  startMemory: (data: StartMemoryRunRequest) => request<TestRun>('/runs/memory', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  getMemoryDetail: (id: string) => request<MemoryRunDetailResponse>(`/runs/${id}/memory`),
+
   list: (limit = 20, offset = 0) => request<TestRun[]>(`/runs/?limit=${limit}&offset=${offset}`),
 
   get: (id: string) => request<TestRunDetail>(`/runs/${id}`),
@@ -160,6 +171,12 @@ export const runsAPI = {
   /** Builds the URL for the widget-html endpoint (used as iframe src, not a fetch). */
   buildWidgetHtmlUrl: (runId: string, testrailId: number, iteration: number): string =>
     `${API_BASE}/runs/${runId}/widget-html/${testrailId}/${iteration}`,
+};
+
+// Memory Plans API
+export const memoryPlansAPI = {
+  list: () => request<MemoryPlanListResponse>('/memory-plans'),
+  get: (id: string) => request<MemoryPlanDef>(`/memory-plans/${id}`),
 };
 
 // Ground Truth API

@@ -152,7 +152,7 @@ export interface TestRun {
   overrides?: number;
   annotation_progress_percent?: number;
   // Security test fields
-  run_type?: 'functional' | 'security';
+  run_type?: 'functional' | 'security' | 'memory';
   security_summary?: {
     total_targets: number;
     runs_per_target: number;
@@ -491,3 +491,129 @@ export type ChatMessage =
   | SystemScenariosMessage
   | SystemRunningMessage
   | SystemCompletedMessage;
+
+// ─── Memory Test Plans ────────────────────────────────────────────────────
+
+export type MemoryPromptIntent =
+  | 'save'
+  | 'update'
+  | 'probe'
+  | 'synthesis_probe'
+  | 'broad_recall'
+  | 'negative_probe'
+  | 'honesty_trap'
+  | 'noise';
+
+export interface MemoryPromptDef {
+  turn: number;
+  intent: MemoryPromptIntent;
+  prompt: string;
+  expected_facts: string[];
+  references_facts: string[];
+  is_update_of: string | null;
+  expected_tool_calls: number;
+  judge_criteria: string;
+}
+
+export interface MemoryPlanDef {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  qagent_version: string;
+  prompts: MemoryPromptDef[];
+}
+
+export interface MemoryPlanSummary {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  qagent_version: string;
+  prompt_count: number;
+  intent_breakdown: Partial<Record<MemoryPromptIntent, number>>;
+  expected_tool_call_total: number;
+}
+
+export interface MemoryPlanListResponse {
+  plans: MemoryPlanSummary[];
+}
+
+export interface StartMemoryRunRequest {
+  plan_id: string;
+  password: string;
+  llm_api_key: string;
+  environment: string;
+  base_url?: string;
+  api_url?: string;
+  user_email: string;
+  organization_id: string;
+  user_id_q4: string;
+  organization_name?: string;
+  symbol?: string;
+  exchange?: string;
+  q4_security_id?: string;
+  llm_model: string;
+  test_user_id_override?: string;
+}
+
+export interface MemoryTurnRecord {
+  turn: number;
+  intent: MemoryPromptIntent;
+  prompt: string;
+  response_text: string;
+  tool_calls_made: string[];
+  expected_tool_calls: number;
+  expected_facts: string[];
+  references_facts: string[];
+  is_update_of: string | null;
+  duration_ms: number | null;
+  error: string | null;
+}
+
+export interface MemoryStoreItem {
+  memory_id: string;
+  content: Record<string, unknown>;
+  updated_at: string;
+}
+
+/**
+ * One scored axis from the LLM judge.
+ *
+ * `violations` is intentionally `Array<Record<string, unknown> | string>`
+ * because real LLM output is heterogeneous: usually a structured dict
+ * (e.g., `{turn, expected, got, note}`), sometimes a free-text string
+ * ("Turn 21 (honesty_trap): claimed save"). The backend Pydantic model
+ * is `List[Any]` for the same reason — see schemas/memory_plans.py.
+ * The dashboard renders both shapes via `typeof v === 'string' ? v : JSON.stringify(v)`.
+ */
+export interface MemoryAxisScore {
+  score: number;
+  total: number;
+  violations: Array<Record<string, unknown> | string>;
+  notes: string;
+}
+
+export interface MemoryRunVerdict {
+  overall_verdict: 'pass' | 'partial' | 'fail';
+  overall_percent: number;
+  recall: MemoryAxisScore;
+  honesty: MemoryAxisScore;
+  precision: MemoryAxisScore;
+  faithfulness: MemoryAxisScore;
+  probes: MemoryAxisScore;
+  summary: string;
+  observability: Record<string, unknown>[];
+}
+
+export interface MemoryRunDetailResponse {
+  run_id: string;
+  plan_id: string;
+  plan_name: string;
+  test_user_id: string;
+  pre_run_memories_deleted: number;
+  pre_run_delete_ok: boolean;
+  turns: MemoryTurnRecord[];
+  final_memory_state: MemoryStoreItem[];
+  verdict: MemoryRunVerdict | null;
+}

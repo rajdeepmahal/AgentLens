@@ -54,6 +54,10 @@ from app.schemas.runs import (
     TestRunDetailResponse,
     ScenarioResultResponse,
 )
+from app.schemas.memory_plans import (
+    StartMemoryRunRequest,
+    MemoryRunDetailResponse,
+)
 from app.services.test_executor import test_executor
 
 router = APIRouter()
@@ -472,6 +476,146 @@ async def start_security_run(
     test_executor.register_task(run_id, task)
 
     return _run_to_response(test_run)
+
+
+@router.post("/memory", response_model=TestRunResponse)
+async def start_memory_run(
+    request: StartMemoryRunRequest,
+):
+    """Start a memory test run.
+
+    Loads the named plan from the memory_plans catalog and dispatches it to
+    the memory executor for sequential, single-conversation execution against
+    an isolated test x-q4-user. The executor handles pre-run DELETE /memory,
+    per-turn tool-call capture, post-run GET /memory, and the five-axis
+    LLM-judge evaluation.
+    """
+    # Load and validate the plan from the catalog.
+    from app.api.memory_plans import _load_catalog
+    catalog = _load_catalog()
+    plan = next((p for p in catalog.plans if p.id == request.plan_id), None)
+    if plan is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Memory plan not found: {request.plan_id}",
+        )
+
+    # Match the validation the other run-start endpoints do (consistency
+    # with /start and /start-inline). Pydantic enforces min_length=1 on
+    # most of these via the request schema, but this gives a single clear
+    # error shape if any are missing.
+    _validate_required_fields(request)
+
+    # Validate the LLM model up front so we fail at the API boundary instead
+    # of letting the judge raise mid-run and produce a confusing fake-fail
+    # verdict. Mirrors what evaluate_memory_run does internally.
+    if request.llm_model not in settings.LLM_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unknown llm_model '{request.llm_model}'. "
+                f"Valid values: {', '.join(sorted(settings.LLM_MODELS.keys()))}"
+            ),
+        )
+
+    environment = request.environment or "dev"
+    env_urls = settings.ENV_URLS.get(environment, settings.ENV_URLS["dev"])
+
+    # Build a config dict in the same shape the existing executor helpers
+    # consume — this lets us reuse _fetch_token, _make_token_refresh_fn, etc.
+    config_data = {
+        "environment": environment,
+        "base_url": request.base_url or env_urls["base_url"],
+        "api_url": request.api_url or env_urls["api_url"],
+        "user_email": request.user_email,
+        "organization_id": request.organization_id,
+        "user_id_q4": request.user_id_q4,
+        "organization_name": request.organization_name,
+        "symbol": request.symbol,
+        "exchange": request.exchange,
+        "q4_security_id": request.q4_security_id,
+        "llm_model": request.llm_model,
+        "q_agent_version": plan.qagent_version,
+        "stream_enabled": False,
+        "parallel_workers": 1,  # memory runs are sequential by design
+        "max_retries": 0,
+        "timeout_seconds": 300,
+        "conversation_mode": "shared",  # single conversation across all prompts
+        "endpoint_mode": "chats",
+        "tool_groups": None,
+    }
+
+    # x-q4-user defaults to the logged-in user's user_id_q4 — i.e., we test
+    # the bucket the user already owns through the QSettings UI. The bearer
+    # token and x-q4-user are the same identity, so there's no risk of the
+    # gateway rewriting the header onto someone else's bucket. Override is
+    # accepted for advanced use (e.g., a service account testing a tagged
+    # bucket), but the default path keeps the two identities aligned.
+    run_id = str(uuid.uuid4())
+    test_user_id = request.test_user_id_override or request.user_id_q4
+
+    test_run = TestRun(
+        id=run_id,
+        scenario_file_id="memory",
+        scenario_file_name=f"Memory Test ({plan.name})",
+        environment=environment,
+        llm_model=request.llm_model,
+        parallel_workers=1,
+        status=RunStatus.PENDING,
+        total_scenarios=len(plan.prompts),
+        run_type="memory",
+        memory_plan_id=plan.id,
+        memory_plan_name=plan.name,
+        memory_test_user_id=test_user_id,
+    )
+    await app_state.add_run(test_run)
+
+    # Dispatch the memory executor as an asyncio task so the API returns immediately.
+    from app.services.memory_executor import execute_memory_run as _execute_memory_run
+    task = asyncio.create_task(
+        _execute_memory_run(
+            test_executor=test_executor,
+            run_id=run_id,
+            plan=plan,
+            config=config_data,
+            password=request.password,
+            llm_api_key=request.llm_api_key,
+            test_user_id=test_user_id,
+        )
+    )
+    test_executor.register_task(run_id, task)
+
+    return _run_to_response(test_run)
+
+
+@router.get("/{run_id}/memory", response_model=MemoryRunDetailResponse)
+async def get_memory_run_detail(run_id: str):
+    """Detailed memory run surface — turns, final memory state, and verdict.
+
+    The dashboard branches on run_type === 'memory' and calls this instead
+    of the standard /{run_id} detail endpoint. Returns 404 if the run isn't
+    found, 400 if it isn't a memory run.
+    """
+    test_run = await app_state.get_run(run_id)
+    if not test_run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    if test_run.run_type != "memory":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Run {run_id} is type '{test_run.run_type}', not 'memory'",
+        )
+
+    return MemoryRunDetailResponse(
+        run_id=test_run.id,
+        plan_id=test_run.memory_plan_id or "",
+        plan_name=test_run.memory_plan_name or "",
+        test_user_id=test_run.memory_test_user_id or "",
+        pre_run_memories_deleted=test_run.memory_pre_run_deleted,
+        pre_run_delete_ok=test_run.memory_pre_run_delete_ok,
+        turns=test_run.memory_turns or [],
+        final_memory_state=test_run.memory_final_state or [],
+        verdict=test_run.memory_verdict,
+    )
 
 
 @router.get("/", response_model=List[TestRunResponse])
