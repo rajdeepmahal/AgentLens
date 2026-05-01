@@ -7,6 +7,7 @@ import RunDetail from './pages/RunDetail'
 import HowItWorksPage from './pages/HowItWorksPage'
 import HelpPage from './pages/HelpPage'
 import RunHistory from './pages/RunHistory'
+import IRChatTestingPage from './pages/IRChatTestingPage'
 import { FEATURE_FLAGS } from './featureFlags'
 
 function App() {
@@ -23,6 +24,9 @@ function App() {
               <Route path="runs/:runId" element={<RunDetail />} />
               {FEATURE_FLAGS.HOW_IT_WORKS_ENABLED && (
                 <Route path="how-it-works" element={<HowItWorksPage />} />
+              )}
+              {FEATURE_FLAGS.IR_CHAT_ENABLED && (
+                <Route path="ir-chat" element={<IRChatTestingPage />} />
               )}
               <Route path="help" element={<HelpPage />} />
             </Route>

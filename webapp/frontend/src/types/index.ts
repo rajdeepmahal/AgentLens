@@ -388,6 +388,56 @@ export interface InlinePromptData {
   hasOverride?: boolean;
 }
 
+// IR Chat Test Plan Types
+
+export type IRChatCategory = 'A1' | 'A2' | 'A3' | 'B1' | 'B2' | 'B3';
+
+export interface IRChatTestPlanRow {
+  id: string;
+  category: IRChatCategory;
+  question: string;
+  expected_behavior: string;
+  pass_criteria: string[];
+  hard_gate: boolean;
+  expected_source_type: string;
+}
+
+export interface IRChatTestPlan {
+  filename: string;
+  row_count: number;
+  rows: IRChatTestPlanRow[];
+}
+
+export interface IRChatValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings?: string[];
+  row_count?: number;
+  rows?: IRChatTestPlanRow[];
+}
+
+export interface IRChatQuestionResult {
+  id: string;
+  category: IRChatCategory;
+  question: string;          // original template text
+  resolvedQuestion: string;  // after variable substitution
+  response: string;
+  pass_criteria: string[];
+  hard_gate: boolean;
+  expected_source_type: string;
+  verdict?: 'pass' | 'fail'; // undefined = pending evaluation
+  refused?: boolean;          // true if model refused instead of answering (A1 false refusal)
+  error?: string;             // API error if request failed
+}
+
+export interface IRChatRunSummary {
+  completedAt: string;
+  baseUrl: string;
+  filename: string;
+  variables: Record<string, string>;
+  results: IRChatQuestionResult[];
+}
+
 // Security Test Plans
 export interface SecurityTarget {
   id: string;

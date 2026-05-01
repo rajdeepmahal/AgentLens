@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Settings2, Moon, Sun, Workflow, HelpCircle, History } from 'lucide-react';
+import { Settings2, Moon, Sun, Workflow, HelpCircle, History, MessageSquare } from 'lucide-react';
 import { useConfigPanel } from '../contexts/ConfigPanelContext';
 import { useChat } from '../contexts/ChatContext';
 import { FEATURE_FLAGS } from '../featureFlags';
@@ -68,6 +68,13 @@ export default function Layout(): JSX.Element {
             <Tooltip label="How It Works">
               <button aria-label="How It Works" onClick={() => !isRunActive && navigate('/how-it-works')} className={`${btnClass} ${disabledDuringRun}`}>
                 <Workflow className="w-5 h-5" />
+              </button>
+            </Tooltip>
+          )}
+          {FEATURE_FLAGS.IR_CHAT_ENABLED && (
+            <Tooltip label="IR Chat">
+              <button aria-label="IR Chat" onClick={() => !isRunActive && navigate('/ir-chat')} className={`${btnClass} ${disabledDuringRun}`}>
+                <MessageSquare className="w-5 h-5" />
               </button>
             </Tooltip>
           )}
