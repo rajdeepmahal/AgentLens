@@ -199,8 +199,20 @@ class TestRun:
     tolerance_value: float = 1.0
     tolerance_mode: str = "percent"  # "percent" or "absolute"
 
-    # Run type: "functional" (default) or "security"
+    # Run type: "functional" (default), "security", or "memory"
     run_type: str = "functional"
+
+    # Memory-run fields. Populated only when run_type == "memory".
+    # Not persisted to SQLite in v1 — these live on the in-memory TestRun
+    # for the duration of the server process.
+    memory_plan_id: Optional[str] = None
+    memory_plan_name: Optional[str] = None
+    memory_test_user_id: Optional[str] = None
+    memory_pre_run_deleted: int = 0
+    memory_pre_run_delete_ok: bool = False
+    memory_turns: List[Any] = field(default_factory=list)
+    memory_final_state: List[Any] = field(default_factory=list)
+    memory_verdict: Optional[Any] = None  # MemoryRunVerdict — kept as Any to avoid circular import
 
     # Deep Eval (Auto-CoT)
     deep_eval: bool = False

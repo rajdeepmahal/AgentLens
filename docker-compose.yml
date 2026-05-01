@@ -23,9 +23,10 @@ services:
       - ./webapp_data:/webapp_data
       # Config files
       - ./config:/app/config
-      # Test plans (functional CSV plans + security attack catalog)
+      # Test plans (functional CSV plans + security attack catalog + memory plan catalog)
       - ./webapp/backend/test_plans:/app/test_plans
       - ./webapp/backend/security_plans:/app/security_plans
+      - ./webapp/backend/memory_plans:/app/memory_plans
       # Root src/ directory (used by test executor for scenario framework)
       - ./src:/app/src
     tty: true

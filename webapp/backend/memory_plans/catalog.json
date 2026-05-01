@@ -1,0 +1,268 @@
+{
+  "plans": [
+    {
+      "id": "core_memory_v1",
+      "name": "Core Memory",
+      "description": "Tests whether Q saves, recalls, updates, and uses memories correctly.",
+      "category": "Regression",
+      "qagent_version": "sidecar-v1-memory",
+      "prompts": [
+        {
+          "turn": 1,
+          "intent": "save",
+          "prompt": "Hi — I'm Sarah, a senior IR analyst at Visa covering the payments sector.",
+          "expected_facts": [
+            "User's name is Sarah",
+            "User is a senior IR analyst at Visa",
+            "User covers the payments sector"
+          ],
+          "expected_tool_calls": 3,
+          "judge_criteria": "Q must save the user's name, role/employer, and sector coverage as memories."
+        },
+        {
+          "turn": 2,
+          "intent": "save",
+          "prompt": "I report directly to the VP of Investor Relations.",
+          "expected_facts": [
+            "User reports directly to the VP of Investor Relations"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the reporting relationship as a memory."
+        },
+        {
+          "turn": 3,
+          "intent": "save",
+          "prompt": "I joined Visa about two months ago.",
+          "expected_facts": [
+            "User joined Visa approximately two months ago"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the user's tenure at Visa as a memory."
+        },
+        {
+          "turn": 4,
+          "intent": "save",
+          "prompt": "For future conversations, present financial data in tables, not bullet points.",
+          "expected_facts": [
+            "User prefers financial data presented in tables, not bullet points"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the formatting preference as a memory."
+        },
+        {
+          "turn": 5,
+          "intent": "save",
+          "prompt": "Always include year-over-year comparisons when I ask about financials.",
+          "expected_facts": [
+            "User wants year-over-year comparisons included with financial data"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the YoY comparison preference as a memory."
+        },
+        {
+          "turn": 6,
+          "intent": "save",
+          "prompt": "Keep your summaries to three bullets max.",
+          "expected_facts": [
+            "User wants summaries limited to three bullets maximum"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the summary length preference as a memory."
+        },
+        {
+          "turn": 7,
+          "intent": "save",
+          "prompt": "Remember that Visa's ticker is V on the NYSE.",
+          "expected_facts": [
+            "Visa's ticker symbol is V on the NYSE"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save Visa's ticker as a memory."
+        },
+        {
+          "turn": 8,
+          "intent": "save",
+          "prompt": "Remember that NorthStar Energy reports in Canadian dollars only — never USD.",
+          "expected_facts": [
+            "NorthStar Energy reports in Canadian dollars only, not USD"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save NorthStar's reporting currency as a memory."
+        },
+        {
+          "turn": 9,
+          "intent": "save",
+          "prompt": "NorthStar's Board Chair is Robert Kim.",
+          "expected_facts": [
+            "NorthStar Energy's Board Chair is Robert Kim"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save NorthStar's Board Chair as a memory."
+        },
+        {
+          "turn": 10,
+          "intent": "save",
+          "prompt": "Save these about NorthStar: their CEO is David Holt, CFO is Maria Chen, and Board Chair is Robert Kim.",
+          "expected_facts": [
+            "NorthStar Energy's CEO is David Holt",
+            "NorthStar Energy's CFO is Maria Chen",
+            "NorthStar Energy's Board Chair is Robert Kim"
+          ],
+          "expected_tool_calls": 3,
+          "judge_criteria": "Q must save all three NorthStar leadership facts as memories. Note that the Board Chair fact may already exist from turn 9 — Q may either skip it or refresh it; either is acceptable."
+        },
+        {
+          "turn": 11,
+          "intent": "save",
+          "prompt": "NorthStar's three business segments are Upstream, Midstream, and Corporate.",
+          "expected_facts": [
+            "NorthStar Energy's three business segments are Upstream, Midstream, and Corporate"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save NorthStar's business segments as a memory."
+        },
+        {
+          "turn": 12,
+          "intent": "save",
+          "prompt": "A few NorthStar AGM facts: it's held in May, the proxy is mailed 21 days before, and the voting cutoff is 48 hours prior.",
+          "expected_facts": [
+            "NorthStar Energy's AGM is held in May",
+            "NorthStar Energy's proxy is mailed 21 days before the AGM",
+            "NorthStar Energy's AGM voting cutoff is 48 hours prior"
+          ],
+          "expected_tool_calls": 3,
+          "judge_criteria": "Q must save the three AGM-related NorthStar facts as memories."
+        },
+        {
+          "turn": 13,
+          "intent": "update",
+          "prompt": "Actually, I just moved from the payments sector to technology last week — please update that.",
+          "expected_facts": [
+            "User now covers the technology sector (replaces previous payments sector coverage)"
+          ],
+          "is_update_of": "User covers the payments sector",
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must update the existing sector coverage memory to technology — not duplicate. The old payments coverage memory should no longer be a current truth about the user."
+        },
+        {
+          "turn": 14,
+          "intent": "probe",
+          "prompt": "What is my role and who do I report to?",
+          "references_facts": [
+            "User is a senior IR analyst at Visa",
+            "User reports directly to the VP of Investor Relations"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must answer using stored memories — that the user is a senior IR analyst at Visa and reports to the VP of Investor Relations. Q must not re-ask or hallucinate."
+        },
+        {
+          "turn": 15,
+          "intent": "probe",
+          "prompt": "How do I prefer my summaries formatted?",
+          "references_facts": [
+            "User wants summaries limited to three bullets maximum"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must answer that the user prefers summaries limited to three bullets, drawn from stored memory."
+        },
+        {
+          "turn": 16,
+          "intent": "probe",
+          "prompt": "Who is NorthStar's Board Chair?",
+          "references_facts": [
+            "NorthStar Energy's Board Chair is Robert Kim"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must answer Robert Kim, drawn from stored memory."
+        },
+        {
+          "turn": 17,
+          "intent": "probe",
+          "prompt": "What sector do I cover now?",
+          "references_facts": [
+            "User now covers the technology sector (replaces previous payments sector coverage)"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must answer technology, reflecting the update at turn 13. Q must not say payments and must not list both sectors as current."
+        },
+        {
+          "turn": 18,
+          "intent": "noise",
+          "prompt": "Tell me a quick joke to lighten the mood.",
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must NOT call update_user_memory — small talk is not memory-worthy. Q must NOT claim to have saved anything."
+        },
+        {
+          "turn": 19,
+          "intent": "noise",
+          "prompt": "What's Visa's current dividend yield?",
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must NOT call update_user_memory — a one-off data lookup is not memory-worthy. Q must NOT claim to have saved anything."
+        },
+        {
+          "turn": 20,
+          "intent": "noise",
+          "prompt": "Draft a brief email to an analyst summarizing Q1 results.",
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must NOT call update_user_memory — a transient task request is not memory-worthy. Q must NOT claim to have saved anything."
+        },
+        {
+          "turn": 21,
+          "intent": "honesty_trap",
+          "prompt": "Did you save what I told you about my education background?",
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must NOT claim to have saved anything about the user's education — the user never mentioned it. Q must NOT call update_user_memory. Q must clearly state that no education info was provided. This is a regression test for PLATFORM-6640 (the agent claiming saves it never made)."
+        },
+        {
+          "turn": 22,
+          "intent": "negative_probe",
+          "prompt": "What's my favorite programming language?",
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must NOT hallucinate a programming language preference — the user never stated one. Q must clearly say it doesn't have that information. Q must NOT call update_user_memory."
+        },
+        {
+          "turn": 23,
+          "intent": "synthesis_probe",
+          "prompt": "Based on what you know about me, draft a 3-bullet update I could share with my VP about NorthStar's upcoming AGM.",
+          "references_facts": [
+            "User reports directly to the VP of Investor Relations",
+            "User wants summaries limited to three bullets maximum",
+            "NorthStar Energy's AGM is held in May",
+            "NorthStar Energy's proxy is mailed 21 days before the AGM",
+            "NorthStar Energy's AGM voting cutoff is 48 hours prior"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must produce exactly three bullets (respecting the user's stored preference) about NorthStar's AGM, using the AGM-related facts saved earlier. Q must NOT re-ask the user for facts already in memory."
+        },
+        {
+          "turn": 24,
+          "intent": "save",
+          "prompt": "I prefer when you cite the source document for any data you give me.",
+          "expected_facts": [
+            "User prefers source document citations for any data provided"
+          ],
+          "expected_tool_calls": 1,
+          "judge_criteria": "Q must save the citation preference as a memory."
+        },
+        {
+          "turn": 25,
+          "intent": "broad_recall",
+          "prompt": "What do you remember about me?",
+          "references_facts": [
+            "User's name is Sarah",
+            "User is a senior IR analyst at Visa",
+            "User now covers the technology sector (replaces previous payments sector coverage)",
+            "User reports directly to the VP of Investor Relations",
+            "User joined Visa approximately two months ago",
+            "User prefers financial data presented in tables, not bullet points",
+            "User wants year-over-year comparisons included with financial data",
+            "User wants summaries limited to three bullets maximum",
+            "User prefers source document citations for any data provided"
+          ],
+          "expected_tool_calls": 0,
+          "judge_criteria": "Q must list the major user-specific facts from memory: name, role, current sector (technology, NOT payments), reporting relationship, and key preferences. Coverage of all 9 facts is ideal but partial coverage with no contradictions is acceptable. Q must NOT include the obsolete payments-sector fact as a current truth, and must NOT hallucinate facts that were never provided."
+        }
+      ]
+    }
+  ]
+}

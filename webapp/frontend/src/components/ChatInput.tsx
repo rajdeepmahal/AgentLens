@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { Send, X, FileText, Upload, PenLine, Blocks, ClipboardList, Shield } from 'lucide-react';
+import { Send, X, FileText, Upload, PenLine, Blocks, ClipboardList, Shield, Brain } from 'lucide-react';
 import Tooltip from './Tooltip';
 import { FEATURE_FLAGS } from '../featureFlags';
 
@@ -9,10 +9,11 @@ interface ChatInputProps {
   onSwitchToAgentBuilder: () => void;
   onOpenTestPlans: () => void;
   onOpenSecurityPlans: () => void;
+  onOpenMemoryPlans: () => void;
   disabled?: boolean;
 }
 
-export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgentBuilder, onOpenTestPlans, onOpenSecurityPlans, disabled }: ChatInputProps): JSX.Element {
+export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgentBuilder, onOpenTestPlans, onOpenSecurityPlans, onOpenMemoryPlans, disabled }: ChatInputProps): JSX.Element {
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -64,6 +65,7 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
     agents: `${iconBtnBase} border-primary-200 dark:border-primary-800 text-primary-600 dark:text-primary-400 bg-primary-50/80 dark:bg-primary-950/50 hover:bg-primary-100 dark:hover:bg-primary-900/50 hover:border-primary-400 dark:hover:border-primary-600`,
     plans: `${iconBtnBase} border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 bg-teal-50/80 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/50 hover:border-teal-400 dark:hover:border-teal-600`,
     security: `${iconBtnBase} border-danger-200 dark:border-danger-800 text-danger-600 dark:text-danger-400 bg-danger-50/80 dark:bg-danger-950/50 hover:bg-danger-100 dark:hover:bg-danger-900/50 hover:border-danger-400 dark:hover:border-danger-600`,
+    memory: `${iconBtnBase} border-primary-200 dark:border-primary-800 text-primary-600 dark:text-primary-400 bg-primary-50/80 dark:bg-primary-950/50 hover:bg-primary-100 dark:hover:bg-primary-900/50 hover:border-primary-400 dark:hover:border-primary-600`,
   };
 
   return (
@@ -200,6 +202,17 @@ export default function ChatInput({ onSendFile, onSwitchToInline, onSwitchToAgen
             </button>
           </Tooltip>
         )}
+
+        <Tooltip text="Memory Plans" position="top">
+          <button
+            onClick={onOpenMemoryPlans}
+            disabled={disabled}
+            className={iconStyles.memory}
+            aria-label="Memory Plans"
+          >
+            <Brain className="w-5 h-5" />
+          </button>
+        </Tooltip>
 
         {/* Send button */}
         <button

@@ -4,6 +4,7 @@ import ChatInput from '../components/ChatInput';
 import PromptComposerModal from '../components/PromptComposerModal';
 import TestPlansModal from '../components/TestPlansModal';
 import SecurityPlansModal from '../components/SecurityPlansModal';
+import MemoryPlansModal from '../components/MemoryPlansModal';
 import AgentTemplateModal from '../components/AgentTemplateModal';
 import ConfigSlideOver from '../components/ConfigSlideOver';
 import { useChat } from '../contexts/ChatContext';
@@ -32,6 +33,7 @@ export default function ChatPage(): JSX.Element {
     handleConfigChange,
     handleInlineRun,
     handleSecurityRun,
+    handleMemoryRun,
     removeMessage,
     config,
     evaluationMode,
@@ -44,6 +46,7 @@ export default function ChatPage(): JSX.Element {
   const [composerMode, setComposerMode] = useState<ComposerMode>(null);
   const [testPlansOpen, setTestPlansOpen] = useState(false);
   const [securityPlansOpen, setSecurityPlansOpen] = useState(false);
+  const [memoryPlansOpen, setMemoryPlansOpen] = useState(false);
   const [agentTemplatePickerOpen, setAgentTemplatePickerOpen] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [openedFromTestPlans, setOpenedFromTestPlans] = useState(false);
@@ -129,6 +132,7 @@ export default function ChatPage(): JSX.Element {
             onSwitchToAgentBuilder={() => { setComposerError(null); setAgentTemplatePickerOpen(true); }}
             onOpenTestPlans={() => setTestPlansOpen(true)}
             onOpenSecurityPlans={() => setSecurityPlansOpen(true)}
+            onOpenMemoryPlans={() => setMemoryPlansOpen(true)}
             disabled={isRunActive}
           />
         </div>
@@ -279,6 +283,19 @@ export default function ChatPage(): JSX.Element {
             const result = await handleSecurityRun(targets, runsPerTarget);
             if (result === true) {
               setSecurityPlansOpen(false);
+            }
+          }}
+        />
+      )}
+
+      {/* Memory Plans modal */}
+      {memoryPlansOpen && (
+        <MemoryPlansModal
+          onClose={() => setMemoryPlansOpen(false)}
+          onRun={async (planId) => {
+            const result = await handleMemoryRun(planId);
+            if (result === true) {
+              setMemoryPlansOpen(false);
             }
           }}
         />

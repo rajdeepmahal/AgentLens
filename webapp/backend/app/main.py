@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # sessionStorage references (uploaded ground truth files, attachments, etc.).
 BOOT_ID: str = str(uuid.uuid4())
 
-from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans, criteria_overrides
+from app.api import scenarios, runs, websocket, ground_truth, attachments, suggest_criteria, test_plans, annotations, security_plans, criteria_overrides, memory_plans
 from app.core.config import settings
 from app.core.state import app_state
 
@@ -120,6 +120,7 @@ app.include_router(test_plans.router, prefix="/api/test-plans", tags=["Test Plan
 app.include_router(criteria_overrides.router, prefix="/api/criteria-overrides", tags=["Criteria Overrides"])
 app.include_router(annotations.router, prefix="/api/runs", tags=["Annotations"])
 app.include_router(security_plans.router, prefix="/api/security-plans", tags=["Security Plans"])
+app.include_router(memory_plans.router, prefix="/api/memory-plans", tags=["Memory Plans"])
 
 
 def _check_db_write_health() -> tuple:
