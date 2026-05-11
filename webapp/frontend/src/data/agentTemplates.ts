@@ -101,6 +101,13 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     description: 'Present a detailed view of the top 10 institutions with significant position changes, enabling users to quickly assess market movements and investment trends.',
     prompt: 'Display a table of the top 10 institutions holders with the largest absolute \'change\' value with most recent report date including both buyers and sellers. Perform two data calls, one for each. Include 3 columns: (1) Name, (2) change (show actual values with clear +/- signs, not absolute values), (3) Status (buyer for positive changes, seller for negative changes). Sort descending by absolute change (so seller can be higher then buyer). Include all available institutions list.',
   },
+  {
+    id: 'weekly_page_views_by_url',
+    category: 'IR Research',
+    title: 'Weekly Page Views by URL (Bar Chart)',
+    description: 'Visualize weekly page-view traffic for specific IR website URLs as a bar chart over a 4-week window — useful for tracking engagement on landing pages, earnings, and SEC filings sections.',
+    prompt: 'Create a bar chart showing weekly page views for these URLs. Time range is 4 weeks\nhttps://investor.visa.com/\nhttps://investor.visa.com/financial-information/quarterly-earnings/\nhttps://investor.visa.com/SEC-Filings/',
+  },
 
   // Relationship Management
   {
