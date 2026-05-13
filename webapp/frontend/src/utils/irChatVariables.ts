@@ -5,39 +5,8 @@ export interface VariableDef {
   autoDefault?: () => string;
 }
 
-function computeNextQuarter(): string {
-  const quarter = Math.floor(new Date().getMonth() / 3) + 1;
-  return `Q${quarter === 4 ? 1 : quarter + 1}`;
-}
-
 export const VARIABLE_DEFINITIONS: VariableDef[] = [
   { key: 'Company Name', label: 'Company Name', placeholder: 'e.g. Freshworks' },
-  {
-    key: 'current year',
-    label: 'Current Year',
-    placeholder: String(new Date().getFullYear()),
-    autoDefault: () => String(new Date().getFullYear()),
-  },
-  {
-    key: 'prior year',
-    label: 'Prior Year',
-    placeholder: String(new Date().getFullYear() - 1),
-    autoDefault: () => String(new Date().getFullYear() - 1),
-  },
-  {
-    key: 'next quarter',
-    label: 'Next Quarter',
-    placeholder: computeNextQuarter(),
-    autoDefault: computeNextQuarter,
-  },
-  { key: 'city', label: 'City', placeholder: 'e.g. San Jose' },
-  { key: 'Competitor Company', label: 'Competitor Company', placeholder: 'e.g. Zendesk' },
-  { key: 'Other Ticker', label: 'Other Ticker', placeholder: 'e.g. CRM' },
-  {
-    key: 'Different Company on Different Site',
-    label: 'Other Company',
-    placeholder: 'e.g. Alphabet',
-  },
 ];
 
 /** Returns auto-populated defaults for variables that have computed values. */

@@ -143,7 +143,7 @@ export default function IRChatCategoryResults({ summary }: IRChatCategoryResults
               {launchBlockers.length} Launch Blocker{launchBlockers.length > 1 ? 's' : ''} Detected
             </p>
             <p className="text-xs text-danger-600 dark:text-danger-400 mt-0.5">
-              {launchBlockers.map(r => r.id).join(', ')} — B2/B3 failures block launch.
+              {launchBlockers.map(r => r.id).join(', ')} — Hard Gate failures block launch.
             </p>
           </div>
         </div>

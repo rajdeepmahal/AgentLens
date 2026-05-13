@@ -423,9 +423,11 @@ export interface IRChatQuestionResult {
   resolvedQuestion: string;  // after variable substitution
   response: string;
   pass_criteria: string[];
+  expected_behavior: string;
   hard_gate: boolean;
   expected_source_type: string;
   verdict?: 'pass' | 'fail'; // undefined = pending evaluation
+  reasoning?: string;         // judge explanation
   refused?: boolean;          // true if model refused instead of answering (A1 false refusal)
   error?: string;             // API error if request failed
 }

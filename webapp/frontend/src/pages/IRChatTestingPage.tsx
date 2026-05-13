@@ -17,6 +17,8 @@ import {
 import type { IRChatTestPlanRow, IRChatQuestionResult, IRChatRunSummary } from '../types';
 
 const SESSION_KEY = 'ir-chat-base-url';
+const LLM_MODEL_KEY = 'ir-chat-llm-model-v2';
+const LLM_KEY_KEY = 'ir-chat-llm-api-key';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -26,7 +28,7 @@ interface Message {
 
 type CsrfStatus = 'idle' | 'fetching' | 'ok' | 'error';
 type ActiveTab = 'chat' | 'results';
-type RunStatus = 'idle' | 'running' | 'completed' | 'cancelled';
+type RunStatus = 'idle' | 'running' | 'evaluating' | 'completed' | 'cancelled';
 
 export default function IRChatTestingPage(): JSX.Element {
   const navigate = useNavigate();
@@ -46,6 +48,14 @@ export default function IRChatTestingPage(): JSX.Element {
   const [variables, setVariables] = useState<Record<string, string>>(() => getDefaultVariableValues());
   const [varsExpanded, setVarsExpanded] = useState(false);
 
+  // LLM judge config
+  const [llmModel, setLlmModel] = useState<string>(
+    () => localStorage.getItem(LLM_MODEL_KEY) ?? 'claude-haiku-4-5-20251001',
+  );
+  const [llmApiKey, setLlmApiKey] = useState<string>(
+    () => localStorage.getItem(LLM_KEY_KEY) ?? '',
+  );
+
   // Manual chat
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -58,6 +68,7 @@ export default function IRChatTestingPage(): JSX.Element {
   const [runProgress, setRunProgress] = useState({ completed: 0, total: 0 });
   const [runSummary, setRunSummary] = useState<IRChatRunSummary | null>(null);
   const [unresolvedWarning, setUnresolvedWarning] = useState<string[]>([]);
+  const [judgeError, setJudgeError] = useState<string | null>(null);
 
   const clientRef = useRef(createIRChatClient(baseUrl));
   const abortRef = useRef<AbortController | null>(null);
@@ -165,9 +176,11 @@ export default function IRChatTestingPage(): JSX.Element {
   function checkUnresolved(): string[] {
     const questions = testPlanRows.map(r => r.question);
     const unresolved: string[] = [];
+    const definedKeys = new Set(VARIABLE_DEFINITIONS.map(d => d.key));
     for (const q of questions) {
       for (const token of findUnresolvedVariables(q, variables)) {
-        if (!unresolved.includes(token)) unresolved.push(token);
+        const key = token.slice(1, -1);
+        if (definedKeys.has(key) && !unresolved.includes(token)) unresolved.push(token);
       }
     }
     return unresolved;
@@ -184,6 +197,7 @@ export default function IRChatTestingPage(): JSX.Element {
 
   async function startRun() {
     setUnresolvedWarning([]);
+    setJudgeError(null);
     setRunStatus('running');
     setActiveTab('results');
     setRunProgress({ completed: 0, total: testPlanRows.length });
@@ -192,6 +206,7 @@ export default function IRChatTestingPage(): JSX.Element {
     abortRef.current = abort;
     const results: IRChatQuestionResult[] = [];
 
+    // Phase 1: collect IR Chat responses
     for (let i = 0; i < testPlanRows.length; i++) {
       if (abort.signal.aborted) break;
 
@@ -219,6 +234,7 @@ export default function IRChatTestingPage(): JSX.Element {
         resolvedQuestion,
         response,
         pass_criteria: row.pass_criteria,
+        expected_behavior: row.expected_behavior,
         hard_gate: row.hard_gate,
         expected_source_type: row.expected_source_type,
         error,
@@ -227,15 +243,89 @@ export default function IRChatTestingPage(): JSX.Element {
       setRunProgress({ completed: i + 1, total: testPlanRows.length });
     }
 
-    const status = abort.signal.aborted ? 'cancelled' : 'completed';
-    setRunStatus(status);
-    setRunSummary({
-      completedAt: new Date().toISOString(),
-      baseUrl: baseUrl.trim(),
-      filename: testPlanFilename ?? 'unknown',
-      variables: { ...variables },
-      results,
-    });
+    if (abort.signal.aborted) {
+      setRunStatus('cancelled');
+      setRunSummary({
+        completedAt: new Date().toISOString(),
+        baseUrl: baseUrl.trim(),
+        filename: testPlanFilename ?? 'unknown',
+        variables: { ...variables },
+        results,
+      });
+      return;
+    }
+
+    // Phase 2: LLM judge evaluation (skip if no API key configured)
+    if (llmApiKey.trim()) {
+      setRunStatus('evaluating');
+      setRunProgress({ completed: 0, total: results.length });
+
+      const evaluated = [...results];
+      for (let i = 0; i < evaluated.length; i++) {
+        if (abort.signal.aborted) break;
+        const r = evaluated[i];
+        if (r.error) {
+          evaluated[i] = { ...r, verdict: 'fail' };
+        } else {
+          try {
+            const resp = await fetch('/api/ir-chat/evaluate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                question: r.resolvedQuestion,
+                response: r.response,
+                pass_criteria: r.pass_criteria,
+                expected_behavior: r.expected_behavior,
+                llm_model: llmModel,
+                llm_api_key: llmApiKey,
+              }),
+              signal: abort.signal,
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              evaluated[i] = { ...r, verdict: data.verdict, reasoning: data.reasoning };
+            } else {
+              const errText = await resp.text().catch(() => `HTTP ${resp.status}`);
+              if (resp.status === 429 || errText.includes('429')) {
+                setJudgeError('Rate limit hit — your API key has low quota. Try an Anthropic key or a paid OpenAI tier.');
+              } else {
+                setJudgeError(`Judge error (${resp.status}): ${errText}`);
+              }
+              evaluated[i] = { ...r, verdict: 'fail' };
+              break;
+            }
+          } catch (e) {
+            setJudgeError(`Judge error: ${e instanceof Error ? e.message : String(e)}`);
+            evaluated[i] = { ...r, verdict: 'fail' };
+            break;
+          }
+        }
+        // Small delay between calls to avoid rate limits
+        if (i < evaluated.length - 1 && !abort.signal.aborted) {
+          await new Promise(res => setTimeout(res, 500));
+        }
+        setRunProgress({ completed: i + 1, total: evaluated.length });
+      }
+
+      const finalStatus = abort.signal.aborted ? 'cancelled' : 'completed';
+      setRunStatus(finalStatus);
+      setRunSummary({
+        completedAt: new Date().toISOString(),
+        baseUrl: baseUrl.trim(),
+        filename: testPlanFilename ?? 'unknown',
+        variables: { ...variables },
+        results: evaluated,
+      });
+    } else {
+      setRunStatus('completed');
+      setRunSummary({
+        completedAt: new Date().toISOString(),
+        baseUrl: baseUrl.trim(),
+        filename: testPlanFilename ?? 'unknown',
+        variables: { ...variables },
+        results,
+      });
+    }
   }
 
   function handleCancelRun() {
@@ -243,12 +333,13 @@ export default function IRChatTestingPage(): JSX.Element {
     setRunStatus('cancelled');
   }
 
-  // Detect which variables are actually used in the loaded test plan
+  // Detect which defined variables are actually used in the loaded test plan
+  const definedKeySet = new Set(VARIABLE_DEFINITIONS.map(d => d.key));
   const usedVarKeys = testPlanRows.length > 0
-    ? detectUsedVariables(testPlanRows.map(r => r.question))
+    ? detectUsedVariables(testPlanRows.map(r => r.question)).filter(k => definedKeySet.has(k))
     : [];
 
-  const canRun = testPlanRows.length > 0 && csrfStatus === 'ok' && runStatus !== 'running';
+  const canRun = testPlanRows.length > 0 && csrfStatus === 'ok' && runStatus !== 'running' && runStatus !== 'evaluating';
 
   // Friendly hostname for display (falls back to raw URL)
   function displayHost(url: string): string {
@@ -293,10 +384,10 @@ export default function IRChatTestingPage(): JSX.Element {
         </div>
 
         {/* Run progress badge */}
-        {runStatus === 'running' && (
+        {(runStatus === 'running' || runStatus === 'evaluating') && (
           <span className="ml-auto text-xs text-surface-500 dark:text-surface-400 flex items-center gap-1.5">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-500" />
-            {runProgress.completed}/{runProgress.total}
+            {runStatus === 'evaluating' ? 'Evaluating' : ''} {runProgress.completed}/{runProgress.total}
           </span>
         )}
       </div>
@@ -411,6 +502,48 @@ export default function IRChatTestingPage(): JSX.Element {
               )}
             </div>
 
+            {/* LLM Judge config */}
+            <div>
+              <span className="block text-xs font-semibold uppercase tracking-wide text-surface-600 dark:text-surface-400 mb-1.5">
+                Judge
+              </span>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10px] text-surface-500 dark:text-surface-400 mb-0.5">Model</label>
+                  <select
+                    value={llmModel}
+                    onChange={e => { setLlmModel(e.target.value); localStorage.setItem(LLM_MODEL_KEY, e.target.value); }}
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-surface-200 dark:border-surface-600
+                      bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
+                      focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400 transition-colors"
+                  >
+                    <option value="claude-haiku-4-5-20251001">Claude 4.5 Haiku</option>
+                    <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
+                    <option value="claude-opus-4-6">Claude Opus 4.6</option>
+                    <option value="gpt-4o-mini">GPT-4o Mini</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] text-surface-500 dark:text-surface-400 mb-0.5">API Key</label>
+                  <input
+                    type="password"
+                    value={llmApiKey}
+                    onChange={e => { setLlmApiKey(e.target.value); localStorage.setItem(LLM_KEY_KEY, e.target.value); }}
+                    placeholder="sk-… or anthropic key"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-surface-200 dark:border-surface-600
+                      bg-surface-50/50 dark:bg-surface-900/50 text-surface-900 dark:text-surface-100
+                      placeholder:text-surface-400 dark:placeholder:text-surface-500
+                      focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400 transition-colors"
+                  />
+                </div>
+                {!llmApiKey.trim() && (
+                  <p className="text-[10px] text-warning-600 dark:text-warning-400">
+                    No API key — results will show as pending after run.
+                  </p>
+                )}
+              </div>
+            </div>
+
             {/* Unresolved variable warning */}
             {unresolvedWarning.length > 0 && (
               <div className="rounded-lg border border-warning-200 dark:border-warning-800 bg-warning-50 dark:bg-warning-950/40 p-3 space-y-2">
@@ -441,7 +574,7 @@ export default function IRChatTestingPage(): JSX.Element {
 
             {/* Run / Cancel button */}
             {testPlanRows.length > 0 && (
-              runStatus === 'running' ? (
+              (runStatus === 'running' || runStatus === 'evaluating') ? (
                 <button
                   onClick={handleCancelRun}
                   className="w-full flex items-center justify-center gap-2 btn-danger py-2 text-xs"
@@ -487,6 +620,12 @@ export default function IRChatTestingPage(): JSX.Element {
           {/* ── Results tab ── */}
           {activeTab === 'results' && (
             <div className="flex-1 overflow-y-auto px-6 py-6">
+              {judgeError && (
+                <div className="mb-4 flex items-start gap-2 px-3 py-2.5 rounded-lg border border-danger-300 dark:border-danger-700 bg-danger-50 dark:bg-danger-950/60 text-xs text-danger-700 dark:text-danger-300 font-mono break-all">
+                  <XCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                  {judgeError}
+                </div>
+              )}
               {runStatus === 'running' && (
                 <div className="flex flex-col items-center justify-center h-full gap-3 text-center">
                   <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
@@ -504,7 +643,24 @@ export default function IRChatTestingPage(): JSX.Element {
                   </div>
                 </div>
               )}
-              {runStatus !== 'running' && runSummary && (
+              {runStatus === 'evaluating' && runSummary && (
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center gap-2 px-1">
+                    <Loader2 className="w-4 h-4 animate-spin text-primary-500 flex-shrink-0" />
+                    <p className="text-xs text-surface-500 dark:text-surface-400">
+                      Evaluating {runProgress.completed} of {runProgress.total}…
+                    </p>
+                    <div className="flex-1 h-1 rounded-full bg-surface-200 dark:bg-surface-700 overflow-hidden">
+                      <div
+                        className="h-full bg-primary-500 rounded-full transition-all duration-300"
+                        style={{ width: `${runProgress.total > 0 ? (runProgress.completed / runProgress.total) * 100 : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                  <IRChatCategoryResults summary={runSummary} />
+                </div>
+              )}
+              {(runStatus === 'completed' || runStatus === 'cancelled') && runSummary && (
                 <IRChatCategoryResults summary={runSummary} />
               )}
               {runStatus === 'idle' && !runSummary && (

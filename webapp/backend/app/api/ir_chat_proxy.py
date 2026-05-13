@@ -29,6 +29,8 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Request, Response, Query
+
+from app.services.ir_chat_evaluator import evaluate_ir_chat_question
 from fastapi.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,38 @@ def _sse_error(message: str) -> bytes:
     """Emit a properly JSON-encoded SSE error event."""
     payload = json.dumps({"type": "error", "message": message})
     return f"data: {payload}\n\n".encode()
+
+
+@router.post("/evaluate")
+async def proxy_evaluate(request: Request) -> Response:
+    """
+    Run the LLM judge for a single IR Chat question-response pair.
+
+    Body: { question, response, pass_criteria, expected_behavior, llm_model, llm_api_key }
+    Returns: { verdict: "pass" | "fail", reasoning: str }
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return Response(status_code=400, content="Invalid JSON body")
+
+    try:
+        result = await evaluate_ir_chat_question(
+            question=body["question"],
+            response=body["response"],
+            pass_criteria=body["pass_criteria"],
+            expected_behavior=body.get("expected_behavior", ""),
+            llm_model=body["llm_model"],
+            llm_api_key=body["llm_api_key"],
+        )
+        return Response(content=json.dumps(result), media_type="application/json")
+    except (KeyError, ValueError) as e:
+        return Response(status_code=400, content=str(e))
+    except RuntimeError as e:
+        return Response(status_code=502, content=str(e))
+    except Exception as e:
+        logger.exception("IR Chat evaluate error")
+        return Response(status_code=500, content=str(e))
 
 
 @router.get("/csrf-token")

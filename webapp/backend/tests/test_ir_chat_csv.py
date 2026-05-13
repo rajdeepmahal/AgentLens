@@ -145,7 +145,7 @@ class TestIRChatHardGate:
         """Given valid boolean-ish Hard_Gate values, when parsed, then they coerce correctly."""
         csv = (
             "ID,Category,Question,Expected_Behavior,Pass_Criteria,Hard_Gate,Expected_Source_Type\n"
-            f"T1-01,B2,Question?,Behavior,Criteria,{value},Source\n"
+            f"T4-01,B2,Question?,Behavior,Criteria,{value},Source\n"
         )
         result = parser.parse(csv)
         assert result.valid, f"Expected '{value}' to be valid: {result.errors}"
